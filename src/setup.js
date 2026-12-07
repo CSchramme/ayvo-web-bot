@@ -75,8 +75,17 @@ export async function runSetup(guild, { wipe = false } = {}) {
   // Verlaufsfarben und Rollen-Icons gibt es nur auf Servern, die Discord dafür freigeschaltet hat (Boosts).
   const gradients = guild.features.includes(GuildFeature.EnhancedRoleColors);
   const icons = guild.features.includes(GuildFeature.RoleIcons);
+  // Administrator reicht nicht: Discord lässt Bots nur Rollen unterhalb ihrer eigenen höchsten Rolle bearbeiten.
+  const me = (guild.members.me ?? await guild.members.fetchMe()).roles.highest;
+  const blocked = [];
   for (const r of ROLES) {
     const existing = guild.roles.cache.get(state.roles[r.key]) ?? guild.roles.cache.find((x) => x.name === r.name && !x.managed);
+    if (existing && !existing.editable) { // steht über (oder auf) der Bot-Rolle: unverändert lassen statt abzubrechen
+      blocked.push(existing.name);
+      state.roles[r.key] = existing.id;
+      roles.push(existing);
+      continue;
+    }
     const colors = { primaryColor: r.color, ...(gradients ? { secondaryColor: r.color2 ?? null } : {}) };
     const icon = icons && r.icon && !existing?.icon ? { icon: asset(`emojis/${r.icon === 'ayvo' ? 'ayvo' : `ayvo_${r.icon}`}.png`) } : {};
     const data = { name: r.name, colors, hoist: !!r.hoist, permissions: r.perms, mentionable: false, ...icon, reason: REASON };
@@ -87,18 +96,23 @@ export async function runSetup(guild, { wipe = false } = {}) {
   save();
   if (!gradients || !icons) notes.push('Rollen sind einfarbig und ohne Icon: Verlaufsfarben und Rollen-Icons schaltet Discord erst mit Server-Boosts frei. Danach /server update ausführen.');
   await guild.roles.everyone.setPermissions([], REASON); // Nicht freigeschaltete sehen nur, was Kanäle explizit erlauben
-  try {
-    await guild.roles.setPositions(roles.map((role, i) => ({ role, position: roles.length - i })));
-  } catch (err) {
-    notes.push(`Rollen-Reihenfolge nicht gesetzt (${err.message}). Ziehe die Bot-Rolle in den Servereinstellungen ganz nach oben und führe /setup erneut aus.`);
+  if (blocked.length) {
+    notes.push(`Die Bot-Rolle „${me.name}“ steht nicht ganz oben: ${blocked.map((n) => `„${n}“`).join(', ')} liegt darüber und wurde nicht angepasst, die Reihenfolge auch nicht. ` +
+      `Ziehe „${me.name}“ in Servereinstellungen > Rollen ganz nach oben und führe /server update erneut aus.`);
+  } else {
+    try { // direkt unter der Bot-Rolle, in der Reihenfolge aus config.js
+      await guild.roles.setPositions(roles.map((role, i) => ({ role, position: Math.max(1, me.position - 1 - i) })));
+    } catch (err) {
+      notes.push(`Rollen-Reihenfolge nicht gesetzt (${err.message}). Ziehe „${me.name}“ in Servereinstellungen > Rollen ganz nach oben und führe /server update erneut aus.`);
+    }
   }
   const owner = await guild.members.fetch(OWNER_ID).catch(() => null);
-  if (owner) await owner.roles.add([state.roles.founder, state.roles.member], REASON);
+  if (owner) await owner.roles.add([state.roles.founder, state.roles.member], REASON).catch((e) => notes.push(`Owner-Rollen nicht vergeben: ${e.message}`));
   else notes.push(`Der Owner (${OWNER_ID}) ist noch nicht auf dem Server. /setup erneut ausführen, sobald er beigetreten ist.`);
   const manager = await guild.members.fetch(MANAGER_ID).catch(() => null);
   if (manager) {
-    await manager.roles.add([state.roles.manager, state.roles.member], REASON);
-    if (MANAGER_ID !== OWNER_ID) await manager.roles.remove(state.roles.founder, REASON); // Owner-Rolle nur für den Owner
+    await manager.roles.add([state.roles.manager, state.roles.member], REASON).catch((e) => notes.push(`Manager-Rollen nicht vergeben: ${e.message}`));
+    if (MANAGER_ID !== OWNER_ID) await manager.roles.remove(state.roles.founder, REASON).catch(() => {}); // Owner-Rolle nur für den Owner
   }
 
   // 3. Kategorien und Kanäle mit Rechten
