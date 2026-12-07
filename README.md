@@ -69,11 +69,15 @@ Einheitliches Schema: Textkanäle klein und mit Bindestrich, in geschlossenen Be
 
 | Kategorie | Kanäle |
 |---|---|
-| Information | #willkommen, #regeln, #ankündigungen, #updates, #team-updates, #rollen (nur lesen) |
+| Information | #willkommen, #regeln, #wichtige-links, #ankündigungen, #updates, #team-updates, #rollen (nur lesen) |
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+| Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+
+### Wichtige Links
+
+In #wichtige-links postet der Bot eine Karte mit Buttons: *Ticket eröffnen*, *Regeln* und, wenn die Website läuft, *Bewerben*. Weitere Links (Website, Shop, Socials) in `src/config.js` unter `LINKS` eintragen und `/server update` ausführen.
 
 ## Ticket-System
 

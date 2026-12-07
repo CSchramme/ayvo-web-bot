@@ -5,7 +5,7 @@ import {
   GuildFeature, GuildVerificationLevel as Verify,
 } from 'discord.js';
 import { CATEGORIES, MANAGER_ID, OWNER_ID, ROLES } from './config.js';
-import { rolesPanel, rulesPanel, supportPanel, welcomePanel } from './content.js';
+import { linksPanel, rolesPanel, rulesPanel, supportPanel, welcomePanel } from './content.js';
 import { asset, ours, save, state, upsert } from './ui.js';
 
 const REASON = 'Ayvo Server-Setup';
@@ -184,6 +184,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
   step('Panels');
   await upsert(get('welcome'), 'welcome', welcomePanel());
   await upsert(get('rules'), 'rules', rulesPanel());
+  await upsert(get('links'), 'links', linksPanel());
   await upsert(get('roles'), 'roles', rolesPanel());
   await upsert(get('support'), 'support', supportPanel());
   save();

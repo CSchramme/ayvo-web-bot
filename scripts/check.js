@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { CATEGORIES, ROLES, STAFF, TICKET_TYPES, isOgWeek } from '../src/config.js';
-import { rolesPanel, rulesPanel, supportPanel, welcomePanel } from '../src/content.js';
+import { linksPanel, rolesPanel, rulesPanel, supportPanel, welcomePanel } from '../src/content.js';
 import { asset, card, em, state } from '../src/ui.js';
 import { newSession, readSession, ticketScope } from '../src/web.js';
 import { grantable } from '../src/team.js';
@@ -39,7 +39,7 @@ for (const h of ['willkommen', 'regeln', 'rollen', 'support', 'ankuendigung', 'c
 emojis.forEach((n, i) => { state.emojis[n] = String(1e17 + i); });
 chans.forEach((c, i) => { state.channels[c.key] = String(2e17 + i); });
 assert.match(em('neu'), /^<:ayvo_neu:\d+>$/);
-for (const p of [welcomePanel(), rulesPanel(), rolesPanel(), supportPanel(), card({ sections: ['x'] })]) {
+for (const p of [welcomePanel(), rulesPanel(), linksPanel(), rolesPanel(), supportPanel(), card({ sections: ['x'] })]) {
   const json = p.components.map((c) => c.toJSON());
   assert.ok(JSON.stringify(json).length > 50);
 }

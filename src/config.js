@@ -83,6 +83,7 @@ export const CATEGORIES = [
   { key: 'catInfo', name: 'Information', perms: { everyone: { deny: WRITE } }, channels: [
     { key: 'welcome', name: 'willkommen', topic: 'Willkommen bei Ayvo. Hier findest du alles Wichtige auf einen Blick.', perms: { everyone: { allow: READ } } },
     { key: 'rules', name: 'regeln', topic: 'Die Regeln des Servers. Einmal bestätigen, dann ist alles freigeschaltet.', perms: { everyone: { allow: READ } } },
+    { key: 'links', name: 'wichtige-links', topic: 'Alle wichtigen Links rund um Ayvo. Nur das Team schreibt hier.' },
     { key: 'news', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: posters },
     { key: 'changelog', name: 'updates', announcement: true, topic: 'Neue Ayvo-Versionen und Änderungen. Nur das Team schreibt hier.', perms: posters },
     { key: 'teamUpdates', name: 'team-updates', announcement: true, topic: 'Neu im Team und Beförderungen. Nur das Team schreibt hier.', perms: posters },
@@ -110,6 +111,8 @@ export const CATEGORIES = [
     { key: 'betaFeedback', name: 'beta-feedback', topic: 'Feedback und Fehler aus der Beta. Version bitte immer mit angeben.' },
   ] },
   { key: 'catTeam', name: 'Team', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
+    { key: 'teamNews', name: 'team-news', topic: 'Wichtige Infos fürs Team. Nur Leitungen und Management schreiben hier.',
+      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
     { key: 'teamChat', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
     // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Owner.
     { key: 'applications', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
@@ -119,6 +122,11 @@ export const CATEGORIES = [
     { key: 'teamVoice', name: 'Team-Besprechung', voice: true },
   ] },
 ];
+
+// ---------- Links in #wichtige-links (Buttons, höchstens 20) ----------
+// Bewerbung und Ticket kommen automatisch dazu. Eigene Links hier eintragen, danach /server update.
+// Beispiel: { label: 'Website', url: 'https://example.com', text: 'Alles über Ayvo' }
+export const LINKS = [];
 
 // ---------- Bewerbungen über die Website (/bewerben) ----------
 export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Sonstiges'];

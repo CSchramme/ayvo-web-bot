@@ -144,6 +144,7 @@ const HEADERS = {
   changelog: ['CHANGELOG', 'Was sich bei Ayvo verändert hat'],
   bewerbung: ['BEWERBUNG', 'Werde Teil des Ayvo Teams'],
   team: ['TEAM', 'Die Menschen hinter Ayvo'],
+  links: ['LINKS', 'Alles Wichtige an einem Ort'],
 };
 for (const [file, [title, sub]] of Object.entries(HEADERS)) {
   const W = 1200, H = 400;

@@ -1,6 +1,6 @@
 // Alle Texte der Panels. Nach Änderungen /setup erneut ausführen: die Panels werden aktualisiert.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { ROLES, TICKET_TYPES } from './config.js';
+import { GUILD_ID, LINKS, ROLES, TICKET_TYPES } from './config.js';
 import { button, card, em, state, webUrl } from './ui.js';
 
 const ch = (k) => `<#${state.channels[k]}>`;
@@ -14,6 +14,7 @@ export const welcomePanel = () => card({
     'informiert und automatisiert. Hier triffst du das Team hinter Ayvo und eine Community, die ihr Zuhause smarter macht.',
     '### So findest du dich zurecht\n' +
     `${em('regeln')} ${ch('rules')} lesen und bestätigen, um alle Kanäle freizuschalten\n` +
+    `${em('link')} ${ch('links')} alle wichtigen Links\n` +
     `${em('ankuendigung')} ${ch('news')} offizielle Neuigkeiten\n` +
     `${em('update')} ${ch('changelog')} Software-Updates und Änderungen\n` +
     `${em('community')} ${ch('general')} Austausch mit der Community\n` +
@@ -74,6 +75,27 @@ export const supportPanel = () => card({
     ? linkButton(t.label, webUrl('/bewerben'), t.emoji)
     : button(`ticket:open:${k}`, t.label, t.emoji))))],
 });
+
+export function linksPanel() {
+  const apply = webUrl('/bewerben');
+  const channel = (k) => `https://discord.com/channels/${GUILD_ID}/${state.channels[k]}`;
+  const links = [
+    { label: 'Ticket eröffnen', url: channel('support'), text: 'Persönliche Hilfe vom Team', emoji: 'support' },
+    { label: 'Regeln', url: channel('rules'), text: 'Die Regeln des Servers', emoji: 'regeln' },
+    ...(apply ? [{ label: 'Bewerben', url: apply, text: 'Werde Teil des Ayvo Teams', emoji: 'community' }] : []),
+    ...LINKS.map((l) => ({ emoji: 'link', ...l })),
+  ];
+  const buttons = links.map((l) => linkButton(l.label, l.url, l.emoji));
+  return card({
+    header: 'links',
+    sections: [
+      `## ${em('link')} Wichtige Links\nAlles, was du rund um Ayvo brauchst, an einem Ort.\n\n` +
+      links.map((l) => `${em(l.emoji)} **${l.label}**: ${l.text}`).join('\n'),
+    ],
+    footer: 'Ayvo Community',
+    rows: Array.from({ length: Math.ceil(buttons.length / 5) }, (_, i) => row(...buttons.slice(i * 5, i * 5 + 5))),
+  });
+}
 
 function linkButton(label, url, emoji) {
   const b = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(url);
