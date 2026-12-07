@@ -142,6 +142,7 @@ const HEADERS = {
   rollen: ['ROLLEN', 'Benachrichtigungen nach deinem Geschmack'],
   ankuendigung: ['ANKÜNDIGUNG', 'Neuigkeiten aus dem Ayvo Team'],
   changelog: ['CHANGELOG', 'Was sich bei Ayvo verändert hat'],
+  team: ['TEAM', 'Die Menschen hinter Ayvo'],
 };
 for (const [file, [title, sub]] of Object.entries(HEADERS)) {
   const W = 1200, H = 400;

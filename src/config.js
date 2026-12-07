@@ -58,6 +58,7 @@ export const CATEGORIES = [
     { key: 'rules', name: 'regeln', topic: 'Regeln lesen und bestätigen, um den Server freizuschalten.', perms: { everyone: { allow: READ } } },
     { key: 'news', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten rund um Ayvo.', perms: posters },
     { key: 'changelog', name: 'changelog', announcement: true, topic: 'Software-Updates und Änderungen an Ayvo.', perms: posters },
+    { key: 'teamUpdates', name: 'team-updates', announcement: true, topic: 'Neu im Team, Beförderungen und Abschiede.', perms: posters },
     { key: 'roles', name: 'rollen', topic: 'Wähle, worüber du benachrichtigt werden möchtest.' },
   ] },
   { key: 'catCommunity', name: 'Community', channels: [

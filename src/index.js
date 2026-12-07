@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType,
   MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
 } from 'discord.js';
-import { GUILD_ID, MANAGER_ID, ROLES } from './config.js';
+import { GUILD_ID, MANAGER_ID, OWNER_ID, ROLES } from './config.js';
 import { runSetup } from './setup.js';
 import { claimTicket, closeTicket, createTicket, openTicket } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
@@ -20,6 +20,14 @@ const client = new Client({
 client.rest.on('rateLimited', (d) => console.log(`[discord] Rate-Limit ${d.method} ${d.route}: ${Math.ceil(d.retryAfter / 1000)} s warten`));
 
 // ---------- Slash-Commands (nur auf dem Ayvo-Server) ----------
+const TEAM_NEWS = {
+  welcome: { title: 'Willkommen im Team', icon: 'community',
+    text: (u, r) => `${u} verstärkt ab sofort das Ayvo Team${r ? ` als **${r}**` : ''}. Herzlich willkommen!` },
+  promotion: { title: 'Beförderung', icon: 'verbessert', needsRole: true,
+    text: (u, r) => `${u} ist ab sofort **${r}**. Herzlichen Glückwunsch!` },
+  farewell: { title: 'Abschied aus dem Team', icon: 'pfeil',
+    text: (u) => `${u} verlässt das Ayvo Team. Danke für deinen Einsatz und alles Gute!` },
+};
 const pingOption = (c) => c.addBooleanOption((o) => o.setName('ping').setDescription('Abonnenten der Rolle benachrichtigen'));
 const COMMANDS = [
   // Nur für Leute mit "Server verwalten" sichtbar; ausführen darf ihn zusätzlich nur MANAGER_ID.
@@ -32,6 +40,18 @@ const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.MentionEveryone).setContexts(InteractionContextType.Guild)),
   pingOption(new SlashCommandBuilder().setName('changelog').setDescription('Changelog im Ayvo-Design veröffentlichen')
     .setDefaultMemberPermissions(PermissionFlagsBits.MentionEveryone).setContexts(InteractionContextType.Guild)),
+  // Wie /setup alles_loeschen:False: legt neue Kanäle/Rollen aus config.js an, löscht nichts.
+  new SlashCommandBuilder().setName('server').setDescription('Server verwalten')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('update').setDescription('Neue Kanäle, Rollen und Panels übernehmen, ohne etwas zu löschen')),
+  // Sichtbar für alle mit "Rollen verwalten" (Owner, Discord Manager, Management).
+  new SlashCommandBuilder().setName('teamupdate').setDescription('Team-Neuigkeit in #team-updates posten')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('art').setDescription('Was ist passiert?').setRequired(true).addChoices(
+      ...Object.entries(TEAM_NEWS).map(([value, n]) => ({ name: n.title, value }))))
+    .addUserOption((o) => o.setName('mitglied').setDescription('Um wen geht es?').setRequired(true))
+    .addRoleOption((o) => o.setName('rolle').setDescription('Neue Rolle im Team (bei Beförderung Pflicht)'))
+    .addStringOption((o) => o.setName('nachricht').setDescription('Optionaler persönlicher Text').setMaxLength(1000)),
 ];
 
 client.once(Events.ClientReady, async () => {
@@ -105,6 +125,21 @@ function postChangelog(i, ping) {
   }), ping && 'pingUpdates');
 }
 
+function postTeamNews(i) {
+  const news = TEAM_NEWS[i.options.getString('art')];
+  const user = i.options.getUser('mitglied');
+  const role = i.options.getRole('rolle');
+  const note = i.options.getString('nachricht');
+  if (news.needsRole && !role) return i.reply(ephemeral('Bitte bei einer Beförderung die neue Rolle angeben.'));
+  return publish(i, 'teamUpdates', card({
+    header: 'team',
+    sections: [`## ${em(news.icon)} ${news.title}
+${news.text(`<@${user.id}>`, role?.name)}`, ...(note ? [`>>> ${withEmojis(note)}`] : [])],
+    footer: footer(i),
+    mentions: { users: [user.id] },
+  }));
+}
+
 // ---------- Regeln & Rollen ----------
 async function acceptRules(i) {
   const role = state.roles.member;
@@ -125,6 +160,13 @@ async function toggleRole(i, key) {
 }
 
 // ---------- Setup ----------
+async function serverUpdate(i) {
+  if (![MANAGER_ID, OWNER_ID].includes(i.user.id)) return i.reply(ephemeral('Dieser Befehl ist nur für Owner und Discord Manager.'));
+  await syncEmojis(i.guild);
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  return finishSetup(i, false);
+}
+
 async function setupCommand(i) {
   if (i.user.id !== MANAGER_ID) return i.reply(ephemeral('Dieser Befehl ist nicht verfügbar.'));
   await syncEmojis(i.guild); // Emojis können seit dem letzten Lauf gelöscht worden sein
@@ -176,6 +218,8 @@ client.on(Events.InteractionCreate, async (i) => {
   try {
     if (i.isChatInputCommand()) {
       if (i.commandName === 'setup') return await setupCommand(i);
+      if (i.commandName === 'server') return await serverUpdate(i);
+      if (i.commandName === 'teamupdate') return await postTeamNews(i);
       const ping = i.options.getBoolean('ping') ?? false;
       if (i.commandName === 'ankuendigung') return await i.showModal(announceModal(ping));
       if (i.commandName === 'changelog') return await i.showModal(changelogModal(ping));

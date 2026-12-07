@@ -58,7 +58,7 @@ Wer die Regeln noch nicht bestätigt hat, sieht nur #willkommen und #regeln. All
 
 | Kategorie | Kanäle |
 |---|---|
-| Information | #willkommen, #regeln, #ankündigungen, #changelog, #rollen (nur lesen) |
+| Information | #willkommen, #regeln, #ankündigungen, #changelog, #team-updates, #rollen (nur lesen) |
 | Community | #allgemein, #smart-home-setups, #vorschläge, #off-topic, Lounge (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-news, #beta-feedback (Beta-Tester und Team) |
@@ -114,6 +114,16 @@ Für Owner, Discord Manager, Management und Developer (alle mit dem Recht *@ever
 
 Beide Posts haben Header-Grafik und Ayvo-Design und werden in Ankündigungskanälen automatisch veröffentlicht. `ping` erwähnt die Abonnenten aus #rollen. Emojis im Formulartext einfach als `:ayvo_neu:` schreiben.
 
+## Team-Updates
+
+Für Owner, Discord Manager und Management (Recht *Rollen verwalten*): `/teamupdate art mitglied [rolle] [nachricht]` postet in #team-updates, das alle Mitglieder lesen können.
+
+- **Willkommen im Team:** „@Name verstärkt ab sofort das Ayvo Team als **Rolle**.“
+- **Beförderung:** „@Name ist ab sofort **Rolle**.“ (Rolle ist Pflicht)
+- **Abschied aus dem Team:** „@Name verlässt das Ayvo Team.“
+
+Das Mitglied wird erwähnt, die Rolle nicht gepingt. Rollen vergibt der Befehl nicht, das bleibt bewusst Handarbeit in den Servereinstellungen.
+
 ## Emojis
 
 Alle im Logo-Stil: dunkle Kachel, Chrom-Linien-Icon. In Discord als `:name:` nutzbar.
@@ -143,7 +153,7 @@ Der Bot setzt Avatar und Banner selbst. Klappt das nicht (Discord begrenzt Profi
 - Rollen, Kanäle, Rechte und Ticket-Kategorien: `src/config.js`
 - Texte der Panels: `src/content.js`
 - Grafiken neu erzeugen: `npm run assets` (aus `logo.png` und `scripts/build-assets.js`)
-- Nach Änderungen: `npm run check` (prüft Konfiguration und Panels ohne Discord), danach `/setup alles_loeschen:False`
+- Nach Änderungen: `npm run check` (prüft Konfiguration und Panels ohne Discord), Bot neu starten, danach `/server update` (legt Neues an, löscht nichts; nur Owner und Discord Manager)
 
 ## Betrieb
 
