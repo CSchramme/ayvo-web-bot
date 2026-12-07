@@ -68,7 +68,8 @@ export const CATEGORIES = [
   { key: 'catSupport', name: 'Support', channels: [
     { key: 'support', name: 'support', topic: 'Ticket eröffnen: Kategorie wählen, Anliegen beschreiben. Die Antwort kommt in deinem privaten Thread.',
       perms: { everyone: { deny: [P.SendMessages, P.CreatePublicThreads, P.CreatePrivateThreads] },
-               support: { allow: [P.ManageThreads, P.ManageMessages] } } },
+               support: { allow: [P.ManageThreads, P.ManageMessages] },
+               developer: { allow: [P.ManageThreads, P.ManageMessages] } } }, // Developer helfen bei Fehler-Tickets
     // Wartende hören nur die Ansage. Das Team holt sie per "Annehmen" in einen privaten Raum.
     { key: 'waitingRoom', name: 'Warteraum', voice: true,
       perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
