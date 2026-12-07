@@ -5,7 +5,9 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanContent, PermissionFlagsBits } from 'discord.js';
-import { DEV_TICKET_TYPES, GUILD_ID, STAFF, TICKET_TYPES } from './config.js';
+import { ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TICKET_TYPES } from './config.js';
+import { runSetup } from './setup.js';
+import { announceTeam, grantable, setTeamRole } from './team.js';
 import { claim, close, isStaff, reply } from './tickets.js';
 import { state } from './ui.js';
 import { voiceStatus } from './voice.js';
@@ -77,10 +79,45 @@ async function jsonBody(req) {
 /** Ticket-Kategorien, die jemand sieht: null = alle. Reine Developer sehen nur Fehler- und Technik-Tickets. */
 export function ticketScope(member) {
   const has = (k) => member.roles.cache.has(state.roles[k]);
-  const full = member.permissions.has(PermissionFlagsBits.Administrator) || STAFF.some((k) => k !== 'developer' && has(k));
-  return !full && has('developer') ? DEV_TICKET_TYPES : null;
+  const full = member.permissions.has(PermissionFlagsBits.Administrator) || STAFF.some((k) => !DEV_ROLES.includes(k) && has(k));
+  return !full && DEV_ROLES.some(has) ? DEV_TICKET_TYPES : null;
 }
 const visible = (scope, t) => !scope || scope.includes(t.type);
+
+// ---------- Team-Verwaltung ----------
+const canServer = (member) => [OWNER_ID, MANAGER_ID].includes(member.id);
+const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+let members = { at: 0, list: null }; // Mitgliederliste, eine Minute zwischengespeichert
+async function allMembers(guild) {
+  if (Date.now() - members.at > 60_000) {
+    // Braucht im Developer Portal den "Server Members Intent". Ohne ihn: nur Mitglieder, die der Bot schon kennt.
+    // shortcut: höchstens 1000 Mitglieder, bei größeren Servern mit `after` weiterblättern.
+    const list = await guild.members.list({ limit: 1000 }).catch(() => null);
+    members = { at: Date.now(), list: list && [...list.values()] };
+  }
+  return members;
+}
+async function teamView(guild, me) {
+  const { list } = await allMembers(guild);
+  const people = (list ?? [...guild.members.cache.values()]).filter((m) => !m.user.bot);
+  const keyOf = Object.fromEntries(ASSIGNABLE.map((k) => [state.roles[k], k]));
+  const TEAM = ['founder', ...STAFF]; // Owner gehört in der Ansicht zum Team
+  const staffIds = new Set(TEAM.map((k) => state.roles[k]));
+  const top = (m) => m.roles.cache.filter((r) => staffIds.has(r.id)).reduce((p, r) => Math.max(p, r.position), 0);
+  return {
+    membersIntent: !!list,
+    canServer: canServer(me),
+    grantable: grantable(me),
+    roles: ROLES.filter((r) => ASSIGNABLE.includes(r.key) && guild.roles.cache.has(state.roles[r.key]))
+      .map((r) => ({ key: r.key, name: guild.roles.cache.get(state.roles[r.key]).name, color: hex(r.color), color2: r.color2 ? hex(r.color2) : null, team: TEAM.includes(r.key) })),
+    team: people.filter((m) => top(m) > 0).sort((a, b) => top(b) - top(a) || a.displayName.localeCompare(b.displayName)).map((m) => ({
+      id: m.id, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }),
+      roles: [...m.roles.cache.values()].filter((r) => keyOf[r.id]).sort((a, b) => b.position - a.position).map((r) => keyOf[r.id]),
+    })),
+    people: people.map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username })),
+  };
+}
+let setupRunning = false;
 const status = (t) => (t.closedAt ? 'closed' : t.claimedBy ? 'claimed' : 'open');
 const ticketView = (id, t) => ({
   id, num: t.num, type: TICKET_TYPES[t.type]?.label ?? t.type, subject: t.subject ?? '', status: status(t),
@@ -179,9 +216,32 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role });
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canTeam: canServer(me) || grantable(me).length > 0 });
   }
   if (req.method === 'GET' && path === '/api/overview') return send(res, 200, overview(guild, ticketScope(me)));
+
+  if (path === '/api/team' || path === '/api/team/role' || path === '/api/server/update') {
+    if (!canServer(me) && !grantable(me).length) return send(res, 403, { error: 'Keine Berechtigung für die Team-Verwaltung.' });
+    if (req.method === 'GET' && path === '/api/team') return send(res, 200, await teamView(guild, me));
+    if (req.method === 'POST' && path === '/api/team/role') {
+      const { userId, role, add, announce } = await jsonBody(req);
+      if (!/^\d{17,20}$/.test(String(userId)) || !ASSIGNABLE.includes(role)) return send(res, 400, { error: 'Ungültige Angaben.' });
+      const member = await guild.members.fetch(String(userId)).catch(() => null);
+      if (!member) return send(res, 404, { error: 'Diese Person ist nicht auf dem Server.' });
+      const result = await setTeamRole(me, member, role, !!add);
+      if (typeof result === 'string') return send(res, 409, { error: result });
+      members.at = 0;
+      const msg = add && announce ? await announceTeam(guild, member, role, result.wasTeam, me.displayName) : null;
+      return send(res, 200, { ok: true, announced: !!msg });
+    }
+    if (req.method === 'POST' && path === '/api/server/update') {
+      if (!canServer(me)) return send(res, 403, { error: 'Nur Owner und Discord Manager.' });
+      if (setupRunning) return send(res, 409, { error: 'Das Server-Update läuft bereits.' });
+      setupRunning = true;
+      try { return send(res, 200, { notes: await runSetup(guild, { wipe: false }) }); } finally { setupRunning = false; }
+    }
+    return send(res, 405, { error: 'Nicht erlaubt' });
+  }
 
   const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|close))?$/);
   if (!m || !state.tickets[m[1]] || !visible(ticketScope(me), state.tickets[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' });

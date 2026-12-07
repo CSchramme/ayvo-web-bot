@@ -72,14 +72,20 @@ export async function runSetup(guild, { wipe = false } = {}) {
   step('Rollen');
   await guild.roles.fetch();
   const roles = [];
+  // Verlaufsfarben und Rollen-Icons gibt es nur auf Servern, die Discord dafür freigeschaltet hat (Boosts).
+  const gradients = guild.features.includes(GuildFeature.EnhancedRoleColors);
+  const icons = guild.features.includes(GuildFeature.RoleIcons);
   for (const r of ROLES) {
-    const data = { name: r.name, colors: { primaryColor: r.color }, hoist: !!r.hoist, permissions: r.perms, mentionable: false, reason: REASON };
     const existing = guild.roles.cache.get(state.roles[r.key]) ?? guild.roles.cache.find((x) => x.name === r.name && !x.managed);
+    const colors = { primaryColor: r.color, ...(gradients ? { secondaryColor: r.color2 ?? null } : {}) };
+    const icon = icons && r.icon && !existing?.icon ? { icon: asset(`emojis/${r.icon === 'ayvo' ? 'ayvo' : `ayvo_${r.icon}`}.png`) } : {};
+    const data = { name: r.name, colors, hoist: !!r.hoist, permissions: r.perms, mentionable: false, ...icon, reason: REASON };
     const role = existing ? await existing.edit(data) : await guild.roles.create(data);
     state.roles[r.key] = role.id;
     roles.push(role);
   }
   save();
+  if (!gradients || !icons) notes.push('Rollen sind einfarbig und ohne Icon: Verlaufsfarben und Rollen-Icons schaltet Discord erst mit Server-Boosts frei. Danach /server update ausführen.');
   await guild.roles.everyone.setPermissions([], REASON); // Nicht freigeschaltete sehen nur, was Kanäle explizit erlauben
   try {
     await guild.roles.setPositions(roles.map((role, i) => ({ role, position: roles.length - i })));

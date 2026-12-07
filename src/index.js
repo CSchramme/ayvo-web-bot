@@ -3,8 +3,9 @@ import {
   ActionRowBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType,
   MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
 } from 'discord.js';
-import { GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, STAFF, isOgWeek } from './config.js';
+import { GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, isOgWeek } from './config.js';
 import { runSetup } from './setup.js';
+import { announceTeam, setTeamRole } from './team.js';
 import { claimTicket, closeTicket, createTicket, openTicket } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
@@ -36,7 +37,7 @@ const COMMANDS = [
   new SlashCommandBuilder().setName('server').setDescription('Server verwalten')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
     .addSubcommand((s) => s.setName('update').setDescription('Neue Kanäle, Rollen und Panels übernehmen, ohne etwas zu löschen')),
-  // Sichtbar für alle mit "Rollen verwalten" (Owner, Discord Manager, Management).
+  // Sichtbar für alle mit "Rollen verwalten" (Owner, Discord Manager, Management). Team-Leitungen nutzen das Team-Panel.
   new SlashCommandBuilder().setName('teamupdate').setDescription('Rolle im Team vergeben und in #team-updates verkünden')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
     .addUserOption((o) => o.setName('user').setDescription('Wer kommt ins Team oder steigt auf?').setRequired(true))
@@ -152,21 +153,12 @@ async function postTeamNews(i) {
   const role = i.options.getRole('role');
   const member = i.options.getMember('user');
   if (!member) return i.reply(ephemeral('Diese Person ist nicht auf dem Server.'));
-  if (!i.guild.channels.cache.get(state.channels.teamUpdates)) return i.reply(ephemeral('#team-updates gibt es noch nicht. Bitte zuerst /server update ausführen.'));
-  // Niemand vergibt über den Bot Rollen, die er selbst nicht vergeben dürfte.
-  const allowed = i.user.id === i.guild.ownerId || role.position < i.member.roles.highest.position;
-  if (!allowed || role.managed || role.id === i.guild.id || !role.editable) {
-    return i.reply(ephemeral(`Die Rolle **${role.name}** kannst du über diesen Befehl nicht vergeben.`));
-  }
-  const staff = STAFF.map((k) => state.roles[k]);
-  const wasTeam = member.roles.cache.some((r) => r.id !== role.id && staff.includes(r.id));
-  await member.roles.add(role, `Team-Update durch ${i.user.tag}`);
-  const text = wasTeam
-    ? `## ${em('verbessert')} Neue Rolle
-<@${member.id}> ist ab sofort **${role.name}**. Herzlichen Glückwunsch!`
-    : `## ${em('community')} Willkommen im Team
-<@${member.id}> verstärkt ab sofort das Ayvo Team als **${role.name}**. Herzlich willkommen!`;
-  return publish(i, 'teamUpdates', card({ header: 'team', sections: [text], footer: footer(i), mentions: { users: [member.id] } }));
+  const key = Object.keys(state.roles).find((k) => state.roles[k] === role.id);
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const res = key ? await setTeamRole(i.member, member, key, true) : 'Diese Rolle gehört nicht zur Ayvo-Struktur.';
+  if (typeof res === 'string') return i.editReply(`${em('fehler')} ${res}`);
+  const msg = await announceTeam(i.guild, member, key, res.wasTeam, i.member.displayName);
+  await i.editReply(`${em('erfolg')} ${member.displayName} hat jetzt **${role.name}**.${msg ? ` Verkündet: ${msg.url}` : ''}`);
 }
 
 // ---------- Regeln & Rollen ----------

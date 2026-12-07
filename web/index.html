@@ -42,11 +42,16 @@
     <main class="content">
       <div class="page-head">
         <div>
-          <h1>Support</h1>
-          <p class="muted"><span class="live" aria-hidden="true"></span>Live, aktualisiert sich automatisch</p>
+          <h1 id="page-title">Support</h1>
+          <p id="page-sub" class="muted"><span class="live" aria-hidden="true"></span>Live, aktualisiert sich automatisch</p>
         </div>
+        <nav id="views" class="tabs views" role="tablist" aria-label="Bereich" hidden>
+          <button class="tab" type="button" role="tab" data-view="support" aria-selected="true"><span data-icon="ticket"></span>Support</button>
+          <button class="tab" type="button" role="tab" data-view="team" aria-selected="false"><span data-icon="users"></span>Team</button>
+        </nav>
       </div>
 
+      <div id="view-support">
       <section class="stats" aria-label="Übersicht">
         <div class="card stat">
           <span class="stat-label"><span data-icon="inbox"></span>Offen</span>
@@ -85,6 +90,43 @@
           <ul id="tickets" class="ticket-list" aria-label="Tickets"></ul>
         </div>
         <div id="detail" class="card detail-panel" aria-live="polite"></div>
+      </section>
+      </div>
+
+      <!-- Team-Verwaltung: für Owner, Discord Manager, Management und Team-Leitungen -->
+      <section id="view-team" class="team-grid" hidden>
+        <div class="card team-panel">
+          <div class="panel-head">
+            <h2>Mitglieder</h2>
+            <label class="search">
+              <span data-icon="search"></span>
+              <input id="team-search" type="search" placeholder="Name suchen" aria-label="Team durchsuchen" autocomplete="off">
+            </label>
+          </div>
+          <p id="team-hint" class="note" hidden></p>
+          <div id="team-list" class="team-list"></div>
+        </div>
+        <div class="team-side">
+          <form id="grant" class="card form-card">
+            <h2><span data-icon="userplus"></span>Rolle vergeben</h2>
+            <label class="field"><span>Mitglied</span>
+              <input id="grant-user" list="people" placeholder="Name eingeben" autocomplete="off" required>
+              <datalist id="people"></datalist>
+            </label>
+            <label class="field"><span>Rolle</span>
+              <select id="grant-role" required></select>
+            </label>
+            <label class="check"><input id="grant-announce" type="checkbox" checked>In #team-updates verkünden</label>
+            <button class="btn btn-primary" type="submit"><span data-icon="check"></span>Rolle vergeben</button>
+            <p class="hint">Du kannst nur Rollen vergeben, die unter deiner eigenen stehen. Leitungen bekommen die Team-Rolle automatisch mit.</p>
+          </form>
+          <div id="server-card" class="card form-card" hidden>
+            <h2><span data-icon="refresh"></span>Server</h2>
+            <p class="muted small">Übernimmt neue Kanäle, Rollen, Farben und Panels aus der Konfiguration. Es wird nichts gelöscht.</p>
+            <button id="server-update" class="btn" type="button"><span data-icon="refresh"></span>Server aktualisieren</button>
+            <ul id="server-notes" class="notes" hidden></ul>
+          </div>
+        </div>
       </section>
     </main>
   </div>

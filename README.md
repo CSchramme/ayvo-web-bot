@@ -42,9 +42,13 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Owner** | Inhaber von Ayvo | Administrator |
 | **Discord Manager** | Verwaltung des Discord-Servers, darf `/setup` | wie Management |
 | **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
-| **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #changelog und #beta-news posten |
+| **Lead Developer** | Leitung Entwicklung | wie Developer, vergibt im Team-Panel die Rolle Developer |
+| **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #changelog und #beta-news posten, sieht im Panel nur Fehler- und Technik-Tickets |
+| **Moderations-Leitung** | Leitung Moderation | wie Moderator, vergibt im Team-Panel die Rolle Moderator |
 | **Moderator** | Moderation | Kicken, Bannen, Timeout, Nachrichten, Threads und Nicknames verwalten, Audit-Log, Voice-Moderation |
+| **Support-Leitung** | Leitung Support | wie Support plus Voice verschieben und stummschalten, vergibt im Team-Panel Support und Support Trainee |
 | **Support** | Ticket-Team | Mitgliedsrechte, in #support Threads und Nachrichten verwalten (sieht alle Tickets) |
+| **Support Trainee** | neue Support-Mitglieder in der Einarbeitung | wie Support |
 | **Bots** | weitere Bots | nur Sortierung in der Mitgliederliste |
 | **Partner** | Partner | Anzeige |
 | **OG** | wer vom 7.12. bis 14.12.2026 etwas schreibt | Anzeige, vergibt der Bot automatisch (Zeitraum: `OG_WEEK` in `src/config.js`) |
@@ -52,6 +56,8 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Ayvo Besitzer** | Kunden mit Gerät | Anzeige, wird manuell vergeben |
 | **Mitglied** | alle nach Bestätigung der Regeln | Schreiben, Reagieren, Dateien, Threads erstellen, Voice |
 | **Ankündigungen**, **Updates** | Selbstwahl in #rollen | keine Rechte, nur für Pings |
+
+Leitungen bekommen die Team-Rolle automatisch mit (z.B. Support-Leitung auch Support), damit sie bei Tickets gepingt werden. Jede Rolle hat eine eigene Farbe. Verläufe und Rollen-Icons (Linien-Icons im Ayvo-Stil) setzt der Bot, sobald Discord sie für den Server freischaltet (Server-Boosts), danach `/server update`.
 
 Wer die Regeln noch nicht bestätigt hat, sieht nur #willkommen und #regeln. Alle Team-Rollen sehen zusätzlich die Bereiche *Beta* und *Team*.
 
@@ -99,6 +105,8 @@ Läuft im selben Prozess wie der Bot. Das Team meldet sich mit Discord an. Zugan
 - Antworten, Übernehmen und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread.
 - Website und Discord sind ein Ticket: Ein offenes Ticket gleicht sich alle 4 Sekunden ab, jede Meldung in #ticket-log hat den Button *Im Team-Panel öffnen*, jedes Ticket im Panel den Button *In Discord*.
 - Reine Developer (ohne weitere Team-Rolle) sehen nur *Fehler melden* und *Technischer Support* (`DEV_TICKET_TYPES` in `src/config.js`).
+- **Team-Verwaltung** (Reiter *Team*, für Owner, Discord Manager, Management und Leitungen): alle Team-Mitglieder nach Rolle gruppiert, Rollen vergeben (optional mit Post in #team-updates) und entziehen. Es gelten dieselben Regeln wie bei `/teamupdate`: nur Rollen unter der eigenen, Leitungen nur ihr Team. Owner und Discord Manager können dort auch *Server aktualisieren* (wie `/server update`).
+- Für die vollständige Mitgliederliste im Developer Portal unter *Bot* den *Server Members Intent* einschalten. Ohne ihn zeigt die Seite nur Mitglieder, die der Bot gerade kennt.
 
 **Einrichten:**
 1. Developer Portal > *OAuth2*: *Client Secret* kopieren und unter *Redirects* `https://deine-adresse/auth/callback` eintragen. Ohne Domain z.B. `http://5.175.192.93:PORT/auth/callback`.

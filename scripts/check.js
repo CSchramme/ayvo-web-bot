@@ -6,6 +6,8 @@ import { CATEGORIES, ROLES, STAFF, TICKET_TYPES, isOgWeek } from '../src/config.
 import { rolesPanel, rulesPanel, supportPanel, welcomePanel } from '../src/content.js';
 import { asset, card, em, state } from '../src/ui.js';
 import { newSession, readSession, ticketScope } from '../src/web.js';
+import { grantable } from '../src/team.js';
+import { PermissionFlagsBits as P } from 'discord.js';
 
 // Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
 const roleKeys = new Set(ROLES.map((r) => r.key));
@@ -27,6 +29,7 @@ assert.ok(isOgWeek(new Date('2026-12-14T22:59:59Z')) && !isOgWeek(new Date('2026
 const emojis = readdirSync(asset('emojis')).map((f) => f.replace(/\.png$/, ''));
 const used = [...Object.values(TICKET_TYPES).map((t) => t.emoji), ...ROLES.filter((r) => r.ping).map((r) => r.ping.emoji),
   'mikrofon', 'fehler', 'ayvo', 'neu', 'verbessert', 'behoben', 'entfernt', 'version', 'erfolg', 'info', 'schloss', 'support', 'ticket', 'warnung', 'regeln'];
+for (const r of ROLES) if (r.icon) used.push(r.icon); // Rollen-Icons kommen aus den Emoji-Bildern
 for (const e of used) assert.ok(emojis.includes(e === 'ayvo' ? e : `ayvo_${e}`), `Emoji fehlt: ${e}`);
 for (const v of ['warteraum', 'erinnerung']) assert.ok(existsSync(asset(`voice/${v}.ogg`)), `Ansage fehlt: ${v}`);
 for (const h of ['willkommen', 'regeln', 'rollen', 'support', 'ankuendigung', 'changelog']) assert.ok(existsSync(asset(`headers/${h}.png`)), `Header fehlt: ${h}`);
@@ -55,5 +58,21 @@ assert.deepEqual(ticketScope(fake(['developer'])), ['bug', 'tech']);
 assert.equal(ticketScope(fake(['developer', 'support'])), null);
 assert.equal(ticketScope(fake(['moderator'])), null);
 assert.equal(ticketScope(fake(['developer'], true)), null);
+assert.deepEqual(ticketScope(fake(['devLead'])), ['bug', 'tech']);
+
+// Rollenvergabe: Rollen verwalten = alles unter der eigenen Rolle, Leitung = nur das eigene Team, sonst nichts
+const pos = Object.fromEntries(ROLES.map((r, i) => [r.key, ROLES.length - i]));
+const guildRoles = new Map(ROLES.map((r) => [state.roles[r.key], { position: pos[r.key], editable: true }]));
+const actor = (keys, perms = []) => ({
+  id: 'a', permissions: { has: (p) => perms.includes(p) }, guild: { ownerId: 'o', roles: { cache: guildRoles } },
+  roles: { cache: new Map(keys.map((k) => [state.roles[k], {}])), highest: { position: Math.max(...keys.map((k) => pos[k])) } },
+});
+const mgmt = grantable(actor(['management'], [P.ManageRoles]));
+assert.ok(mgmt.includes('devLead') && mgmt.includes('customer') && !mgmt.includes('management') && !mgmt.includes('manager') && !mgmt.includes('founder'));
+assert.ok(grantable(actor(['manager'], [P.ManageRoles])).includes('management'));
+assert.deepEqual(grantable(actor(['supportLead', 'support'])), ['support', 'supportTrial']);
+assert.deepEqual(grantable(actor(['modLead', 'moderator'])), ['moderator']);
+assert.deepEqual(grantable(actor(['moderator', 'support'])), []);
+assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

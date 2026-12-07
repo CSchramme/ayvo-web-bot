@@ -26,35 +26,51 @@ const WRITE = [P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads, P
 // ---------- Rollen, von oben nach unten (= Hierarchie) ----------
 // Nur Owner hat Administrator. Team-Rollen bringen die Mitglieds-Rechte selbst mit.
 // Status-Rollen (Partner, Beta, Besitzer) haben keine eigenen Rechte, nur Kanal-Zugänge.
+// color2: zweite Farbe für einen Verlauf (nur wenn der Server Verlaufsfarben freigeschaltet hat, sonst nur color).
+// icon: Rollen-Icon aus assets/emojis (nur ab Boost-Stufe 2 sichtbar).
+const DEV = [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents, P.PrioritySpeaker];
 export const ROLES = [
-  { key: 'founder',    name: 'Owner',        color: 0xFFFFFF, hoist: true, perms: [P.Administrator] },
-  { key: 'manager',    name: 'Discord Manager', color: 0xEEF0F2, hoist: true, perms: LEAD },
-  { key: 'management', name: 'Management',   color: 0xE3E6EA, hoist: true, perms: LEAD },
-  { key: 'developer',  name: 'Developer',    color: 0xC8CDD4, hoist: true, perms: [...BASE,
-    P.MentionEveryone, P.ManageEvents, P.CreateEvents, P.PrioritySpeaker] },
-  { key: 'moderator',  name: 'Moderator',    color: 0xADB4BD, hoist: true, perms: [...BASE, ...MOD] },
-  { key: 'support',    name: 'Support',      color: 0x939AA4, hoist: true, perms: BASE },
-  { key: 'bots',       name: 'Bots',         color: 0x5E656E, hoist: true, perms: [] },
-  { key: 'partner',    name: 'Partner',      color: 0xB9C4CF, hoist: true, perms: [] },
-  { key: 'og',         name: 'OG',           color: 0xD4D7DC, perms: [] },
-  { key: 'beta',       name: 'Beta-Tester',  color: 0x96A8BA, perms: [] },
-  { key: 'customer',   name: 'Ayvo Besitzer', color: 0xA7B6C5, perms: [] },
-  { key: 'member',     name: 'Mitglied',     color: 0, perms: BASE },
-  { key: 'pingNews',   name: 'Ankündigungen', color: 0, perms: [], ping: { label: 'Ankündigungen', emoji: 'ankuendigung' } },
-  { key: 'pingUpdates', name: 'Updates',     color: 0, perms: [], ping: { label: 'Updates', emoji: 'update' } },
+  { key: 'founder',      name: 'Owner',              color: 0xFFFFFF, color2: 0x8C929A, hoist: true, icon: 'ayvo', perms: [P.Administrator] },
+  { key: 'manager',      name: 'Discord Manager',    color: 0x9CC2FF, color2: 0x5865F2, hoist: true, icon: 'einstellungen', perms: LEAD },
+  { key: 'management',   name: 'Management',         color: 0xD8B4FE, color2: 0x8B5CF6, hoist: true, icon: 'status', perms: LEAD },
+  { key: 'devLead',      name: 'Lead Developer',     color: 0x99F6E4, color2: 0x14B8A6, hoist: true, icon: 'chip', perms: DEV },
+  { key: 'developer',    name: 'Developer',          color: 0x5EEAD4, hoist: true, icon: 'chip', perms: DEV },
+  { key: 'modLead',      name: 'Moderations-Leitung', color: 0xFECDD3, color2: 0xF43F5E, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
+  { key: 'moderator',    name: 'Moderator',          color: 0xFDA4AF, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
+  { key: 'supportLead',  name: 'Support-Leitung',    color: 0xBBF7D0, color2: 0x22C55E, hoist: true, icon: 'support', perms: [...BASE, P.MoveMembers, P.MuteMembers] },
+  { key: 'support',      name: 'Support',            color: 0x86EFAC, hoist: true, icon: 'support', perms: BASE },
+  { key: 'supportTrial', name: 'Support Trainee',    color: 0xC7DDD0, hoist: true, icon: 'support', perms: BASE },
+  { key: 'bots',         name: 'Bots',               color: 0x6B7280, hoist: true, icon: 'automation', perms: [] },
+  { key: 'partner',      name: 'Partner',            color: 0xFDE68A, color2: 0xF59E0B, hoist: true, icon: 'link', perms: [] },
+  { key: 'og',           name: 'OG',                 color: 0xF3F4F6, color2: 0x9CA3AF, icon: 'erfolg', perms: [] },
+  { key: 'beta',         name: 'Beta-Tester',        color: 0xBAE6FD, color2: 0x38BDF8, icon: 'beta', perms: [] },
+  { key: 'customer',     name: 'Ayvo Besitzer',      color: 0xCBD5E1, color2: 0x94A3B8, icon: 'display', perms: [] },
+  { key: 'member',       name: 'Mitglied',           color: 0, perms: BASE },
+  { key: 'pingNews',     name: 'Ankündigungen',      color: 0, perms: [], ping: { label: 'Ankündigungen', emoji: 'ankuendigung' } },
+  { key: 'pingUpdates',  name: 'Updates',            color: 0, perms: [], ping: { label: 'Updates', emoji: 'update' } },
 ];
+// Teams: Die Leitung darf (über /teamupdate und das Team-Panel) die Rollen ihres Teams vergeben und entziehen.
+// Wer die Leitung bekommt, erhält die erste Team-Rolle automatisch mit (Ticket-Pings, Gruppierung).
+export const TEAMS = [
+  { lead: 'devLead', roles: ['developer'] },
+  { lead: 'modLead', roles: ['moderator'] },
+  { lead: 'supportLead', roles: ['support', 'supportTrial'] },
+];
+// Rollen, die über Bot und Panel vergeben werden können (Mitglied kommt über die Regeln, Pings über #rollen).
+export const ASSIGNABLE = ROLES.filter((r) => !r.ping && r.key !== 'member').map((r) => r.key);
 // Wer in diesem Zeitraum (deutsche Zeit) etwas schreibt, bekommt automatisch die Rolle OG. Ende ist exklusiv.
 export const OG_WEEK = { from: new Date('2026-12-07T00:00:00+01:00'), until: new Date('2026-12-15T00:00:00+01:00') };
 export const isOgWeek = (now = new Date()) => now >= OG_WEEK.from && now < OG_WEEK.until;
-export const STAFF = ['manager', 'management', 'developer', 'moderator', 'support'];
-// Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt.
-export const TICKET_PING = ['support', 'moderator'];
+export const STAFF = ['manager', 'management', 'devLead', 'developer', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
+export const DEV_ROLES = ['devLead', 'developer'];
+// Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
+export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
 
 // ---------- Kategorien und Kanäle ----------
 // perms: { everyone | <rollen-key>: { allow: [...], deny: [...] } }. Kanal-Rechte ergänzen die der Kategorie.
 // @everyone (nicht freigeschaltet) sieht nur #willkommen und #regeln. Alles andere kommt über "Mitglied".
 const staffSee = Object.fromEntries(STAFF.map((k) => [k, { allow: [P.ViewChannel] }]));
-const posters = Object.fromEntries(['manager', 'management', 'developer'].map((k) => [k, { allow: [P.SendMessages] }]));
+const posters = Object.fromEntries(['manager', 'management', 'devLead', 'developer'].map((k) => [k, { allow: [P.SendMessages] }]));
 
 export const CATEGORIES = [
   { key: 'catInfo', name: 'Information', perms: { everyone: { deny: WRITE } }, channels: [
@@ -75,8 +91,9 @@ export const CATEGORIES = [
   { key: 'catSupport', name: 'Support', channels: [
     { key: 'support', name: 'support', topic: 'Ticket eröffnen: Kategorie wählen, Anliegen beschreiben. Die Antwort kommt in deinem privaten Thread.',
       perms: { everyone: { deny: [P.SendMessages, P.CreatePublicThreads, P.CreatePrivateThreads] },
-               support: { allow: [P.ManageThreads, P.ManageMessages] },
-               developer: { allow: [P.ManageThreads, P.ManageMessages] } } }, // Developer helfen bei Fehler-Tickets
+               // Support-Team und Developer (Fehler-Tickets) verwalten Tickets; Moderation kann es über ihre Server-Rechte.
+               ...Object.fromEntries(['supportLead', 'support', 'supportTrial', ...DEV_ROLES]
+                 .map((k) => [k, { allow: [P.ManageThreads, P.ManageMessages] }])) } },
     // Wartende hören nur die Ansage. Das Team holt sie per "Annehmen" in einen privaten Raum.
     { key: 'waitingRoom', name: 'Warteraum', voice: true,
       perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },

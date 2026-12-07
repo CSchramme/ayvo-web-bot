@@ -17,6 +17,11 @@ const ICONS = {
   clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
   ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 17v2M13 11v2"/>',
   check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  userplus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
 };
 const STATUS = { open: 'Offen', claimed: 'In Bearbeitung', closed: 'Geschlossen' };
 const FILTERS = [['open', 'Offen'], ['claimed', 'In Bearbeitung'], ['closed', 'Geschlossen'], ['all', 'Alle']];
@@ -112,6 +117,7 @@ async function boot() {
   $('#me-avatar').src = me.avatar;
   $('#me-name').textContent = me.name;
   $('#me-role').textContent = me.role;
+  if (me.canTeam) setupTeam();
   $('#logout').addEventListener('click', async () => {
     await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     showLogin();
@@ -333,6 +339,146 @@ async function act(id, action, button) {
   } catch (e) {
     toast(e.message);
     button.disabled = false;
+  }
+}
+
+// ---------- Team-Verwaltung (Owner, Discord Manager, Management, Team-Leitungen) ----------
+const T = { data: null, query: '' };
+const role = (k) => T.data.roles.find((r) => r.key === k);
+const label = (p) => `${p.name} (@${p.tag})`;
+const tint = (el, r) => { el.style.setProperty('--c1', r.color); el.style.setProperty('--c2', r.color2 ?? r.color); return el; };
+
+function setupTeam() {
+  $('#views').hidden = false;
+  document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+  $('#team-search').addEventListener('input', (e) => { T.query = e.target.value.trim().toLowerCase(); renderTeam(); });
+  $('#grant-role').addEventListener('change', syncAnnounce);
+  $('#grant').addEventListener('submit', grant);
+  $('#server-update').addEventListener('click', serverUpdate);
+}
+
+function showView(view) {
+  document.querySelectorAll('#views .tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
+  $('#view-support').hidden = view !== 'support';
+  $('#view-team').hidden = view !== 'team';
+  $('#page-title').textContent = view === 'team' ? 'Team' : 'Support';
+  $('#page-sub').hidden = view === 'team';
+  if (view === 'team') loadTeam();
+}
+
+async function loadTeam() {
+  try { T.data = await api('/api/team'); } catch (e) { return toast(e.message); }
+  const d = T.data;
+  $('#team-hint').hidden = d.membersIntent;
+  $('#team-hint').textContent = 'Die Liste zeigt nur Mitglieder, die der Bot gerade kennt. Für alle Mitglieder im Discord Developer Portal unter Bot den „Server Members Intent“ einschalten.';
+  $('#people').replaceChildren(...d.people.map((p) => h('option', { value: label(p) })));
+  const sel = $('#grant-role');
+  const keep = sel.value;
+  sel.replaceChildren(...d.grantable.map((k) => h('option', { value: k }, role(k).name)));
+  if (d.grantable.includes(keep)) sel.value = keep;
+  $('#grant').hidden = !d.grantable.length;
+  $('#server-card').hidden = !d.canServer;
+  syncAnnounce();
+  renderTeam();
+}
+
+// Verkünden nur bei Team-Rollen (Partner, Beta usw. werden still vergeben)
+function syncAnnounce() {
+  const team = !!role($('#grant-role').value)?.team;
+  $('#grant-announce').disabled = !team;
+  $('#grant-announce').checked = team;
+}
+
+function renderTeam() {
+  const d = T.data;
+  if (!d) return;
+  const list = d.team.filter((m) => !T.query || `${m.name} ${m.tag}`.toLowerCase().includes(T.query));
+  const topKey = (m) => m.roles.find((k) => role(k)?.team);
+  const groups = d.roles.filter((r) => r.team).map((r) => [r, list.filter((m) => topKey(m) === r.key)]).filter(([, ms]) => ms.length);
+  $('#team-list').replaceChildren(...(groups.length
+    ? groups.map(([r, ms]) => h('section', { class: 'group' },
+      tint(h('div', { class: 'group-head' }, h('span', { class: 'role-dot', 'aria-hidden': 'true' }),
+        h('span', { class: 'gname' }, r.name), h('span', { class: 'tab-count' }, String(ms.length))), r),
+      ...ms.map(memberRow)))
+    : [empty('users', T.query ? 'Niemand gefunden' : 'Noch kein Team', T.query ? 'Versuche einen anderen Namen.' : 'Vergib rechts die erste Team-Rolle.')]));
+}
+
+function memberRow(m) {
+  return h('div', { class: 'member' }, avatar(m, 'sm'),
+    h('div', { class: 'member-main' }, h('strong', {}, m.name), h('span', { class: 'muted small' }, `@${m.tag}`)),
+    h('div', { class: 'member-roles' }, m.roles.map((k) => roleChip(k, m))));
+}
+
+function roleChip(k, member) {
+  const r = role(k);
+  if (!r) return null;
+  const chip = tint(h('span', { class: 'role-chip' }, h('span', { class: 'role-dot', 'aria-hidden': 'true' }), r.name), r);
+  if (T.data.grantable.includes(k)) chip.append(removeButton(member, r));
+  return chip;
+}
+
+function removeButton(member, r) {
+  let armed;
+  const b = h('button', { class: 'chip-x', type: 'button', title: `${r.name} entfernen`, 'aria-label': `${r.name} von ${member.name} entfernen` }, icon('x'));
+  b.addEventListener('click', async () => {
+    if (!armed) { // zweiter Klick bestätigt
+      b.classList.add('armed');
+      toast(`Zum Entfernen von ${r.name} erneut klicken.`);
+      armed = setTimeout(() => { armed = null; b.classList.remove('armed'); }, 3500);
+      return;
+    }
+    clearTimeout(armed);
+    b.disabled = true;
+    try {
+      await api('/api/team/role', { userId: member.id, role: r.key, add: false });
+      toast(`${r.name} von ${member.name} entfernt.`);
+      await loadTeam();
+    } catch (e) {
+      toast(e.message);
+      b.disabled = false;
+    }
+  });
+  return b;
+}
+
+async function grant(e) {
+  e.preventDefault();
+  const text = $('#grant-user').value.trim();
+  const plain = text.toLowerCase().replace(/^@/, '');
+  const p = T.data.people.find((x) => label(x) === text)
+    ?? T.data.people.find((x) => x.name.toLowerCase() === plain || x.tag.toLowerCase() === plain);
+  if (!p) return toast('Mitglied nicht gefunden. Bitte aus der Vorschlagsliste wählen.');
+  const key = $('#grant-role').value;
+  const btn = e.submitter;
+  btn.disabled = true;
+  try {
+    const r = await api('/api/team/role', { userId: p.id, role: key, add: true, announce: $('#grant-announce').checked });
+    toast(`${p.name} hat jetzt ${role(key).name}.${r.announced ? ' In #team-updates verkündet.' : ''}`);
+    $('#grant-user').value = '';
+    await loadTeam();
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function serverUpdate(e) {
+  const b = e.currentTarget;
+  const text = b.lastChild;
+  b.disabled = true;
+  text.textContent = 'Läuft …';
+  try {
+    const { notes } = await api('/api/server/update', {});
+    $('#server-notes').hidden = !notes.length;
+    $('#server-notes').replaceChildren(...notes.map((n) => h('li', {}, n)));
+    toast(notes.length ? 'Server aktualisiert, siehe Hinweise.' : 'Server aktualisiert.');
+    await loadTeam();
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    b.disabled = false;
+    text.textContent = 'Server aktualisieren';
   }
 }
 
