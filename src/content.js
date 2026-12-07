@@ -1,7 +1,7 @@
 // Alle Texte der Panels. Nach Änderungen /setup erneut ausführen: die Panels werden aktualisiert.
-import { ActionRowBuilder, ButtonStyle } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { ROLES, TICKET_TYPES } from './config.js';
-import { button, card, em, state } from './ui.js';
+import { button, card, em, state, webUrl } from './ui.js';
 
 const ch = (k) => `<#${state.channels[k]}>`;
 const row = (...b) => new ActionRowBuilder().addComponents(...b);
@@ -69,5 +69,14 @@ export const supportPanel = () => card({
     `Lieber persönlich sprechen? Komm in den ${ch('waitingRoom')}. Ein Teammitglied holt dich dort ab und spricht mit dir in einem privaten Raum.`,
   ],
   footer: 'Bitte teile niemals Passwörter oder Zugangsdaten, auch nicht im Ticket.',
-  rows: [row(...Object.entries(TICKET_TYPES).map(([k, t]) => button(`ticket:open:${k}`, t.label, t.emoji)))],
+  // Bewerbung: mit Team-Panel über das Formular auf der Website (PDF für das Team), sonst als Ticket.
+  rows: [row(...Object.entries(TICKET_TYPES).map(([k, t]) => (k === 'apply' && webUrl('/bewerben')
+    ? linkButton(t.label, webUrl('/bewerben'), t.emoji)
+    : button(`ticket:open:${k}`, t.label, t.emoji))))],
 });
+
+function linkButton(label, url, emoji) {
+  const b = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(url);
+  if (state.emojis[`ayvo_${emoji}`]) b.setEmoji({ id: state.emojis[`ayvo_${emoji}`] });
+  return b;
+}

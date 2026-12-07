@@ -5,7 +5,8 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanContent, PermissionFlagsBits } from 'discord.js';
-import { ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TICKET_TYPES } from './config.js';
+import { nextApplyAt, submitApplication } from './apply.js';
+import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TICKET_TYPES } from './config.js';
 import { runSetup } from './setup.js';
 import { announceTeam, grantable, setTeamRole } from './team.js';
 import { claim, close, isStaff, reply } from './tickets.js';
@@ -58,6 +59,7 @@ function redirect(res, location) {
 }
 const FILES = {
   '/': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
+  '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png',
 };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png' };
@@ -66,11 +68,11 @@ async function file(res, path) {
   res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
   res.end(data);
 }
-async function jsonBody(req) {
+async function jsonBody(req, max = 10_000) {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 10_000) throw Object.assign(new Error('zu groß'), { status: 413 });
+    if (raw.length > max) throw Object.assign(new Error('zu groß'), { status: 413 });
   }
   try { return JSON.parse(raw || '{}'); } catch { throw Object.assign(new Error('ungültiges JSON'), { status: 400 }); }
 }
@@ -168,6 +170,24 @@ function overview(guild, scope) {
   };
 }
 
+// ---------- Bewerbungsformular (für alle Mitglieder des Servers) ----------
+async function applyApi(req, res, path, guild) {
+  const s = readSession(cookies(req).ayvo_apply);
+  const id = typeof s?.id === 'string' && s.id.startsWith('apply:') ? s.id.slice(6) : null;
+  const member = id && (await guild.members.fetch(id).catch(() => null));
+  if (!member) return send(res, 401, { error: 'Bitte melde dich mit Discord an.' });
+  if (req.method === 'GET' && path === '/api/apply/me') {
+    return send(res, 200, {
+      name: member.displayName, tag: member.user.username, avatar: member.displayAvatarURL({ size: 64 }),
+      positions: APPLY_POSITIONS, nextAt: nextApplyAt(member.id), open: !!guild.channels.cache.get(state.channels.applications),
+    });
+  }
+  if (req.method !== 'POST' || path !== '/api/apply') return send(res, 405, { error: 'Nicht erlaubt' });
+  if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+  const err = await submitApplication(guild, member, await jsonBody(req, 20_000));
+  return err ? send(res, 400, { error: err }) : send(res, 200, { ok: true });
+}
+
 // ---------- Routen ----------
 async function handle(req, res, client, guild) {
   const url = new URL(req.url, PUBLIC_URL);
@@ -176,7 +196,8 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
 
   if (req.method === 'GET' && path === '/auth/login') {
-    const nonce = randomBytes(16).toString('hex');
+    // Erstes Zeichen merkt sich das Ziel: a = Bewerbungsformular, p = Team-Panel
+    const nonce = (url.searchParams.get('ziel') === 'bewerben' ? 'a' : 'p') + randomBytes(16).toString('hex');
     res.setHeader('Set-Cookie', cookie('ayvo_oauth', nonce, 600));
     return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
       client_id: client.user.id, response_type: 'code', redirect_uri: REDIRECT, scope: 'identify', state: nonce, prompt: 'none',
@@ -185,7 +206,8 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/auth/callback') {
     const code = url.searchParams.get('code');
     const nonce = cookies(req).ayvo_oauth;
-    if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, '/?fehler=login');
+    const home = nonce?.startsWith('a') ? '/bewerben' : '/';
+    if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, `${home}?fehler=login`);
     const token = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
       body: new URLSearchParams({
@@ -193,17 +215,23 @@ async function handle(req, res, client, guild) {
         grant_type: 'authorization_code', code, redirect_uri: REDIRECT,
       }),
     }).then((r) => r.json());
-    if (!token.access_token) return redirect(res, '/?fehler=login');
+    if (!token.access_token) return redirect(res, `${home}?fehler=login`);
     const user = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` } }).then((r) => r.json());
     const member = user.id && (await guild.members.fetch(user.id).catch(() => null));
+    if (home === '/bewerben') { // Bewerber: eigene Sitzung, die nur das Formular öffnet, nie das Panel
+      if (!member) return redirect(res, '/bewerben?fehler=server');
+      res.setHeader('Set-Cookie', [cookie('ayvo_apply', newSession(`apply:${member.id}`), 86_400), cookie('ayvo_oauth', '', 0)]);
+      return redirect(res, '/bewerben');
+    }
     if (!member || !isStaff(member)) return redirect(res, '/?fehler=team');
     res.setHeader('Set-Cookie', [cookie('ayvo_session', newSession(member.id), 7 * 86_400), cookie('ayvo_oauth', '', 0)]);
     return redirect(res, '/');
   }
   if (req.method === 'POST' && path === '/auth/logout') {
-    res.setHeader('Set-Cookie', cookie('ayvo_session', '', 0));
+    res.setHeader('Set-Cookie', [cookie('ayvo_session', '', 0), cookie('ayvo_apply', '', 0)]);
     return send(res, 200, { ok: true });
   }
+  if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
   if (!path.startsWith('/api/')) return send(res, 404, { error: 'Nicht gefunden' });
 
   // Ab hier nur fürs Team. Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.

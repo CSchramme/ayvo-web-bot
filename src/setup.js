@@ -106,8 +106,14 @@ export async function runSetup(guild, { wipe = false } = {}) {
   await guild.channels.fetch();
   const overwrites = (...sets) => {
     const m = {};
+    // Spätere Sets (Kanal) überschreiben frühere (Kategorie): ein Recht steht nie gleichzeitig in allow und deny.
     for (const s of sets) for (const [k, v] of Object.entries(s ?? {})) {
-      m[k] = { allow: [...(m[k]?.allow ?? []), ...(v.allow ?? [])], deny: [...(m[k]?.deny ?? []), ...(v.deny ?? [])] };
+      const allow = v.allow ?? [];
+      const deny = v.deny ?? [];
+      m[k] = {
+        allow: [...(m[k]?.allow ?? []).filter((p) => !deny.includes(p)), ...allow],
+        deny: [...(m[k]?.deny ?? []).filter((p) => !allow.includes(p)), ...deny],
+      };
     }
     return Object.entries(m).map(([k, v]) => ({ id: k === 'everyone' ? guild.id : state.roles[k], ...v }));
   };

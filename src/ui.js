@@ -42,6 +42,10 @@ export const teamPing = (keys) => {
   return { ids, text: ids.map((id) => `<@&${id}>`).join(' ') };
 };
 
+/** Adresse im Team-Panel, oder null, wenn die Website aus ist. */
+export const webUrl = (path) => (process.env.DISCORD_CLIENT_SECRET && process.env.PUBLIC_URL
+  ? `${process.env.PUBLIC_URL.replace(/\/$/, '')}${path}` : null);
+
 export function button(customId, label, emoji, style = ButtonStyle.Secondary) {
   const b = new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
   if (state.emojis[full(emoji)]) b.setEmoji({ id: state.emojis[full(emoji)] });
@@ -53,7 +57,7 @@ export function button(customId, label, emoji, style = ButtonStyle.Secondary) {
  * header: Name einer Grafik aus assets/headers, sections: Textblöcke (durch Linien getrennt),
  * footer: kleine Zeile, rows: ActionRows mit Buttons, mentions: wer gepingt werden darf.
  */
-export function card({ header, sections, footer, rows = [], mentions = {} }) {
+export function card({ header, sections, footer, rows = [], mentions = {}, attachments = [] }) {
   const c = new ContainerBuilder().setAccentColor(ACCENT);
   const files = [];
   if (header) {
@@ -64,6 +68,10 @@ export function card({ header, sections, footer, rows = [], mentions = {} }) {
     if (i) c.addSeparatorComponents((sep) => sep.setDivider(true).setSpacing(SeparatorSpacingSize.Large));
     c.addTextDisplayComponents((t) => t.setContent(s));
   });
+  for (const a of attachments) { // Dateien (z.B. PDF) als eigener Baustein in der Karte
+    files.push(new AttachmentBuilder(Buffer.from(a.data), { name: a.name }));
+    c.addFileComponents((f) => f.setURL(`attachment://${a.name}`));
+  }
   if (footer) c.addTextDisplayComponents((t) => t.setContent(`-# ${footer}`));
   if (rows.length) c.addActionRowComponents(...rows);
   return { components: [c], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [], ...mentions } };

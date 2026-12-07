@@ -7,6 +7,7 @@ import { rolesPanel, rulesPanel, supportPanel, welcomePanel } from '../src/conte
 import { asset, card, em, state } from '../src/ui.js';
 import { newSession, readSession, ticketScope } from '../src/web.js';
 import { grantable } from '../src/team.js';
+import { validateApplication } from '../src/apply.js';
 import { PermissionFlagsBits as P } from 'discord.js';
 
 // Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
@@ -74,5 +75,16 @@ assert.deepEqual(grantable(actor(['supportLead', 'support'])), ['support', 'supp
 assert.deepEqual(grantable(actor(['modLead', 'moderator'])), ['moderator']);
 assert.deepEqual(grantable(actor(['moderator', 'support'])), []);
 assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
+
+// Bewerbungsformular: Pflichtfelder, Grenzen, Einwilligung
+const appl = { name: 'Max', age: 19, position: 'Support', hours: '10 Stunden', about: 'x'.repeat(30), motivation: 'y'.repeat(30), consent: true };
+assert.equal(typeof validateApplication(appl), 'object');
+assert.equal(validateApplication(appl).experience, '');
+assert.equal(typeof validateApplication({ ...appl, age: 12 }), 'string');
+assert.equal(typeof validateApplication({ ...appl, age: '19abc' }), 'string');
+assert.equal(typeof validateApplication({ ...appl, position: 'Chef' }), 'string');
+assert.equal(typeof validateApplication({ ...appl, about: 'kurz' }), 'string');
+assert.equal(typeof validateApplication({ ...appl, consent: 'true' }), 'string');
+assert.equal(typeof validateApplication(null), 'string');
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

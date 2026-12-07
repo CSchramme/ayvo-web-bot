@@ -107,8 +107,15 @@ export const CATEGORIES = [
     { key: 'ticketLog', name: 'ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'updates', name: 'server-updates', topic: 'Hinweise von Discord an die Server-Verwaltung.' },
     { key: 'teamVoice', name: 'Team-Besprechung', voice: true },
+    // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Owner.
+    { key: 'applications', name: 'bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
+      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['developer', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
   ] },
 ];
+
+// ---------- Bewerbungen über die Website (/bewerben) ----------
+export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Sonstiges'];
+export const APPLY_COOLDOWN_DAYS = 7; // so oft darf sich dieselbe Person bewerben
 
 // ---------- Ticket-Kategorien (Buttons im Support-Panel) ----------
 export const TICKET_TYPES = {

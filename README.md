@@ -69,7 +69,7 @@ Wer die Regeln noch nicht bestätigt hat, sieht nur #willkommen und #regeln. All
 | Community | #allgemein, #smart-home-setups, #vorschläge, #off-topic, Lounge (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-news, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-chat, #ticket-log, #server-updates, Team-Besprechung (Voice) |
+| Team | #team-chat, #ticket-log, #server-updates, #bewerbungen (nur Leitungen und Management), Team-Besprechung (Voice) |
 
 ## Ticket-System
 
@@ -124,6 +124,17 @@ Für Owner, Discord Manager, Management und Developer (alle mit dem Recht *@ever
 - `/changelog ping:True|False`: Formular mit Version und den Abschnitten *Neu*, *Verbessert*, *Behoben*, *Entfernt*, ein Punkt pro Zeile. Post in #changelog.
 
 Beide Posts haben Header-Grafik und Ayvo-Design und werden in Ankündigungskanälen automatisch veröffentlicht. `ping` erwähnt die Abonnenten aus #rollen. Emojis im Formulartext einfach als `:ayvo_neu:` schreiben.
+
+## Bewerbungen
+
+Mit eingeschaltetem Team-Panel führt der Button *Bewerbung* in #support zum Formular unter `https://deine-adresse/bewerben` (ohne Panel öffnet er ein Ticket).
+
+1. Bewerber melden sich mit Discord an. Sie müssen auf dem Server sein, Zugriff aufs Team-Panel bekommen sie dadurch nicht.
+2. Formular: Name, Alter, Position (Support, Moderation, Developer, Sonstiges), Zeit, Über dich, Erfahrung, Motivation, Einwilligung.
+3. Der Bot erzeugt daraus ein PDF im Ayvo-Design („Bewerbung von …“ mit Header-Grafik) und postet es mit einer Kurzübersicht in #bewerbungen.
+4. Pro Person eine Bewerbung alle 7 Tage (`APPLY_COOLDOWN_DAYS`). Der Bot speichert nur Zeitpunkt und Nummer, die Inhalte stehen allein im PDF in Discord.
+
+Positionen und Wartezeit stehen in `src/config.js`. Kein zusätzlicher Redirect im Developer Portal nötig.
 
 ## Team-Updates
 

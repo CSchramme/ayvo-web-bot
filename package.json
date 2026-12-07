@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
-    "discord.js": "^14.28.1"
+    "discord.js": "^14.28.1",
+    "pdf-lib": "^1.17.1"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2"
