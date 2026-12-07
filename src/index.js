@@ -153,8 +153,12 @@ async function finishSetup(i, wipe) {
     console.error(err);
     report = `Setup abgebrochen: ${err.message}\n\nHäufigste Ursache: Die Bot-Rolle steht nicht ganz oben oder hat kein Administrator-Recht.`;
   }
-  // Der Kanal mit der Antwort kann gelöscht sein: dann per DM.
-  await i.editReply({ content: report, components: [] }).catch(() => i.user.send(report).catch(console.error));
+  // Der Kanal mit der Antwort kann gelöscht sein: dann per DM, und wenn DMs blockiert sind, in #team-chat.
+  const toTeam = () => i.guild.channels.cache.get(state.channels.teamChat)?.send({ content: `<@${i.user.id}> ${report}`, allowedMentions: { users: [i.user.id] } });
+  await i.editReply({ content: report, components: [] })
+    .catch(() => i.user.send(report))
+    .catch(toTeam)
+    .catch(console.error);
 }
 
 // ---------- Routing ----------
