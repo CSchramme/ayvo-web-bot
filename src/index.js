@@ -20,8 +20,8 @@ const COMMANDS = [
   // Nur für Leute mit "Server verwalten" sichtbar; ausführen darf ihn zusätzlich nur MANAGER_ID.
   new SlashCommandBuilder().setName('setup').setDescription('Server einrichten (nur Inhaber)')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
-    .addBooleanOption((o) => o.setName('alle_kanaele_loeschen').setRequired(true)
-      .setDescription('True: vorher ALLE Kanäle löschen und neu aufbauen. False: nur aktualisieren.')),
+    .addBooleanOption((o) => o.setName('alles_loeschen').setRequired(true)
+      .setDescription('True: vorher ALLE Kanäle, Rollen und Emojis löschen. False: nur aktualisieren.')),
   // Sichtbar für alle mit "@everyone erwähnen" (Owner, Discord Manager, Management, Developer).
   pingOption(new SlashCommandBuilder().setName('ankuendigung').setDescription('Ankündigung im Ayvo-Design veröffentlichen')
     .setDefaultMemberPermissions(PermissionFlagsBits.MentionEveryone).setContexts(InteractionContextType.Guild)),
@@ -121,7 +121,7 @@ async function toggleRole(i, key) {
 // ---------- Setup ----------
 async function setupCommand(i) {
   if (i.user.id !== MANAGER_ID) return i.reply(ephemeral('Dieser Befehl ist nicht verfügbar.'));
-  if (!i.options.getBoolean('alle_kanaele_loeschen')) {
+  if (!i.options.getBoolean('alles_loeschen')) {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     return finishSetup(i, false);
   }
@@ -129,7 +129,8 @@ async function setupCommand(i) {
   const count = i.guild.channels.cache.filter((c) => !c.isThread()).size;
   await i.reply({
     ...ephemeral(`${em('warnung')} **Achtung:** Alle ${count} Kanäle und Kategorien dieses Servers werden **unwiderruflich gelöscht**, ` +
-      'inklusive Nachrichtenverlauf und Tickets. Danach baut der Bot den Server neu auf. Rollen und Emojis bleiben erhalten.'),
+      'inklusive Nachrichtenverlauf und Tickets. Außerdem werden **alle Rollen und Emojis gelöscht**: Alle Mitglieder verlieren ihre Rollen ' +
+      'und müssen die Regeln neu bestätigen. Danach baut der Bot den Server neu auf und vergibt Owner und Discord Manager wieder.'),
     components: [new ActionRowBuilder().addComponents(
       button('setup:wipe', 'Alles löschen und neu aufsetzen', 'warnung', ButtonStyle.Danger),
       button('setup:cancel', 'Abbrechen', 'fehler'),

@@ -26,15 +26,23 @@ export async function runSetup(guild, { wipe = false } = {}) {
   const notes = [];
   const step = (s) => console.log(`[setup] ${s}`);
 
-  // 0. Optional: alle Kanäle löschen. Was Discord jetzt noch nicht löschen lässt, entfernt Schritt 4b.
+  // 0. Optional: kompletter Reset. Kanäle, Rollen und Emojis löschen.
+  // Kanäle, die Discord jetzt noch nicht löschen lässt, entfernt Schritt 4b.
   if (wipe) {
-    step('Kanäle löschen');
-    state.channels = {};
-    state.messages = {};
-    state.tickets = {};
-    state.voiceRooms = {};
+    step('Kanäle, Rollen und Emojis löschen');
+    for (const k of ['channels', 'messages', 'tickets', 'voiceRooms', 'roles', 'emojis']) state[k] = {};
     save();
     await purge(guild);
+    await guild.roles.fetch();
+    const stuck = [];
+    for (const r of [...guild.roles.cache.values()]) {
+      if (r.id === guild.id || r.managed) continue; // @everyone, Bot- und Booster-Rollen verwaltet Discord
+      if (!r.editable) { stuck.push(r.name); continue; } // steht über der Bot-Rolle
+      await r.delete(REASON).catch(() => stuck.push(r.name));
+    }
+    if (stuck.length) notes.push(`Rollen nicht gelöscht (stehen über der Bot-Rolle): ${stuck.join(', ')}`);
+    await guild.emojis.fetch();
+    for (const e of [...guild.emojis.cache.values()]) await e.delete(REASON).catch(console.error);
   }
 
   // 1. Emojis hochladen (fehlende ergänzen)

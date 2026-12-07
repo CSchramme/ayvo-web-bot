@@ -17,15 +17,15 @@ Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betre
    Den Token liest der Bot aus `.env` oder aus einer Umgebungsvariable `DISCORD_TOKEN`, etwa im Startup-Tab eines Hosting-Panels.
    Ist der Bot noch nicht auf dem Server, steht der Einladungslink in der Konsole (Rechte: Administrator).
 4. **Bot-Rolle nach oben ziehen:** Servereinstellungen > Rollen > die Rolle des Bots ganz nach oben. Sonst darf er die Team-Rollen nicht anlegen und sortieren.
-5. **Setup ausführen:** In einem beliebigen Kanal `/setup alle_kanaele_loeschen:True`.
-   Nach einer Sicherheitsabfrage löscht der Bot **alle Kanäle und Kategorien** und baut den Server neu auf. Das Ergebnis kommt per DM, weil der Kanal mit dem Befehl mitgelöscht wird.
-   Später, z.B. nach Textänderungen, mit `alle_kanaele_loeschen:False` ausführen: Dann wird nur aktualisiert, nichts gelöscht.
+5. **Setup ausführen:** In einem beliebigen Kanal `/setup alles_loeschen:True`.
+   Nach einer Sicherheitsabfrage löscht der Bot **alle Kanäle, Kategorien, Rollen und Emojis** und baut den Server neu auf. Alle Mitglieder müssen danach die Regeln neu bestätigen. Das Ergebnis kommt per DM, weil der Kanal mit dem Befehl mitgelöscht wird.
+   Später, z.B. nach Textänderungen, mit `alles_loeschen:False` ausführen: Dann wird nur aktualisiert, nichts gelöscht.
 
 `/setup` sehen nur Mitglieder mit *Server verwalten*. Ausführen kann ihn ausschließlich der Discord Manager (`1227890622153883668`).
 
 ## Was /setup macht
 
-1. Löscht auf Wunsch alle Kanäle (Rollen und Emojis bleiben).
+1. Löscht auf Wunsch alle Kanäle, Rollen und Emojis. Ausgenommen sind nur Rollen, die Discord selbst verwaltet (Bot-Rolle, Server-Booster), und Rollen, die über der Bot-Rolle stehen.
 2. Lädt die 34 Ayvo-Emojis hoch.
 3. Legt die Rollen an und setzt Rechte und Reihenfolge. Der Owner (`1325861926663880769`) bekommt *Owner*, der Discord Manager (`1227890622153883668`) bekommt *Discord Manager*, beide zusätzlich *Mitglied*. Die IDs stehen in `src/config.js`.
 4. Legt Kategorien und Kanäle mit Rechten an.
@@ -143,7 +143,7 @@ Der Bot setzt Avatar und Banner selbst. Klappt das nicht (Discord begrenzt Profi
 - Rollen, Kanäle, Rechte und Ticket-Kategorien: `src/config.js`
 - Texte der Panels: `src/content.js`
 - Grafiken neu erzeugen: `npm run assets` (aus `logo.png` und `scripts/build-assets.js`)
-- Nach Änderungen: `npm run check` (prüft Konfiguration und Panels ohne Discord), danach `/setup alle_kanaele_loeschen:False`
+- Nach Änderungen: `npm run check` (prüft Konfiguration und Panels ohne Discord), danach `/setup alles_loeschen:False`
 
 ## Betrieb
 
