@@ -6,7 +6,7 @@ import {
 import { TICKET_TYPES } from './config.js';
 import { button, card, em, ephemeral, save, state } from './ui.js';
 
-// Staff = darf Threads in #support verwalten (Support, Moderator, Management, Gründer).
+// Staff = darf Threads in #support verwalten (Support, Moderator, Developer, Management, Discord Manager, Owner).
 // Ohne bekannten #support-Kanal (z.B. vor /setup) zählt das Server-weite Recht.
 export function isStaff(member) {
   const support = member.guild.channels.cache.get(state.channels.support);

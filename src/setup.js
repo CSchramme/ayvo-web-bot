@@ -4,7 +4,7 @@ import {
   ChannelType, GuildDefaultMessageNotifications as Notify, GuildExplicitContentFilter as Filter,
   GuildFeature, GuildVerificationLevel as Verify,
 } from 'discord.js';
-import { CATEGORIES, OWNER_ID, ROLES } from './config.js';
+import { CATEGORIES, MANAGER_ID, OWNER_ID, ROLES } from './config.js';
 import { rolesPanel, rulesPanel, supportPanel, welcomePanel } from './content.js';
 import { asset, save, state, upsert } from './ui.js';
 
@@ -72,6 +72,12 @@ export async function runSetup(guild, { wipe = false } = {}) {
   }
   const owner = await guild.members.fetch(OWNER_ID).catch(() => null);
   if (owner) await owner.roles.add([state.roles.founder, state.roles.member], REASON);
+  else notes.push(`Der Owner (${OWNER_ID}) ist noch nicht auf dem Server. /setup erneut ausführen, sobald er beigetreten ist.`);
+  const manager = await guild.members.fetch(MANAGER_ID).catch(() => null);
+  if (manager) {
+    await manager.roles.add([state.roles.manager, state.roles.member], REASON);
+    if (MANAGER_ID !== OWNER_ID) await manager.roles.remove(state.roles.founder, REASON); // Owner-Rolle nur für den Owner
+  }
 
   // 3. Kategorien und Kanäle mit Rechten
   step('Kanäle');

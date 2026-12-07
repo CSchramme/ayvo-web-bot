@@ -2,8 +2,9 @@
 // Änderungen hier und danach /setup erneut ausführen. Bestehendes wird aktualisiert, nicht doppelt angelegt.
 import { PermissionFlagsBits as P } from 'discord.js';
 
-export const OWNER_ID = process.env.OWNER_ID || '1227890622153883668';
-export const GUILD_ID = process.env.GUILD_ID || '1579506402114670612';
+export const OWNER_ID = '1325861926663880769';   // Inhaber von Ayvo: bekommt die Rolle Owner
+export const MANAGER_ID = '1227890622153883668'; // Discord Manager: bekommt die Rolle Discord Manager, darf als Einziger /setup
+export const GUILD_ID = '1579506402114670612';
 
 // ---------- Rechte-Bausteine ----------
 const BASE = [ // normale Mitglieder
@@ -16,17 +17,19 @@ const MOD = [ // Moderation
   P.KickMembers, P.BanMembers, P.ModerateMembers, P.ManageMessages, P.ManageThreads,
   P.ManageNicknames, P.ViewAuditLog, P.MuteMembers, P.DeafenMembers, P.MoveMembers,
 ];
+const LEAD = [...BASE, ...MOD, // Server verwalten, ohne Administrator
+  P.ManageGuild, P.ManageRoles, P.ManageChannels, P.ManageWebhooks, P.ManageGuildExpressions,
+  P.CreateGuildExpressions, P.ManageEvents, P.CreateEvents, P.MentionEveryone, P.PrioritySpeaker];
 const READ = [P.ViewChannel, P.ReadMessageHistory];
 const WRITE = [P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads, P.CreatePrivateThreads];
 
 // ---------- Rollen, von oben nach unten (= Hierarchie) ----------
-// Nur Gründer hat Administrator. Team-Rollen bringen die Mitglieds-Rechte selbst mit.
+// Nur Owner hat Administrator. Team-Rollen bringen die Mitglieds-Rechte selbst mit.
 // Status-Rollen (Partner, Beta, Besitzer) haben keine eigenen Rechte, nur Kanal-Zugänge.
 export const ROLES = [
-  { key: 'founder',    name: 'Gründer',      color: 0xFFFFFF, hoist: true, perms: [P.Administrator] },
-  { key: 'management', name: 'Management',   color: 0xE3E6EA, hoist: true, perms: [...BASE, ...MOD,
-    P.ManageGuild, P.ManageRoles, P.ManageChannels, P.ManageWebhooks, P.ManageGuildExpressions,
-    P.CreateGuildExpressions, P.ManageEvents, P.CreateEvents, P.MentionEveryone, P.PrioritySpeaker] },
+  { key: 'founder',    name: 'Owner',        color: 0xFFFFFF, hoist: true, perms: [P.Administrator] },
+  { key: 'manager',    name: 'Discord Manager', color: 0xEEF0F2, hoist: true, perms: LEAD },
+  { key: 'management', name: 'Management',   color: 0xE3E6EA, hoist: true, perms: LEAD },
   { key: 'developer',  name: 'Developer',    color: 0xC8CDD4, hoist: true, perms: [...BASE,
     P.MentionEveryone, P.ManageEvents, P.CreateEvents, P.PrioritySpeaker] },
   { key: 'moderator',  name: 'Moderator',    color: 0xADB4BD, hoist: true, perms: [...BASE, ...MOD] },
@@ -39,13 +42,13 @@ export const ROLES = [
   { key: 'pingNews',   name: 'Ankündigungen', color: 0, perms: [], ping: { label: 'Ankündigungen', emoji: 'ankuendigung' } },
   { key: 'pingUpdates', name: 'Updates',     color: 0, perms: [], ping: { label: 'Updates', emoji: 'update' } },
 ];
-export const STAFF = ['management', 'developer', 'moderator', 'support'];
+export const STAFF = ['manager', 'management', 'developer', 'moderator', 'support'];
 
 // ---------- Kategorien und Kanäle ----------
 // perms: { everyone | <rollen-key>: { allow: [...], deny: [...] } }. Kanal-Rechte ergänzen die der Kategorie.
 // @everyone (nicht freigeschaltet) sieht nur #willkommen und #regeln. Alles andere kommt über "Mitglied".
 const staffSee = Object.fromEntries(STAFF.map((k) => [k, { allow: [P.ViewChannel] }]));
-const posters = { management: { allow: [P.SendMessages] }, developer: { allow: [P.SendMessages] } };
+const posters = Object.fromEntries(['manager', 'management', 'developer'].map((k) => [k, { allow: [P.SendMessages] }]));
 
 export const CATEGORIES = [
   { key: 'catInfo', name: 'Information', perms: { everyone: { deny: WRITE } }, channels: [

@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType,
   MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
 } from 'discord.js';
-import { GUILD_ID, OWNER_ID, ROLES } from './config.js';
+import { GUILD_ID, MANAGER_ID, ROLES } from './config.js';
 import { runSetup } from './setup.js';
 import { claimTicket, closeTicket, createTicket, openTicket } from './tickets.js';
 import { button, card, em, ephemeral, state } from './ui.js';
@@ -17,12 +17,12 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 // ---------- Slash-Commands (nur auf dem Ayvo-Server) ----------
 const pingOption = (c) => c.addBooleanOption((o) => o.setName('ping').setDescription('Abonnenten der Rolle benachrichtigen'));
 const COMMANDS = [
-  // Für alle außer Admins unsichtbar; ausführen darf ihn zusätzlich nur OWNER_ID.
+  // Nur für Leute mit "Server verwalten" sichtbar; ausführen darf ihn zusätzlich nur MANAGER_ID.
   new SlashCommandBuilder().setName('setup').setDescription('Server einrichten (nur Inhaber)')
-    .setDefaultMemberPermissions(0n).setContexts(InteractionContextType.Guild)
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
     .addBooleanOption((o) => o.setName('alle_kanaele_loeschen').setRequired(true)
       .setDescription('True: vorher ALLE Kanäle löschen und neu aufbauen. False: nur aktualisieren.')),
-  // Sichtbar für alle mit "@everyone erwähnen" (Gründer, Management, Developer).
+  // Sichtbar für alle mit "@everyone erwähnen" (Owner, Discord Manager, Management, Developer).
   pingOption(new SlashCommandBuilder().setName('ankuendigung').setDescription('Ankündigung im Ayvo-Design veröffentlichen')
     .setDefaultMemberPermissions(PermissionFlagsBits.MentionEveryone).setContexts(InteractionContextType.Guild)),
   pingOption(new SlashCommandBuilder().setName('changelog').setDescription('Changelog im Ayvo-Design veröffentlichen')
@@ -120,7 +120,7 @@ async function toggleRole(i, key) {
 
 // ---------- Setup ----------
 async function setupCommand(i) {
-  if (i.user.id !== OWNER_ID) return i.reply(ephemeral('Dieser Befehl ist nicht verfügbar.'));
+  if (i.user.id !== MANAGER_ID) return i.reply(ephemeral('Dieser Befehl ist nicht verfügbar.'));
   if (!i.options.getBoolean('alle_kanaele_loeschen')) {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     return finishSetup(i, false);
@@ -138,7 +138,7 @@ async function setupCommand(i) {
 }
 
 async function setupButton(i, action) {
-  if (i.user.id !== OWNER_ID) return i.reply(ephemeral('Dieser Befehl ist nicht verfügbar.'));
+  if (i.user.id !== MANAGER_ID) return i.reply(ephemeral('Dieser Befehl ist nicht verfügbar.'));
   if (action !== 'wipe') return i.update({ content: 'Abgebrochen. Es wurde nichts geändert.', components: [] });
   await i.update({ content: `${em('einstellungen')} Server wird neu aufgesetzt. Da dieser Kanal gelöscht wird, kommt das Ergebnis per DM.`, components: [] });
   return finishSetup(i, true);

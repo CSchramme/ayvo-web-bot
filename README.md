@@ -21,13 +21,13 @@ Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betre
    Nach einer Sicherheitsabfrage löscht der Bot **alle Kanäle und Kategorien** und baut den Server neu auf. Das Ergebnis kommt per DM, weil der Kanal mit dem Befehl mitgelöscht wird.
    Später, z.B. nach Textänderungen, mit `alle_kanaele_loeschen:False` ausführen: Dann wird nur aktualisiert, nichts gelöscht.
 
-`/setup` ist für alle außer Admins unsichtbar und läuft ausschließlich für die User-ID `1227890622153883668`.
+`/setup` sehen nur Mitglieder mit *Server verwalten*. Ausführen kann ihn ausschließlich der Discord Manager (`1227890622153883668`).
 
 ## Was /setup macht
 
 1. Löscht auf Wunsch alle Kanäle (Rollen und Emojis bleiben).
 2. Lädt die 34 Ayvo-Emojis hoch.
-3. Legt die Rollen an, setzt Rechte und Reihenfolge und gibt dir *Gründer* und *Mitglied*.
+3. Legt die Rollen an und setzt Rechte und Reihenfolge. Der Owner (`1325861926663880769`) bekommt *Owner*, der Discord Manager (`1227890622153883668`) bekommt *Discord Manager*, beide zusätzlich *Mitglied*. Die IDs stehen in `src/config.js`.
 4. Legt Kategorien und Kanäle mit Rechten an.
 5. Setzt die Servereinstellungen: Verifizierungsstufe *Mittel*, Inhaltsfilter für alle, Benachrichtigungen standardmäßig *nur @Erwähnungen*. Das Server-Icon wird nur gesetzt, wenn noch keins da ist. Aktiviert die Community-Funktion, damit #ankündigungen und #changelog echte Ankündigungskanäle sind, denen andere Server folgen können.
 6. Postet die Panels in #willkommen, #regeln, #rollen und #support. Bei einem erneuten Lauf werden sie bearbeitet, nicht doppelt gepostet.
@@ -35,11 +35,12 @@ Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betre
 
 ## Rollen-Hierarchie
 
-Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderieren. Nur *Gründer* hat Administrator.
+Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderieren. Nur *Owner* hat Administrator.
 
 | Rolle | Für wen | Rechte |
 |---|---|---|
-| **Gründer** | Inhaber | Administrator |
+| **Owner** | Inhaber von Ayvo | Administrator |
+| **Discord Manager** | Verwaltung des Discord-Servers, darf `/setup` | wie Management |
 | **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
 | **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #changelog und #beta-news posten |
 | **Moderator** | Moderation | Kicken, Bannen, Timeout, Nachrichten, Threads und Nicknames verwalten, Audit-Log, Voice-Moderation |
@@ -89,7 +90,7 @@ ffmpeg -i aufnahme.mp3 -ar 48000 -ac 2 -c:a libopus -b:a 96k assets/voice/warter
 
 ## Team-Panel (Webseite)
 
-Läuft im selben Prozess wie der Bot. Das Team meldet sich mit Discord an. Zugang hat, wer im Server Tickets verwalten darf (Support, Moderator, Developer, Management, Gründer). Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
+Läuft im selben Prozess wie der Bot. Das Team meldet sich mit Discord an. Zugang hat, wer im Server Tickets verwalten darf (Support, Moderator, Developer, Management, Discord Manager, Owner). Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
 
 - Kennzahlen: offen, in Bearbeitung, heute geschlossen, gesamt
 - Live-Ansicht des Sprach-Warteraums und der laufenden Support-Gespräche
@@ -106,7 +107,7 @@ Ohne `DISCORD_CLIENT_SECRET` bleibt das Panel aus, der Bot läuft normal. Für d
 
 ## Ankündigungen und Changelogs
 
-Für Gründer, Management und Developer (alle mit dem Recht *@everyone erwähnen*):
+Für Owner, Discord Manager, Management und Developer (alle mit dem Recht *@everyone erwähnen*):
 
 - `/ankuendigung ping:True|False`: Formular mit Titel und Text, Post in #ankündigungen.
 - `/changelog ping:True|False`: Formular mit Version und den Abschnitten *Neu*, *Verbessert*, *Behoben*, *Entfernt*, ein Punkt pro Zeile. Post in #changelog.
