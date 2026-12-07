@@ -6,7 +6,7 @@ import {
 import { GUILD_ID, MANAGER_ID, ROLES } from './config.js';
 import { runSetup } from './setup.js';
 import { claimTicket, closeTicket, createTicket, openTicket } from './tickets.js';
-import { button, card, em, ephemeral, state } from './ui.js';
+import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
 
@@ -38,6 +38,7 @@ client.once(Events.ClientReady, async () => {
     return;
   }
   await guild.commands.set(COMMANDS);
+  await syncEmojis(guild);
   console.log('Slash-Commands registriert.');
   await resumeVoice(guild);
   startWeb(client);
@@ -121,6 +122,7 @@ async function toggleRole(i, key) {
 // ---------- Setup ----------
 async function setupCommand(i) {
   if (i.user.id !== MANAGER_ID) return i.reply(ephemeral('Dieser Befehl ist nicht verfügbar.'));
+  await syncEmojis(i.guild); // Emojis können seit dem letzten Lauf gelöscht worden sein
   if (!i.options.getBoolean('alles_loeschen')) {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     return finishSetup(i, false);

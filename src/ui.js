@@ -27,6 +27,14 @@ const full = (n) => (n === 'ayvo' ? n : `ayvo_${n}`);
 /** Emoji als Text, z.B. em('neu') -> <:ayvo_neu:123>. Leer, solange /setup noch nicht lief. */
 export const em = (n) => (state.emojis[full(n)] ? `<:${full(n)}:${state.emojis[full(n)]}>` : '');
 
+/** Gleicht state.emojis mit dem Server ab: gelöschte Emojis fallen raus, sonst lehnt Discord Nachrichten damit ab. */
+export async function syncEmojis(guild) {
+  const live = await guild.emojis.fetch();
+  for (const [name, id] of Object.entries(state.emojis)) if (!live.has(id)) delete state.emojis[name];
+  for (const e of live.values()) if (e.name === 'ayvo' || e.name.startsWith('ayvo_')) state.emojis[e.name] = e.id;
+  save();
+}
+
 export function button(customId, label, emoji, style = ButtonStyle.Secondary) {
   const b = new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
   if (state.emojis[full(emoji)]) b.setEmoji({ id: state.emojis[full(emoji)] });
