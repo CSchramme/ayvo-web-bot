@@ -6,7 +6,7 @@ import {
 } from 'discord.js';
 import { CATEGORIES, MANAGER_ID, OWNER_ID, ROLES } from './config.js';
 import { rolesPanel, rulesPanel, supportPanel, welcomePanel } from './content.js';
-import { asset, save, state, upsert } from './ui.js';
+import { asset, ours, save, state, upsert } from './ui.js';
 
 const REASON = 'Ayvo Server-Setup';
 const kind = (t) => (t === ChannelType.GuildAnnouncement ? ChannelType.GuildText : t);
@@ -41,7 +41,9 @@ export async function runSetup(guild, { wipe = false } = {}) {
       await r.delete(REASON).catch(() => stuck.push(r.name));
     }
     if (stuck.length) notes.push(`Rollen nicht gelöscht (stehen über der Bot-Rolle): ${stuck.join(', ')}`);
+    // Eigene ayvo-Emojis bleiben: Neu hochladen ergäbe dieselben Bilder, und Discord sperrt Emoji-Uploads schnell.
     for (const e of (await guild.emojis.fetch()).values()) {
+      if (ours(e.name)) continue;
       await e.delete(REASON).catch(console.error);
       guild.emojis.cache.delete(e.id); // ohne Emoji-Intent bekommt der Cache das Löschen nicht mit
     }
@@ -57,6 +59,10 @@ export async function runSetup(guild, { wipe = false } = {}) {
         ?? (await guild.emojis.create({ attachment: asset(`emojis/${file}`), name, reason: REASON }));
       state.emojis[name] = e.id;
     } catch (err) {
+      if (err.name?.startsWith('RateLimitError')) { // Name lautet RateLimitError[route]
+        notes.push(`Discord lässt gerade keine Emoji-Uploads zu (Sperre für ${Math.ceil(Math.max(err.retryAfter, err.sublimitTimeout ?? 0) / 60_000)} min). Fehlende Emojis: /setup danach erneut ausführen.`);
+        break;
+      }
       notes.push(`Emoji ${name} fehlt: ${err.message}`);
     }
   }
