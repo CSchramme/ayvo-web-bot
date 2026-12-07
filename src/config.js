@@ -76,50 +76,50 @@ export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
 const staffSee = Object.fromEntries(STAFF.map((k) => [k, { allow: [P.ViewChannel] }]));
 const posters = Object.fromEntries(['manager', 'management', 'social', 'devLead', 'developer'].map((k) => [k, { allow: [P.SendMessages] }]));
 
-// Einheitliches Schema: Textkanäle klein, mit Bindestrich; in geschlossenen Bereichen mit dem Bereich als Präfix
+// Einheitliches Schema: "<emoji>│<name>" (setup.js setzt beides zusammen). Textkanäle klein, mit Bindestrich; in geschlossenen Bereichen mit dem Bereich als Präfix
 // (team-…, beta-…). Sprachkanäle groß geschrieben. Themen immer "Wofür. Wer schreibt bzw. was zu tun ist."
 // Die Reihenfolge hier ist die Reihenfolge im Server; /server update benennt bestehende Kanäle um und sortiert sie neu.
 export const CATEGORIES = [
   { key: 'catInfo', name: 'Information', perms: { everyone: { deny: WRITE } }, channels: [
-    { key: 'welcome', name: 'willkommen', topic: 'Willkommen bei Ayvo. Hier findest du alles Wichtige auf einen Blick.', perms: { everyone: { allow: READ } } },
-    { key: 'rules', name: 'regeln', topic: 'Die Regeln des Servers. Einmal bestätigen, dann ist alles freigeschaltet.', perms: { everyone: { allow: READ } } },
-    { key: 'links', name: 'wichtige-links', topic: 'Alle wichtigen Links rund um Ayvo. Nur das Team schreibt hier.' },
-    { key: 'news', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: posters },
-    { key: 'changelog', name: 'updates', announcement: true, topic: 'Neue Ayvo-Versionen und Änderungen. Nur das Team schreibt hier.', perms: posters },
-    { key: 'teamUpdates', name: 'team-updates', announcement: true, topic: 'Neu im Team und Beförderungen. Nur das Team schreibt hier.', perms: posters },
-    { key: 'roles', name: 'rollen', topic: 'Benachrichtigungen auswählen. Einfach per Button an- und abmelden.' },
+    { key: 'welcome', emoji: '👋', name: 'willkommen', topic: 'Willkommen bei Ayvo. Hier findest du alles Wichtige auf einen Blick.', perms: { everyone: { allow: READ } } },
+    { key: 'rules', emoji: '📜', name: 'regeln', topic: 'Die Regeln des Servers. Einmal bestätigen, dann ist alles freigeschaltet.', perms: { everyone: { allow: READ } } },
+    { key: 'links', emoji: '🔗', name: 'wichtige-links', topic: 'Alle wichtigen Links rund um Ayvo. Nur das Team schreibt hier.' },
+    { key: 'news', emoji: '📢', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: posters },
+    { key: 'changelog', emoji: '🔄', name: 'updates', announcement: true, topic: 'Neue Ayvo-Versionen und Änderungen. Nur das Team schreibt hier.', perms: posters },
+    { key: 'teamUpdates', emoji: '🎉', name: 'team-updates', announcement: true, topic: 'Neu im Team und Beförderungen. Nur das Team schreibt hier.', perms: posters },
+    { key: 'roles', emoji: '🔔', name: 'rollen', topic: 'Benachrichtigungen auswählen. Einfach per Button an- und abmelden.' },
   ] },
   { key: 'catCommunity', name: 'Community', channels: [
-    { key: 'general', name: 'allgemein', topic: 'Der Treffpunkt rund um Ayvo und Smart Home. Alle schreiben hier.' },
-    { key: 'setups', name: 'setups', topic: 'Smart-Home-Setups zeigen: Bilder, Automationen, Ideen. Alle schreiben hier.' },
-    { key: 'ideas', name: 'vorschläge', topic: 'Ideen und Wünsche für Ayvo. Diskussion bitte im Thread zum Vorschlag.' },
-    { key: 'offtopic', name: 'off-topic', topic: 'Alles, was nicht zu Ayvo gehört. Alle schreiben hier.' },
-    { key: 'lounge', name: 'Lounge', voice: true },
+    { key: 'general', emoji: '💬', name: 'allgemein', topic: 'Der Treffpunkt rund um Ayvo und Smart Home. Alle schreiben hier.' },
+    { key: 'setups', emoji: '🏠', name: 'setups', topic: 'Smart-Home-Setups zeigen: Bilder, Automationen, Ideen. Alle schreiben hier.' },
+    { key: 'ideas', emoji: '💡', name: 'vorschläge', topic: 'Ideen und Wünsche für Ayvo. Diskussion bitte im Thread zum Vorschlag.' },
+    { key: 'offtopic', emoji: '🎲', name: 'off-topic', topic: 'Alles, was nicht zu Ayvo gehört. Alle schreiben hier.' },
+    { key: 'lounge', emoji: '☕', name: 'Lounge', voice: true },
   ] },
   { key: 'catSupport', name: 'Support', channels: [
-    { key: 'support', name: 'support', topic: 'Ticket eröffnen: Kategorie wählen, Anliegen beschreiben. Die Antwort kommt in deinem privaten Thread.',
+    { key: 'support', emoji: '🎫', name: 'support', topic: 'Ticket eröffnen: Kategorie wählen, Anliegen beschreiben. Die Antwort kommt in deinem privaten Thread.',
       perms: { everyone: { deny: [P.SendMessages, P.CreatePublicThreads, P.CreatePrivateThreads] },
                // Support-Team und Developer (Fehler-Tickets) verwalten Tickets; Moderation kann es über ihre Server-Rechte.
                ...Object.fromEntries(['supportLead', 'support', 'supportTrial', ...DEV_ROLES]
                  .map((k) => [k, { allow: [P.ManageThreads, P.ManageMessages] }])) } },
     // Wartende hören nur die Ansage. Das Team holt sie per "Annehmen" in einen privaten Raum.
-    { key: 'waitingRoom', name: 'Warteraum', voice: true,
+    { key: 'waitingRoom', emoji: '📞', name: 'Warteraum', voice: true,
       perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
   ] },
   { key: 'catBeta', name: 'Beta', perms: { everyone: { deny: [P.ViewChannel] }, beta: { allow: [P.ViewChannel] }, ...staffSee }, channels: [
-    { key: 'betaNews', name: 'beta-infos', topic: 'Infos zu Beta-Versionen. Nur das Team schreibt hier.', perms: { everyone: { deny: WRITE }, ...posters } },
-    { key: 'betaFeedback', name: 'beta-feedback', topic: 'Feedback und Fehler aus der Beta. Version bitte immer mit angeben.' },
+    { key: 'betaNews', emoji: '🧪', name: 'beta-infos', topic: 'Infos zu Beta-Versionen. Nur das Team schreibt hier.', perms: { everyone: { deny: WRITE }, ...posters } },
+    { key: 'betaFeedback', emoji: '📝', name: 'beta-feedback', topic: 'Feedback und Fehler aus der Beta. Version bitte immer mit angeben.' },
   ] },
   { key: 'catTeam', name: 'Team', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
-    { key: 'teamNews', name: 'team-news', topic: 'Wichtige Infos fürs Team. Nur Leitungen und Management schreiben hier.',
+    { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Wichtige Infos fürs Team. Nur Leitungen und Management schreiben hier.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
-    { key: 'teamChat', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
+    { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
     // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Owner.
-    { key: 'applications', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
+    { key: 'applications', emoji: '📄', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['social', 'developer', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
-    { key: 'ticketLog', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
-    { key: 'updates', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.' },
-    { key: 'teamVoice', name: 'Team-Besprechung', voice: true },
+    { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
+    { key: 'updates', emoji: '📡', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.' },
+    { key: 'teamVoice', emoji: '🎧', name: 'Team-Besprechung', voice: true },
   ] },
 ];
 

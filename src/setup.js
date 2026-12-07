@@ -132,7 +132,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
     categories.push(parent);
     for (const c of cat.channels) {
       await ensure(c.key, {
-        name: c.name,
+        name: c.emoji ? `${c.emoji}│${c.name}` : c.name,
         type: c.voice ? ChannelType.GuildVoice : ChannelType.GuildText,
         parent: parent.id,
         ...(c.voice ? {} : { topic: c.topic }),

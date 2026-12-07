@@ -65,7 +65,7 @@ Wer die Regeln noch nicht bestätigt hat, sieht nur #willkommen und #regeln. All
 
 ## Kanäle
 
-Einheitliches Schema: Textkanäle klein und mit Bindestrich, in geschlossenen Bereichen mit dem Bereich davor (*team-…*, *beta-…*). Sprachkanäle groß geschrieben. Jedes Kanalthema sagt, wofür der Kanal ist und wer dort schreibt. `/server update` benennt bestehende Kanäle nach diesem Schema um und sortiert sie; Nachrichten und IDs bleiben erhalten.
+Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B. *📢│ankündigungen*), einstellbar über `emoji` in `src/config.js`. Textkanäle klein und mit Bindestrich, in geschlossenen Bereichen mit dem Bereich davor (*team-…*, *beta-…*). Sprachkanäle groß geschrieben. Jedes Kanalthema sagt, wofür der Kanal ist und wer dort schreibt. `/server update` benennt bestehende Kanäle nach diesem Schema um und sortiert sie; Nachrichten und IDs bleiben erhalten.
 
 | Kategorie | Kanäle |
 |---|---|
