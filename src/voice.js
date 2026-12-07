@@ -5,9 +5,9 @@ import {
   entersState, getVoiceConnection, joinVoiceChannel,
 } from '@discordjs/voice';
 import { ActionRowBuilder, ButtonStyle, ChannelType, PermissionFlagsBits as P } from 'discord.js';
-import { STAFF } from './config.js';
+import { STAFF, TICKET_PING } from './config.js';
 import { isStaff } from './tickets.js';
-import { asset, button, card, em, ephemeral, save, state } from './ui.js';
+import { asset, button, card, em, ephemeral, save, state, teamPing } from './ui.js';
 
 const REMINDER_MS = 60_000;     // Erinnerungsansage, solange jemand wartet
 const player = createAudioPlayer();
@@ -41,11 +41,12 @@ function hangUp(guildId) {
 async function notify(member, channel) {
   if (calls.has(member.id)) return;
   const log = member.guild.channels.cache.get(state.channels.ticketLog);
+  const ping = teamPing(TICKET_PING);
   const msg = await log.send(card({
     sections: [`### ${em('mikrofon')} Sprach-Support: <@${member.id}> wartet\n` +
-      `im ${channel} seit <t:${now()}:R> · <@&${state.roles.support}>`],
+      `im ${channel} seit <t:${now()}:R> · ${ping.text}`],
     rows: [new ActionRowBuilder().addComponents(button(`voice:accept:${member.id}`, 'Annehmen', 'support', ButtonStyle.Success))],
-    mentions: { roles: [state.roles.support] },
+    mentions: { roles: ping.ids },
   }));
   calls.set(member.id, { msg, since: Date.now() });
 }

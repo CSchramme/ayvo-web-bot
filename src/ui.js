@@ -36,6 +36,12 @@ export async function syncEmojis(guild) {
   save();
 }
 
+/** Rollen-IDs und Ping-Text für das Ticket-Team (TICKET_PING in config.js). */
+export const teamPing = (keys) => {
+  const ids = keys.map((k) => state.roles[k]).filter(Boolean);
+  return { ids, text: ids.map((id) => `<@&${id}>`).join(' ') };
+};
+
 export function button(customId, label, emoji, style = ButtonStyle.Secondary) {
   const b = new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
   if (state.emojis[full(emoji)]) b.setEmoji({ id: state.emojis[full(emoji)] });

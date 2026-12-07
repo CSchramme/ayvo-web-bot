@@ -3,8 +3,8 @@ import {
   ActionRowBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, PermissionFlagsBits,
   TextInputStyle, ThreadAutoArchiveDuration,
 } from 'discord.js';
-import { TICKET_TYPES } from './config.js';
-import { button, card, em, ephemeral, save, state } from './ui.js';
+import { TICKET_PING, TICKET_TYPES } from './config.js';
+import { button, card, em, ephemeral, save, state, teamPing } from './ui.js';
 
 // Staff = darf Threads in #support verwalten (Support, Moderator, Developer, Management, Discord Manager, Owner).
 // Ohne bekannten #support-Kanal (z.B. vor /setup) zählt das Server-weite Recht.
@@ -75,11 +75,11 @@ export async function createTicket(i, type) {
   };
   save();
 
-  const supportRole = state.roles.support;
+  const ping = teamPing(TICKET_PING);
   await thread.send(card({
     sections: [
       `## ${em('ticket')} Ticket #${num}\n` +
-      `Hallo <@${i.user.id}>, danke für deine Anfrage. Das <@&${supportRole}>-Team meldet sich hier so schnell wie möglich.\n\n` +
+      `Hallo <@${i.user.id}>, danke für deine Anfrage. Das Team (${ping.text}) meldet sich hier so schnell wie möglich.\n\n` +
       `**Kategorie:** ${em(t.emoji)} ${t.label}\n**Betreff:** ${subject}`,
       `>>> ${details}`,
     ],
@@ -88,7 +88,7 @@ export async function createTicket(i, type) {
       button('ticket:claim', 'Übernehmen', 'support'),
       button('ticket:close', 'Ticket schließen', 'schloss', ButtonStyle.Danger),
     )],
-    mentions: { users: [i.user.id], roles: [supportRole] },
+    mentions: { users: [i.user.id], roles: ping.ids },
   }));
 
   log(i.guild, card({

@@ -43,6 +43,8 @@ export const ROLES = [
   { key: 'pingUpdates', name: 'Updates',     color: 0, perms: [], ping: { label: 'Updates', emoji: 'update' } },
 ];
 export const STAFF = ['manager', 'management', 'developer', 'moderator', 'support'];
+// Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt.
+export const TICKET_PING = ['support', 'moderator'];
 
 // ---------- Kategorien und Kanäle ----------
 // perms: { everyone | <rollen-key>: { allow: [...], deny: [...] } }. Kanal-Rechte ergänzen die der Kategorie.
