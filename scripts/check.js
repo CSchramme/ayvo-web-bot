@@ -1,0 +1,47 @@
+// Selbsttest ohne Discord-Verbindung: prüft config.js und baut alle Panels einmal komplett.
+// Aufruf: npm run check
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
+import { CATEGORIES, ROLES, STAFF, TICKET_TYPES } from '../src/config.js';
+import { rolesPanel, rulesPanel, supportPanel, welcomePanel } from '../src/content.js';
+import { asset, card, em, state } from '../src/ui.js';
+import { newSession, readSession } from '../src/web.js';
+
+// Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
+const roleKeys = new Set(ROLES.map((r) => r.key));
+assert.equal(roleKeys.size, ROLES.length, 'doppelter Rollen-Key');
+const chans = CATEGORIES.flatMap((c) => [c, ...c.channels]);
+assert.equal(new Set(chans.map((c) => c.key)).size, chans.length, 'doppelter Kanal-Key');
+for (const c of chans) for (const k of Object.keys(c.perms ?? {})) assert.ok(k === 'everyone' || roleKeys.has(k), `${c.key}: unbekannte Rolle ${k}`);
+for (const k of STAFF) assert.ok(roleKeys.has(k), `STAFF: ${k}`);
+assert.equal(ROLES.filter((r) => r.perms.includes(8n)).length, 1, 'genau eine Rolle mit Administrator');
+for (const k of ['welcome', 'rules', 'news', 'changelog', 'roles', 'general', 'support', 'ticketLog', 'updates', 'waitingRoom', 'catSupport']) {
+  assert.ok(chans.some((c) => c.key === k), `Kanal ${k} wird vom Code benötigt`);
+}
+
+// Alle referenzierten Emojis und Header existieren als Datei
+const emojis = readdirSync(asset('emojis')).map((f) => f.replace(/\.png$/, ''));
+const used = [...Object.values(TICKET_TYPES).map((t) => t.emoji), ...ROLES.filter((r) => r.ping).map((r) => r.ping.emoji),
+  'mikrofon', 'fehler', 'ayvo', 'neu', 'verbessert', 'behoben', 'entfernt', 'version', 'erfolg', 'info', 'schloss', 'support', 'ticket', 'warnung', 'regeln'];
+for (const e of used) assert.ok(emojis.includes(e === 'ayvo' ? e : `ayvo_${e}`), `Emoji fehlt: ${e}`);
+for (const v of ['warteraum', 'erinnerung']) assert.ok(existsSync(asset(`voice/${v}.ogg`)), `Ansage fehlt: ${v}`);
+for (const h of ['willkommen', 'regeln', 'rollen', 'support', 'ankuendigung', 'changelog']) assert.ok(existsSync(asset(`headers/${h}.png`)), `Header fehlt: ${h}`);
+
+// Panels mit Fake-IDs bauen; toJSON() validiert gegen die Discord-Limits
+emojis.forEach((n, i) => { state.emojis[n] = String(1e17 + i); });
+chans.forEach((c, i) => { state.channels[c.key] = String(2e17 + i); });
+assert.match(em('neu'), /^<:ayvo_neu:\d+>$/);
+for (const p of [welcomePanel(), rulesPanel(), rolesPanel(), supportPanel(), card({ sections: ['x'] })]) {
+  const json = p.components.map((c) => c.toJSON());
+  assert.ok(JSON.stringify(json).length > 50);
+}
+// Team-Panel-Sitzung: gültig, manipuliert, abgelaufen, fremde Daten mit altem Siegel
+const sess = newSession('123', 1000);
+assert.equal(readSession(sess, 2000)?.id, '123');
+assert.equal(readSession(`${sess.slice(0, -3)}abc`, 2000), null);
+assert.equal(readSession(sess, 1000 + 8 * 86_400_000), null);
+const forged = Buffer.from(JSON.stringify({ id: '999', exp: 9e15 })).toString('base64url');
+assert.equal(readSession(`${forged}.${sess.split('.')[1]}`, 2000), null);
+assert.equal(readSession(undefined), null);
+
+console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

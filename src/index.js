@@ -1,0 +1,194 @@
+import {
+  ActionRowBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType,
+  MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
+} from 'discord.js';
+import { GUILD_ID, OWNER_ID, ROLES } from './config.js';
+import { runSetup } from './setup.js';
+import { claimTicket, closeTicket, createTicket, openTicket } from './tickets.js';
+import { button, card, em, ephemeral, state } from './ui.js';
+import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
+import { startWeb } from './web.js';
+
+try { process.loadEnvFile(); } catch { /* keine .env: Variablen kommen aus der Umgebung (z.B. Hosting-Panel) */ }
+if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt. Lege eine .env nach Vorlage .env.example an.');
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
+
+// ---------- Slash-Commands (nur auf dem Ayvo-Server) ----------
+const pingOption = (c) => c.addBooleanOption((o) => o.setName('ping').setDescription('Abonnenten der Rolle benachrichtigen'));
+const COMMANDS = [
+  // Für alle außer Admins unsichtbar; ausführen darf ihn zusätzlich nur OWNER_ID.
+  new SlashCommandBuilder().setName('setup').setDescription('Server einrichten (nur Inhaber)')
+    .setDefaultMemberPermissions(0n).setContexts(InteractionContextType.Guild)
+    .addBooleanOption((o) => o.setName('alle_kanaele_loeschen').setRequired(true)
+      .setDescription('True: vorher ALLE Kanäle löschen und neu aufbauen. False: nur aktualisieren.')),
+  // Sichtbar für alle mit "@everyone erwähnen" (Gründer, Management, Developer).
+  pingOption(new SlashCommandBuilder().setName('ankuendigung').setDescription('Ankündigung im Ayvo-Design veröffentlichen')
+    .setDefaultMemberPermissions(PermissionFlagsBits.MentionEveryone).setContexts(InteractionContextType.Guild)),
+  pingOption(new SlashCommandBuilder().setName('changelog').setDescription('Changelog im Ayvo-Design veröffentlichen')
+    .setDefaultMemberPermissions(PermissionFlagsBits.MentionEveryone).setContexts(InteractionContextType.Guild)),
+];
+
+client.once(Events.ClientReady, async () => {
+  console.log(`Online als ${client.user.tag}`);
+  const guild = await client.guilds.fetch(GUILD_ID).catch(() => null);
+  if (!guild) {
+    console.error(`Bot ist nicht auf dem Server ${GUILD_ID}. Einladen mit:\n` +
+      `https://discord.com/oauth2/authorize?client_id=${client.user.id}&scope=bot+applications.commands&permissions=8`);
+    return;
+  }
+  await guild.commands.set(COMMANDS);
+  console.log('Slash-Commands registriert.');
+  await resumeVoice(guild);
+  startWeb(client);
+});
+
+client.on(Events.VoiceStateUpdate, (oldS, newS) => {
+  if (newS.guild.id === GUILD_ID) onVoiceState(oldS, newS).catch(console.error);
+});
+
+// ---------- Ankündigung / Changelog ----------
+const field = (id, label, style, required, max, description) => (l) => {
+  l.setLabel(label).setTextInputComponent((x) => x.setCustomId(id).setStyle(style).setRequired(required).setMaxLength(max));
+  return description ? l.setDescription(description) : l;
+};
+const announceModal = (ping) => new ModalBuilder().setCustomId(`announce:${ping ? 1 : 0}`).setTitle('Ankündigung').addLabelComponents(
+  field('title', 'Titel', TextInputStyle.Short, true, 100),
+  field('text', 'Text', TextInputStyle.Paragraph, true, 3000, 'Markdown erlaubt. Emojis z.B. mit :ayvo_neu:'),
+);
+const CL = [['new', 'Neu', 'neu'], ['improved', 'Verbessert', 'verbessert'], ['fixed', 'Behoben', 'behoben'], ['removed', 'Entfernt', 'entfernt']];
+const changelogModal = (ping) => new ModalBuilder().setCustomId(`changelog:${ping ? 1 : 0}`).setTitle('Changelog').addLabelComponents(
+  field('version', 'Version', TextInputStyle.Short, true, 30, 'z.B. 1.4.0'),
+  ...CL.map(([id, label]) => field(id, label, TextInputStyle.Paragraph, false, 900, 'Ein Punkt pro Zeile')),
+);
+
+// Discord ersetzt :name: in Modals nicht, daher eigene Emojis im Text selbst auflösen.
+const withEmojis = (s) => s.replace(/(?<!<):(ayvo(?:_[a-z]+)?):/g, (m, n) => (state.emojis[n] ? `<:${n}:${state.emojis[n]}>` : m));
+
+async function publish(i, channelKey, payload, pingKey) {
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const channel = i.guild.channels.cache.get(state.channels[channelKey]);
+  if (pingKey) {
+    payload.components[0].addTextDisplayComponents((t) => t.setContent(`<@&${state.roles[pingKey]}>`));
+    payload.allowedMentions.roles = [state.roles[pingKey]];
+  }
+  const msg = await channel.send(payload);
+  if (channel.type === ChannelType.GuildAnnouncement) await msg.crosspost().catch(console.error);
+  await i.editReply(`${em('erfolg')} Veröffentlicht: ${msg.url}`);
+}
+
+const footer = (i) => `${i.user.displayName} · Ayvo Team · <t:${Math.floor(Date.now() / 1000)}:D>`;
+
+function postAnnouncement(i, ping) {
+  const title = i.fields.getTextInputValue('title');
+  const text = withEmojis(i.fields.getTextInputValue('text'));
+  return publish(i, 'news', card({ header: 'ankuendigung', sections: [`## ${title}\n${text}`], footer: footer(i) }), ping && 'pingNews');
+}
+
+function postChangelog(i, ping) {
+  const version = i.fields.getTextInputValue('version');
+  const sections = CL.map(([id, label, icon]) => {
+    const lines = i.fields.getTextInputValue(id).split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
+    return lines.length && `### ${em(icon)} ${label}\n${lines.map((l) => `- ${withEmojis(l)}`).join('\n')}`;
+  }).filter(Boolean);
+  if (!sections.length) return i.reply(ephemeral('Bitte mindestens einen Punkt eintragen.'));
+  return publish(i, 'changelog', card({
+    header: 'changelog',
+    sections: [`## ${em('version')} Ayvo ${version}`, ...sections],
+    footer: footer(i),
+  }), ping && 'pingUpdates');
+}
+
+// ---------- Regeln & Rollen ----------
+async function acceptRules(i) {
+  const role = state.roles.member;
+  if (i.member.roles.cache.has(role)) return i.reply(ephemeral(`${em('info')} Du bist bereits freigeschaltet.`));
+  await i.member.roles.add(role, 'Regeln akzeptiert');
+  await i.reply(ephemeral(`${em('erfolg')} Willkommen! Alle Kanäle sind jetzt freigeschaltet. Schau doch mal in <#${state.channels.general}> vorbei.`));
+}
+
+async function toggleRole(i, key) {
+  const def = ROLES.find((r) => r.key === key && r.ping); // nur Ping-Rollen sind selbst wählbar
+  if (!def) return;
+  const id = state.roles[key];
+  const has = i.member.roles.cache.has(id);
+  await (has ? i.member.roles.remove(id, 'Selbstwahl') : i.member.roles.add(id, 'Selbstwahl'));
+  await i.reply(ephemeral(has
+    ? `${em('entfernt')} Rolle **${def.name}** entfernt. Du wirst dafür nicht mehr erwähnt.`
+    : `${em('erfolg')} Rolle **${def.name}** hinzugefügt. Du wirst ab jetzt dafür erwähnt.`));
+}
+
+// ---------- Setup ----------
+async function setupCommand(i) {
+  if (i.user.id !== OWNER_ID) return i.reply(ephemeral('Dieser Befehl ist nicht verfügbar.'));
+  if (!i.options.getBoolean('alle_kanaele_loeschen')) {
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    return finishSetup(i, false);
+  }
+  // Löschen ist unwiderruflich: erst bestätigen lassen.
+  const count = i.guild.channels.cache.filter((c) => !c.isThread()).size;
+  await i.reply({
+    ...ephemeral(`${em('warnung')} **Achtung:** Alle ${count} Kanäle und Kategorien dieses Servers werden **unwiderruflich gelöscht**, ` +
+      'inklusive Nachrichtenverlauf und Tickets. Danach baut der Bot den Server neu auf. Rollen und Emojis bleiben erhalten.'),
+    components: [new ActionRowBuilder().addComponents(
+      button('setup:wipe', 'Alles löschen und neu aufsetzen', 'warnung', ButtonStyle.Danger),
+      button('setup:cancel', 'Abbrechen', 'fehler'),
+    )],
+  });
+}
+
+async function setupButton(i, action) {
+  if (i.user.id !== OWNER_ID) return i.reply(ephemeral('Dieser Befehl ist nicht verfügbar.'));
+  if (action !== 'wipe') return i.update({ content: 'Abgebrochen. Es wurde nichts geändert.', components: [] });
+  await i.update({ content: `${em('einstellungen')} Server wird neu aufgesetzt. Da dieser Kanal gelöscht wird, kommt das Ergebnis per DM.`, components: [] });
+  return finishSetup(i, true);
+}
+
+async function finishSetup(i, wipe) {
+  let report;
+  try {
+    const notes = await runSetup(i.guild, { wipe });
+    report = `${em('erfolg')} Setup abgeschlossen.` + (notes.length ? `\n\n**Hinweise:**\n${notes.map((n) => `- ${n}`).join('\n')}` : '');
+  } catch (err) {
+    console.error(err);
+    report = `Setup abgebrochen: ${err.message}\n\nHäufigste Ursache: Die Bot-Rolle steht nicht ganz oben oder hat kein Administrator-Recht.`;
+  }
+  // Der Kanal mit der Antwort kann gelöscht sein: dann per DM.
+  await i.editReply({ content: report, components: [] }).catch(() => i.user.send(report).catch(console.error));
+}
+
+// ---------- Routing ----------
+client.on(Events.InteractionCreate, async (i) => {
+  if (i.guildId !== GUILD_ID) return;
+  try {
+    if (i.isChatInputCommand()) {
+      if (i.commandName === 'setup') return await setupCommand(i);
+      const ping = i.options.getBoolean('ping') ?? false;
+      if (i.commandName === 'ankuendigung') return await i.showModal(announceModal(ping));
+      if (i.commandName === 'changelog') return await i.showModal(changelogModal(ping));
+      return;
+    }
+    const [scope, action, arg] = (i.customId ?? '').split(':');
+    if (i.isButton()) {
+      if (scope === 'setup') return await setupButton(i, action);
+      if (scope === 'rules') return await acceptRules(i);
+      if (scope === 'role') return await toggleRole(i, action);
+      if (scope === 'ticket' && action === 'open') return await openTicket(i, arg);
+      if (scope === 'ticket' && action === 'claim') return await claimTicket(i);
+      if (scope === 'ticket' && action === 'close') return await closeTicket(i);
+      if (scope === 'voice' && action === 'accept') return await acceptCall(i, arg);
+    }
+    if (i.isModalSubmit()) {
+      if (scope === 'ticket') return await createTicket(i, arg);
+      if (scope === 'announce') return await postAnnouncement(i, action === '1');
+      if (scope === 'changelog') return await postChangelog(i, action === '1');
+    }
+  } catch (err) {
+    console.error(err);
+    const msg = 'Da ist etwas schiefgelaufen. Bitte versuche es erneut oder wende dich an das Team.';
+    if (i.deferred || i.replied) await i.editReply(msg).catch(() => {});
+    else if (i.isRepliable()) await i.reply(ephemeral(msg)).catch(() => {});
+  }
+});
+
+client.login(process.env.DISCORD_TOKEN);

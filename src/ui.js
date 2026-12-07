@@ -1,0 +1,64 @@
+// Gespeicherter Zustand (IDs, Ticket-Zähler) und Bausteine für das Ayvo-Design.
+import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+  AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags, SeparatorSpacingSize,
+} from 'discord.js';
+
+export const ACCENT = 0xD4D7DC; // Chrom-Silber aus dem Logo
+export const asset = (p) => fileURLToPath(new URL(`../assets/${p}`, import.meta.url));
+
+// ---------- Zustand: data/state.json ----------
+const DIR = new URL('../data/', import.meta.url);
+const FILE = new URL('state.json', DIR);
+export const state = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {};
+for (const k of ['roles', 'channels', 'emojis', 'messages', 'tickets', 'voiceRooms']) state[k] ??= {};
+state.ticketCount ??= 0;
+
+export function save() {
+  mkdirSync(DIR, { recursive: true });
+  const tmp = new URL('state.json.tmp', DIR);
+  writeFileSync(tmp, JSON.stringify(state, null, 2));
+  renameSync(tmp, FILE); // atomar: ein Absturz beim Schreiben zerstört die Datei nicht
+}
+
+// ---------- Emojis ----------
+const full = (n) => (n === 'ayvo' ? n : `ayvo_${n}`);
+/** Emoji als Text, z.B. em('neu') -> <:ayvo_neu:123>. Leer, solange /setup noch nicht lief. */
+export const em = (n) => (state.emojis[full(n)] ? `<:${full(n)}:${state.emojis[full(n)]}>` : '');
+
+export function button(customId, label, emoji, style = ButtonStyle.Secondary) {
+  const b = new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
+  if (state.emojis[full(emoji)]) b.setEmoji({ id: state.emojis[full(emoji)] });
+  return b;
+}
+
+// ---------- Karte im Ayvo-Stil (Components V2) ----------
+/**
+ * header: Name einer Grafik aus assets/headers, sections: Textblöcke (durch Linien getrennt),
+ * footer: kleine Zeile, rows: ActionRows mit Buttons, mentions: wer gepingt werden darf.
+ */
+export function card({ header, sections, footer, rows = [], mentions = {} }) {
+  const c = new ContainerBuilder().setAccentColor(ACCENT);
+  const files = [];
+  if (header) {
+    files.push(new AttachmentBuilder(asset(`headers/${header}.png`), { name: `${header}.png` }));
+    c.addMediaGalleryComponents((g) => g.addItems((i) => i.setURL(`attachment://${header}.png`)));
+  }
+  sections.forEach((s, i) => {
+    if (i) c.addSeparatorComponents((sep) => sep.setDivider(true).setSpacing(SeparatorSpacingSize.Large));
+    c.addTextDisplayComponents((t) => t.setContent(s));
+  });
+  if (footer) c.addTextDisplayComponents((t) => t.setContent(`-# ${footer}`));
+  if (rows.length) c.addActionRowComponents(...rows);
+  return { components: [c], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [], ...mentions } };
+}
+
+/** Panel-Nachricht anlegen oder (bei erneutem /setup) die bestehende aktualisieren. */
+export async function upsert(channel, key, payload) {
+  const old = state.messages[key] && (await channel.messages.fetch(state.messages[key]).catch(() => null));
+  const msg = old ? await old.edit({ ...payload, attachments: [] }) : await channel.send(payload);
+  state.messages[key] = msg.id;
+}
+
+export const ephemeral = (content) => ({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });

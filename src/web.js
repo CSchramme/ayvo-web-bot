@@ -1,0 +1,200 @@
+// Team-Panel: Webserver im selben Prozess wie der Bot. Login über Discord, Zugang nur für Team-Rollen.
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { cleanContent } from 'discord.js';
+import { GUILD_ID, TICKET_TYPES } from './config.js';
+import { claim, close, isStaff, reply } from './tickets.js';
+import { state } from './ui.js';
+import { voiceStatus } from './voice.js';
+
+const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
+const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const REDIRECT = `${PUBLIC_URL}/auth/callback`;
+const SECURE = PUBLIC_URL.startsWith('https://');
+// Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.
+const KEY = process.env.SESSION_SECRET || randomBytes(32).toString('hex');
+const DAY = 86_400_000;
+
+// ---------- Sitzung: signiertes Cookie, kein Speicher nötig ----------
+const sign = (v) => createHmac('sha256', KEY).update(v).digest('base64url');
+const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+export function newSession(userId, now = Date.now()) {
+  const data = Buffer.from(JSON.stringify({ id: userId, exp: now + 7 * DAY })).toString('base64url');
+  return `${data}.${sign(data)}`;
+}
+export function readSession(raw, now = Date.now()) {
+  const [data, mac] = String(raw ?? '').split('.');
+  if (!data || !mac || !same(sign(data), mac)) return null;
+  const s = JSON.parse(Buffer.from(data, 'base64url'));
+  return s.exp > now ? s : null;
+}
+const cookies = (req) => Object.fromEntries((req.headers.cookie ?? '').split(';').map((c) => {
+  const i = c.indexOf('=');
+  return [c.slice(0, i).trim(), decodeURIComponent(c.slice(i + 1).trim())];
+}));
+const cookie = (name, value, maxAgeSec) =>
+  `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${SECURE ? '; Secure' : ''}`;
+
+// ---------- Antworten ----------
+const HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://cdn.discordapp.com https://media.discordapp.net; " +
+    "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+function send(res, status, body) {
+  res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+function redirect(res, location) {
+  res.writeHead(302, { ...HEADERS, Location: location });
+  res.end();
+}
+const FILES = {
+  '/': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
+  '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png',
+};
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png' };
+async function file(res, path) {
+  const data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
+  res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
+  res.end(data);
+}
+async function jsonBody(req) {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 10_000) throw Object.assign(new Error('zu groß'), { status: 413 });
+  }
+  try { return JSON.parse(raw || '{}'); } catch { throw Object.assign(new Error('ungültiges JSON'), { status: 400 }); }
+}
+
+// ---------- Daten fürs Panel ----------
+const status = (t) => (t.closedAt ? 'closed' : t.claimedBy ? 'claimed' : 'open');
+const ticketView = (id, t) => ({
+  id, num: t.num, type: TICKET_TYPES[t.type]?.label ?? t.type, subject: t.subject ?? '', status: status(t),
+  user: { name: t.userName ?? 'Unbekannt', tag: t.userTag ?? '', avatar: t.userAvatar ?? null },
+  createdAt: t.createdAt ?? null, claimedByName: t.claimedByName ?? null, closedAt: t.closedAt ?? null, closedByName: t.closedByName ?? null,
+});
+
+// Discord-Markup für die Anzeige als reinen Text aufbereiten (Inhalt wird im Browser nur als Text gesetzt).
+const texts = (components = []) => components.flatMap((c) => [c.content, ...texts(c.components)]).filter(Boolean);
+const plain = (m) => cleanContent([m.content, ...texts(m.components)].filter(Boolean).join('\n\n'), m.channel)
+  .replace(/<a?:\w+:\d+>/g, '')
+  .replace(/<@[!&]?\d+>/g, '@Nutzer')
+  .replace(/<t:(\d+)(:\w)?>/g, (_, s) => new Date(s * 1000).toLocaleString('de-DE'))
+  .replace(/^(#{1,3}|-#|>>>|>) ?/gm, '')
+  .replace(/\*\*/g, '')
+  .trim();
+
+async function ticketDetail(client, id) {
+  const thread = await client.channels.fetch(id).catch(() => null);
+  // shortcut: nur die letzten 100 Nachrichten, für sehr lange Tickets paginieren
+  const msgs = thread ? [...(await thread.messages.fetch({ limit: 100 })).values()].reverse() : [];
+  return {
+    ...ticketView(id, state.tickets[id]),
+    details: state.tickets[id].details ?? '',
+    url: `https://discord.com/channels/${GUILD_ID}/${id}`,
+    messages: msgs.filter((m) => !m.system).map((m) => ({
+      id: m.id,
+      at: m.createdTimestamp,
+      author: { name: m.member?.displayName ?? m.author.displayName, avatar: m.author.displayAvatarURL({ size: 64 }), bot: m.author.bot },
+      text: plain(m),
+      attachments: m.attachments.map((a) => ({ name: a.name, url: a.url, image: !!a.contentType?.startsWith('image/') })),
+    })),
+  };
+}
+
+function overview(guild) {
+  const all = Object.entries(state.tickets).map(([id, t]) => ticketView(id, t)).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+  const today = new Date().setHours(0, 0, 0, 0);
+  return {
+    stats: {
+      open: all.filter((t) => t.status === 'open').length,
+      claimed: all.filter((t) => t.status === 'claimed').length,
+      closedToday: all.filter((t) => t.closedAt >= today).length,
+      total: all.length,
+    },
+    tickets: all,
+    voice: voiceStatus(guild),
+  };
+}
+
+// ---------- Routen ----------
+async function handle(req, res, client, guild) {
+  const url = new URL(req.url, PUBLIC_URL);
+  const path = url.pathname;
+
+  if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
+
+  if (req.method === 'GET' && path === '/auth/login') {
+    const nonce = randomBytes(16).toString('hex');
+    res.setHeader('Set-Cookie', cookie('ayvo_oauth', nonce, 600));
+    return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
+      client_id: client.user.id, response_type: 'code', redirect_uri: REDIRECT, scope: 'identify', state: nonce, prompt: 'none',
+    })}`);
+  }
+  if (req.method === 'GET' && path === '/auth/callback') {
+    const code = url.searchParams.get('code');
+    const nonce = cookies(req).ayvo_oauth;
+    if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, '/?fehler=login');
+    const token = await fetch('https://discord.com/api/oauth2/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        client_id: client.user.id, client_secret: process.env.DISCORD_CLIENT_SECRET,
+        grant_type: 'authorization_code', code, redirect_uri: REDIRECT,
+      }),
+    }).then((r) => r.json());
+    if (!token.access_token) return redirect(res, '/?fehler=login');
+    const user = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` } }).then((r) => r.json());
+    const member = user.id && (await guild.members.fetch(user.id).catch(() => null));
+    if (!member || !isStaff(member)) return redirect(res, '/?fehler=team');
+    res.setHeader('Set-Cookie', [cookie('ayvo_session', newSession(member.id), 7 * 86_400), cookie('ayvo_oauth', '', 0)]);
+    return redirect(res, '/');
+  }
+  if (req.method === 'POST' && path === '/auth/logout') {
+    res.setHeader('Set-Cookie', cookie('ayvo_session', '', 0));
+    return send(res, 200, { ok: true });
+  }
+  if (!path.startsWith('/api/')) return send(res, 404, { error: 'Nicht gefunden' });
+
+  // Ab hier nur fürs Team. Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
+  const session = readSession(cookies(req).ayvo_session);
+  const me = session && (await guild.members.fetch(session.id).catch(() => null));
+  if (!me || !isStaff(me)) return send(res, 401, { error: 'Nicht angemeldet' });
+  // CSRF-Schutz zusätzlich zu SameSite: fremde Seiten können kein JSON ohne Preflight senden.
+  if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+
+  if (req.method === 'GET' && path === '/api/me') {
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role: me.roles.highest.name });
+  }
+  if (req.method === 'GET' && path === '/api/overview') return send(res, 200, overview(guild));
+
+  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|close))?$/);
+  if (!m || !state.tickets[m[1]]) return send(res, 404, { error: 'Ticket nicht gefunden' });
+  const [, id, action] = m;
+  if (req.method === 'GET' && !action) return send(res, 200, await ticketDetail(client, id));
+  if (req.method !== 'POST' || !action) return send(res, 405, { error: 'Nicht erlaubt' });
+
+  let err;
+  if (action === 'reply') {
+    const text = String((await jsonBody(req)).text ?? '').trim();
+    if (!text || text.length > 1800) return send(res, 400, { error: 'Nachricht leer oder länger als 1800 Zeichen.' });
+    err = await reply(client, id, me, text);
+  } else {
+    err = await (action === 'claim' ? claim : close)(client, id, me);
+  }
+  return err ? send(res, 409, { error: err }) : send(res, 200, { ok: true });
+}
+
+export function startWeb(client) {
+  if (!process.env.DISCORD_CLIENT_SECRET) return console.log('Team-Panel aus: DISCORD_CLIENT_SECRET fehlt in .env.');
+  const guild = client.guilds.cache.get(GUILD_ID);
+  createServer((req, res) => handle(req, res, client, guild).catch((err) => {
+    if (!err.status) console.error(err);
+    if (!res.headersSent) send(res, err.status ?? 500, { error: err.status ? err.message : 'Interner Fehler' });
+  })).listen(PORT, () => console.log(`Team-Panel: ${PUBLIC_URL} (Port ${PORT})`));
+}

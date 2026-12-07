@@ -1,0 +1,160 @@
+# Ayvo Discord-Bot
+
+Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betreibt ihn danach: Rollen-Hierarchie mit Rechten, Kanäle, Regeln mit Freischaltung, Benachrichtigungs-Rollen, Ticket-System über private Threads, Sprach-Support mit Warteraum und Ansage, Ankündigungen und Changelogs im Ayvo-Design sowie ein Team-Panel im Browser.
+
+## Einrichtung
+
+1. **Bot anlegen:** [Discord Developer Portal](https://discord.com/developers/applications) > *New Application* > *Bot* > *Reset Token*. Den Token kopieren.
+   Privilegierte Intents braucht der Bot nicht.
+2. **Konfigurieren:** `.env.example` nach `.env` kopieren und `DISCORD_TOKEN` eintragen.
+3. **Installieren und starten** (Node.js 20.6 oder neuer):
+   ```powershell
+   npm install
+   ```
+   ```powershell
+   npm start
+   ```
+   Den Token liest der Bot aus `.env` oder aus einer Umgebungsvariable `DISCORD_TOKEN`, etwa im Startup-Tab eines Hosting-Panels.
+   Ist der Bot noch nicht auf dem Server, steht der Einladungslink in der Konsole (Rechte: Administrator).
+4. **Bot-Rolle nach oben ziehen:** Servereinstellungen > Rollen > die Rolle des Bots ganz nach oben. Sonst darf er die Team-Rollen nicht anlegen und sortieren.
+5. **Setup ausführen:** In einem beliebigen Kanal `/setup alle_kanaele_loeschen:True`.
+   Nach einer Sicherheitsabfrage löscht der Bot **alle Kanäle und Kategorien** und baut den Server neu auf. Das Ergebnis kommt per DM, weil der Kanal mit dem Befehl mitgelöscht wird.
+   Später, z.B. nach Textänderungen, mit `alle_kanaele_loeschen:False` ausführen: Dann wird nur aktualisiert, nichts gelöscht.
+
+`/setup` ist für alle außer Admins unsichtbar und läuft ausschließlich für die User-ID `1227890622153883668`.
+
+## Was /setup macht
+
+1. Löscht auf Wunsch alle Kanäle (Rollen und Emojis bleiben).
+2. Lädt die 34 Ayvo-Emojis hoch.
+3. Legt die Rollen an, setzt Rechte und Reihenfolge und gibt dir *Gründer* und *Mitglied*.
+4. Legt Kategorien und Kanäle mit Rechten an.
+5. Setzt die Servereinstellungen: Verifizierungsstufe *Mittel*, Inhaltsfilter für alle, Benachrichtigungen standardmäßig *nur @Erwähnungen*. Das Server-Icon wird nur gesetzt, wenn noch keins da ist. Aktiviert die Community-Funktion, damit #ankündigungen und #changelog echte Ankündigungskanäle sind, denen andere Server folgen können.
+6. Postet die Panels in #willkommen, #regeln, #rollen und #support. Bei einem erneuten Lauf werden sie bearbeitet, nicht doppelt gepostet.
+7. Setzt Avatar und Banner des Bots, falls noch keine gesetzt sind.
+
+## Rollen-Hierarchie
+
+Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderieren. Nur *Gründer* hat Administrator.
+
+| Rolle | Für wen | Rechte |
+|---|---|---|
+| **Gründer** | Inhaber | Administrator |
+| **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
+| **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #changelog und #beta-news posten |
+| **Moderator** | Moderation | Kicken, Bannen, Timeout, Nachrichten, Threads und Nicknames verwalten, Audit-Log, Voice-Moderation |
+| **Support** | Ticket-Team | Mitgliedsrechte, in #support Threads und Nachrichten verwalten (sieht alle Tickets) |
+| **Bots** | weitere Bots | nur Sortierung in der Mitgliederliste |
+| **Partner** | Partner | Anzeige |
+| **Beta-Tester** | Tester | Zugang zum Beta-Bereich |
+| **Ayvo Besitzer** | Kunden mit Gerät | Anzeige, wird manuell vergeben |
+| **Mitglied** | alle nach Bestätigung der Regeln | Schreiben, Reagieren, Dateien, Threads erstellen, Voice |
+| **Ankündigungen**, **Updates** | Selbstwahl in #rollen | keine Rechte, nur für Pings |
+
+Wer die Regeln noch nicht bestätigt hat, sieht nur #willkommen und #regeln. Alle Team-Rollen sehen zusätzlich die Bereiche *Beta* und *Team*.
+
+## Kanäle
+
+| Kategorie | Kanäle |
+|---|---|
+| Information | #willkommen, #regeln, #ankündigungen, #changelog, #rollen (nur lesen) |
+| Community | #allgemein, #smart-home-setups, #vorschläge, #off-topic, Lounge (Voice) |
+| Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
+| Beta | #beta-news, #beta-feedback (Beta-Tester und Team) |
+| Team | #team-chat, #ticket-log, #server-updates, Team-Besprechung (Voice) |
+
+## Ticket-System
+
+1. Mitglied wählt in #support eine Kategorie: *Allgemeine Frage*, *Technischer Support*, *Fehler melden* oder *Partnerschaft & Presse*.
+2. Formular mit Betreff und Beschreibung.
+3. Der Bot öffnet einen **privaten Thread** (`0001 · Kategorie · Name`), fügt das Mitglied hinzu und erwähnt @Support.
+4. Ein Teammitglied klickt *Übernehmen*. Ersteller oder Team klickt *Ticket schließen*: Der Thread wird gesperrt und archiviert, der Verlauf bleibt für das Team lesbar.
+
+Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen und Schließen werden in #ticket-log protokolliert.
+
+## Sprach-Support
+
+1. Ein Mitglied betritt den Sprachkanal **Warteraum**. Dort kann es nur zuhören.
+2. Der Bot kommt in den Kanal und spielt nach einem Gong die Ansage: *„Guten Tag und willkommen beim Support. Bitte haben Sie einen Moment Geduld. Ein Support-Mitarbeiter ist bereits auf dem Weg zu Ihnen.“*
+   Solange jemand wartet, folgt jede Minute eine kurze Erinnerung.
+3. In #ticket-log erscheint gleichzeitig eine Meldung mit @Support-Ping und dem Button **Annehmen**.
+4. Klickt ein Teammitglied auf *Annehmen*, legt der Bot einen privaten Sprachkanal `Support · Name` an und verschiebt das Mitglied hinein. Ist das Teammitglied gerade in einem Sprachkanal, wird es mit verschoben, sonst klickt es auf den Raum-Link in der Meldung.
+5. Sobald der Raum leer ist, löscht der Bot ihn. Wenn niemand mehr wartet, verlässt der Bot den Warteraum.
+
+Die Ansagen spricht die deutsche ElevenLabs-Stimme *WC Elena*. **Ansagen ändern:** Texte und Stimme stehen oben in `scripts/build-voice.js`. Neu erzeugen mit `npm run voice` (braucht `ELEVENLABS_API_KEY` in `.env` und ffmpeg). Eine andere Stimme einmalig: `ELEVENLABS_VOICE_ID` in `.env` setzen.
+Für eine eigene Aufnahme (z.B. professioneller Sprecher) die Datei umwandeln und ersetzen:
+```powershell
+ffmpeg -i aufnahme.mp3 -ar 48000 -ac 2 -c:a libopus -b:a 96k assets/voice/warteraum.ogg
+```
+
+## Team-Panel (Webseite)
+
+Läuft im selben Prozess wie der Bot. Das Team meldet sich mit Discord an. Zugang hat, wer im Server Tickets verwalten darf (Support, Moderator, Developer, Management, Gründer). Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
+
+- Kennzahlen: offen, in Bearbeitung, heute geschlossen, gesamt
+- Live-Ansicht des Sprach-Warteraums und der laufenden Support-Gespräche
+- Ticket-Liste mit Filter und Suche, kompletter Verlauf jedes Tickets, auch geschlossener
+- Antworten, Übernehmen und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread.
+
+**Einrichten:**
+1. Developer Portal > *OAuth2*: *Client Secret* kopieren und unter *Redirects* `https://deine-adresse/auth/callback` eintragen. Ohne Domain z.B. `http://5.175.192.93:PORT/auth/callback`.
+2. In `.env` eintragen: `DISCORD_CLIENT_SECRET`, `PUBLIC_URL` (dieselbe Adresse ohne `/auth/callback`) und `SESSION_SECRET` (eine lange Zufallszeichenfolge, damit Logins Neustarts überstehen).
+3. Port: Der Server nutzt `PORT`, sonst `SERVER_PORT` (setzt Pterodactyl automatisch), sonst 3000.
+4. Den Verlauf von Nachrichten zeigt das Panel nur, wenn im Developer Portal unter *Bot* der *Message Content Intent* eingeschaltet ist.
+
+Ohne `DISCORD_CLIENT_SECRET` bleibt das Panel aus, der Bot läuft normal. Für den Dauerbetrieb eine Domain mit HTTPS nutzen (z.B. über Cloudflare oder einen Reverse Proxy), damit Logins verschlüsselt übertragen werden.
+
+## Ankündigungen und Changelogs
+
+Für Gründer, Management und Developer (alle mit dem Recht *@everyone erwähnen*):
+
+- `/ankuendigung ping:True|False`: Formular mit Titel und Text, Post in #ankündigungen.
+- `/changelog ping:True|False`: Formular mit Version und den Abschnitten *Neu*, *Verbessert*, *Behoben*, *Entfernt*, ein Punkt pro Zeile. Post in #changelog.
+
+Beide Posts haben Header-Grafik und Ayvo-Design und werden in Ankündigungskanälen automatisch veröffentlicht. `ping` erwähnt die Abonnenten aus #rollen. Emojis im Formulartext einfach als `:ayvo_neu:` schreiben.
+
+## Emojis
+
+Alle im Logo-Stil: dunkle Kachel, Chrom-Linien-Icon. In Discord als `:name:` nutzbar.
+
+| Zweck | Emojis |
+|---|---|
+| Marke | `ayvo` |
+| Changelog | `ayvo_neu`, `ayvo_verbessert`, `ayvo_behoben`, `ayvo_entfernt`, `ayvo_geaendert`, `ayvo_bug`, `ayvo_version`, `ayvo_update`, `ayvo_beta` |
+| Status | `ayvo_info`, `ayvo_warnung`, `ayvo_erfolg`, `ayvo_fehler`, `ayvo_status`, `ayvo_bald` |
+| Community | `ayvo_ankuendigung`, `ayvo_regeln`, `ayvo_ticket`, `ayvo_support`, `ayvo_community`, `ayvo_kalender`, `ayvo_link`, `ayvo_pfeil`, `ayvo_sicherheit`, `ayvo_schloss` |
+| Smart Home | `ayvo_licht`, `ayvo_wlan`, `ayvo_display`, `ayvo_chip`, `ayvo_mikrofon`, `ayvo_einstellungen`, `ayvo_temperatur`, `ayvo_automation` |
+
+## Grafiken
+
+| Datei | Verwendung |
+|---|---|
+| `assets/banner.png` | Profil-Banner des Bots (1360×480) |
+| `assets/avatar.png` | Avatar des Bots und Server-Icon |
+| `assets/emojis/*.png` | Server-Emojis (128×128) |
+| `assets/headers/*.png` | Header der Panels und Posts (1200×400) |
+| `assets/voice/*.ogg` | Ansagen im Warteraum (Ogg Opus, 48 kHz) |
+
+Der Bot setzt Avatar und Banner selbst. Klappt das nicht (Discord begrenzt Profiländerungen), lade sie unter *Developer Portal > Bot* hoch.
+
+## Anpassen
+
+- Rollen, Kanäle, Rechte und Ticket-Kategorien: `src/config.js`
+- Texte der Panels: `src/content.js`
+- Grafiken neu erzeugen: `npm run assets` (aus `logo.png` und `scripts/build-assets.js`)
+- Nach Änderungen: `npm run check` (prüft Konfiguration und Panels ohne Discord), danach `/setup alle_kanaele_loeschen:False`
+
+## Betrieb
+
+**Auf einen Server hochladen** (z.B. Pterodactyl-Panel per SFTP oder Datei-Manager):
+1. Diese Dateien und Ordner hochladen: `package.json`, `package-lock.json`, `src/`, `assets/`, `web/`. Fertig gepackt liegen sie in `ayvo-bot-upload.zip`, das Panel kann es entpacken.
+2. Im Panel als Startdatei `src/index.js` eintragen, Node.js 22 oder neuer wählen.
+3. `DISCORD_TOKEN` als Variable im Panel setzen oder eine `.env` mit `DISCORD_TOKEN=...` ins Hauptverzeichnis legen.
+4. Abhängigkeiten installieren (`npm install --omit=dev`, die meisten Panels machen das beim Start selbst) und starten.
+
+Den Bot nie gleichzeitig lokal und auf dem Server laufen lassen. Lief `/setup` schon lokal, `data/state.json` mit hochladen.
+
+- `data/state.json` speichert IDs, Ticket-Zähler und offene Tickets. Beim Umzug auf einen Server mitnehmen, nicht löschen.
+- Der Bot verbindet sich nur mit den Intents *Guilds* und *Voice States*. Für den Ticket-Verlauf im Panel muss zusätzlich der *Message Content Intent* im Developer Portal an sein. ffmpeg braucht er im Betrieb nicht. Im Dauerbetrieb läuft er z.B. mit `pm2` oder als Dienst.
+
+Die Icons basieren auf [Lucide](https://lucide.dev) (ISC-Lizenz).

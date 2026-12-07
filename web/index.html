@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Ayvo Team</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+
+  <!-- Anmeldung -->
+  <main id="login" class="login" hidden>
+    <div class="login-card">
+      <img class="login-mark" src="/logo.png" alt="">
+      <h1 class="wordmark chrome">AYVO</h1>
+      <p class="eyebrow">Team-Panel</p>
+      <p id="login-error" class="alert" role="alert" hidden></p>
+      <a class="btn btn-primary btn-lg" href="/auth/login"><span data-icon="login"></span>Mit Discord anmelden</a>
+      <p class="fine">Zugang nur für Mitglieder des Ayvo Teams.<br>Berechtigt sind Support, Moderation, Developer und Management.</p>
+    </div>
+  </main>
+
+  <!-- Panel -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <img src="/logo.png" alt="">
+        <span class="wordmark chrome">AYVO</span>
+        <span class="brand-sep" aria-hidden="true"></span>
+        <span class="brand-label">Team</span>
+      </div>
+      <div class="me">
+        <img id="me-avatar" class="avatar" alt="">
+        <div class="me-text"><strong id="me-name"></strong><span id="me-role"></span></div>
+        <button id="logout" class="icon-btn" type="button" aria-label="Abmelden" title="Abmelden"><span data-icon="logout"></span></button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div>
+          <h1>Support</h1>
+          <p class="muted"><span class="live" aria-hidden="true"></span>Live, aktualisiert sich automatisch</p>
+        </div>
+      </div>
+
+      <section class="stats" aria-label="Übersicht">
+        <div class="card stat">
+          <span class="stat-label"><span data-icon="inbox"></span>Offen</span>
+          <strong id="stat-open" class="stat-value chrome">0</strong>
+        </div>
+        <div class="card stat">
+          <span class="stat-label"><span data-icon="claim"></span>In Bearbeitung</span>
+          <strong id="stat-claimed" class="stat-value chrome">0</strong>
+        </div>
+        <div class="card stat">
+          <span class="stat-label"><span data-icon="lock"></span>Heute geschlossen</span>
+          <strong id="stat-closed" class="stat-value chrome">0</strong>
+        </div>
+        <div class="card stat">
+          <span class="stat-label"><span data-icon="layers"></span>Gesamt</span>
+          <strong id="stat-total" class="stat-value chrome">0</strong>
+        </div>
+        <div class="card voice">
+          <div class="voice-head">
+            <span class="stat-label"><span data-icon="mic"></span>Sprach-Warteraum</span>
+            <strong id="voice-count" class="voice-count chrome">0</strong>
+          </div>
+          <div id="voice-list" class="voice-list"></div>
+        </div>
+      </section>
+
+      <section id="workspace" class="workspace">
+        <div class="card list-panel">
+          <div class="list-head">
+            <div id="tabs" class="tabs" role="tablist" aria-label="Status-Filter"></div>
+            <label class="search">
+              <span data-icon="search"></span>
+              <input id="search" type="search" placeholder="Nummer, Name oder Betreff" aria-label="Tickets durchsuchen" autocomplete="off">
+            </label>
+          </div>
+          <ul id="tickets" class="ticket-list" aria-label="Tickets"></ul>
+        </div>
+        <div id="detail" class="card detail-panel" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

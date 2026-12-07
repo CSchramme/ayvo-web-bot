@@ -1,0 +1,165 @@
+// /setup: baut den Server nach config.js auf. Mehrfach ausführbar, bestehende Elemente werden aktualisiert.
+import { readdirSync } from 'node:fs';
+import {
+  ChannelType, GuildDefaultMessageNotifications as Notify, GuildExplicitContentFilter as Filter,
+  GuildFeature, GuildVerificationLevel as Verify,
+} from 'discord.js';
+import { CATEGORIES, OWNER_ID, ROLES } from './config.js';
+import { rolesPanel, rulesPanel, supportPanel, welcomePanel } from './content.js';
+import { asset, save, state, upsert } from './ui.js';
+
+const REASON = 'Ayvo Server-Setup';
+const kind = (t) => (t === ChannelType.GuildAnnouncement ? ChannelType.GuildText : t);
+
+/** Löscht alle Kanäle und Kategorien außer `keep`. Gibt zurück, was Discord nicht löschen ließ. */
+async function purge(guild, keep = new Set()) {
+  await guild.channels.fetch();
+  const failed = [];
+  for (const c of [...guild.channels.cache.values()]) {
+    if (keep.has(c.id) || c.isThread()) continue;
+    await c.delete(REASON).catch(() => failed.push(`#${c.name}`)); // z.B. Pflichtkanäle eines Community-Servers
+  }
+  return failed;
+}
+
+export async function runSetup(guild, { wipe = false } = {}) {
+  const notes = [];
+  const step = (s) => console.log(`[setup] ${s}`);
+
+  // 0. Optional: alle Kanäle löschen. Was Discord jetzt noch nicht löschen lässt, entfernt Schritt 4b.
+  if (wipe) {
+    step('Kanäle löschen');
+    state.channels = {};
+    state.messages = {};
+    state.tickets = {};
+    state.voiceRooms = {};
+    save();
+    await purge(guild);
+  }
+
+  // 1. Emojis hochladen (fehlende ergänzen)
+  step('Emojis');
+  await guild.emojis.fetch();
+  for (const file of readdirSync(asset('emojis'))) {
+    const name = file.replace(/\.png$/, '');
+    try {
+      const e = guild.emojis.cache.find((x) => x.name === name)
+        ?? (await guild.emojis.create({ attachment: asset(`emojis/${file}`), name, reason: REASON }));
+      state.emojis[name] = e.id;
+    } catch (err) {
+      notes.push(`Emoji ${name} fehlt: ${err.message}`);
+    }
+  }
+  save();
+
+  // 2. Rollen anlegen/aktualisieren und in Reihenfolge bringen
+  step('Rollen');
+  await guild.roles.fetch();
+  const roles = [];
+  for (const r of ROLES) {
+    const data = { name: r.name, colors: { primaryColor: r.color }, hoist: !!r.hoist, permissions: r.perms, mentionable: false, reason: REASON };
+    const existing = guild.roles.cache.get(state.roles[r.key]) ?? guild.roles.cache.find((x) => x.name === r.name && !x.managed);
+    const role = existing ? await existing.edit(data) : await guild.roles.create(data);
+    state.roles[r.key] = role.id;
+    roles.push(role);
+  }
+  save();
+  await guild.roles.everyone.setPermissions([], REASON); // Nicht freigeschaltete sehen nur, was Kanäle explizit erlauben
+  try {
+    await guild.roles.setPositions(roles.map((role, i) => ({ role, position: roles.length - i })));
+  } catch (err) {
+    notes.push(`Rollen-Reihenfolge nicht gesetzt (${err.message}). Ziehe die Bot-Rolle in den Servereinstellungen ganz nach oben und führe /setup erneut aus.`);
+  }
+  const owner = await guild.members.fetch(OWNER_ID).catch(() => null);
+  if (owner) await owner.roles.add([state.roles.founder, state.roles.member], REASON);
+
+  // 3. Kategorien und Kanäle mit Rechten
+  step('Kanäle');
+  await guild.channels.fetch();
+  const overwrites = (...sets) => {
+    const m = {};
+    for (const s of sets) for (const [k, v] of Object.entries(s ?? {})) {
+      m[k] = { allow: [...(m[k]?.allow ?? []), ...(v.allow ?? [])], deny: [...(m[k]?.deny ?? []), ...(v.deny ?? [])] };
+    }
+    return Object.entries(m).map(([k, v]) => ({ id: k === 'everyone' ? guild.id : state.roles[k], ...v }));
+  };
+  const ensure = async (key, data) => {
+    const found = guild.channels.cache.get(state.channels[key])
+      ?? guild.channels.cache.find((c) => c.name === data.name && kind(c.type) === data.type);
+    const { type, ...edit } = data;
+    const channel = found ? await found.edit(edit) : await guild.channels.create(data);
+    state.channels[key] = channel.id;
+    return channel;
+  };
+
+  const categories = [];
+  for (const cat of CATEGORIES) {
+    const parent = await ensure(cat.key, { name: cat.name, type: ChannelType.GuildCategory, permissionOverwrites: overwrites(cat.perms), reason: REASON });
+    categories.push(parent);
+    for (const c of cat.channels) {
+      await ensure(c.key, {
+        name: c.name,
+        type: c.voice ? ChannelType.GuildVoice : ChannelType.GuildText,
+        parent: parent.id,
+        ...(c.voice ? {} : { topic: c.topic }),
+        permissionOverwrites: overwrites(cat.perms, c.perms),
+        reason: REASON,
+      });
+    }
+  }
+  save();
+  await guild.channels.setPositions(categories.map((channel, position) => ({ channel, position })));
+  const get = (k) => guild.channels.cache.get(state.channels[k]);
+
+  // 4. Server-Einstellungen und Community (für Ankündigungskanäle)
+  step('Server-Einstellungen');
+  await guild.edit({
+    verificationLevel: Verify.Medium,
+    explicitContentFilter: Filter.AllMembers,
+    defaultMessageNotifications: Notify.OnlyMentions,
+    systemChannel: get('welcome'),
+    ...(guild.icon ? {} : { icon: asset('avatar.png') }),
+    reason: REASON,
+  });
+  try {
+    await guild.edit({
+      features: [...new Set([...guild.features, GuildFeature.Community])],
+      rulesChannel: get('rules'),
+      publicUpdatesChannel: get('updates'),
+      reason: REASON,
+    });
+    for (const c of CATEGORIES.flatMap((x) => x.channels).filter((x) => x.announcement)) {
+      const channel = get(c.key);
+      if (channel.type === ChannelType.GuildText) await channel.setType(ChannelType.GuildAnnouncement, REASON);
+    }
+  } catch (err) {
+    notes.push(`Community/Ankündigungskanäle nicht aktiviert (${err.message}). #ankündigungen und #changelog bleiben normale Textkanäle.`);
+  }
+
+  // 4b. Nach dem Umstellen der Community-Pflichtkanäle: alte Reste entfernen
+  if (wipe) {
+    const left = await purge(guild, new Set(Object.values(state.channels)));
+    if (left.length) notes.push(`Nicht löschbar: ${left.join(', ')}. Bitte manuell entfernen.`);
+  }
+
+  // 5. Panels posten bzw. aktualisieren
+  step('Panels');
+  await upsert(get('welcome'), 'welcome', welcomePanel());
+  await upsert(get('rules'), 'rules', rulesPanel());
+  await upsert(get('roles'), 'roles', rolesPanel());
+  await upsert(get('support'), 'support', supportPanel());
+  save();
+
+  // 6. Bot-Profil (Avatar/Banner nur, wenn noch keins gesetzt ist: Discord limitiert Profiländerungen stark)
+  step('Bot-Profil');
+  try {
+    const me = await guild.client.user.fetch();
+    const edit = { ...(me.avatar ? {} : { avatar: asset('avatar.png') }), ...(me.banner ? {} : { banner: asset('banner.png') }) };
+    if (Object.keys(edit).length) await guild.client.user.edit(edit);
+  } catch (err) {
+    notes.push(`Bot-Profil nicht geändert (${err.message}). Avatar/Banner kannst du im Developer Portal hochladen.`);
+  }
+
+  step('fertig');
+  return notes;
+}

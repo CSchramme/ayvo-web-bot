@@ -1,0 +1,73 @@
+// Alle Texte der Panels. Nach Änderungen /setup erneut ausführen: die Panels werden aktualisiert.
+import { ActionRowBuilder, ButtonStyle } from 'discord.js';
+import { ROLES, TICKET_TYPES } from './config.js';
+import { button, card, em, state } from './ui.js';
+
+const ch = (k) => `<#${state.channels[k]}>`;
+const row = (...b) => new ActionRowBuilder().addComponents(...b);
+
+export const welcomePanel = () => card({
+  header: 'willkommen',
+  sections: [
+    `## ${em('ayvo')} Willkommen bei Ayvo\n` +
+    'Ayvo ist ein Smart-Home-Assistent: ein kompakter Mini-Computer mit Display, der dein Zuhause steuert, ' +
+    'informiert und automatisiert. Hier triffst du das Team hinter Ayvo und eine Community, die ihr Zuhause smarter macht.',
+    '### So findest du dich zurecht\n' +
+    `${em('regeln')} ${ch('rules')} lesen und bestätigen, um alle Kanäle freizuschalten\n` +
+    `${em('ankuendigung')} ${ch('news')} offizielle Neuigkeiten\n` +
+    `${em('update')} ${ch('changelog')} Software-Updates und Änderungen\n` +
+    `${em('community')} ${ch('general')} Austausch mit der Community\n` +
+    `${em('support')} ${ch('support')} persönliche Hilfe per Ticket`,
+  ],
+  footer: 'Ayvo Community',
+});
+
+const RULES = [
+  ['Respekt', 'Behandle alle respektvoll. Beleidigungen, Diskriminierung, Belästigung und Hassrede sind verboten.'],
+  ['Kein Spam', 'Keine Werbung, Eigenwerbung, Massen-Pings oder Kettennachrichten ohne Freigabe durch das Team.'],
+  ['Passende Kanäle', 'Nutze jeden Kanal für seinen Zweck. Persönliche Supportanfragen gehören in ein Ticket.'],
+  ['Angemessene Inhalte', 'Keine NSFW-, gewaltverherrlichenden oder illegalen Inhalte, auch nicht als Link.'],
+  ['Privatsphäre und Sicherheit', 'Teile keine persönlichen Daten, weder deine noch fremde. Das gilt besonders für Passwörter, Tokens, API-Schlüssel und Netzwerkdaten deines Smart Homes.'],
+  ['Team-Anweisungen', 'Folge den Anweisungen von Moderation und Team. Fragen zu einer Entscheidung klärst du per Ticket, nicht im Chat.'],
+  ['Discord-Richtlinien', 'Es gelten die [Community-Richtlinien](https://discord.com/guidelines) und [Nutzungsbedingungen](https://discord.com/terms) von Discord.'],
+];
+
+export const rulesPanel = () => card({
+  header: 'regeln',
+  sections: [
+    `## ${em('regeln')} Server-Regeln\nMit dem Beitritt akzeptierst du diese Regeln. Sie gelten in allen Kanälen, Threads und Sprachkanälen.`,
+    RULES.map(([t, d], i) => `**${i + 1}. ${t}**\n${d}`).join('\n\n'),
+    `${em('warnung')} Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.`,
+  ],
+  footer: 'Bestätige die Regeln, um alle Kanäle freizuschalten.',
+  rows: [row(button('rules:accept', 'Regeln akzeptieren', 'erfolg', ButtonStyle.Primary))],
+});
+
+export const rolesPanel = () => card({
+  header: 'rollen',
+  sections: [
+    `## ${em('ankuendigung')} Benachrichtigungen\n` +
+    'Entscheide selbst, wofür wir dich erwähnen dürfen. Ein erneuter Klick entfernt die Rolle wieder.\n\n' +
+    `${em('ankuendigung')} **Ankündigungen**: wichtige Neuigkeiten, Releases und Events\n` +
+    `${em('update')} **Updates**: jede neue Software-Version aus ${ch('changelog')}`,
+  ],
+  rows: [row(...ROLES.filter((r) => r.ping).map((r) => button(`role:${r.key}`, r.ping.label, r.ping.emoji)))],
+});
+
+export const supportPanel = () => card({
+  header: 'support',
+  sections: [
+    `## ${em('support')} Support\n` +
+    'Du hast eine Frage oder ein Problem mit Ayvo? Wähle unten eine Kategorie und beschreibe dein Anliegen. ' +
+    'Wir öffnen dir einen privaten Thread, den nur du und das Support-Team sehen.',
+    `### ${em('info')} Bevor du ein Ticket öffnest\n` +
+    `- Schau in ${ch('changelog')}, ob dein Problem schon behoben ist\n` +
+    '- Halte Software-Version und eine kurze Fehlerbeschreibung bereit\n' +
+    '- Pro Person ist ein Ticket gleichzeitig offen',
+    `### ${em('mikrofon')} Sprach-Support
+` +
+    `Lieber persönlich sprechen? Komm in den ${ch('waitingRoom')}. Ein Teammitglied holt dich dort ab und spricht mit dir in einem privaten Raum.`,
+  ],
+  footer: 'Bitte teile niemals Passwörter oder Zugangsdaten, auch nicht im Ticket.',
+  rows: [row(...Object.entries(TICKET_TYPES).map(([k, t]) => button(`ticket:open:${k}`, t.label, t.emoji)))],
+});
