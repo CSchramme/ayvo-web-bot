@@ -1,6 +1,6 @@
 // Ticket-System über private Threads im #support-Kanal.
 import {
-  ActionRowBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, PermissionFlagsBits,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, PermissionFlagsBits,
   TextInputStyle, ThreadAutoArchiveDuration,
 } from 'discord.js';
 import { TICKET_PING, TICKET_TYPES } from './config.js';
@@ -40,9 +40,9 @@ export async function openTicket(i, type) {
     .setCustomId(`ticket:create:${type}`)
     .setTitle(t.label)
     .addLabelComponents(
-      (l) => l.setLabel('Betreff').setDescription('Worum geht es in einem Satz?')
+      (l) => l.setLabel(t.subject?.[0] ?? 'Betreff').setDescription(t.subject?.[1] ?? 'Worum geht es in einem Satz?')
         .setTextInputComponent((x) => x.setCustomId('subject').setStyle(TextInputStyle.Short).setMinLength(3).setMaxLength(100)),
-      (l) => l.setLabel('Beschreibung').setDescription('Was ist passiert, was hast du schon versucht, welche Version nutzt du?')
+      (l) => l.setLabel(t.details?.[0] ?? 'Beschreibung').setDescription(t.details?.[1] ?? 'Was ist passiert, was hast du schon versucht, welche Version nutzt du?')
         .setTextInputComponent((x) => x.setCustomId('details').setStyle(TextInputStyle.Paragraph).setMinLength(10).setMaxLength(1500)),
     ));
 }
@@ -91,8 +91,11 @@ export async function createTicket(i, type) {
     mentions: { users: [i.user.id], roles: ping.ids },
   }));
 
+  const panel = process.env.DISCORD_CLIENT_SECRET && process.env.PUBLIC_URL;
   log(i.guild, card({
     sections: [`### ${em('ticket')} Ticket #${num} eröffnet\n**Von:** <@${i.user.id}> (${i.user.tag})\n**Kategorie:** ${t.label}\n**Betreff:** ${subject}\n**Thread:** ${thread}`],
+    rows: panel ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link)
+      .setLabel('Im Team-Panel öffnen').setURL(`${panel.replace(/\/$/, '')}/#ticket=${thread.id}`))] : [],
   }));
   await i.editReply(`${em('erfolg')} Dein Ticket ist eröffnet: ${thread}`);
 }

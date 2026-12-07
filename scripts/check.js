@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { CATEGORIES, ROLES, STAFF, TICKET_TYPES, isOgWeek } from '../src/config.js';
 import { rolesPanel, rulesPanel, supportPanel, welcomePanel } from '../src/content.js';
 import { asset, card, em, state } from '../src/ui.js';
-import { newSession, readSession } from '../src/web.js';
+import { newSession, readSession, ticketScope } from '../src/web.js';
 
 // Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
 const roleKeys = new Set(ROLES.map((r) => r.key));
@@ -47,5 +47,13 @@ assert.equal(readSession(sess, 1000 + 8 * 86_400_000), null);
 const forged = Buffer.from(JSON.stringify({ id: '999', exp: 9e15 })).toString('base64url');
 assert.equal(readSession(`${forged}.${sess.split('.')[1]}`, 2000), null);
 assert.equal(readSession(undefined), null);
+
+// Team-Panel: reine Developer sehen nur ihre Ticket-Kategorien, alle anderen Team-Rollen alles
+ROLES.forEach((r, i) => { state.roles[r.key] = String(3n * 10n ** 17n + BigInt(i)); }); // BigInt: 3e17 + i wäre ungenau
+const fake = (keys, admin = false) => ({ roles: { cache: new Map(keys.map((k) => [state.roles[k], {}])) }, permissions: { has: () => admin } });
+assert.deepEqual(ticketScope(fake(['developer'])), ['bug', 'tech']);
+assert.equal(ticketScope(fake(['developer', 'support'])), null);
+assert.equal(ticketScope(fake(['moderator'])), null);
+assert.equal(ticketScope(fake(['developer'], true)), null);
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

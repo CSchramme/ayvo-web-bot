@@ -98,5 +98,10 @@ export const TICKET_TYPES = {
   general: { label: 'Allgemeine Frage', emoji: 'info' },
   tech:    { label: 'Technischer Support', emoji: 'einstellungen' },
   bug:     { label: 'Fehler melden', emoji: 'bug' },
-  partner: { label: 'Partnerschaft & Presse', emoji: 'community' },
+  partner: { label: 'Partnerschaft & Presse', emoji: 'link' },
+  apply:   { label: 'Bewerbung', emoji: 'community',
+    subject: ['Für welche Rolle?', 'z.B. Support, Moderator oder Developer'],
+    details: ['Über dich', 'Alter, Erfahrung, warum du ins Team möchtest und wie viel Zeit du hast'] },
 };
+// Developer ohne weitere Team-Rolle sehen im Team-Panel nur diese Ticket-Kategorien.
+export const DEV_TICKET_TYPES = ['bug', 'tech'];

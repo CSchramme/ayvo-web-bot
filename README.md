@@ -67,7 +67,7 @@ Wer die Regeln noch nicht bestätigt hat, sieht nur #willkommen und #regeln. All
 
 ## Ticket-System
 
-1. Mitglied wählt in #support eine Kategorie: *Allgemeine Frage*, *Technischer Support*, *Fehler melden* oder *Partnerschaft & Presse*.
+1. Mitglied wählt in #support eine Kategorie: *Allgemeine Frage*, *Technischer Support*, *Fehler melden*, *Partnerschaft & Presse* oder *Bewerbung* (Formular fragt nach Rolle und „Über dich“).
 2. Formular mit Betreff und Beschreibung.
 3. Der Bot öffnet einen **privaten Thread** (`0001 · Kategorie · Name`), fügt das Mitglied hinzu und erwähnt @Support.
 4. Ein Teammitglied klickt *Übernehmen*. Ersteller oder Team klickt *Ticket schließen*: Der Thread wird gesperrt und archiviert, der Verlauf bleibt für das Team lesbar.
@@ -97,6 +97,8 @@ Läuft im selben Prozess wie der Bot. Das Team meldet sich mit Discord an. Zugan
 - Live-Ansicht des Sprach-Warteraums und der laufenden Support-Gespräche
 - Ticket-Liste mit Filter und Suche, kompletter Verlauf jedes Tickets, auch geschlossener
 - Antworten, Übernehmen und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread.
+- Website und Discord sind ein Ticket: Ein offenes Ticket gleicht sich alle 4 Sekunden ab, jede Meldung in #ticket-log hat den Button *Im Team-Panel öffnen*, jedes Ticket im Panel den Button *In Discord*.
+- Reine Developer (ohne weitere Team-Rolle) sehen nur *Fehler melden* und *Technischer Support* (`DEV_TICKET_TYPES` in `src/config.js`).
 
 **Einrichten:**
 1. Developer Portal > *OAuth2*: *Client Secret* kopieren und unter *Redirects* `https://deine-adresse/auth/callback` eintragen. Ohne Domain z.B. `http://5.175.192.93:PORT/auth/callback`.

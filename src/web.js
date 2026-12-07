@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanContent } from 'discord.js';
-import { GUILD_ID, TICKET_TYPES } from './config.js';
+import { cleanContent, PermissionFlagsBits } from 'discord.js';
+import { DEV_TICKET_TYPES, GUILD_ID, STAFF, TICKET_TYPES } from './config.js';
 import { claim, close, isStaff, reply } from './tickets.js';
 import { state } from './ui.js';
 import { voiceStatus } from './voice.js';
@@ -74,6 +74,13 @@ async function jsonBody(req) {
 }
 
 // ---------- Daten fürs Panel ----------
+/** Ticket-Kategorien, die jemand sieht: null = alle. Reine Developer sehen nur Fehler- und Technik-Tickets. */
+export function ticketScope(member) {
+  const has = (k) => member.roles.cache.has(state.roles[k]);
+  const full = member.permissions.has(PermissionFlagsBits.Administrator) || STAFF.some((k) => k !== 'developer' && has(k));
+  return !full && has('developer') ? DEV_TICKET_TYPES : null;
+}
+const visible = (scope, t) => !scope || scope.includes(t.type);
 const status = (t) => (t.closedAt ? 'closed' : t.claimedBy ? 'claimed' : 'open');
 const ticketView = (id, t) => ({
   id, num: t.num, type: TICKET_TYPES[t.type]?.label ?? t.type, subject: t.subject ?? '', status: status(t),
@@ -109,8 +116,8 @@ async function ticketDetail(client, id) {
   };
 }
 
-function overview(guild) {
-  const all = Object.entries(state.tickets).map(([id, t]) => ticketView(id, t)).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+function overview(guild, scope) {
+  const all = Object.entries(state.tickets).filter(([, t]) => visible(scope, t)).map(([id, t]) => ticketView(id, t)).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
   const today = new Date().setHours(0, 0, 0, 0);
   return {
     stats: {
@@ -170,12 +177,14 @@ async function handle(req, res, client, guild) {
   if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
 
   if (req.method === 'GET' && path === '/api/me') {
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role: me.roles.highest.name });
+    const scope = ticketScope(me);
+    const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role });
   }
-  if (req.method === 'GET' && path === '/api/overview') return send(res, 200, overview(guild));
+  if (req.method === 'GET' && path === '/api/overview') return send(res, 200, overview(guild, ticketScope(me)));
 
   const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|close))?$/);
-  if (!m || !state.tickets[m[1]]) return send(res, 404, { error: 'Ticket nicht gefunden' });
+  if (!m || !state.tickets[m[1]] || !visible(ticketScope(me), state.tickets[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' });
   const [, id, action] = m;
   if (req.method === 'GET' && !action) return send(res, 200, await ticketDetail(client, id));
   if (req.method !== 'POST' || !action) return send(res, 405, { error: 'Nicht erlaubt' });

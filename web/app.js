@@ -87,6 +87,7 @@ function toast(msg) {
 // ---------- Anmeldung ----------
 function showLogin(err) {
   clearInterval(S.timer);
+  clearInterval(S.live);
   $('#app').hidden = true;
   $('#login').hidden = false;
   const msg = {
@@ -100,6 +101,9 @@ function showLogin(err) {
 async function boot() {
   document.querySelectorAll('[data-icon]').forEach((el) => el.replaceWith(icon(el.dataset.icon)));
   const err = new URLSearchParams(location.search).get('fehler');
+  // Link aus #ticket-log (/#ticket=<id>): über den Discord-Login hinweg merken
+  const linked = location.hash.match(/^#ticket=(\d{17,20})$/)?.[1];
+  if (linked) sessionStorage.setItem('ayvo-ticket', linked);
   history.replaceState(null, '', '/');
   let me;
   try { me = await api('/api/me'); } catch { return showLogin(err); }
@@ -119,7 +123,12 @@ async function boot() {
   }, label, h('span', { class: 'tab-count' }, '0'))));
   renderDetailEmpty();
   await refresh();
+  const open = sessionStorage.getItem('ayvo-ticket');
+  sessionStorage.removeItem('ayvo-ticket');
+  if (open) select(open);
   S.timer = setInterval(() => { if (!document.hidden) refresh(); }, 10_000);
+  // Offenes Ticket öfter abgleichen, damit der Chat sich wie in Discord anfühlt
+  S.live = setInterval(() => { if (!document.hidden && S.selected) loadDetail(S.selected); }, 4_000);
 }
 
 // ---------- Übersicht ----------
@@ -260,6 +269,8 @@ function message(m) {
       h('div', { class: 'msg-head' }, h('strong', {}, name),
         m.author.bot && h('span', { class: `badge${staff ? ' badge-team' : ''}` }, staff ? 'Team' : 'Bot'), time(m.at)),
       text && h('p', { class: 'msg-text' }, text),
+      !text && !m.author.bot && !files.length && h('p', { class: 'msg-text muted' },
+        'Text nicht lesbar: Im Discord Developer Portal unter Bot den „Message Content Intent“ einschalten.'),
       files.length > 0 && h('div', { class: 'files' }, files.map((a) => (a.image
         ? h('a', { class: 'file-img', href: a.url, target: '_blank', rel: 'noopener noreferrer' }, h('img', { src: a.url, alt: a.name, loading: 'lazy' }))
         : h('a', { class: 'file', href: a.url, target: '_blank', rel: 'noopener noreferrer' }, icon('clip'), a.name))))));
