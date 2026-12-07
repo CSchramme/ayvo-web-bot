@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType,
   MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
 } from 'discord.js';
-import { GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF } from './config.js';
+import { GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, isOgWeek } from './config.js';
 import { runSetup } from './setup.js';
 import { claimTicket, closeTicket, createTicket, openTicket } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
@@ -13,7 +13,7 @@ import { startWeb } from './web.js';
 if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt. Lege eine .env nach Vorlage .env.example an.');
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages],
   // Emoji-Uploads hat Discord stark limitiert (teils eine Stunde Sperre): lieber abbrechen als still warten.
   rest: { rejectOnRateLimit: (d) => d.route.includes('/emojis') && Math.max(d.retryAfter, d.sublimitTimeout ?? 0) > 30_000 },
 });
@@ -60,6 +60,13 @@ client.once(Events.ClientReady, async () => {
 
 client.on(Events.VoiceStateUpdate, (oldS, newS) => {
   if (newS.guild.id === GUILD_ID) onVoiceState(oldS, newS).catch(console.error);
+});
+
+// OG-Woche: wer in den ersten Tagen schreibt, bekommt die Rolle OG.
+client.on(Events.MessageCreate, (msg) => {
+  const og = state.roles.og;
+  if (msg.guildId !== GUILD_ID || msg.author.bot || !og || !isOgWeek() || !msg.member || msg.member.roles.cache.has(og)) return;
+  msg.member.roles.add(og, 'OG-Woche: in den ersten Tagen geschrieben').catch(console.error);
 });
 
 // ---------- Ankündigung / Changelog ----------

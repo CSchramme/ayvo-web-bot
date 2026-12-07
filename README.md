@@ -47,6 +47,7 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Support** | Ticket-Team | Mitgliedsrechte, in #support Threads und Nachrichten verwalten (sieht alle Tickets) |
 | **Bots** | weitere Bots | nur Sortierung in der Mitgliederliste |
 | **Partner** | Partner | Anzeige |
+| **OG** | wer vom 7.12. bis 14.12.2026 etwas schreibt | Anzeige, vergibt der Bot automatisch (Zeitraum: `OG_WEEK` in `src/config.js`) |
 | **Beta-Tester** | Tester | Zugang zum Beta-Bereich |
 | **Ayvo Besitzer** | Kunden mit Gerät | Anzeige, wird manuell vergeben |
 | **Mitglied** | alle nach Bestätigung der Regeln | Schreiben, Reagieren, Dateien, Threads erstellen, Voice |

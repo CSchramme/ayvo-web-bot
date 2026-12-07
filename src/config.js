@@ -36,12 +36,16 @@ export const ROLES = [
   { key: 'support',    name: 'Support',      color: 0x939AA4, hoist: true, perms: BASE },
   { key: 'bots',       name: 'Bots',         color: 0x5E656E, hoist: true, perms: [] },
   { key: 'partner',    name: 'Partner',      color: 0xB9C4CF, hoist: true, perms: [] },
+  { key: 'og',         name: 'OG',           color: 0xD4D7DC, perms: [] },
   { key: 'beta',       name: 'Beta-Tester',  color: 0x96A8BA, perms: [] },
   { key: 'customer',   name: 'Ayvo Besitzer', color: 0xA7B6C5, perms: [] },
   { key: 'member',     name: 'Mitglied',     color: 0, perms: BASE },
   { key: 'pingNews',   name: 'Ankündigungen', color: 0, perms: [], ping: { label: 'Ankündigungen', emoji: 'ankuendigung' } },
   { key: 'pingUpdates', name: 'Updates',     color: 0, perms: [], ping: { label: 'Updates', emoji: 'update' } },
 ];
+// Wer in diesem Zeitraum (deutsche Zeit) etwas schreibt, bekommt automatisch die Rolle OG. Ende ist exklusiv.
+export const OG_WEEK = { from: new Date('2026-12-07T00:00:00+01:00'), until: new Date('2026-12-15T00:00:00+01:00') };
+export const isOgWeek = (now = new Date()) => now >= OG_WEEK.from && now < OG_WEEK.until;
 export const STAFF = ['manager', 'management', 'developer', 'moderator', 'support'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt.
 export const TICKET_PING = ['support', 'moderator'];

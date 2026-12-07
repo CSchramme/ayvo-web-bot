@@ -2,7 +2,7 @@
 // Aufruf: npm run check
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
-import { CATEGORIES, ROLES, STAFF, TICKET_TYPES } from '../src/config.js';
+import { CATEGORIES, ROLES, STAFF, TICKET_TYPES, isOgWeek } from '../src/config.js';
 import { rolesPanel, rulesPanel, supportPanel, welcomePanel } from '../src/content.js';
 import { asset, card, em, state } from '../src/ui.js';
 import { newSession, readSession } from '../src/web.js';
@@ -18,6 +18,10 @@ assert.equal(ROLES.filter((r) => r.perms.includes(8n)).length, 1, 'genau eine Ro
 for (const k of ['welcome', 'rules', 'news', 'changelog', 'roles', 'general', 'support', 'ticketLog', 'updates', 'waitingRoom', 'catSupport']) {
   assert.ok(chans.some((c) => c.key === k), `Kanal ${k} wird vom Code benötigt`);
 }
+
+// OG-Woche: 7.12. 00:00 bis 14.12. 23:59 deutscher Zeit
+assert.ok(!isOgWeek(new Date('2026-12-06T22:59:59Z')) && isOgWeek(new Date('2026-12-06T23:00:00Z')), 'OG-Woche Beginn');
+assert.ok(isOgWeek(new Date('2026-12-14T22:59:59Z')) && !isOgWeek(new Date('2026-12-14T23:00:00Z')), 'OG-Woche Ende');
 
 // Alle referenzierten Emojis und Header existieren als Datei
 const emojis = readdirSync(asset('emojis')).map((f) => f.replace(/\.png$/, ''));
