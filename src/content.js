@@ -76,6 +76,43 @@ export const supportPanel = () => card({
     : button(`ticket:open:${k}`, t.label, t.emoji))))],
 });
 
+// Steht oben in #team-news: alles, was nur das Team wissen muss.
+export function teamInfoPanel() {
+  const panel = webUrl('/');
+  const apply = webUrl('/bewerben');
+  return card({
+    header: 'team',
+    sections: [
+      `## ${em('community')} Willkommen im Ayvo Team\n` +
+      'Hier steht alles, was du für deine Arbeit im Team brauchst. Neuigkeiten fürs Team posten Leitungen und Management in diesem Kanal.',
+      `### ${em('ticket')} Tickets\n` +
+      `- Tickets entstehen in ${ch('support')} als private Threads. Neue Tickets pingen Support und Moderation.\n` +
+      '- `/claim` übernimmt ein Ticket, `/unclaim` gibt es wieder frei. Freigeben kann nur, wer es hat, oder das Management.\n' +
+      '- `/callmanager` holt den Discord Manager ins Ticket, wenn du nicht weiterkommst (höchstens alle 10 Minuten).\n' +
+      `- Alles wird in ${ch('ticketLog')} protokolliert. Developer bekommen vor allem Fehler- und Technik-Tickets.`,
+      `### ${em('mikrofon')} Sprach-Support\n` +
+      `Wer in ${ch('waitingRoom')} wartet, erscheint mit Ping in ${ch('ticketLog')}. Mit **Annehmen** öffnet der Bot einen privaten Raum für euch beide.`,
+      `### ${em('status')} Team-Panel\n` +
+      (panel ? `Unter ${panel} meldest du dich mit Discord an. ` : '') +
+      'Dort liest und beantwortest du Tickets im Browser, siehst den Sprach-Support live und Leitungen verwalten ihr Team.',
+      `### ${em('community')} Bewerbungen\n` +
+      (apply ? `Interessierte bewerben sich über das Formular: ${apply}\n` : 'Bewerbungen kommen als Ticket in der Kategorie Bewerbung.\n') +
+      `Jede Bewerbung landet als PDF in ${ch('applications')} (nur Leitungen und Management). Pro Person geht eine Bewerbung alle 7 Tage.`,
+      `### ${em('verbessert')} Rollen und Posts\n` +
+      `- \`/teamupdate\` vergibt Team-Rollen und verkündet das in ${ch('teamUpdates')}. Leitungen vergeben die Rollen ihres Teams im Team-Panel.\n` +
+      '- Die Rolle Ayvo Team kommt automatisch mit jeder Team-Rolle.\n' +
+      `- \`/ankuendigung\` und \`/changelog\` posten im Ayvo-Design in ${ch('news')} und ${ch('changelog')}.`,
+      `### ${em('schloss')} Vertraulich\n` +
+      'Tickets, Bewerbungen und alles aus dem Team-Bereich bleiben im Team. Frag nie nach Passwörtern oder Zugangsdaten und gib keine persönlichen Daten weiter.',
+    ],
+    footer: `Ayvo Team · Fragen? Einfach in ${ch('teamChat')} melden.`,
+    rows: [panel, apply].some(Boolean) ? [row(...[
+      panel && linkButton('Team-Panel', panel, 'status'),
+      apply && linkButton('Bewerbungsformular', apply, 'community'),
+    ].filter(Boolean))] : [],
+  });
+}
+
 export function linksPanel() {
   const apply = webUrl('/bewerben');
   const channel = (k) => `https://discord.com/channels/${GUILD_ID}/${state.channels[k]}`;

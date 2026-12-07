@@ -75,6 +75,10 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
 | Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
 
+### Team-Infos
+
+In #team-news steht oben eine Karte mit allem, was nur das Team wissen muss: Tickets und `/claim`, `/unclaim`, `/callmanager`, Sprach-Support, Team-Panel, Bewerbungsformular, Rollen und Vertraulichkeit. Sie wird bei jedem `/server update` aktualisiert.
+
 ### Wichtige Links
 
 In #wichtige-links postet der Bot eine Karte mit Buttons: *Ticket eröffnen*, *Regeln* und, wenn die Website läuft, *Bewerben*. Weitere Links (Website, Shop, Socials) in `src/config.js` unter `LINKS` eintragen und `/server update` ausführen.
