@@ -33,6 +33,7 @@ export const ROLES = [
   { key: 'founder',      name: 'Owner',              color: 0xFFFFFF, color2: 0x8C929A, hoist: true, icon: 'ayvo', perms: [P.Administrator] },
   { key: 'manager',      name: 'Discord Manager',    color: 0x9CC2FF, color2: 0x5865F2, hoist: true, icon: 'einstellungen', perms: LEAD },
   { key: 'management',   name: 'Management',         color: 0xD8B4FE, color2: 0x8B5CF6, hoist: true, icon: 'status', perms: LEAD },
+  { key: 'social',       name: 'Social Media Manager', color: 0xF9A8D4, color2: 0xEC4899, hoist: true, icon: 'ankuendigung', perms: [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents] },
   { key: 'devLead',      name: 'Lead Developer',     color: 0x99F6E4, color2: 0x14B8A6, hoist: true, icon: 'chip', perms: DEV },
   { key: 'developer',    name: 'Developer',          color: 0x5EEAD4, hoist: true, icon: 'chip', perms: DEV },
   { key: 'modLead',      name: 'Moderations-Leitung', color: 0xFECDD3, color2: 0xF43F5E, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
@@ -63,7 +64,7 @@ export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && r.key !== 'm
 // Wer in diesem Zeitraum (deutsche Zeit) etwas schreibt, bekommt automatisch die Rolle OG. Ende ist exklusiv.
 export const OG_WEEK = { from: new Date('2026-12-07T00:00:00+01:00'), until: new Date('2026-12-15T00:00:00+01:00') };
 export const isOgWeek = (now = new Date()) => now >= OG_WEEK.from && now < OG_WEEK.until;
-export const STAFF = ['manager', 'management', 'devLead', 'developer', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
+export const STAFF = ['manager', 'management', 'social', 'devLead', 'developer', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
 export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
 export const DEV_ROLES = ['devLead', 'developer'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
@@ -73,7 +74,7 @@ export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
 // perms: { everyone | <rollen-key>: { allow: [...], deny: [...] } }. Kanal-Rechte ergänzen die der Kategorie.
 // @everyone (nicht freigeschaltet) sieht nur #willkommen und #regeln. Alles andere kommt über "Mitglied".
 const staffSee = Object.fromEntries(STAFF.map((k) => [k, { allow: [P.ViewChannel] }]));
-const posters = Object.fromEntries(['manager', 'management', 'devLead', 'developer'].map((k) => [k, { allow: [P.SendMessages] }]));
+const posters = Object.fromEntries(['manager', 'management', 'social', 'devLead', 'developer'].map((k) => [k, { allow: [P.SendMessages] }]));
 
 // Einheitliches Schema: Textkanäle klein, mit Bindestrich; in geschlossenen Bereichen mit dem Bereich als Präfix
 // (team-…, beta-…). Sprachkanäle groß geschrieben. Themen immer "Wofür. Wer schreibt bzw. was zu tun ist."
@@ -112,7 +113,7 @@ export const CATEGORIES = [
     { key: 'teamChat', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
     // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Owner.
     { key: 'applications', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
-      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['developer', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
+      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['social', 'developer', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
     { key: 'ticketLog', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'updates', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.' },
     { key: 'teamVoice', name: 'Team-Besprechung', voice: true },

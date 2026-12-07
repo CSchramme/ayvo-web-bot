@@ -42,6 +42,7 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Owner** | Inhaber von Ayvo | Administrator |
 | **Discord Manager** | Verwaltung des Discord-Servers, darf `/setup` | wie Management |
 | **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
+| **Social Media Manager** | Social Media und Außenauftritt | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates, #team-updates und #beta-infos posten, gehört zum Team (sieht den Team-Bereich, bekommt Ayvo Team) |
 | **Lead Developer** | Leitung Entwicklung | wie Developer, vergibt im Team-Panel die Rolle Developer |
 | **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates und #beta-infos posten, sieht im Panel nur Fehler- und Technik-Tickets |
 | **Moderations-Leitung** | Leitung Moderation | wie Moderator, vergibt im Team-Panel die Rolle Moderator |
