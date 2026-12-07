@@ -1,3 +1,4 @@
+import './env.js'; // zuerst: .env laden, bevor config/web ihre Werte lesen
 import {
   ActionRowBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType,
   MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
@@ -9,7 +10,6 @@ import { button, card, em, ephemeral, state } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
 
-try { process.loadEnvFile(); } catch { /* keine .env: Variablen kommen aus der Umgebung (z.B. Hosting-Panel) */ }
 if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt. Lege eine .env nach Vorlage .env.example an.');
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
