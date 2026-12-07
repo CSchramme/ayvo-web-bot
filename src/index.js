@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType,
   MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
 } from 'discord.js';
-import { GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, isOgWeek } from './config.js';
+import { GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, STAFF, isOgWeek } from './config.js';
 import { runSetup } from './setup.js';
 import { claimTicket, closeTicket, createTicket, openTicket } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
@@ -55,6 +55,7 @@ client.once(Events.ClientReady, async () => {
   await syncEmojis(guild);
   console.log('Slash-Commands registriert.');
   await resumeVoice(guild);
+  ogBackfill(guild).catch(console.error);
   startWeb(client);
 });
 
@@ -68,6 +69,32 @@ client.on(Events.MessageCreate, (msg) => {
   if (msg.guildId !== GUILD_ID || msg.author.bot || !og || !isOgWeek() || !msg.member || msg.member.roles.cache.has(og)) return;
   msg.member.roles.add(og, 'OG-Woche: in den ersten Tagen geschrieben').catch(console.error);
 });
+
+// Nachträglich: alle, die seit Beginn der OG-Woche geschrieben haben (auch bevor der Bot lief), bekommen OG.
+async function ogBackfill(guild) {
+  const og = state.roles.og;
+  if (!og || !isOgWeek()) return;
+  const from = OG_WEEK.from.getTime();
+  const authors = new Set();
+  const threads = (await guild.channels.fetchActiveThreads().catch(() => null))?.threads.values() ?? [];
+  for (const channel of [...(await guild.channels.fetch()).values(), ...threads]) {
+    if (!channel?.isTextBased() || !channel.viewable) continue;
+    let before;
+    for (;;) { // rückwärts blättern, bis die Nachrichten älter als der Beginn sind
+      const batch = await channel.messages.fetch({ limit: 100, before }).catch(() => null);
+      if (!batch?.size) break;
+      for (const m of batch.values()) if (m.createdTimestamp >= from && !m.author.bot) authors.add(m.author.id);
+      if (batch.last().createdTimestamp < from) break;
+      before = batch.last().id;
+    }
+  }
+  let given = 0;
+  for (const id of authors) {
+    const member = await guild.members.fetch(id).catch(() => null);
+    if (member && !member.roles.cache.has(og)) given += await member.roles.add(og, 'OG-Woche: nachträglich').then(() => 1, () => 0);
+  }
+  console.log(`[og] ${authors.size} Schreiber seit ${OG_WEEK.from.toLocaleDateString('de-DE')}, ${given} haben OG neu bekommen.`);
+}
 
 // ---------- Ankündigung / Changelog ----------
 const field = (id, label, style, required, max, description) => (l) => {
@@ -200,6 +227,7 @@ async function finishSetup(i, wipe) {
   let report;
   try {
     const notes = await runSetup(i.guild, { wipe });
+    await ogBackfill(i.guild).catch(console.error); // die Rolle OG kann gerade erst entstanden sein
     report = `${em('erfolg')} Setup abgeschlossen.` + (notes.length ? `\n\n**Hinweise:**\n${notes.map((n) => `- ${n}`).join('\n')}` : '');
   } catch (err) {
     console.error(err);
