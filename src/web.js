@@ -33,7 +33,8 @@ export function readSession(raw, now = Date.now()) {
 }
 const cookies = (req) => Object.fromEntries((req.headers.cookie ?? '').split(';').map((c) => {
   const i = c.indexOf('=');
-  return [c.slice(0, i).trim(), decodeURIComponent(c.slice(i + 1).trim())];
+  const v = c.slice(i + 1).trim();
+  try { return [c.slice(0, i).trim(), decodeURIComponent(v)]; } catch { return [c.slice(0, i).trim(), v]; } // fremde Cookies der Domain
 }));
 const cookie = (name, value, maxAgeSec) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${SECURE ? '; Secure' : ''}`;

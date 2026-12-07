@@ -7,7 +7,11 @@ import { TICKET_TYPES } from './config.js';
 import { button, card, em, ephemeral, save, state } from './ui.js';
 
 // Staff = darf Threads in #support verwalten (Support, Moderator, Management, Gründer).
-export const isStaff = (member) => member.permissionsIn(state.channels.support).has(PermissionFlagsBits.ManageThreads);
+// Ohne bekannten #support-Kanal (z.B. vor /setup) zählt das Server-weite Recht.
+export function isStaff(member) {
+  const support = member.guild.channels.cache.get(state.channels.support);
+  return (support ? member.permissionsIn(support) : member.permissions).has(PermissionFlagsBits.ManageThreads);
+}
 const log = (guild, payload) => guild.channels.cache.get(state.channels.ticketLog)?.send(payload).catch(console.error);
 const threadOf = (client, id) => client.channels.fetch(id).catch(() => null);
 
