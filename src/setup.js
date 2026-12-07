@@ -41,17 +41,19 @@ export async function runSetup(guild, { wipe = false } = {}) {
       await r.delete(REASON).catch(() => stuck.push(r.name));
     }
     if (stuck.length) notes.push(`Rollen nicht gelöscht (stehen über der Bot-Rolle): ${stuck.join(', ')}`);
-    await guild.emojis.fetch();
-    for (const e of [...guild.emojis.cache.values()]) await e.delete(REASON).catch(console.error);
+    for (const e of (await guild.emojis.fetch()).values()) {
+      await e.delete(REASON).catch(console.error);
+      guild.emojis.cache.delete(e.id); // ohne Emoji-Intent bekommt der Cache das Löschen nicht mit
+    }
   }
 
   // 1. Emojis hochladen (fehlende ergänzen)
   step('Emojis');
-  await guild.emojis.fetch();
+  const existing = await guild.emojis.fetch(); // frisch von Discord, nicht aus dem Cache
   for (const file of readdirSync(asset('emojis'))) {
     const name = file.replace(/\.png$/, '');
     try {
-      const e = guild.emojis.cache.find((x) => x.name === name)
+      const e = existing.find((x) => x.name === name)
         ?? (await guild.emojis.create({ attachment: asset(`emojis/${file}`), name, reason: REASON }));
       state.emojis[name] = e.id;
     } catch (err) {
