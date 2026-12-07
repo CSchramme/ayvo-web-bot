@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, PermissionFlagsBits,
   TextInputStyle, ThreadAutoArchiveDuration,
 } from 'discord.js';
-import { TICKET_PING, TICKET_TYPES } from './config.js';
+import { MANAGER_ID, TICKET_PING, TICKET_TYPES } from './config.js';
 import { button, card, em, ephemeral, save, state, teamPing } from './ui.js';
 
 // Staff = darf Threads in #support verwalten (Support, Moderator, Developer, Management, Discord Manager, Owner).
@@ -114,6 +114,42 @@ von <@${member.id}> · <#${id}>`] }));
   return null;
 }
 
+/** Übernahme zurückgeben. Darf, wer das Ticket hat, oder das Management (Server verwalten). */
+export async function unclaim(client, id, member) {
+  const t = state.tickets[id];
+  if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
+  if (!t.claimedBy) return 'Das Ticket hat noch niemand übernommen.';
+  if (t.claimedBy !== member.id && !member.permissions.has(PermissionFlagsBits.ManageGuild)) {
+    return `Nur ${t.claimedByName} oder das Management kann das Ticket freigeben.`;
+  }
+  const before = t.claimedByName;
+  delete t.claimedBy; delete t.claimedByName; delete t.claimedAt;
+  save();
+  const thread = await threadOf(client, id);
+  await thread?.send({ content: `${em('info')} Das Ticket ist wieder frei. Gleich übernimmt ein anderes Teammitglied.`, allowedMentions: { parse: [] } });
+  log(member.guild, card({ sections: [`### ${em('info')} Ticket #${t.num} freigegeben\nvon <@${member.id}> (vorher bei ${before}) · <#${id}>`] }));
+  return null;
+}
+
+/** Ruft den Discord Manager ins Ticket: fügt ihn dem Thread hinzu und pingt ihn. Höchstens alle 10 Minuten. */
+export async function callManager(client, id, member) {
+  const t = state.tickets[id];
+  if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
+  if (member.id === MANAGER_ID) return 'Du bist selbst der Discord Manager.';
+  if (Date.now() - (t.managerCalledAt ?? 0) < 10 * 60_000) return 'Der Discord Manager wurde gerade erst gerufen. Bitte warte ein paar Minuten.';
+  const thread = await threadOf(client, id);
+  if (!thread) return 'Der Ticket-Thread existiert nicht mehr.';
+  t.managerCalledAt = Date.now();
+  save();
+  await thread.members.add(MANAGER_ID).catch(() => {}); // privater Thread: sonst sieht er ihn nicht in seiner Liste
+  await thread.send({
+    content: `${em('warnung')} <@${MANAGER_ID}>, du wirst in diesem Ticket gebraucht. Gerufen von **${member.displayName}**.`,
+    allowedMentions: { users: [MANAGER_ID] },
+  });
+  log(member.guild, card({ sections: [`### ${em('warnung')} Discord Manager gerufen\nTicket #${t.num} · von <@${member.id}> · <#${id}>`] }));
+  return null;
+}
+
 export async function close(client, id, member) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
@@ -148,6 +184,21 @@ export async function claimTicket(i) {
   await i.deferUpdate();
   const err = await claim(i.client, i.channelId, i.member);
   if (err) await i.followUp(ephemeral(`${em('info')} ${err}`));
+}
+
+// ---------- Slash-Befehle im Ticket-Thread: /claim, /unclaim, /callmanager ----------
+const TICKET_COMMANDS = {
+  claim: [claim, 'Du hast das Ticket übernommen.'],
+  unclaim: [unclaim, 'Das Ticket ist wieder frei.'],
+  callmanager: [callManager, 'Der Discord Manager wurde gerufen.'],
+};
+export async function ticketCommand(i) {
+  if (!state.tickets[i.channelId]) return i.reply(ephemeral(`${em('info')} Diesen Befehl kannst du nur in einem Ticket-Thread nutzen.`));
+  if (!isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Das kann nur das Support-Team.`));
+  const [fn, done] = TICKET_COMMANDS[i.commandName];
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const err = await fn(i.client, i.channelId, i.member);
+  return i.editReply(err ? `${em('info')} ${err}` : `${em('erfolg')} ${done}`);
 }
 
 export async function closeTicket(i) {

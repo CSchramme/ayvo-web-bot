@@ -78,7 +78,13 @@ Wer die Regeln noch nicht bestätigt hat, sieht nur #willkommen und #regeln. All
 3. Der Bot öffnet einen **privaten Thread** (`0001 · Kategorie · Name`), fügt das Mitglied hinzu und erwähnt @Support.
 4. Ein Teammitglied klickt *Übernehmen*. Ersteller oder Team klickt *Ticket schließen*: Der Thread wird gesperrt und archiviert, der Verlauf bleibt für das Team lesbar.
 
-Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen und Schließen werden in #ticket-log protokolliert.
+Befehle im Ticket-Thread (nur Support-Team):
+
+- `/claim`: Ticket übernehmen (wie der Button)
+- `/unclaim`: Übernahme zurückgeben. Darf, wer das Ticket hat, oder das Management.
+- `/callmanager`: ruft den Discord Manager ins Ticket (fügt ihn dem Thread hinzu und pingt ihn), höchstens alle 10 Minuten
+
+Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen, Freigeben, Manager-Ruf und Schließen werden in #ticket-log protokolliert.
 
 ## Sprach-Support
 
@@ -102,7 +108,7 @@ Läuft im selben Prozess wie der Bot. Das Team meldet sich mit Discord an. Zugan
 - Kennzahlen: offen, in Bearbeitung, heute geschlossen, gesamt
 - Live-Ansicht des Sprach-Warteraums und der laufenden Support-Gespräche
 - Ticket-Liste mit Filter und Suche, kompletter Verlauf jedes Tickets, auch geschlossener
-- Antworten, Übernehmen und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread.
+- Antworten, Übernehmen, Freigeben und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread.
 - Website und Discord sind ein Ticket: Ein offenes Ticket gleicht sich alle 4 Sekunden ab, jede Meldung in #ticket-log hat den Button *Im Team-Panel öffnen*, jedes Ticket im Panel den Button *In Discord*.
 - Reine Developer (ohne weitere Team-Rolle) sehen nur *Fehler melden* und *Technischer Support* (`DEV_TICKET_TYPES` in `src/config.js`).
 - **Team-Verwaltung** (Reiter *Team*, für Owner, Discord Manager, Management und Leitungen): alle Team-Mitglieder nach Rolle gruppiert, Rollen vergeben (optional mit Post in #team-updates) und entziehen. Es gelten dieselben Regeln wie bei `/teamupdate`: nur Rollen unter der eigenen, Leitungen nur ihr Team. Owner und Discord Manager können dort auch *Server aktualisieren* (wie `/server update`).

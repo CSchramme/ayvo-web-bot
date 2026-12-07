@@ -239,6 +239,7 @@ function renderDetail(d) {
           d.claimedByName && h('span', { class: 'muted' }, `Bearbeiter: ${d.claimedByName}`))),
       h('div', { class: 'd-actions' },
         d.status === 'open' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'claim', e.currentTarget) }, icon('claim'), 'Übernehmen'),
+        d.status === 'claimed' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'unclaim', e.currentTarget) }, icon('back'), 'Freigeben'),
         d.status !== 'closed' && closeButton(d.id),
         h('a', { class: 'btn', href: d.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'In Discord'))),
     h('div', { class: 'd-body', id: 'messages' }),
@@ -334,7 +335,7 @@ async function act(id, action, button) {
   button.disabled = true;
   try {
     await api(`/api/tickets/${id}/${action}`, {});
-    toast(action === 'claim' ? 'Ticket übernommen.' : 'Ticket geschlossen.');
+    toast({ claim: 'Ticket übernommen.', unclaim: 'Ticket freigegeben.', close: 'Ticket geschlossen.' }[action]);
     await refresh();
   } catch (e) {
     toast(e.message);

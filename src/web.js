@@ -9,7 +9,7 @@ import { nextApplyAt, submitApplication } from './apply.js';
 import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TICKET_TYPES } from './config.js';
 import { runSetup } from './setup.js';
 import { announceTeam, grantable, setTeamRole } from './team.js';
-import { claim, close, isStaff, reply } from './tickets.js';
+import { claim, close, isStaff, reply, unclaim } from './tickets.js';
 import { state } from './ui.js';
 import { voiceStatus } from './voice.js';
 
@@ -271,7 +271,7 @@ async function handle(req, res, client, guild) {
     return send(res, 405, { error: 'Nicht erlaubt' });
   }
 
-  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|close))?$/);
+  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close))?$/);
   if (!m || !state.tickets[m[1]] || !visible(ticketScope(me), state.tickets[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' });
   const [, id, action] = m;
   if (req.method === 'GET' && !action) return send(res, 200, await ticketDetail(client, id));
@@ -283,7 +283,7 @@ async function handle(req, res, client, guild) {
     if (!text || text.length > 1800) return send(res, 400, { error: 'Nachricht leer oder länger als 1800 Zeichen.' });
     err = await reply(client, id, me, text);
   } else {
-    err = await (action === 'claim' ? claim : close)(client, id, me);
+    err = await { claim, unclaim, close }[action](client, id, me);
   }
   return err ? send(res, 409, { error: err }) : send(res, 200, { ok: true });
 }

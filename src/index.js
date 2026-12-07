@@ -6,7 +6,7 @@ import {
 import { GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, isOgWeek } from './config.js';
 import { runSetup } from './setup.js';
 import { announceTeam, setTeamRole } from './team.js';
-import { claimTicket, closeTicket, createTicket, openTicket } from './tickets.js';
+import { claimTicket, closeTicket, createTicket, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
@@ -42,6 +42,9 @@ const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
     .addUserOption((o) => o.setName('user').setDescription('Wer kommt ins Team oder steigt auf?').setRequired(true))
     .addRoleOption((o) => o.setName('role').setDescription('Die neue Rolle').setRequired(true)),
+  // Nur in Ticket-Threads und nur fürs Support-Team (prüft der Bot selbst, weil Support die Rechte nur in #support hat).
+  ...[['claim', 'Ticket übernehmen'], ['unclaim', 'Ticket wieder freigeben'], ['callmanager', 'Den Discord Manager ins Ticket rufen']]
+    .map(([name, text]) => new SlashCommandBuilder().setName(name).setDescription(text).setContexts(InteractionContextType.Guild)),
 ];
 
 client.once(Events.ClientReady, async () => {
@@ -242,6 +245,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'setup') return await setupCommand(i);
       if (i.commandName === 'server') return await serverUpdate(i);
       if (i.commandName === 'teamupdate') return await postTeamNews(i);
+      if (['claim', 'unclaim', 'callmanager'].includes(i.commandName)) return await ticketCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;
       if (i.commandName === 'ankuendigung') return await i.showModal(announceModal(ping));
       if (i.commandName === 'changelog') return await i.showModal(changelogModal(ping));
