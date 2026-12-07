@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType,
   MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
 } from 'discord.js';
-import { GUILD_ID, MANAGER_ID, OWNER_ID, ROLES } from './config.js';
+import { GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF } from './config.js';
 import { runSetup } from './setup.js';
 import { claimTicket, closeTicket, createTicket, openTicket } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
@@ -20,14 +20,6 @@ const client = new Client({
 client.rest.on('rateLimited', (d) => console.log(`[discord] Rate-Limit ${d.method} ${d.route}: ${Math.ceil(d.retryAfter / 1000)} s warten`));
 
 // ---------- Slash-Commands (nur auf dem Ayvo-Server) ----------
-const TEAM_NEWS = {
-  welcome: { title: 'Willkommen im Team', icon: 'community',
-    text: (u, r) => `${u} verstärkt ab sofort das Ayvo Team${r ? ` als **${r}**` : ''}. Herzlich willkommen!` },
-  promotion: { title: 'Beförderung', icon: 'verbessert', needsRole: true,
-    text: (u, r) => `${u} ist ab sofort **${r}**. Herzlichen Glückwunsch!` },
-  farewell: { title: 'Abschied aus dem Team', icon: 'pfeil',
-    text: (u) => `${u} verlässt das Ayvo Team. Danke für deinen Einsatz und alles Gute!` },
-};
 const pingOption = (c) => c.addBooleanOption((o) => o.setName('ping').setDescription('Abonnenten der Rolle benachrichtigen'));
 const COMMANDS = [
   // Nur für Leute mit "Server verwalten" sichtbar; ausführen darf ihn zusätzlich nur MANAGER_ID.
@@ -45,13 +37,10 @@ const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
     .addSubcommand((s) => s.setName('update').setDescription('Neue Kanäle, Rollen und Panels übernehmen, ohne etwas zu löschen')),
   // Sichtbar für alle mit "Rollen verwalten" (Owner, Discord Manager, Management).
-  new SlashCommandBuilder().setName('teamupdate').setDescription('Team-Neuigkeit in #team-updates posten')
+  new SlashCommandBuilder().setName('teamupdate').setDescription('Rolle im Team vergeben und in #team-updates verkünden')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
-    .addStringOption((o) => o.setName('art').setDescription('Was ist passiert?').setRequired(true).addChoices(
-      ...Object.entries(TEAM_NEWS).map(([value, n]) => ({ name: n.title, value }))))
-    .addUserOption((o) => o.setName('mitglied').setDescription('Um wen geht es?').setRequired(true))
-    .addRoleOption((o) => o.setName('rolle').setDescription('Neue Rolle im Team (bei Beförderung Pflicht)'))
-    .addStringOption((o) => o.setName('nachricht').setDescription('Optionaler persönlicher Text').setMaxLength(1000)),
+    .addUserOption((o) => o.setName('user').setDescription('Wer kommt ins Team oder steigt auf?').setRequired(true))
+    .addRoleOption((o) => o.setName('role').setDescription('Die neue Rolle').setRequired(true)),
 ];
 
 client.once(Events.ClientReady, async () => {
@@ -125,19 +114,25 @@ function postChangelog(i, ping) {
   }), ping && 'pingUpdates');
 }
 
-function postTeamNews(i) {
-  const news = TEAM_NEWS[i.options.getString('art')];
-  const user = i.options.getUser('mitglied');
-  const role = i.options.getRole('rolle');
-  const note = i.options.getString('nachricht');
-  if (news.needsRole && !role) return i.reply(ephemeral('Bitte bei einer Beförderung die neue Rolle angeben.'));
-  return publish(i, 'teamUpdates', card({
-    header: 'team',
-    sections: [`## ${em(news.icon)} ${news.title}
-${news.text(`<@${user.id}>`, role?.name)}`, ...(note ? [`>>> ${withEmojis(note)}`] : [])],
-    footer: footer(i),
-    mentions: { users: [user.id] },
-  }));
+async function postTeamNews(i) {
+  const role = i.options.getRole('role');
+  const member = i.options.getMember('user');
+  if (!member) return i.reply(ephemeral('Diese Person ist nicht auf dem Server.'));
+  if (!i.guild.channels.cache.get(state.channels.teamUpdates)) return i.reply(ephemeral('#team-updates gibt es noch nicht. Bitte zuerst /server update ausführen.'));
+  // Niemand vergibt über den Bot Rollen, die er selbst nicht vergeben dürfte.
+  const allowed = i.user.id === i.guild.ownerId || role.position < i.member.roles.highest.position;
+  if (!allowed || role.managed || role.id === i.guild.id || !role.editable) {
+    return i.reply(ephemeral(`Die Rolle **${role.name}** kannst du über diesen Befehl nicht vergeben.`));
+  }
+  const staff = STAFF.map((k) => state.roles[k]);
+  const wasTeam = member.roles.cache.some((r) => r.id !== role.id && staff.includes(r.id));
+  await member.roles.add(role, `Team-Update durch ${i.user.tag}`);
+  const text = wasTeam
+    ? `## ${em('verbessert')} Neue Rolle
+<@${member.id}> ist ab sofort **${role.name}**. Herzlichen Glückwunsch!`
+    : `## ${em('community')} Willkommen im Team
+<@${member.id}> verstärkt ab sofort das Ayvo Team als **${role.name}**. Herzlich willkommen!`;
+  return publish(i, 'teamUpdates', card({ header: 'team', sections: [text], footer: footer(i), mentions: { users: [member.id] } }));
 }
 
 // ---------- Regeln & Rollen ----------

@@ -116,13 +116,12 @@ Beide Posts haben Header-Grafik und Ayvo-Design und werden in Ankündigungskanä
 
 ## Team-Updates
 
-Für Owner, Discord Manager und Management (Recht *Rollen verwalten*): `/teamupdate art mitglied [rolle] [nachricht]` postet in #team-updates, das alle Mitglieder lesen können.
+Für Owner, Discord Manager und Management (Recht *Rollen verwalten*): `/teamupdate user role` gibt der Person die Rolle und postet in #team-updates, das alle Mitglieder lesen können.
 
-- **Willkommen im Team:** „@Name verstärkt ab sofort das Ayvo Team als **Rolle**.“
-- **Beförderung:** „@Name ist ab sofort **Rolle**.“ (Rolle ist Pflicht)
-- **Abschied aus dem Team:** „@Name verlässt das Ayvo Team.“
+- War die Person noch nicht im Team: **Willkommen im Team** („@Name verstärkt ab sofort das Ayvo Team als **Rolle**.“)
+- Hatte sie schon eine Team-Rolle: **Neue Rolle** („@Name ist ab sofort **Rolle**.“)
 
-Das Mitglied wird erwähnt, die Rolle nicht gepingt. Rollen vergibt der Befehl nicht, das bleibt bewusst Handarbeit in den Servereinstellungen.
+Vergeben lassen sich nur Rollen unterhalb der eigenen höchsten Rolle. Alte Rollen nimmt der Befehl nicht weg.
 
 ## Emojis
 
