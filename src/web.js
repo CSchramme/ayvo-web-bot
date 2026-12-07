@@ -6,7 +6,7 @@ import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanContent, PermissionFlagsBits } from 'discord.js';
 import { nextApplyAt, submitApplication } from './apply.js';
-import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TICKET_TYPES } from './config.js';
+import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TEAM_KEYS as TEAM, TICKET_TYPES } from './config.js';
 import { runSetup } from './setup.js';
 import { announceTeam, grantable, setTeamRole } from './team.js';
 import { claim, close, isStaff, reply, unclaim } from './tickets.js';
@@ -103,7 +103,6 @@ async function teamView(guild, me) {
   const { list } = await allMembers(guild);
   const people = (list ?? [...guild.members.cache.values()]).filter((m) => !m.user.bot);
   const keyOf = Object.fromEntries(ASSIGNABLE.map((k) => [state.roles[k], k]));
-  const TEAM = ['founder', ...STAFF]; // Owner gehört in der Ansicht zum Team
   const staffIds = new Set(TEAM.map((k) => state.roles[k]));
   const top = (m) => m.roles.cache.filter((r) => staffIds.has(r.id)).reduce((p, r) => Math.max(p, r.position), 0);
   return {

@@ -11,7 +11,7 @@ import { asset, button, card, em, ephemeral, save, state, teamPing } from './ui.
 
 const REMINDER_MS = 60_000;     // Erinnerungsansage, solange jemand wartet
 const player = createAudioPlayer();
-const calls = new Map();        // userId -> { msg: Meldung in #ticket-log, since } (nur im Speicher)
+const calls = new Map();        // userId -> { msg: Meldung in #team-ticket-log, since } (nur im Speicher)
 let reminder;
 
 const play = (name) => player.play(createAudioResource(createReadStream(asset(`voice/${name}.ogg`)), { inputType: StreamType.OggOpus }));

@@ -71,6 +71,7 @@ const actor = (keys, perms = []) => ({
 const mgmt = grantable(actor(['management'], [P.ManageRoles]));
 assert.ok(mgmt.includes('devLead') && mgmt.includes('customer') && !mgmt.includes('management') && !mgmt.includes('manager') && !mgmt.includes('founder'));
 assert.ok(grantable(actor(['manager'], [P.ManageRoles])).includes('management'));
+assert.ok(!grantable(actor([], [P.Administrator])).includes('team'), 'Ayvo Team wird nie von Hand vergeben');
 assert.deepEqual(grantable(actor(['supportLead', 'support'])), ['support', 'supportTrial']);
 assert.deepEqual(grantable(actor(['modLead', 'moderator'])), ['moderator']);
 assert.deepEqual(grantable(actor(['moderator', 'support'])), []);

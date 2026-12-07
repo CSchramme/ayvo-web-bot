@@ -40,6 +40,8 @@ export const ROLES = [
   { key: 'supportLead',  name: 'Support-Leitung',    color: 0xBBF7D0, color2: 0x22C55E, hoist: true, icon: 'support', perms: [...BASE, P.MoveMembers, P.MuteMembers] },
   { key: 'support',      name: 'Support',            color: 0x86EFAC, hoist: true, icon: 'support', perms: BASE },
   { key: 'supportTrial', name: 'Support Trainee',    color: 0xC7DDD0, hoist: true, icon: 'support', perms: BASE },
+  // Bekommt jedes Teammitglied automatisch (Owner und alle Team-Rollen), wird nie von Hand vergeben.
+  { key: 'team',         name: 'Ayvo Team',          color: 0, auto: true, perms: [] },
   { key: 'bots',         name: 'Bots',               color: 0x6B7280, hoist: true, icon: 'automation', perms: [] },
   { key: 'partner',      name: 'Partner',            color: 0xFDE68A, color2: 0xF59E0B, hoist: true, icon: 'link', perms: [] },
   { key: 'og',           name: 'OG',                 color: 0xF3F4F6, color2: 0x9CA3AF, icon: 'erfolg', perms: [] },
@@ -57,11 +59,12 @@ export const TEAMS = [
   { lead: 'supportLead', roles: ['support', 'supportTrial'] },
 ];
 // Rollen, die über Bot und Panel vergeben werden können (Mitglied kommt über die Regeln, Pings über #rollen).
-export const ASSIGNABLE = ROLES.filter((r) => !r.ping && r.key !== 'member').map((r) => r.key);
+export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && r.key !== 'member').map((r) => r.key);
 // Wer in diesem Zeitraum (deutsche Zeit) etwas schreibt, bekommt automatisch die Rolle OG. Ende ist exklusiv.
 export const OG_WEEK = { from: new Date('2026-12-07T00:00:00+01:00'), until: new Date('2026-12-15T00:00:00+01:00') };
 export const isOgWeek = (now = new Date()) => now >= OG_WEEK.from && now < OG_WEEK.until;
 export const STAFF = ['manager', 'management', 'devLead', 'developer', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
+export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
 export const DEV_ROLES = ['devLead', 'developer'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
 export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
@@ -72,20 +75,23 @@ export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
 const staffSee = Object.fromEntries(STAFF.map((k) => [k, { allow: [P.ViewChannel] }]));
 const posters = Object.fromEntries(['manager', 'management', 'devLead', 'developer'].map((k) => [k, { allow: [P.SendMessages] }]));
 
+// Einheitliches Schema: Textkanäle klein, mit Bindestrich; in geschlossenen Bereichen mit dem Bereich als Präfix
+// (team-…, beta-…). Sprachkanäle groß geschrieben. Themen immer "Wofür. Wer schreibt bzw. was zu tun ist."
+// Die Reihenfolge hier ist die Reihenfolge im Server; /server update benennt bestehende Kanäle um und sortiert sie neu.
 export const CATEGORIES = [
   { key: 'catInfo', name: 'Information', perms: { everyone: { deny: WRITE } }, channels: [
-    { key: 'welcome', name: 'willkommen', topic: 'Willkommen bei Ayvo. Alles Wichtige auf einen Blick.', perms: { everyone: { allow: READ } } },
-    { key: 'rules', name: 'regeln', topic: 'Regeln lesen und bestätigen, um den Server freizuschalten.', perms: { everyone: { allow: READ } } },
-    { key: 'news', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten rund um Ayvo.', perms: posters },
-    { key: 'changelog', name: 'changelog', announcement: true, topic: 'Software-Updates und Änderungen an Ayvo.', perms: posters },
-    { key: 'teamUpdates', name: 'team-updates', announcement: true, topic: 'Neu im Team, Beförderungen und Abschiede.', perms: posters },
-    { key: 'roles', name: 'rollen', topic: 'Wähle, worüber du benachrichtigt werden möchtest.' },
+    { key: 'welcome', name: 'willkommen', topic: 'Willkommen bei Ayvo. Hier findest du alles Wichtige auf einen Blick.', perms: { everyone: { allow: READ } } },
+    { key: 'rules', name: 'regeln', topic: 'Die Regeln des Servers. Einmal bestätigen, dann ist alles freigeschaltet.', perms: { everyone: { allow: READ } } },
+    { key: 'news', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: posters },
+    { key: 'changelog', name: 'updates', announcement: true, topic: 'Neue Ayvo-Versionen und Änderungen. Nur das Team schreibt hier.', perms: posters },
+    { key: 'teamUpdates', name: 'team-updates', announcement: true, topic: 'Neu im Team und Beförderungen. Nur das Team schreibt hier.', perms: posters },
+    { key: 'roles', name: 'rollen', topic: 'Benachrichtigungen auswählen. Einfach per Button an- und abmelden.' },
   ] },
   { key: 'catCommunity', name: 'Community', channels: [
-    { key: 'general', name: 'allgemein', topic: 'Der Treffpunkt für alles rund um Ayvo und Smart Home.' },
-    { key: 'setups', name: 'smart-home-setups', topic: 'Zeig dein Setup: Bilder, Automationen, Ideen.' },
+    { key: 'general', name: 'allgemein', topic: 'Der Treffpunkt rund um Ayvo und Smart Home. Alle schreiben hier.' },
+    { key: 'setups', name: 'setups', topic: 'Smart-Home-Setups zeigen: Bilder, Automationen, Ideen. Alle schreiben hier.' },
     { key: 'ideas', name: 'vorschläge', topic: 'Ideen und Wünsche für Ayvo. Diskussion bitte im Thread zum Vorschlag.' },
-    { key: 'offtopic', name: 'off-topic', topic: 'Alles, was nicht zu Ayvo passt.' },
+    { key: 'offtopic', name: 'off-topic', topic: 'Alles, was nicht zu Ayvo gehört. Alle schreiben hier.' },
     { key: 'lounge', name: 'Lounge', voice: true },
   ] },
   { key: 'catSupport', name: 'Support', channels: [
@@ -99,17 +105,17 @@ export const CATEGORIES = [
       perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
   ] },
   { key: 'catBeta', name: 'Beta', perms: { everyone: { deny: [P.ViewChannel] }, beta: { allow: [P.ViewChannel] }, ...staffSee }, channels: [
-    { key: 'betaNews', name: 'beta-news', topic: 'Infos zu Beta-Versionen. Nur für Beta-Tester.', perms: { everyone: { deny: WRITE }, ...posters } },
-    { key: 'betaFeedback', name: 'beta-feedback', topic: 'Feedback und Fehler aus der Beta. Version immer mit angeben.' },
+    { key: 'betaNews', name: 'beta-infos', topic: 'Infos zu Beta-Versionen. Nur das Team schreibt hier.', perms: { everyone: { deny: WRITE }, ...posters } },
+    { key: 'betaFeedback', name: 'beta-feedback', topic: 'Feedback und Fehler aus der Beta. Version bitte immer mit angeben.' },
   ] },
   { key: 'catTeam', name: 'Team', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
-    { key: 'teamChat', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams.' },
-    { key: 'ticketLog', name: 'ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
-    { key: 'updates', name: 'server-updates', topic: 'Hinweise von Discord an die Server-Verwaltung.' },
-    { key: 'teamVoice', name: 'Team-Besprechung', voice: true },
+    { key: 'teamChat', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
     // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Owner.
-    { key: 'applications', name: 'bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
+    { key: 'applications', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['developer', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
+    { key: 'ticketLog', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
+    { key: 'updates', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.' },
+    { key: 'teamVoice', name: 'Team-Besprechung', voice: true },
   ] },
 ];
 

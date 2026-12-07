@@ -1,6 +1,6 @@
 // Team-Rollen vergeben und entziehen. Gemeinsam für /teamupdate und das Team-Panel, damit überall dieselben Regeln gelten.
 import { ChannelType, PermissionFlagsBits as P } from 'discord.js';
-import { ASSIGNABLE, STAFF, TEAMS } from './config.js';
+import { ASSIGNABLE, STAFF, TEAMS, TEAM_KEYS } from './config.js';
 import { card, em, state } from './ui.js';
 
 const isOwner = (m) => m.id === m.guild.ownerId || m.permissions.has(P.Administrator);
@@ -38,11 +38,29 @@ export async function setTeamRole(actor, member, key, add) {
   const reason = `${add ? 'Vergeben' : 'Entzogen'} von ${actor.user.tag}`;
   if (add) {
     const team = TEAMS.find((t) => t.lead === key); // Leitung bekommt die Team-Rolle mit
-    await member.roles.add([role.id, team && state.roles[team.roles[0]]].filter(Boolean), reason);
+    member = await member.roles.add([role.id, team && state.roles[team.roles[0]]].filter(Boolean), reason);
   } else {
-    await member.roles.remove(role, reason);
+    member = await member.roles.remove(role, reason);
   }
+  await syncTeamRole(member);
   return { role, wasTeam };
+}
+
+/** Gibt oder nimmt die Rolle "Ayvo Team", je nachdem ob das Mitglied eine Team-Rolle hat. */
+export async function syncTeamRole(member) {
+  const id = state.roles.team;
+  if (!id || member.user.bot) return;
+  const should = TEAM_KEYS.some((k) => member.roles.cache.has(state.roles[k]));
+  if (should === member.roles.cache.has(id)) return;
+  await (should ? member.roles.add(id, 'Ayvo Team: hat eine Team-Rolle') : member.roles.remove(id, 'Ayvo Team: keine Team-Rolle mehr'));
+}
+
+/** Gleicht "Ayvo Team" für alle Mitglieder ab (fängt auch Rollen auf, die in Discord von Hand geändert wurden). */
+export async function syncTeam(guild) {
+  // Braucht den "Server Members Intent". Ohne ihn: nur Mitglieder, die der Bot schon kennt.
+  // shortcut: höchstens 1000 Mitglieder, bei größeren Servern mit `after` weiterblättern.
+  const list = await guild.members.list({ limit: 1000 }).catch(() => guild.members.cache);
+  for (const m of list.values()) await syncTeamRole(m).catch(console.error);
 }
 
 /** Postet "Willkommen im Team" bzw. "Neue Rolle" in #team-updates. Nur für Team-Rollen. */

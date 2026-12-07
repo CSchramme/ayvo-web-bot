@@ -29,7 +29,7 @@ Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betre
 2. Lädt die 34 Ayvo-Emojis hoch.
 3. Legt die Rollen an und setzt Rechte und Reihenfolge. Der Owner (`1325861926663880769`) bekommt *Owner*, der Discord Manager (`1227890622153883668`) bekommt *Discord Manager*, beide zusätzlich *Mitglied*. Die IDs stehen in `src/config.js`.
 4. Legt Kategorien und Kanäle mit Rechten an.
-5. Setzt die Servereinstellungen: Verifizierungsstufe *Mittel*, Inhaltsfilter für alle, Benachrichtigungen standardmäßig *nur @Erwähnungen*. Das Server-Icon wird nur gesetzt, wenn noch keins da ist. Aktiviert die Community-Funktion, damit #ankündigungen und #changelog echte Ankündigungskanäle sind, denen andere Server folgen können.
+5. Setzt die Servereinstellungen: Verifizierungsstufe *Mittel*, Inhaltsfilter für alle, Benachrichtigungen standardmäßig *nur @Erwähnungen*. Das Server-Icon wird nur gesetzt, wenn noch keins da ist. Aktiviert die Community-Funktion, damit #ankündigungen, #updates und #team-updates echte Ankündigungskanäle sind, denen andere Server folgen können.
 6. Postet die Panels in #willkommen, #regeln, #rollen und #support. Bei einem erneuten Lauf werden sie bearbeitet, nicht doppelt gepostet.
 7. Setzt Avatar und Banner des Bots, falls noch keine gesetzt sind.
 
@@ -43,12 +43,13 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Discord Manager** | Verwaltung des Discord-Servers, darf `/setup` | wie Management |
 | **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
 | **Lead Developer** | Leitung Entwicklung | wie Developer, vergibt im Team-Panel die Rolle Developer |
-| **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #changelog und #beta-news posten, sieht im Panel nur Fehler- und Technik-Tickets |
+| **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates und #beta-infos posten, sieht im Panel nur Fehler- und Technik-Tickets |
 | **Moderations-Leitung** | Leitung Moderation | wie Moderator, vergibt im Team-Panel die Rolle Moderator |
 | **Moderator** | Moderation | Kicken, Bannen, Timeout, Nachrichten, Threads und Nicknames verwalten, Audit-Log, Voice-Moderation |
 | **Support-Leitung** | Leitung Support | wie Support plus Voice verschieben und stummschalten, vergibt im Team-Panel Support und Support Trainee |
 | **Support** | Ticket-Team | Mitgliedsrechte, in #support Threads und Nachrichten verwalten (sieht alle Tickets) |
 | **Support Trainee** | neue Support-Mitglieder in der Einarbeitung | wie Support |
+| **Ayvo Team** | automatisch für alle mit einer Team-Rolle (und den Owner) | keine eigenen Rechte. Der Bot gibt und nimmt sie selbst: sofort bei Vergabe über Bot oder Panel, sonst beim Start, nach `/server update` und alle 10 Minuten |
 | **Bots** | weitere Bots | nur Sortierung in der Mitgliederliste |
 | **Partner** | Partner | Anzeige |
 | **OG** | wer vom 7.12. bis 14.12.2026 etwas schreibt | Anzeige, vergibt der Bot automatisch (Zeitraum: `OG_WEEK` in `src/config.js`) |
@@ -63,13 +64,15 @@ Wer die Regeln noch nicht bestätigt hat, sieht nur #willkommen und #regeln. All
 
 ## Kanäle
 
+Einheitliches Schema: Textkanäle klein und mit Bindestrich, in geschlossenen Bereichen mit dem Bereich davor (*team-…*, *beta-…*). Sprachkanäle groß geschrieben. Jedes Kanalthema sagt, wofür der Kanal ist und wer dort schreibt. `/server update` benennt bestehende Kanäle nach diesem Schema um und sortiert sie; Nachrichten und IDs bleiben erhalten.
+
 | Kategorie | Kanäle |
 |---|---|
-| Information | #willkommen, #regeln, #ankündigungen, #changelog, #team-updates, #rollen (nur lesen) |
-| Community | #allgemein, #smart-home-setups, #vorschläge, #off-topic, Lounge (Voice) |
+| Information | #willkommen, #regeln, #ankündigungen, #updates, #team-updates, #rollen (nur lesen) |
+| Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
-| Beta | #beta-news, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-chat, #ticket-log, #server-updates, #bewerbungen (nur Leitungen und Management), Team-Besprechung (Voice) |
+| Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
+| Team | #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
 
 ## Ticket-System
 
@@ -84,14 +87,14 @@ Befehle im Ticket-Thread (nur Support-Team):
 - `/unclaim`: Übernahme zurückgeben. Darf, wer das Ticket hat, oder das Management.
 - `/callmanager`: ruft den Discord Manager ins Ticket (fügt ihn dem Thread hinzu und pingt ihn), höchstens alle 10 Minuten
 
-Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen, Freigeben, Manager-Ruf und Schließen werden in #ticket-log protokolliert.
+Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen, Freigeben, Manager-Ruf und Schließen werden in #team-ticket-log protokolliert.
 
 ## Sprach-Support
 
 1. Ein Mitglied betritt den Sprachkanal **Warteraum**. Dort kann es nur zuhören.
 2. Der Bot kommt in den Kanal und spielt nach einem Gong die Ansage: *„Guten Tag und willkommen beim Support. Bitte haben Sie einen Moment Geduld. Ein Support-Mitarbeiter ist bereits auf dem Weg zu Ihnen.“*
    Solange jemand wartet, folgt jede Minute eine kurze Erinnerung.
-3. In #ticket-log erscheint gleichzeitig eine Meldung mit Ping an @Support und @Moderator und dem Button **Annehmen**.
+3. In #team-ticket-log erscheint gleichzeitig eine Meldung mit Ping an @Support und @Moderator und dem Button **Annehmen**.
 4. Klickt ein Teammitglied auf *Annehmen*, legt der Bot einen privaten Sprachkanal `Support · Name` an und verschiebt das Mitglied hinein. Ist das Teammitglied gerade in einem Sprachkanal, wird es mit verschoben, sonst klickt es auf den Raum-Link in der Meldung.
 5. Sobald der Raum leer ist, löscht der Bot ihn. Wenn niemand mehr wartet, verlässt der Bot den Warteraum.
 
@@ -109,7 +112,7 @@ Läuft im selben Prozess wie der Bot. Das Team meldet sich mit Discord an. Zugan
 - Live-Ansicht des Sprach-Warteraums und der laufenden Support-Gespräche
 - Ticket-Liste mit Filter und Suche, kompletter Verlauf jedes Tickets, auch geschlossener
 - Antworten, Übernehmen, Freigeben und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread.
-- Website und Discord sind ein Ticket: Ein offenes Ticket gleicht sich alle 4 Sekunden ab, jede Meldung in #ticket-log hat den Button *Im Team-Panel öffnen*, jedes Ticket im Panel den Button *In Discord*.
+- Website und Discord sind ein Ticket: Ein offenes Ticket gleicht sich alle 4 Sekunden ab, jede Meldung in #team-ticket-log hat den Button *Im Team-Panel öffnen*, jedes Ticket im Panel den Button *In Discord*.
 - Reine Developer (ohne weitere Team-Rolle) sehen nur *Fehler melden* und *Technischer Support* (`DEV_TICKET_TYPES` in `src/config.js`).
 - **Team-Verwaltung** (Reiter *Team*, für Owner, Discord Manager, Management und Leitungen): alle Team-Mitglieder nach Rolle gruppiert, Rollen vergeben (optional mit Post in #team-updates) und entziehen. Es gelten dieselben Regeln wie bei `/teamupdate`: nur Rollen unter der eigenen, Leitungen nur ihr Team. Owner und Discord Manager können dort auch *Server aktualisieren* (wie `/server update`).
 - Für die vollständige Mitgliederliste im Developer Portal unter *Bot* den *Server Members Intent* einschalten. Ohne ihn zeigt die Seite nur Mitglieder, die der Bot gerade kennt.
@@ -127,7 +130,7 @@ Ohne `DISCORD_CLIENT_SECRET` bleibt das Panel aus, der Bot läuft normal. Für d
 Für Owner, Discord Manager, Management und Developer (alle mit dem Recht *@everyone erwähnen*):
 
 - `/ankuendigung ping:True|False`: Formular mit Titel und Text, Post in #ankündigungen.
-- `/changelog ping:True|False`: Formular mit Version und den Abschnitten *Neu*, *Verbessert*, *Behoben*, *Entfernt*, ein Punkt pro Zeile. Post in #changelog.
+- `/changelog ping:True|False`: Formular mit Version und den Abschnitten *Neu*, *Verbessert*, *Behoben*, *Entfernt*, ein Punkt pro Zeile. Post in #updates.
 
 Beide Posts haben Header-Grafik und Ayvo-Design und werden in Ankündigungskanälen automatisch veröffentlicht. `ping` erwähnt die Abonnenten aus #rollen. Emojis im Formulartext einfach als `:ayvo_neu:` schreiben.
 
@@ -137,7 +140,7 @@ Mit eingeschaltetem Team-Panel führt der Button *Bewerbung* in #support zum For
 
 1. Bewerber melden sich mit Discord an. Sie müssen auf dem Server sein, Zugriff aufs Team-Panel bekommen sie dadurch nicht.
 2. Formular: Name, Alter, Position (Support, Moderation, Developer, Sonstiges), Zeit, Über dich, Erfahrung, Motivation, Einwilligung.
-3. Der Bot erzeugt daraus ein PDF im Ayvo-Design („Bewerbung von …“ mit Header-Grafik) und postet es mit einer Kurzübersicht in #bewerbungen.
+3. Der Bot erzeugt daraus ein PDF im Ayvo-Design („Bewerbung von …“ mit Header-Grafik) und postet es mit einer Kurzübersicht in #team-bewerbungen.
 4. Pro Person eine Bewerbung alle 7 Tage (`APPLY_COOLDOWN_DAYS`). Der Bot speichert nur Zeitpunkt und Nummer, die Inhalte stehen allein im PDF in Discord.
 
 Positionen und Wartezeit stehen in `src/config.js`. Kein zusätzlicher Redirect im Developer Portal nötig.

@@ -5,7 +5,7 @@ import {
 } from 'discord.js';
 import { GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, isOgWeek } from './config.js';
 import { runSetup } from './setup.js';
-import { announceTeam, setTeamRole } from './team.js';
+import { announceTeam, setTeamRole, syncTeam } from './team.js';
 import { claimTicket, closeTicket, createTicket, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
@@ -60,6 +60,9 @@ client.once(Events.ClientReady, async () => {
   console.log('Slash-Commands registriert.');
   await resumeVoice(guild);
   ogBackfill(guild).catch(console.error);
+  syncTeam(guild).catch(console.error);
+  // Ohne Server-Members-Events: Rollen, die in Discord von Hand geändert werden, alle 10 Minuten abgleichen.
+  setInterval(() => syncTeam(guild).catch(console.error), 10 * 60_000);
   startWeb(client);
 });
 
@@ -223,6 +226,7 @@ async function finishSetup(i, wipe) {
   try {
     const notes = await runSetup(i.guild, { wipe });
     await ogBackfill(i.guild).catch(console.error); // die Rolle OG kann gerade erst entstanden sein
+    await syncTeam(i.guild).catch(console.error); // ebenso "Ayvo Team"
     report = `${em('erfolg')} Setup abgeschlossen.` + (notes.length ? `\n\n**Hinweise:**\n${notes.map((n) => `- ${n}`).join('\n')}` : '');
   } catch (err) {
     console.error(err);

@@ -106,7 +106,7 @@ function showLogin(err) {
 async function boot() {
   document.querySelectorAll('[data-icon]').forEach((el) => el.replaceWith(icon(el.dataset.icon)));
   const err = new URLSearchParams(location.search).get('fehler');
-  // Link aus #ticket-log (/#ticket=<id>): über den Discord-Login hinweg merken
+  // Link aus #team-ticket-log (/#ticket=<id>): über den Discord-Login hinweg merken
   const linked = location.hash.match(/^#ticket=(\d{17,20})$/)?.[1];
   if (linked) sessionStorage.setItem('ayvo-ticket', linked);
   history.replaceState(null, '', '/');

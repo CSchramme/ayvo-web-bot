@@ -1,4 +1,4 @@
-// Bewerbungen über die Website: prüfen, als PDF im Ayvo-Design erzeugen und in #bewerbungen posten.
+// Bewerbungen über die Website: prüfen, als PDF im Ayvo-Design erzeugen und in #team-bewerbungen posten.
 import { escapeMarkdown } from 'discord.js';
 import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS } from './config.js';
 import { applicationPdf } from './pdf.js';

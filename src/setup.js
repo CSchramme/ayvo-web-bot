@@ -142,7 +142,11 @@ export async function runSetup(guild, { wipe = false } = {}) {
     }
   }
   save();
-  await guild.channels.setPositions(categories.map((channel, position) => ({ channel, position })));
+  // Kategorien und die Kanäle darin in die Reihenfolge aus config.js bringen (auch bestehende nach /server update)
+  await guild.channels.setPositions([
+    ...categories.map((channel, position) => ({ channel, position })),
+    ...CATEGORIES.flatMap((cat) => cat.channels.map((c, position) => ({ channel: state.channels[c.key], position }))),
+  ]);
   const get = (k) => guild.channels.cache.get(state.channels[k]);
 
   // 4. Server-Einstellungen und Community (für Ankündigungskanäle)
@@ -167,7 +171,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
       if (channel.type === ChannelType.GuildText) await channel.setType(ChannelType.GuildAnnouncement, REASON);
     }
   } catch (err) {
-    notes.push(`Community/Ankündigungskanäle nicht aktiviert (${err.message}). #ankündigungen und #changelog bleiben normale Textkanäle.`);
+    notes.push(`Community/Ankündigungskanäle nicht aktiviert (${err.message}). #ankündigungen und #updates bleiben normale Textkanäle.`);
   }
 
   // 4b. Nach dem Umstellen der Community-Pflichtkanäle: alte Reste entfernen
