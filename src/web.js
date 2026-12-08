@@ -40,6 +40,10 @@ const cookies = (req) => Object.fromEntries((req.headers.cookie ?? '').split(';'
   const v = c.slice(i + 1).trim();
   try { return [c.slice(0, i).trim(), decodeURIComponent(v)]; } catch { return [c.slice(0, i).trim(), v]; } // fremde Cookies der Domain
 }));
+// __Host-: Cookie gilt nur für genau diese Adresse. So kann eine andere Seite der Domain (z.B. ein Discord-Login
+// auf ayvo-home.eu für team.ayvo-home.eu) es weder setzen noch überschreiben. Geht nur mit https.
+const PRE = SECURE ? '__Host-' : '';
+const C = { session: `${PRE}ayvo_session`, apply: `${PRE}ayvo_apply`, oauth: `${PRE}ayvo_oauth` };
 const cookie = (name, value, maxAgeSec) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${SECURE ? '; Secure' : ''}`;
 
@@ -174,7 +178,7 @@ function overview(guild, scope) {
 
 // ---------- Formulare für Mitglieder (Bewerbung, Teamdaten). Eigene Sitzung, die nie das Panel öffnet ----------
 async function memberOf(req, guild) {
-  const s = readSession(cookies(req).ayvo_apply);
+  const s = readSession(cookies(req)[C.apply]);
   const id = typeof s?.id === 'string' && s.id.startsWith('apply:') ? s.id.slice(6) : null;
   return id && (await guild.members.fetch(id).catch(() => null));
 }
@@ -243,14 +247,14 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/auth/login') {
     // Erstes Zeichen merkt sich das Ziel: a = Bewerbungsformular, d = Teamdaten, p = Team-Panel
     const nonce = ({ bewerben: 'a', teamdaten: 'd' }[url.searchParams.get('ziel')] ?? 'p') + randomBytes(16).toString('hex');
-    res.setHeader('Set-Cookie', cookie('ayvo_oauth', nonce, 600));
+    res.setHeader('Set-Cookie', cookie(C.oauth, nonce, 600));
     return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
       client_id: client.user.id, response_type: 'code', redirect_uri: REDIRECT, scope: 'identify', state: nonce, prompt: 'none',
     })}`);
   }
   if (req.method === 'GET' && path === '/auth/callback') {
     const code = url.searchParams.get('code');
-    const nonce = cookies(req).ayvo_oauth;
+    const nonce = cookies(req)[C.oauth];
     const home = { a: '/bewerben', d: '/teamdaten' }[nonce?.[0]] ?? '/panel';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, `${home}?fehler=login`);
     const token = await fetch('https://discord.com/api/oauth2/token', {
@@ -265,15 +269,15 @@ async function handle(req, res, client, guild) {
     const member = user.id && (await guild.members.fetch(user.id).catch(() => null));
     if (home !== '/panel') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
       if (!member) return redirect(res, `${home}?fehler=server`);
-      res.setHeader('Set-Cookie', [cookie('ayvo_apply', newSession(`apply:${member.id}`), 86_400), cookie('ayvo_oauth', '', 0)]);
+      res.setHeader('Set-Cookie', [cookie(C.apply, newSession(`apply:${member.id}`), 86_400), cookie(C.oauth, '', 0)]);
       return redirect(res, home);
     }
     if (!member || !isStaff(member)) return redirect(res, '/panel?fehler=team');
-    res.setHeader('Set-Cookie', [cookie('ayvo_session', newSession(member.id), 7 * 86_400), cookie('ayvo_oauth', '', 0)]);
+    res.setHeader('Set-Cookie', [cookie(C.session, newSession(member.id), 7 * 86_400), cookie(C.oauth, '', 0)]);
     return redirect(res, '/panel');
   }
   if (req.method === 'POST' && path === '/auth/logout') {
-    res.setHeader('Set-Cookie', [cookie('ayvo_session', '', 0), cookie('ayvo_apply', '', 0)]);
+    res.setHeader('Set-Cookie', [cookie(C.session, '', 0), cookie(C.apply, '', 0)]);
     return send(res, 200, { ok: true });
   }
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
@@ -282,7 +286,7 @@ async function handle(req, res, client, guild) {
   if (!path.startsWith('/api/')) return send(res, 404, { error: 'Nicht gefunden' });
 
   // Ab hier nur fürs Team. Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
-  const session = readSession(cookies(req).ayvo_session);
+  const session = readSession(cookies(req)[C.session]);
   const me = session && (await guild.members.fetch(session.id).catch(() => null));
   if (!me || !isStaff(me)) return send(res, 401, { error: 'Nicht angemeldet' });
   // CSRF-Schutz zusätzlich zu SameSite: fremde Seiten können kein JSON ohne Preflight senden.
