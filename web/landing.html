@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Ayvo ist ein Smart-Home-Assistent: ein kompakter Mini-Computer mit Display, der dein Zuhause steuert, informiert und automatisiert.">
-  <title>Ayvo · Smart Home Assistant</title>
+  <meta name="description" content="Ayvo ist die ruhige Oberfläche für Home Assistant. Hier triffst du die Community und das Team hinter Ayvo.">
+  <title>Ayvo · Community und Team</title>
   <link rel="icon" href="/favicon.png">
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/landing.css">
@@ -29,12 +29,12 @@
     <!-- Start -->
     <section class="hero">
       <div class="hero-text">
-        <p class="eyebrow">Smart Home Assistant</p>
-        <h1>Dein Zuhause.<br><span class="chrome">Einfach smarter.</span></h1>
-        <p class="hero-lead">Ayvo ist ein kompakter Mini-Computer mit Display, der dein Zuhause steuert, informiert und automatisiert. Entwickelt von einem kleinen Team, zusammen mit seiner Community.</p>
+        <p class="eyebrow">Home Assistant · Lokal · Open Source</p>
+        <h1>Dein Zuhause,<br><span class="chrome">auf einen Blick.</span></h1>
+        <p class="hero-lead">Ayvo ist die ruhige Oberfläche für Home Assistant: Licht, Klima, Energie und Automatisierung an einem Ort. Kein Konto, keine Cloud. Hier triffst du die Community und das Team dahinter.</p>
         <div class="hero-actions">
           <a class="btn btn-primary btn-xl invite" href="#community" data-invite><span data-icon="message"></span>Discord beitreten</a>
-          <a class="btn btn-xl" href="/bewerben">Werde Teil des Teams<span data-icon="arrow"></span></a>
+          <a class="btn btn-xl" href="https://ayvo-home.eu" rel="noopener">Ayvo entdecken<span data-icon="arrow"></span></a>
         </div>
         <p id="members" class="hero-meta" hidden><span class="pulse" aria-hidden="true"></span><span id="members-text"></span></p>
       </div>
@@ -44,13 +44,14 @@
         <div class="screen">
           <div class="screen-top">
             <div><div id="clock" class="clock">18:42</div><div id="date" class="date">Montag, 7. Dezember</div></div>
-            <img src="/logo.png" alt="">
+            <span class="local"><span class="pulse"></span>Lokal verbunden</span>
           </div>
+          <div class="scenes"><span class="on">Abend</span><span>Morgen</span><span>Kino</span><span>Alles aus</span></div>
           <div class="tiles">
-            <div class="tile on"><span data-icon="bulb"></span><b>Licht</b><small>3 an</small></div>
-            <div class="tile"><span data-icon="thermo"></span><b>21,5 °C</b><small>Wohnzimmer</small></div>
-            <div class="tile"><span data-icon="lock"></span><b>Haustür</b><small>verriegelt</small></div>
-            <div class="tile on"><span data-icon="zap"></span><b>Abendmodus</b><small>aktiv</small></div>
+            <div class="tile on"><span data-icon="bulb"></span><b>Wohnzimmer</b><small>21,5 ° · Licht 72 %</small></div>
+            <div class="tile"><span data-icon="thermo"></span><b>Küche</b><small>19,8 ° · Licht aus</small></div>
+            <div class="tile"><span data-icon="thermo"></span><b>Schlafzimmer</b><small>18,4 ° · 41 % rF</small></div>
+            <div class="tile on"><span data-icon="bulb"></span><b>Flur</b><small>20,1 ° · Bewegung</small></div>
           </div>
         </div>
       </div>
@@ -59,24 +60,25 @@
     <!-- Was ist Ayvo -->
     <section id="ayvo" class="section">
       <p class="eyebrow">Was ist Ayvo</p>
-      <h2>Ein Gerät. Dein ganzes Zuhause.</h2>
+      <h2>Ein Fenster in dein Home Assistant.</h2>
       <div class="features">
         <article class="feature card">
           <div class="feature-icon"><span data-icon="sliders"></span></div>
-          <h3>Steuern</h3>
-          <p>Licht, Heizung und Geräte an einem Ort. Direkt am Display, ohne fünf verschiedene Apps.</p>
+          <h3>Alles an einem Ort</h3>
+          <p>Licht und Szenen, Klima pro Raum, Energie und Automationen. Deine Entitäten, so wie du sie angelegt hast.</p>
+        </article>
+        <article class="feature card">
+          <div class="feature-icon"><span data-icon="lock"></span></div>
+          <h3>Komplett lokal</h3>
+          <p>Kein Konto, keine Cloud, kein Abo. Ayvo spricht direkt mit deinem eigenen Server und läuft auch ohne Internet.</p>
         </article>
         <article class="feature card">
           <div class="feature-icon"><span data-icon="monitor"></span></div>
-          <h3>Informieren</h3>
-          <p>Das Wichtigste auf einen Blick: Status deines Zuhauses, Uhrzeit und was gerade passiert.</p>
-        </article>
-        <article class="feature card">
-          <div class="feature-icon"><span data-icon="zap"></span></div>
-          <h3>Automatisieren</h3>
-          <p>Abläufe, die von selbst laufen. Einmal einrichten, und dein Zuhause denkt mit.</p>
+          <h3>Gebaut für die Wand</h3>
+          <p>Große Ziele, wenig Text. Auf dem Tablet im Flur genauso wie auf dem Telefon unterwegs.</p>
         </article>
       </div>
+      <a class="more" href="https://ayvo-home.eu" rel="noopener">Mehr auf ayvo-home.eu<span data-icon="arrow"></span></a>
     </section>
 
     <!-- Community -->
@@ -91,7 +93,7 @@
         <li class="card"><span data-icon="buoy"></span><div><b>Persönlicher Support</b><p>Ticket öffnen oder im Sprach-Support direkt mit dem Team reden.</p></div></li>
         <li class="card"><span data-icon="bell"></span><div><b>Updates zuerst</b><p>Neue Versionen und Ankündigungen erfährst du dort als Erstes.</p></div></li>
         <li class="card"><span data-icon="flask"></span><div><b>Beta-Programm</b><p>Neue Funktionen vorab testen und mit deinem Feedback mitgestalten.</p></div></li>
-        <li class="card"><span data-icon="home"></span><div><b>Setups teilen</b><p>Zeig dein Smart Home und hol dir Ideen von anderen.</p></div></li>
+        <li class="card"><span data-icon="home"></span><div><b>Setups teilen</b><p>Zeig dein Panel und dein Smart Home, hol dir Ideen von anderen.</p></div></li>
       </ul>
     </section>
 
@@ -101,7 +103,7 @@
         <div class="join-text">
           <p class="eyebrow">Team</p>
           <h2>Werde Teil des Ayvo Teams</h2>
-          <p class="section-lead">Wir suchen Menschen, die Lust auf Smart Home haben und anderen gern helfen.</p>
+          <p class="section-lead">Wir suchen Menschen, die Home Assistant mögen und anderen gern helfen.</p>
           <div class="chips"><span>Support</span><span>Moderation</span><span>Developer</span></div>
         </div>
         <ol class="steps">
@@ -117,6 +119,7 @@
   <footer class="footer">
     <div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>
     <nav class="footer-links" aria-label="Weitere Seiten">
+      <a href="https://ayvo-home.eu" rel="noopener">ayvo-home.eu</a>
       <a href="#community" data-invite>Discord</a>
       <a href="/bewerben">Bewerben</a>
       <a href="/panel">Team-Panel</a>

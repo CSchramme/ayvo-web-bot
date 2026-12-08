@@ -10,8 +10,8 @@ export const welcomePanel = () => card({
   header: 'willkommen',
   sections: [
     `## ${em('ayvo')} Willkommen bei Ayvo\n` +
-    'Ayvo ist ein Smart-Home-Assistent: ein kompakter Mini-Computer mit Display, der dein Zuhause steuert, ' +
-    'informiert und automatisiert. Hier triffst du das Team hinter Ayvo und eine Community, die ihr Zuhause smarter macht.',
+    'Ayvo ist die ruhige Oberfläche für Home Assistant: Licht, Klima, Energie und Automatisierung an einem Ort, ' +
+    'komplett lokal, ohne Konto und ohne Cloud. Hier triffst du das Team hinter Ayvo und eine Community, die ihr Zuhause smarter macht.',
     '### So findest du dich zurecht\n' +
     `${em('regeln')} ${ch('rules')} lesen und bestätigen, um alle Kanäle freizuschalten\n` +
     `${em('link')} ${ch('links')} alle wichtigen Links\n` +

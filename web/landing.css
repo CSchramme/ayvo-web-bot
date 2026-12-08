@@ -32,20 +32,29 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   transform: perspective(1400px) rotateY(-9deg) rotateX(3deg);
 }
 .screen {
-  aspect-ratio: 16 / 10.5; padding: 26px; border-radius: 18px; display: flex; flex-direction: column; justify-content: space-between;
+  padding: 26px; border-radius: 18px; display: flex; flex-direction: column; gap: 20px;
   background: radial-gradient(120% 90% at 0% 0%, #1d2025, #0a0b0d 70%); border: 1px solid rgba(255, 255, 255, 0.06);
 }
 .screen-top { display: flex; justify-content: space-between; align-items: flex-start; }
-.screen-top img { height: 22px; opacity: 0.75; }
+.local { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.local .pulse { width: 6px; height: 6px; }
+.scenes { display: flex; gap: 8px; flex-wrap: wrap; }
+.scenes span { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.scenes .on { color: #0b0c0e; background: var(--chrome); border-color: transparent; font-weight: 600; }
+.more { display: inline-flex; align-items: center; gap: 8px; margin-top: 28px; color: var(--text-2); font-weight: 600; text-decoration: none; }
+.more:hover { color: #fff; }
 .clock { font-size: 52px; font-weight: 300; line-height: 1; letter-spacing: -0.03em; }
 .date { margin-top: 8px; color: var(--muted); font-size: 13px; }
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .tile {
   display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px;
   background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); font-size: 12px;
 }
 .tile .icon { width: 18px; height: 18px; margin-bottom: 6px; color: var(--muted); }
+.tile { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+.tile .icon { margin-bottom: 0; }
 .tile b { font-weight: 600; white-space: nowrap; }
+.tile small { flex-basis: 100%; }
 .tile small { color: var(--dim); }
 .tile.on { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.16); }
 .tile.on .icon { color: #fff; }
