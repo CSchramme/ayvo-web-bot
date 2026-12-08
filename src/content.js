@@ -93,6 +93,9 @@ export function teamInfoPanel() {
       `- Alles wird in ${ch('ticketLog')} protokolliert. Developer bekommen vor allem Fehler- und Technik-Tickets.`,
       `### ${em('mikrofon')} Sprach-Support\n` +
       `Wer in ${ch('waitingRoom')} wartet, erscheint mit Ping in ${ch('ticketLog')}. Mit **Annehmen** öffnet der Bot einen privaten Raum für euch beide.`,
+      `### ${em('chip')} Hilfe gesucht\n` +
+      `Du hängst fest, z.B. beim ESP reparieren, bei ESP-Software oder einem Image? Mach in ${ch('teamHelp')} einen Beitrag mit passendem Tag. ` +
+      'Wer helfen kann, antwortet im Beitrag. Ist es gelöst, setzt du den Tag Erledigt.',
       `### ${em('status')} Team-Panel\n` +
       (panel ? `Unter ${panel} meldest du dich mit Discord an. ` : '') +
       'Dort liest und beantwortest du Tickets im Browser, siehst den Sprach-Support live und Leitungen verwalten ihr Team.',

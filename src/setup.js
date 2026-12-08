@@ -145,13 +145,22 @@ export async function runSetup(guild, { wipe = false } = {}) {
     const parent = await ensure(cat.key, { name: cat.name, type: ChannelType.GuildCategory, permissionOverwrites: overwrites(cat.perms), reason: REASON });
     categories.push(parent);
     for (const c of cat.channels) {
+      const old = guild.channels.cache.get(state.channels[c.key]);
       await ensure(c.key, {
         name: c.emoji ? `${c.emoji}│${c.name}` : c.name,
-        type: c.voice ? ChannelType.GuildVoice : ChannelType.GuildText,
+        type: c.voice ? ChannelType.GuildVoice : c.stage ? ChannelType.GuildStageVoice : c.forum ? ChannelType.GuildForum : ChannelType.GuildText,
         parent: parent.id,
-        ...(c.voice ? {} : { topic: c.topic }),
+        ...(c.topic ? { topic: c.topic } : {}),
+        // Vorhandene Tag-IDs behalten, sonst verlieren bestehende Beiträge ihre Tags
+        ...(c.tags ? { availableTags: c.tags.map(([name, icon]) => ({
+          id: old?.availableTags?.find((t) => t.name === name)?.id, name,
+          emoji: state.emojis[`ayvo_${icon}`] ? { id: state.emojis[`ayvo_${icon}`], name: null } : null,
+        })) } : {}),
         permissionOverwrites: overwrites(cat.perms, c.perms),
         reason: REASON,
+      }).catch((err) => { // Bühne geht erst mit Community, die Schritt 4 einschaltet
+        if (!c.stage && !c.forum) throw err;
+        notes.push(`${c.name} nicht angelegt (${err.message}). Führe /server update noch einmal aus, sobald Community an ist.`);
       });
     }
   }
@@ -159,7 +168,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
   // Kategorien und die Kanäle darin in die Reihenfolge aus config.js bringen (auch bestehende nach /server update)
   await guild.channels.setPositions([
     ...categories.map((channel, position) => ({ channel, position })),
-    ...CATEGORIES.flatMap((cat) => cat.channels.map((c, position) => ({ channel: state.channels[c.key], position }))),
+    ...CATEGORIES.flatMap((cat) => cat.channels.map((c, position) => ({ channel: state.channels[c.key], position }))).filter((x) => x.channel),
   ]);
   const get = (k) => guild.channels.cache.get(state.channels[k]);
 
@@ -170,6 +179,9 @@ export async function runSetup(guild, { wipe = false } = {}) {
     explicitContentFilter: Filter.AllMembers,
     defaultMessageNotifications: Notify.OnlyMentions,
     systemChannel: get('welcome'),
+    preferredLocale: 'de',
+    afkChannel: get('afk'),
+    afkTimeout: 900,
     ...(guild.icon ? {} : { icon: asset('avatar.png') }),
     reason: REASON,
   });
@@ -178,6 +190,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
       features: [...new Set([...guild.features, GuildFeature.Community])],
       rulesChannel: get('rules'),
       publicUpdatesChannel: get('updates'),
+      safetyAlertsChannel: get('updates'),
       reason: REASON,
     });
     for (const c of CATEGORIES.flatMap((x) => x.channels).filter((x) => x.announcement)) {

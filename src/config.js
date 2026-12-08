@@ -77,6 +77,9 @@ export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
 // @everyone (nicht freigeschaltet) sieht nur #willkommen und #regeln. Alles andere kommt über "Mitglied".
 const staffSee = Object.fromEntries(STAFF.map((k) => [k, { allow: [P.ViewChannel] }]));
 const posters = Object.fromEntries(['manager', 'management', 'social', 'devLead', 'developer'].map((k) => [k, { allow: [P.SendMessages] }]));
+// Bühnen-Moderation (Discord: Kanäle verwalten + Stummschalten + Verschieben): darf Leute auf die Bühne holen und runternehmen.
+const stageMods = Object.fromEntries(['manager', 'management', 'social', 'devLead', 'developer', 'modLead', 'moderator']
+  .map((k) => [k, { allow: [P.ManageChannels, P.MuteMembers, P.MoveMembers] }]));
 
 // Einheitliches Schema: "<emoji>│<name>" (setup.js setzt beides zusammen). Textkanäle klein, mit Bindestrich; in geschlossenen Bereichen mit dem Bereich als Präfix
 // (team-…, beta-…). Sprachkanäle groß geschrieben. Themen immer "Wofür. Wer schreibt bzw. was zu tun ist."
@@ -98,6 +101,10 @@ export const CATEGORIES = [
     { key: 'ideas', emoji: '💡', name: 'vorschläge', topic: 'Ideen und Wünsche für Ayvo. Einfach schreiben: Der Bot macht daraus eine Abstimmung, diskutiert wird im Thread.' },
     { key: 'offtopic', emoji: '🎲', name: 'off-topic', topic: 'Alles, was nicht zu Ayvo gehört. Alle schreiben hier.' },
     { key: 'lounge', emoji: '☕', name: 'Lounge', voice: true },
+    // Bühne: Das Team spricht, alle anderen hören zu und melden sich per Hand heben. Braucht Community (setzt /setup).
+    { key: 'stage', emoji: '🎤', name: 'Bühne', stage: true, perms: stageMods },
+    // Wer 15 Minuten still in einem Sprachkanal sitzt, landet hier (Servereinstellung AFK).
+    { key: 'afk', emoji: '💤', name: 'AFK', voice: true, perms: { everyone: { deny: [P.Speak, P.Stream] } } },
   ] },
   { key: 'catSupport', name: 'Support', channels: [
     { key: 'support', emoji: '🎫', name: 'support', topic: 'Ticket eröffnen: Kategorie wählen, Anliegen beschreiben. Die Antwort kommt in deinem privaten Thread.',
@@ -117,6 +124,11 @@ export const CATEGORIES = [
     { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Wichtige Infos fürs Team. Nur Leitungen und Management schreiben hier.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
     { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
+    // Forum: pro Anliegen ein Beitrag mit Tag. Tags: [Name, Emoji aus assets/emojis].
+    { key: 'teamHelp', emoji: '🛠️', name: 'team-hilfe-gesucht', forum: true,
+      topic: 'Du brauchst Hilfe, z.B. beim ESP reparieren, bei ESP-Software oder einem Image? Pro Anliegen einen Beitrag mit passendem Tag. ' +
+        'Wer helfen kann, antwortet im Beitrag. Ist es gelöst, Tag Erledigt setzen.',
+      tags: [['ESP Hardware', 'chip'], ['ESP Software', 'einstellungen'], ['Image', 'display'], ['Home Assistant', 'automation'], ['Sonstiges', 'info'], ['Erledigt', 'erfolg']] },
     // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Owner.
     { key: 'applications', emoji: '📄', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['social', 'developer', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },

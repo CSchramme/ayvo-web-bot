@@ -29,7 +29,7 @@ Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betre
 2. Lädt die 34 Ayvo-Emojis hoch.
 3. Legt die Rollen an und setzt Rechte und Reihenfolge. Der Owner (`1325861926663880769`) bekommt *Owner*, der Discord Manager (`1227890622153883668`) bekommt *Discord Manager*, beide zusätzlich *Mitglied*. Die IDs stehen in `src/config.js`.
 4. Legt Kategorien und Kanäle mit Rechten an.
-5. Setzt die Servereinstellungen: Verifizierungsstufe *Mittel*, Inhaltsfilter für alle, Benachrichtigungen standardmäßig *nur @Erwähnungen*. Das Server-Icon wird nur gesetzt, wenn noch keins da ist. Aktiviert die Community-Funktion, damit #ankündigungen, #updates und #team-updates echte Ankündigungskanäle sind, denen andere Server folgen können.
+5. Setzt die Servereinstellungen: Verifizierungsstufe *Mittel*, Inhaltsfilter für alle, Benachrichtigungen standardmäßig *nur @Erwähnungen*. Sprache Deutsch, AFK-Kanal *AFK* nach 15 Minuten, Sicherheitsmeldungen von Discord in #team-hinweise. Das Server-Icon wird nur gesetzt, wenn noch keins da ist. Aktiviert die Community-Funktion, damit #ankündigungen, #updates und #team-updates echte Ankündigungskanäle sind, denen andere Server folgen können.
 6. Postet die Panels in #willkommen, #regeln, #rollen und #support. Bei einem erneuten Lauf werden sie bearbeitet, nicht doppelt gepostet.
 7. Setzt Avatar und Banner des Bots, falls noch keine gesetzt sind.
 
@@ -70,10 +70,10 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Kategorie | Kanäle |
 |---|---|
 | Information | #willkommen, #kommen-und-gehen, #regeln, #wichtige-links, #ankündigungen, #updates, #team-updates, #rollen (nur lesen) |
-| Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice) |
+| Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+| Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-hilfe-gesucht (Forum: pro Anliegen ein Beitrag, Tags ESP Hardware, ESP Software, Image, Home Assistant, Sonstiges, Erledigt), #team-bewerbungen (nur Leitungen und Management), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
 
 ### Team-Infos
 
