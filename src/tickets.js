@@ -4,6 +4,7 @@ import {
   TextInputStyle, ThreadAutoArchiveDuration,
 } from 'discord.js';
 import { APPLY_PING, MANAGER_ID, TICKET_PING, TICKET_TYPES } from './config.js';
+import { withEmojis } from './posts.js';
 import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
 import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
 
@@ -201,7 +202,7 @@ export async function reply(client, id, member, text) {
   const thread = await threadOf(client, id);
   if (!thread) return 'Der Ticket-Thread existiert nicht mehr.';
   await thread.send({ content: `**${member.displayName}** · Ayvo Support
-${text}`, allowedMentions: { parse: [] } });
+${withEmojis(text)}`, allowedMentions: { parse: [] } });
   return null;
 }
 

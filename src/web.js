@@ -330,7 +330,9 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canTeamData(me) });
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canTeamData(me),
+      // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
+      emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }
   if (req.method === 'GET' && path === '/api/overview') return send(res, 200, overview(guild, ticketScope(me)));
 

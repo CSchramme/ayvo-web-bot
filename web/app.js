@@ -31,6 +31,7 @@ const ICONS = {
   trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   minus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+  smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
 };
 const STATUS = { open: 'Offen', claimed: 'In Bearbeitung', closed: 'Geschlossen' };
 const FILTERS = [['open', 'Offen'], ['claimed', 'In Bearbeitung'], ['closed', 'Geschlossen'], ['all', 'Alle']];
@@ -129,6 +130,7 @@ async function boot() {
   $('#me-avatar').src = me.avatar;
   $('#me-name').textContent = me.name;
   $('#me-role').textContent = me.role;
+  EMOJIS = (me.emojis ?? []).sort((a, b) => (a.name === 'ayvo' ? -1 : b.name === 'ayvo' ? 1 : a.name.localeCompare(b.name)));
   if (me.canTeam || me.canTeamData || me.canUpdates) setupViews(me);
   if (me.canTeam) setupTeam();
   if (me.canTeamData) setupData();
@@ -285,6 +287,40 @@ function renderMessages(d, force) {
 }
 
 // Eigene Discord-Emojis (<:name:id>, animiert <a:name:id>) als Bild vom Discord-CDN
+// ---------- Eigene Emojis: Auswahl fügt :name: ein, der Bot macht beim Senden das Emoji daraus ----------
+let EMOJIS = [];
+const emojiUrl = (id) => `https://cdn.discordapp.com/emojis/${id}.webp?size=48`;
+const withTags = (text) => text.replace(/(?<!<):(ayvo(?:_[a-z]+)?):/g, (m, n) => {
+  const e = EMOJIS.find((x) => x.name === n);
+  return e ? `<:${n}:${e.id}>` : m;
+});
+function insertText(ta, text) {
+  const { selectionStart: a, selectionEnd: b, value } = ta;
+  ta.value = value.slice(0, a) + text + value.slice(b);
+  ta.selectionStart = ta.selectionEnd = a + text.length;
+  ta.focus();
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+}
+/** Knopf mit Emoji-Raster. target(): das Textfeld, in das eingefügt wird. */
+function emojiPicker(target) {
+  if (!EMOJIS.length) return null;
+  const pop = h('div', { class: 'emoji-pop', role: 'group', 'aria-label': 'Emojis', hidden: true }, EMOJIS.map((e) => h('button', {
+    type: 'button', class: 'emoji-pick', title: `:${e.name}:`, 'aria-label': e.name.replace(/^ayvo_?/, '') || 'ayvo',
+    onclick: () => { insertText(target(), `:${e.name}:`); toggle(false); },
+  }, h('img', { src: emojiUrl(e.id), alt: '', loading: 'lazy' }))));
+  const btn = h('button', { type: 'button', class: 'btn btn-icon', title: 'Emoji einfügen', 'aria-label': 'Emoji einfügen', 'aria-expanded': 'false',
+    onclick: () => toggle(pop.hidden) }, icon('smile'));
+  const toggle = (open) => { pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+  return h('div', { class: 'emoji-wrap' }, btn, pop);
+}
+// Offene Auswahl schließen: Klick daneben oder Escape
+document.addEventListener('click', (e) => document.querySelectorAll('.emoji-wrap').forEach((w) => {
+  if (!w.contains(e.target)) { w.lastChild.hidden = true; w.firstChild.setAttribute('aria-expanded', 'false'); }
+}));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') document.querySelectorAll('.emoji-pop').forEach((p) => { p.hidden = true; });
+});
+
 function emojify(text) {
   const out = [];
   let last = 0;
@@ -345,7 +381,7 @@ function composer(id) {
         ta.focus();
       }
     },
-  }, h('div', { class: 'composer-box' }, ta, btn),
+  }, h('div', { class: 'composer-box' }, ta, emojiPicker(() => ta), btn),
   h('p', { class: 'hint' }, 'Strg + Enter zum Senden. Der Bot postet die Antwort mit deinem Namen im Ticket-Thread.'));
   return form;
 }
@@ -638,6 +674,11 @@ const points = (id) => $(`#up-${id}`).value.split('\n').map((l) => l.replace(/^\
 let upArmed = null;
 
 function setupUpdates() {
+  // Emoji landet im zuletzt benutzten Feld (Start: Neu)
+  let last = $('#up-new');
+  $('#update-form').addEventListener('focusin', (e) => { if (e.target.tagName === 'TEXTAREA') last = e.target; });
+  const picker = emojiPicker(() => last);
+  if (picker) $('#update-form .update-actions').prepend(picker);
   $('#update-form').addEventListener('input', () => { disarmUpdate(); previewUpdate(); });
   $('#update-form').addEventListener('submit', sendUpdate);
   previewUpdate();
@@ -662,7 +703,7 @@ function previewUpdate() {
     h('strong', { class: 'preview-title' }, `Ayvo ${version || '…'}`),
     ...(parts.length ? parts.map(([label, ic, p]) => h('div', { class: 'preview-part' },
       h('span', { class: 'preview-head' }, icon(ic), label),
-      h('ul', {}, p.map((l) => h('li', {}, l))),
+      h('ul', {}, p.map((l) => h('li', {}, emojify(withTags(l))))),
     )) : [h('p', { class: 'muted small' }, 'Trag links mindestens einen Punkt ein.')]),
   );
 }

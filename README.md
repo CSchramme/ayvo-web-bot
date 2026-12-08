@@ -144,7 +144,7 @@ Läuft im selben Prozess wie der Bot unter `https://deine-adresse/panel` (Button
 - Kennzahlen: offen, in Bearbeitung, heute geschlossen, gesamt
 - Live-Ansicht des Sprach-Warteraums und der laufenden Support-Gespräche
 - Ticket-Liste mit Filter und Suche, kompletter Verlauf jedes Tickets, auch geschlossener, mit Transkript zum Ansehen und Herunterladen
-- Antworten, Übernehmen, Freigeben und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread.
+- Antworten, Übernehmen, Freigeben und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread. Eigene Server-Emojis lassen sich über den Emoji-Knopf einfügen (auch im Reiter *Updates*), der Bot setzt sie beim Senden als Emoji ein.
 - Website und Discord sind ein Ticket: Ein offenes Ticket gleicht sich alle 4 Sekunden ab, jede Meldung in #team-ticket-log hat den Button *Im Team-Panel öffnen*, jedes Ticket im Panel den Button *In Discord*.
 - Reine Developer (ohne weitere Team-Rolle) sehen nur *Fehler melden* und *Technischer Support* (`DEV_TICKET_TYPES` in `src/config.js`).
 - **Team-Verwaltung** (Reiter *Team*, für Owner, Discord Manager, Management und Leitungen): alle Team-Mitglieder nach Rolle gruppiert, Rollen vergeben (optional mit Post in #team-updates) und entziehen (letzte Team-Rolle weg: Abschied in #team-updates). Es gelten dieselben Regeln wie bei `/teamupdate`: nur Rollen unter der eigenen, Leitungen nur ihr Team. Owner und Discord Manager können dort auch *Server aktualisieren* (wie `/server update`).
