@@ -113,9 +113,20 @@ Für eine eigene Aufnahme (z.B. professioneller Sprecher) die Datei umwandeln un
 ffmpeg -i aufnahme.mp3 -ar 48000 -ac 2 -c:a libopus -b:a 96k assets/voice/warteraum.ogg
 ```
 
+## Website
+
+| Adresse | Inhalt |
+|---|---|
+| `/` | Startseite: Ayvo vorgestellt, Discord-Community, Bewerbung. Mitgliederzahl live, Button *Discord beitreten* mit dauerhafter Einladung |
+| `/panel` | Team-Panel (siehe unten) |
+| `/bewerben` | Bewerbungsformular |
+| `/teamdaten` | Teamdaten-Formular |
+
+Den Einladungslink legt der Bot beim ersten Aufruf der Startseite selbst an (dauerhaft, auf #willkommen) und merkt ihn sich. Hat der Server eine Vanity-URL, wird die genommen. Alte Ticket-Links auf `/#ticket=…` leiten aufs Panel weiter. Texte der Startseite stehen in `web/landing.html`.
+
 ## Team-Panel (Webseite)
 
-Läuft im selben Prozess wie der Bot. Das Team meldet sich mit Discord an. Zugang hat, wer im Server Tickets verwalten darf (Support, Moderator, Developer, Management, Discord Manager, Owner). Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
+Läuft im selben Prozess wie der Bot unter `https://deine-adresse/panel` (Button *Team-Login* auf der Startseite). Das Team meldet sich mit Discord an. Zugang hat, wer im Server Tickets verwalten darf (Support, Moderator, Developer, Management, Discord Manager, Owner). Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
 
 - Kennzahlen: offen, in Bearbeitung, heute geschlossen, gesamt
 - Live-Ansicht des Sprach-Warteraums und der laufenden Support-Gespräche

@@ -78,7 +78,7 @@ export const supportPanel = () => card({
 
 // Steht oben in #team-news: alles, was nur das Team wissen muss.
 export function teamInfoPanel() {
-  const panel = webUrl('/');
+  const panel = webUrl('/panel');
   const apply = webUrl('/bewerben');
   const data = webUrl('/teamdaten');
   return card({

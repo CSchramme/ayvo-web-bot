@@ -11,7 +11,7 @@ import { runSetup } from './setup.js';
 import { saveTeamData, teamDataView } from './teamdata.js';
 import { announceTeam, grantable, setTeamRole } from './team.js';
 import { claim, close, isStaff, reply, unclaim } from './tickets.js';
-import { state } from './ui.js';
+import { save, state } from './ui.js';
 import { voiceStatus } from './voice.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
@@ -59,7 +59,8 @@ function redirect(res, location) {
   res.end();
 }
 const FILES = {
-  '/': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
+  '/': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
+  '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png',
@@ -203,6 +204,27 @@ async function applyApi(req, res, path, guild) {
   return err ? send(res, 400, { error: err }) : send(res, 200, { ok: true });
 }
 
+// ---------- Startseite: dauerhafter Einladungslink ----------
+let invite; // pro Prozess einmal prüfen, danach aus dem Speicher
+async function inviteUrl(guild) {
+  if (invite !== undefined) return invite;
+  invite = null;
+  try {
+    if (guild.vanityURLCode) return (invite = `https://discord.gg/${guild.vanityURLCode}`);
+    const codes = await guild.invites.fetch();
+    if (!codes.has(state.invite)) {
+      const channel = guild.channels.cache.get(state.channels.welcome) ?? guild.channels.cache.get(state.channels.rules);
+      state.invite = (await channel.createInvite({ maxAge: 0, maxUses: 0, unique: true, reason: 'Einladung für die Ayvo Website' })).code;
+      save();
+    }
+    invite = `https://discord.gg/${state.invite}`;
+  } catch (err) {
+    console.error('[web] Einladung:', err.message); // nächster Aufruf versucht es erneut
+    invite = undefined;
+  }
+  return invite ?? null;
+}
+
 // ---------- Routen ----------
 async function handle(req, res, client, guild) {
   const url = new URL(req.url, PUBLIC_URL);
@@ -221,7 +243,7 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/auth/callback') {
     const code = url.searchParams.get('code');
     const nonce = cookies(req).ayvo_oauth;
-    const home = { a: '/bewerben', d: '/teamdaten' }[nonce?.[0]] ?? '/';
+    const home = { a: '/bewerben', d: '/teamdaten' }[nonce?.[0]] ?? '/panel';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, `${home}?fehler=login`);
     const token = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
@@ -233,14 +255,14 @@ async function handle(req, res, client, guild) {
     if (!token.access_token) return redirect(res, `${home}?fehler=login`);
     const user = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` } }).then((r) => r.json());
     const member = user.id && (await guild.members.fetch(user.id).catch(() => null));
-    if (home !== '/') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
+    if (home !== '/panel') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
       if (!member) return redirect(res, `${home}?fehler=server`);
       res.setHeader('Set-Cookie', [cookie('ayvo_apply', newSession(`apply:${member.id}`), 86_400), cookie('ayvo_oauth', '', 0)]);
       return redirect(res, home);
     }
-    if (!member || !isStaff(member)) return redirect(res, '/?fehler=team');
+    if (!member || !isStaff(member)) return redirect(res, '/panel?fehler=team');
     res.setHeader('Set-Cookie', [cookie('ayvo_session', newSession(member.id), 7 * 86_400), cookie('ayvo_oauth', '', 0)]);
-    return redirect(res, '/');
+    return redirect(res, '/panel');
   }
   if (req.method === 'POST' && path === '/auth/logout') {
     res.setHeader('Set-Cookie', [cookie('ayvo_session', '', 0), cookie('ayvo_apply', '', 0)]);
@@ -248,6 +270,7 @@ async function handle(req, res, client, guild) {
   }
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
   if (path === '/api/teamdata') return teamDataApi(req, res, guild);
+  if (req.method === 'GET' && path === '/api/public') return send(res, 200, { invite: await inviteUrl(guild), members: guild.memberCount });
   if (!path.startsWith('/api/')) return send(res, 404, { error: 'Nicht gefunden' });
 
   // Ab hier nur fürs Team. Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ayvo ist ein Smart-Home-Assistent: ein kompakter Mini-Computer mit Display, der dein Zuhause steuert, informiert und automatisiert.">
+  <title>Ayvo · Smart Home Assistant</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/landing.css">
+  <script src="/landing.js" defer></script>
+</head>
+<body class="landing">
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Ayvo Startseite">
+      <img src="/logo.png" alt="">
+      <span class="wordmark chrome">AYVO</span>
+    </a>
+    <nav class="nav" aria-label="Seitenbereiche">
+      <a href="#ayvo">Ayvo</a>
+      <a href="#community">Community</a>
+      <a href="#team">Team</a>
+    </nav>
+    <a class="btn" href="/panel"><span data-icon="login"></span>Team-Login</a>
+  </header>
+
+  <main>
+    <!-- Start -->
+    <section class="hero">
+      <div class="hero-text">
+        <p class="eyebrow">Smart Home Assistant</p>
+        <h1>Dein Zuhause.<br><span class="chrome">Einfach smarter.</span></h1>
+        <p class="hero-lead">Ayvo ist ein kompakter Mini-Computer mit Display, der dein Zuhause steuert, informiert und automatisiert. Entwickelt von einem kleinen Team, zusammen mit seiner Community.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-xl invite" href="#community" data-invite><span data-icon="message"></span>Discord beitreten</a>
+          <a class="btn btn-xl" href="/bewerben">Werde Teil des Teams<span data-icon="arrow"></span></a>
+        </div>
+        <p id="members" class="hero-meta" hidden><span class="pulse" aria-hidden="true"></span><span id="members-text"></span></p>
+      </div>
+
+      <!-- Beispielansicht des Displays, nur Gestaltung -->
+      <div class="device" aria-hidden="true">
+        <div class="screen">
+          <div class="screen-top">
+            <div><div id="clock" class="clock">18:42</div><div id="date" class="date">Montag, 7. Dezember</div></div>
+            <img src="/logo.png" alt="">
+          </div>
+          <div class="tiles">
+            <div class="tile on"><span data-icon="bulb"></span><b>Licht</b><small>3 an</small></div>
+            <div class="tile"><span data-icon="thermo"></span><b>21,5 °C</b><small>Wohnzimmer</small></div>
+            <div class="tile"><span data-icon="lock"></span><b>Haustür</b><small>verriegelt</small></div>
+            <div class="tile on"><span data-icon="zap"></span><b>Abendmodus</b><small>aktiv</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Was ist Ayvo -->
+    <section id="ayvo" class="section">
+      <p class="eyebrow">Was ist Ayvo</p>
+      <h2>Ein Gerät. Dein ganzes Zuhause.</h2>
+      <div class="features">
+        <article class="feature card">
+          <div class="feature-icon"><span data-icon="sliders"></span></div>
+          <h3>Steuern</h3>
+          <p>Licht, Heizung und Geräte an einem Ort. Direkt am Display, ohne fünf verschiedene Apps.</p>
+        </article>
+        <article class="feature card">
+          <div class="feature-icon"><span data-icon="monitor"></span></div>
+          <h3>Informieren</h3>
+          <p>Das Wichtigste auf einen Blick: Status deines Zuhauses, Uhrzeit und was gerade passiert.</p>
+        </article>
+        <article class="feature card">
+          <div class="feature-icon"><span data-icon="zap"></span></div>
+          <h3>Automatisieren</h3>
+          <p>Abläufe, die von selbst laufen. Einmal einrichten, und dein Zuhause denkt mit.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Community -->
+    <section id="community" class="section split">
+      <div>
+        <p class="eyebrow">Community</p>
+        <h2>Treffpunkt auf Discord</h2>
+        <p class="section-lead">Auf unserem Discord-Server triffst du das Team hinter Ayvo und alle, die ihr Zuhause smarter machen.</p>
+        <a class="btn btn-primary btn-xl invite" href="#community" data-invite><span data-icon="message"></span>Discord beitreten</a>
+      </div>
+      <ul class="perks">
+        <li class="card"><span data-icon="buoy"></span><div><b>Persönlicher Support</b><p>Ticket öffnen oder im Sprach-Support direkt mit dem Team reden.</p></div></li>
+        <li class="card"><span data-icon="bell"></span><div><b>Updates zuerst</b><p>Neue Versionen und Ankündigungen erfährst du dort als Erstes.</p></div></li>
+        <li class="card"><span data-icon="flask"></span><div><b>Beta-Programm</b><p>Neue Funktionen vorab testen und mit deinem Feedback mitgestalten.</p></div></li>
+        <li class="card"><span data-icon="home"></span><div><b>Setups teilen</b><p>Zeig dein Smart Home und hol dir Ideen von anderen.</p></div></li>
+      </ul>
+    </section>
+
+    <!-- Team -->
+    <section id="team" class="section">
+      <div class="join card">
+        <div class="join-text">
+          <p class="eyebrow">Team</p>
+          <h2>Werde Teil des Ayvo Teams</h2>
+          <p class="section-lead">Wir suchen Menschen, die Lust auf Smart Home haben und anderen gern helfen.</p>
+          <div class="chips"><span>Support</span><span>Moderation</span><span>Developer</span></div>
+        </div>
+        <ol class="steps">
+          <li><b>Mit Discord anmelden</b><p>Du brauchst nur deinen Discord-Account und musst auf unserem Server sein.</p></li>
+          <li><b>Formular ausfüllen</b><p>Ein paar Fragen zu dir, deiner Zeit und deiner Motivation.</p></li>
+          <li><b>Antwort im Ticket</b><p>Das Team meldet sich in einem privaten Ticket auf Discord bei dir.</p></li>
+        </ol>
+        <a class="btn btn-primary btn-xl" href="/bewerben">Jetzt bewerben<span data-icon="arrow"></span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>
+    <nav class="footer-links" aria-label="Weitere Seiten">
+      <a href="#community" data-invite>Discord</a>
+      <a href="/bewerben">Bewerben</a>
+      <a href="/panel">Team-Panel</a>
+      <a href="/teamdaten">Teamdaten</a>
+    </nav>
+    <p class="muted small">© <span id="year">2026</span> Ayvo</p>
+  </footer>
+</body>
+</html>

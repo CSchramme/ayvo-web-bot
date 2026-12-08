@@ -109,7 +109,7 @@ async function boot() {
   // Link aus #team-ticket-log (/#ticket=<id>): über den Discord-Login hinweg merken
   const linked = location.hash.match(/^#ticket=(\d{17,20})$/)?.[1];
   if (linked) sessionStorage.setItem('ayvo-ticket', linked);
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', '/panel');
   let me;
   try { me = await api('/api/me'); } catch { return showLogin(err); }
   $('#login').hidden = true;

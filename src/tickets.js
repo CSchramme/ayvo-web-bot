@@ -88,7 +88,7 @@ export async function openThread(guild, member, type, subject, details) {
   log(guild, card({
     sections: [`### ${em('ticket')} Ticket #${num} eröffnet\n**Von:** <@${member.id}> (${member.user.tag})\n**Kategorie:** ${t.label}\n**Betreff:** ${subject}\n**Thread:** ${thread}`],
     rows: panel ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link)
-      .setLabel('Im Team-Panel öffnen').setURL(`${panel.replace(/\/$/, '')}/#ticket=${thread.id}`))] : [],
+      .setLabel('Im Team-Panel öffnen').setURL(`${panel.replace(/\/$/, '')}/panel#ticket=${thread.id}`))] : [],
   }));
   return thread;
 }
