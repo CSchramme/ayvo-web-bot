@@ -9,7 +9,7 @@ import { nextApplyAt, submitApplication } from './apply.js';
 import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TEAM_KEYS as TEAM, TICKET_TYPES } from './config.js';
 import { runSetup } from './setup.js';
 import { saveTeamData, teamDataView } from './teamdata.js';
-import { announceTeam, grantable, setTeamRole } from './team.js';
+import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { claim, close, isStaff, reply, unclaim } from './tickets.js';
 import { allMessages, plain, transcriptHtml, transcriptName } from './transcript.js';
 import { save, state } from './ui.js';
@@ -300,8 +300,9 @@ async function handle(req, res, client, guild) {
       const result = await setTeamRole(me, member, role, !!add);
       if (typeof result === 'string') return send(res, 409, { error: result });
       members.at = 0;
-      const msg = add && announce ? await announceTeam(guild, member, role, result.wasTeam, me.displayName) : null;
-      return send(res, 200, { ok: true, announced: !!msg });
+      const msg = add ? (announce ? await announceTeam(guild, member, role, result.wasTeam, me.displayName) : null)
+        : result.leftTeam ? await announceLeave(guild, member, [result.role.name], me.displayName) : null;
+      return send(res, 200, { ok: true, announced: !!msg, leftTeam: !!result.leftTeam });
     }
     if (req.method === 'POST' && path === '/api/server/update') {
       if (!canServer(me)) return send(res, 403, { error: 'Nur Owner und Discord Manager.' });

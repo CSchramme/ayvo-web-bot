@@ -138,7 +138,7 @@ Läuft im selben Prozess wie der Bot unter `https://deine-adresse/panel` (Button
 - Antworten, Übernehmen, Freigeben und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread.
 - Website und Discord sind ein Ticket: Ein offenes Ticket gleicht sich alle 4 Sekunden ab, jede Meldung in #team-ticket-log hat den Button *Im Team-Panel öffnen*, jedes Ticket im Panel den Button *In Discord*.
 - Reine Developer (ohne weitere Team-Rolle) sehen nur *Fehler melden* und *Technischer Support* (`DEV_TICKET_TYPES` in `src/config.js`).
-- **Team-Verwaltung** (Reiter *Team*, für Owner, Discord Manager, Management und Leitungen): alle Team-Mitglieder nach Rolle gruppiert, Rollen vergeben (optional mit Post in #team-updates) und entziehen. Es gelten dieselben Regeln wie bei `/teamupdate`: nur Rollen unter der eigenen, Leitungen nur ihr Team. Owner und Discord Manager können dort auch *Server aktualisieren* (wie `/server update`).
+- **Team-Verwaltung** (Reiter *Team*, für Owner, Discord Manager, Management und Leitungen): alle Team-Mitglieder nach Rolle gruppiert, Rollen vergeben (optional mit Post in #team-updates) und entziehen (letzte Team-Rolle weg: Abschied in #team-updates). Es gelten dieselben Regeln wie bei `/teamupdate`: nur Rollen unter der eigenen, Leitungen nur ihr Team. Owner und Discord Manager können dort auch *Server aktualisieren* (wie `/server update`).
 - Für die vollständige Mitgliederliste im Developer Portal unter *Bot* den *Server Members Intent* einschalten. Ohne ihn zeigt die Seite nur Mitglieder, die der Bot gerade kennt.
 
 **Einrichten:**
@@ -167,7 +167,7 @@ Mit eingeschaltetem Team-Panel führt der Button *Bewerbung* in #support zum For
 3. Der Bot erzeugt daraus ein PDF im Ayvo-Design („Bewerbung von …“ mit Header-Grafik) und postet es mit einer Kurzübersicht und den Buttons **Annehmen** und **Ablehnen** in #team-bewerbungen.
 4. Gleichzeitig öffnet er ein Ticket (Kategorie Bewerbung) mit der Person und pingt Management und Team-Leitungen. Dort klärt das Team Rückfragen. Hat die Person schon ein offenes Ticket, kommt die Bewerbung dort hinein.
 5. Entscheiden dürfen alle mit *Rollen verwalten* und die Team-Leitungen:
-   - **Annehmen**: Die Person bekommt die passende Rolle (Support → Support Trainee, Moderation → Moderator, Developer → Developer, bei *Sonstiges* von Hand per `/teamupdate`), die Begrüßung in #team-updates und die Rolle Ayvo Team. Name, Alter und Zeit wandern in die Teamdaten, im Ticket steht der Glückwunsch mit Link zum Teamdaten-Formular.
+   - **Annehmen**: Die Person bekommt die passende Rolle (Support → Support Trainee, Moderation → Moderator, Developer → Developer, bei *Sonstiges* von Hand per `/teamupdate vergeben`), die Begrüßung in #team-updates und die Rolle Ayvo Team. Name, Alter und Zeit wandern in die Teamdaten, im Ticket steht der Glückwunsch mit Link zum Teamdaten-Formular.
    - **Ablehnen**: freundliche Absage im Ticket.
    - Die Buttons an der Bewerbung werden durch das Ergebnis ersetzt.
 6. Pro Person eine Bewerbung alle 7 Tage (`APPLY_COOLDOWN_DAYS`). Bis zur Entscheidung speichert der Bot Name, Alter, Position und Zeit, danach nur noch Nummer, Zeitpunkt und Ergebnis. Die ausführlichen Texte stehen allein im PDF in Discord.
@@ -200,12 +200,17 @@ Wer in #vorschläge schreibt, dessen Nachricht macht der Bot zu einer Karte „V
 
 ## Team-Updates
 
-Für Owner, Discord Manager und Management (Recht *Rollen verwalten*): `/teamupdate user role` gibt der Person die Rolle und postet in #team-updates, das alle Mitglieder lesen können.
+Für Owner, Discord Manager und Management (Recht *Rollen verwalten*). Gepostet wird in #team-updates, das alle Mitglieder lesen können.
 
-- War die Person noch nicht im Team: **Willkommen im Team** („@Name verstärkt ab sofort das Ayvo Team als **Rolle**.“)
-- Hatte sie schon eine Team-Rolle: **Neue Rolle** („@Name ist ab sofort **Rolle**.“)
+| Befehl | Was passiert |
+|---|---|
+| `/teamupdate vergeben user role` | Rolle dazu. War die Person noch nicht im Team: **Willkommen im Team**, sonst **Neue Rolle**. Alte Rollen bleiben. |
+| `/teamupdate entziehen user role` | Rolle weg. Bleibt danach keine Team-Rolle übrig, kommt der **Abschied aus dem Team**, sonst kein Post. |
+| `/teamupdate verlassen user [grund]` | Alle Team-Rollen und *Ayvo Team* weg, Teamdaten gelöscht, **Abschied aus dem Team** mit den bisherigen Rollen und dem Grund. |
 
-Vergeben lassen sich nur Rollen unterhalb der eigenen höchsten Rolle. Alte Rollen nimmt der Befehl nicht weg.
+Verlässt jemand aus dem Team den Discord-Server, postet der Bot den Abschied von selbst (braucht den *Server Members Intent*). Im Team-Panel gilt dasselbe: Wer dort seine letzte Team-Rolle verliert, bekommt den Abschied.
+
+Vergeben und entziehen lassen sich nur Rollen unterhalb der eigenen höchsten Rolle, Leitungen nur die ihres Teams.
 
 ## Emojis
 

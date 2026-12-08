@@ -447,8 +447,8 @@ function removeButton(member, r) {
     clearTimeout(armed);
     b.disabled = true;
     try {
-      await api('/api/team/role', { userId: member.id, role: r.key, add: false });
-      toast(`${r.name} von ${member.name} entfernt.`);
+      const res = await api('/api/team/role', { userId: member.id, role: r.key, add: false });
+      toast(`${r.name} von ${member.name} entfernt.${res.leftTeam ? ` Nicht mehr im Team${res.announced ? ', Abschied in #team-updates verkündet' : ''}.` : ''}`);
       await loadTeam();
     } catch (e) {
       toast(e.message);

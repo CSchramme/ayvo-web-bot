@@ -7,7 +7,7 @@ import { GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, isOgWeek } from './conf
 import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
 import { onSuggestion, voteSuggestion } from './suggestions.js';
-import { announceTeam, setTeamRole, syncTeam, syncTeamRole } from './team.js';
+import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
 import { claimTicket, closeTicket, createTicket, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
@@ -52,10 +52,17 @@ const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
     .addSubcommand((s) => s.setName('update').setDescription('Neue Kanäle, Rollen und Panels übernehmen, ohne etwas zu löschen')),
   // Sichtbar für alle mit "Rollen verwalten" (Owner, Discord Manager, Management). Team-Leitungen nutzen das Team-Panel.
-  new SlashCommandBuilder().setName('teamupdate').setDescription('Rolle im Team vergeben und in #team-updates verkünden')
+  new SlashCommandBuilder().setName('teamupdate').setDescription('Team-Rollen ändern und in #team-updates verkünden')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
-    .addUserOption((o) => o.setName('user').setDescription('Wer kommt ins Team oder steigt auf?').setRequired(true))
-    .addRoleOption((o) => o.setName('role').setDescription('Die neue Rolle').setRequired(true)),
+    .addSubcommand((s) => s.setName('vergeben').setDescription('Rolle vergeben: neu im Team oder aufgestiegen (wird verkündet)')
+      .addUserOption((o) => o.setName('user').setDescription('Wer kommt ins Team oder steigt auf?').setRequired(true))
+      .addRoleOption((o) => o.setName('role').setDescription('Die neue Rolle').setRequired(true)))
+    .addSubcommand((s) => s.setName('entziehen').setDescription('Eine Rolle entziehen (verkündet nur, wenn danach keine Team-Rolle bleibt)')
+      .addUserOption((o) => o.setName('user').setDescription('Wem?').setRequired(true))
+      .addRoleOption((o) => o.setName('role').setDescription('Welche Rolle?').setRequired(true)))
+    .addSubcommand((s) => s.setName('verlassen').setDescription('Jemand verlässt das Team: alle Team-Rollen weg, Abschied wird verkündet')
+      .addUserOption((o) => o.setName('user').setDescription('Wer verlässt das Team?').setRequired(true))
+      .addStringOption((o) => o.setName('grund').setDescription('Optional, steht im Abschied (z.B. "Mehr Zeit für das Studium")').setMaxLength(300))),
   // Stammdaten des Teams: Anfrage an alle in #team-news bzw. Übersicht (nur für Rollen verwalten).
   new SlashCommandBuilder().setName('teamdaten').setDescription('Teamdaten der Teammitglieder')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
@@ -95,6 +102,8 @@ client.on(Events.GuildMemberRemove, (m) => {
   if (m.guild.id !== GUILD_ID) return;
   dropTeamData(m.id);
   goodbye(m).catch(console.error);
+  // Rollen kennt der Bot nur, wenn das Mitglied im Cache war (Server Members Intent)
+  if (!m.user.bot) announceLeave(m.guild, m, teamRolesOf(m).map((k) => m.guild.roles.cache.get(state.roles[k])?.name).filter(Boolean)).catch(console.error);
 });
 client.on(Events.GuildMemberUpdate, (_, m) => { if (m.guild.id === GUILD_ID) syncTeamRole(m).catch(console.error); });
 
@@ -189,15 +198,26 @@ function postChangelog(i, ping) {
 }
 
 async function postTeamNews(i) {
-  const role = i.options.getRole('role');
+  const sub = i.options.getSubcommand();
   const member = i.options.getMember('user');
   if (!member) return i.reply(ephemeral('Diese Person ist nicht auf dem Server.'));
-  const key = Object.keys(state.roles).find((k) => state.roles[k] === role.id);
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const res = key ? await setTeamRole(i.member, member, key, true) : 'Diese Rolle gehört nicht zur Ayvo-Struktur.';
+  const done = (text, msg) => i.editReply(`${em('erfolg')} ${text}${msg ? ` Verkündet: ${msg.url}` : ''}`);
+
+  if (sub === 'verlassen') {
+    const res = await leaveTeam(i.member, member);
+    if (typeof res === 'string') return i.editReply(`${em('fehler')} ${res}`);
+    return done(`${member.displayName} ist nicht mehr im Team.`,
+      await announceLeave(i.guild, member, res.names, i.member.displayName, i.options.getString('grund')));
+  }
+  const role = i.options.getRole('role');
+  const key = Object.keys(state.roles).find((k) => state.roles[k] === role.id);
+  const add = sub === 'vergeben';
+  const res = key ? await setTeamRole(i.member, member, key, add) : 'Diese Rolle gehört nicht zur Ayvo-Struktur.';
   if (typeof res === 'string') return i.editReply(`${em('fehler')} ${res}`);
-  const msg = await announceTeam(i.guild, member, key, res.wasTeam, i.member.displayName);
-  await i.editReply(`${em('erfolg')} ${member.displayName} hat jetzt **${role.name}**.${msg ? ` Verkündet: ${msg.url}` : ''}`);
+  if (add) return done(`${member.displayName} hat jetzt **${role.name}**.`, await announceTeam(i.guild, member, key, res.wasTeam, i.member.displayName));
+  return done(`${member.displayName} hat **${role.name}** nicht mehr.${res.leftTeam ? ' Damit ist die Person nicht mehr im Team.' : ''}`,
+    res.leftTeam ? await announceLeave(i.guild, member, [role.name], i.member.displayName) : null);
 }
 
 // ---------- Regeln & Rollen ----------

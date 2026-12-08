@@ -117,9 +117,9 @@ export async function decideApplication(i, accept, userId) {
     const role = APPLY_ROLES[a.position];
     if (role) {
       const res = await setTeamRole(i.member, member, role, true);
-      if (typeof res === 'string') notes.push(`Rolle nicht vergeben: ${res} Bitte per /teamupdate nachholen.`);
+      if (typeof res === 'string') notes.push(`Rolle nicht vergeben: ${res} Bitte per /teamupdate vergeben nachholen.`);
       else await announceTeam(i.guild, member, role, res.wasTeam, i.member.displayName).catch(console.error);
-    } else notes.push('Für „Sonstiges“ gibt es keine feste Rolle. Bitte per /teamupdate vergeben.');
+    } else notes.push('Für „Sonstiges“ gibt es keine feste Rolle. Bitte per /teamupdate vergeben eintragen.');
     seedTeamData(userId, a);
   }
   if (!member) notes.push('Die Person ist nicht mehr auf dem Server.');
