@@ -4,13 +4,14 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanContent, PermissionFlagsBits } from 'discord.js';
+import { PermissionFlagsBits } from 'discord.js';
 import { nextApplyAt, submitApplication } from './apply.js';
 import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TEAM_KEYS as TEAM, TICKET_TYPES } from './config.js';
 import { runSetup } from './setup.js';
 import { saveTeamData, teamDataView } from './teamdata.js';
 import { announceTeam, grantable, setTeamRole } from './team.js';
 import { claim, close, isStaff, reply, unclaim } from './tickets.js';
+import { allMessages, plain, transcriptHtml, transcriptName } from './transcript.js';
 import { save, state } from './ui.js';
 import { voiceStatus } from './voice.js';
 
@@ -133,25 +134,14 @@ const ticketView = (id, t) => ({
   createdAt: t.createdAt ?? null, claimedByName: t.claimedByName ?? null, closedAt: t.closedAt ?? null, closedByName: t.closedByName ?? null,
 });
 
-// Discord-Markup für die Anzeige als reinen Text aufbereiten (Inhalt wird im Browser nur als Text gesetzt).
-const texts = (components = []) => components.flatMap((c) => [c.content, ...texts(c.components)]).filter(Boolean);
-const plain = (m) => cleanContent([m.content, ...texts(m.components)].filter(Boolean).join('\n\n'), m.channel)
-  .replace(/<a?:\w+:\d+>/g, '')
-  .replace(/<@[!&]?\d+>/g, '@Nutzer')
-  .replace(/<t:(\d+)(:\w)?>/g, (_, s) => new Date(s * 1000).toLocaleString('de-DE'))
-  .replace(/^(#{1,3}|-#|>>>|>) ?/gm, '')
-  .replace(/\*\*/g, '')
-  .trim();
-
 async function ticketDetail(client, id) {
   const thread = await client.channels.fetch(id).catch(() => null);
-  // shortcut: nur die letzten 100 Nachrichten, für sehr lange Tickets paginieren
-  const msgs = thread ? [...(await thread.messages.fetch({ limit: 100 })).values()].reverse() : [];
+  const msgs = thread ? await allMessages(thread) : [];
   return {
     ...ticketView(id, state.tickets[id]),
     details: state.tickets[id].details ?? '',
     url: `https://discord.com/channels/${GUILD_ID}/${id}`,
-    messages: msgs.filter((m) => !m.system).map((m) => ({
+    messages: msgs.map((m) => ({
       id: m.id,
       at: m.createdTimestamp,
       author: { name: m.member?.displayName ?? m.author.displayName, avatar: m.author.displayAvatarURL({ size: 64 }), bot: m.author.bot },
@@ -322,11 +312,18 @@ async function handle(req, res, client, guild) {
     return send(res, 405, { error: 'Nicht erlaubt' });
   }
 
-  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close))?$/);
+  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close|transcript))?$/);
   if (!m || !state.tickets[m[1]] || !visible(ticketScope(me), state.tickets[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' });
   const [, id, action] = m;
   if (req.method === 'GET' && !action) return send(res, 200, await ticketDetail(client, id));
-  if (req.method !== 'POST' || !action) return send(res, 405, { error: 'Nicht erlaubt' });
+  if (req.method === 'GET' && action === 'transcript') {
+    const thread = await client.channels.fetch(id).catch(() => null);
+    const t = state.tickets[id];
+    res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename="${transcriptName(t)}"` });
+    return res.end(transcriptHtml(t, thread ? await allMessages(thread) : []));
+  }
+  if (req.method !== 'POST' || !action || action === 'transcript') return send(res, 405, { error: 'Nicht erlaubt' });
 
   let err;
   if (action === 'reply') {

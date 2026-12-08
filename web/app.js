@@ -10,6 +10,7 @@ const ICONS = {
   mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
   login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
   external: '<path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   send: '<path d="M14.54 21.69a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.93l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.85 2.15-10.94 10.94"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
@@ -241,6 +242,7 @@ function renderDetail(d) {
         d.status === 'open' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'claim', e.currentTarget) }, icon('claim'), 'Übernehmen'),
         d.status === 'claimed' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'unclaim', e.currentTarget) }, icon('back'), 'Freigeben'),
         d.status !== 'closed' && closeButton(d.id),
+        h('a', { class: 'btn', href: `/api/tickets/${d.id}/transcript`, download: '' }, icon('download'), 'Transkript'),
         h('a', { class: 'btn', href: d.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'In Discord'))),
     h('div', { class: 'd-body', id: 'messages' }),
     d.status === 'closed'

@@ -4,6 +4,7 @@ import {
   TextInputStyle, ThreadAutoArchiveDuration,
 } from 'discord.js';
 import { APPLY_PING, MANAGER_ID, TICKET_PING, TICKET_TYPES } from './config.js';
+import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
 import { button, card, em, ephemeral, save, state, teamPing } from './ui.js';
 
 // Staff = darf Threads in #support verwalten (Support, Moderator, Developer, Management, Discord Manager, Owner).
@@ -169,8 +170,21 @@ export async function close(client, id, member) {
 Geschlossen von <@${member.id}>. Danke, dass du dich an den Ayvo Support gewandt hast. ` +
       `Neue Fragen? Öffne jederzeit ein neues Ticket in <#${state.channels.support}>.`],
   }));
-  log(member.guild, card({ sections: [`### ${em('schloss')} Ticket #${t.num} geschlossen
-von <@${member.id}> · <#${id}>`] }));
+  // Transkript vor dem Archivieren: ins Ticket-Log und per DM an den Ersteller
+  const file = thread && await allMessages(thread).then((msgs) => ({ name: transcriptName(t), data: transcriptHtml(t, msgs) }))
+    .catch((err) => { console.error('Transkript:', err); return null; });
+  log(member.guild, card({
+    sections: [`### ${em('schloss')} Ticket #${t.num} geschlossen
+von <@${member.id}> · <#${id}>${file ? '' : '\n-# Kein Transkript: Der Verlauf konnte nicht gelesen werden.'}`],
+    attachments: file ? [file] : [],
+  }));
+  if (file) {
+    client.users.send(t.user, card({
+      sections: [`### ${em('schloss')} Dein Ticket #${t.num} wurde geschlossen
+Im Anhang findest du den kompletten Verlauf zum Nachlesen. Neue Fragen? Öffne jederzeit ein neues Ticket in <#${state.channels.support}>.`],
+      attachments: [file],
+    })).catch(() => {}); // DMs geschlossen: dann eben nicht
+  }
   await thread?.edit({ locked: true, archived: true, reason: `Ticket ${t.num} geschlossen` });
   return null;
 }
