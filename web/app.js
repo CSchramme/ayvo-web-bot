@@ -118,7 +118,10 @@ async function boot() {
   // Link aus #team-ticket-log (/#ticket=<id>): über den Discord-Login hinweg merken
   const linked = location.hash.match(/^#ticket=(\d{17,20})$/)?.[1];
   if (linked) sessionStorage.setItem('ayvo-ticket', linked);
-  history.replaceState(null, '', '/panel');
+  // Eigener Link je Reiter (/panel/team ...): über den Discord-Login hinweg merken, der kommt immer auf /panel zurück
+  const fromPath = Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === location.pathname.replace(/\/$/, ''));
+  if (fromPath && fromPath !== 'support') sessionStorage.setItem('ayvo-view', fromPath);
+  history.replaceState(null, '', VIEW_PATHS[fromPath] ?? '/panel');
   let me;
   try { me = await api('/api/me'); } catch { return showLogin(err); }
   $('#login').hidden = true;
@@ -130,6 +133,10 @@ async function boot() {
   if (me.canTeam) setupTeam();
   if (me.canTeamData) setupData();
   if (me.canUpdates) setupUpdates();
+  const start = sessionStorage.getItem('ayvo-view');
+  sessionStorage.removeItem('ayvo-view');
+  if (start) showView(start, 'replace');
+  addEventListener('popstate', () => showView(Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === location.pathname) ?? 'support', 'none'));
   $('#logout').addEventListener('click', async () => {
     await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     showLogin();
@@ -384,6 +391,7 @@ function setupViews(me) {
   $('#views [data-view="updates"]').hidden = !me.canUpdates;
   document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
 }
+const VIEW_PATHS = { support: '/panel', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates' };
 
 function setupTeam() {
   $('#team-search').addEventListener('input', (e) => { T.query = e.target.value.trim().toLowerCase(); renderTeam(); });
@@ -392,7 +400,11 @@ function setupTeam() {
   $('#server-update').addEventListener('click', serverUpdate);
 }
 
-function showView(view) {
+/** history: 'push' (Klick auf Reiter), 'replace' (Start) oder 'none' (Zurück im Browser). */
+function showView(view, history = 'push') {
+  const tab = $(`#views [data-view="${view}"]`);
+  if (!tab || tab.hidden || $('#views').hidden) view = 'support'; // Reiter ohne Berechtigung: Support zeigen
+  if (history !== 'none' && location.pathname !== VIEW_PATHS[view]) window.history[`${history}State`](null, '', VIEW_PATHS[view]);
   document.querySelectorAll('#views .tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
   $('#view-support').hidden = view !== 'support';
   $('#view-team').hidden = view !== 'team';

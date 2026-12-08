@@ -120,7 +120,8 @@ ffmpeg -i aufnahme.mp3 -ar 48000 -ac 2 -c:a libopus -b:a 96k assets/voice/warter
 | Adresse | Inhalt |
 |---|---|
 | `/` | Startseite: Ayvo vorgestellt, Discord-Community, Bewerbung. Mitgliederzahl live, Button *Discord beitreten* mit dauerhafter Einladung |
-| `/panel` | Team-Panel (siehe unten) |
+| `/panel` | Team-Panel (siehe unten), jeder Reiter mit eigenem Link: `/panel/team`, `/panel/teamdaten`, `/panel/updates` |
+| `/transkript/<Ticket-ID>` | Transkript eines Tickets, für das Team und die Person, die es eröffnet hat |
 | `/bewerben` | Bewerbungsformular |
 | `/teamdaten` | Teamdaten-Formular |
 
