@@ -124,7 +124,15 @@ ffmpeg -i aufnahme.mp3 -ar 48000 -ac 2 -c:a libopus -b:a 96k assets/voice/warter
 | `/bewerben` | Bewerbungsformular |
 | `/teamdaten` | Teamdaten-Formular |
 
-Eine Adresse für alles: `PUBLIC_URL` ist die Hauptadresse (z.B. `https://ayvo-home.eu`). Zeigt zusätzlich `team.<domain>` auf denselben Server, leitet der Bot sie aufs Team-Panel um (`team.ayvo-home.eu` → `ayvo-home.eu/panel`, andere Pfade entsprechend). Login und Discord-Redirect laufen so immer über die Hauptadresse.
+Eine Adresse für alles: `PUBLIC_URL` ist die Hauptadresse, aktuell `https://team.ayvo-home.eu`. Jede andere Domain, die auf denselben Server zeigt (z.B. die alte `ayvoteam.spawnport.eu`), leitet der Bot mit gleichem Pfad dorthin um. So funktionieren alte Links in Discord weiter, und Login und Discord-Redirect laufen immer über eine Adresse. Aufrufe per IP und ohne https werden nicht umgeleitet.
+
+**Domain wechseln:**
+1. Die neue Domain auf den Server zeigen lassen, mit HTTPS (beim Hoster als eigene Domain eintragen oder per Reverse Proxy). Erst weiter, wenn `https://neue-adresse/` die Startseite zeigt.
+2. Developer Portal > *OAuth2* > *Redirects*: `https://neue-adresse/auth/callback` hinzufügen. Den alten Eintrag erst später löschen.
+3. In `.env` auf dem Server `PUBLIC_URL=https://neue-adresse` setzen und den Bot neu starten.
+4. `/server update` ausführen: Die Buttons in den Panels (Support, Links, Team-News) zeigen dann auf die neue Adresse.
+
+Alle sind danach einmal abgemeldet, weil Login-Cookies an der Adresse hängen.
 
 Den Einladungslink legt der Bot beim ersten Aufruf der Startseite selbst an (dauerhaft, auf #willkommen) und merkt ihn sich. Hat der Server eine Vanity-URL, wird die genommen. Alte Ticket-Links auf `/#ticket=…` leiten aufs Panel weiter. Texte der Startseite stehen in `web/landing.html`.
 

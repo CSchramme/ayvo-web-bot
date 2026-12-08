@@ -225,11 +225,12 @@ async function handle(req, res, client, guild) {
   const url = new URL(req.url, PUBLIC_URL);
   const path = url.pathname;
 
-  // team.<domain> zeigt auf denselben Server: Kurzlink ins Team-Panel. Alles läuft über die Hauptadresse,
-  // damit Login-Cookies und der Discord-Redirect nur eine Domain kennen.
-  const host = String(req.headers.host ?? '').split(':')[0].toLowerCase();
-  if (host.startsWith('team.') && host !== new URL(PUBLIC_URL).hostname) {
-    res.writeHead(301, { ...HEADERS, Location: `${PUBLIC_URL}${path === '/' ? '/panel' : path}${url.search}` });
+  // Andere Domain (z.B. die alte ayvoteam.spawnport.eu) auf PUBLIC_URL umleiten, damit Login-Cookies und der
+  // Discord-Redirect nur eine Adresse kennen und alte Links weiter gehen. team.<domain> als Kurzlink ins Panel.
+  // X-Forwarded-Host zuerst: Ein Proxy, der Host umschreibt, löst so keine Endlos-Weiterleitung aus.
+  const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim().replace(/:\d+$/, '').toLowerCase();
+  if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && host !== new URL(PUBLIC_URL).hostname) {
+    res.writeHead(301, { ...HEADERS, Location: `${PUBLIC_URL}${host.startsWith('team.') && path === '/' ? '/panel' : path}${url.search}` });
     return res.end();
   }
 
