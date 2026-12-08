@@ -265,6 +265,20 @@ function renderMessages(d, force) {
   if (atBottom) box.scrollTop = box.scrollHeight;
 }
 
+// Eigene Discord-Emojis (<:name:id>, animiert <a:name:id>) als Bild vom Discord-CDN
+function emojify(text) {
+  const out = [];
+  let last = 0;
+  for (const x of text.matchAll(/<(a?):(\w+):(\d+)>/g)) {
+    out.push(text.slice(last, x.index), h('img', {
+      class: 'emoji', src: `https://cdn.discordapp.com/emojis/${x[3]}.${x[1] ? 'gif' : 'webp'}?size=48`, alt: `:${x[2]}:`, title: `:${x[2]}:`,
+    }));
+    last = x.index + x[0].length;
+  }
+  out.push(text.slice(last));
+  return out;
+}
+
 function message(m) {
   let name = m.author.name;
   let text = m.text;
@@ -277,7 +291,7 @@ function message(m) {
     h('div', { class: 'msg-body' },
       h('div', { class: 'msg-head' }, h('strong', {}, name),
         m.author.bot && h('span', { class: `badge${staff ? ' badge-team' : ''}` }, staff ? 'Team' : 'Bot'), time(m.at)),
-      text && h('p', { class: 'msg-text' }, text),
+      text && h('p', { class: 'msg-text' }, emojify(text)),
       !text && !m.author.bot && !files.length && h('p', { class: 'msg-text muted' },
         'Text nicht lesbar: Im Discord Developer Portal unter Bot den „Message Content Intent“ einschalten.'),
       files.length > 0 && h('div', { class: 'files' }, files.map((a) => (a.image

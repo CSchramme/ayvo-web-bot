@@ -231,6 +231,7 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .badge-team { background: var(--chrome); color: #0b0c0e; border-color: transparent; }
 .msg-text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+.msg-text .emoji { width: 1.375em; height: 1.375em; vertical-align: -0.3em; object-fit: contain; }
 .msg-system .msg-text { padding: 12px 14px; margin-top: 6px; border-radius: 12px; background: var(--raise); border: 1px solid var(--line); }
 .files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .file-img img { max-width: 280px; max-height: 200px; border-radius: 10px; border: 1px solid var(--line); }

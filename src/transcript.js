@@ -3,9 +3,11 @@ import { cleanContent } from 'discord.js';
 import { TICKET_TYPES } from './config.js';
 
 // Discord-Markup als reinen Text aufbereiten (Panel setzt ihn nur als Text, das Transkript escaped ihn).
+// Eigene Emojis bleiben als <:name:id> stehen, Panel und Transkript zeigen sie als Bild.
 const texts = (components = []) => components.flatMap((c) => [c.content, ...texts(c.components)]).filter(Boolean);
-export const plain = (m) => cleanContent([m.content, ...texts(m.components)].filter(Boolean).join('\n\n'), m.channel)
-  .replace(/<a?:\w+:\d+>/g, '')
+// cleanContent würde Emojis zu :name: machen, darum nur die Stücke dazwischen säubern
+export const plain = (m) => [m.content, ...texts(m.components)].filter(Boolean).join('\n\n')
+  .split(/(<a?:\w+:\d+>)/).map((part, i) => (i % 2 ? part : cleanContent(part, m.channel))).join('')
   .replace(/<@[!&]?\d+>/g, '@Nutzer')
   .replace(/<t:(\d+)(:\w)?>/g, (_, s) => new Date(s * 1000).toLocaleString('de-DE'))
   .replace(/^(#{1,3}|-#|>>>|>) ?/gm, '')
@@ -28,6 +30,9 @@ export async function allMessages(thread, max = 5000) {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const when = (ms) => (ms ? new Date(ms).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }) : '–');
 const safeUrl = (u) => (/^https:\/\//.test(u) ? u : '#');
+// Läuft auf bereits escaptem Text: &lt;:name:id&gt; -> Bild vom Discord-CDN
+const emojis = (html) => html.replace(/&lt;(a?):(\w+):(\d+)&gt;/g, (_, a, n, id) =>
+  `<img class="emoji" src="https://cdn.discordapp.com/emojis/${id}.${a ? 'gif' : 'png'}" alt=":${n}:" title=":${n}:">`);
 
 /** Transkript als HTML-Text. t = state.tickets[id], msgs = allMessages(thread). */
 export function transcriptHtml(t, msgs) {
@@ -45,7 +50,7 @@ export function transcriptHtml(t, msgs) {
     return `<article class="msg${m.author.bot ? ' bot' : ''}">
   <div class="av" aria-hidden="true">${esc([...name][0]?.toUpperCase() ?? '?')}</div>
   <div class="body"><div class="who"><b>${esc(name)}</b>${m.author.bot ? '<span class="tag">Bot</span>' : ''}<time>${esc(when(m.createdTimestamp))}</time></div>
-  ${plain(m) ? `<p>${esc(plain(m))}</p>` : ''}${files ? `<ul class="files">${files}</ul>` : ''}</div>
+  ${plain(m) ? `<p>${emojis(esc(plain(m)))}</p>` : ''}${files ? `<ul class="files">${files}</ul>` : ''}</div>
 </article>`;
   };
   return `<!doctype html>
@@ -69,6 +74,7 @@ export function transcriptHtml(t, msgs) {
   .tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #1b2a4a; color: var(--accent); }
   time { color: var(--muted); font-size: 12px; }
   .body p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .emoji { width: 1.375em; height: 1.375em; vertical-align: -0.3em; object-fit: contain; }
   .files { margin: 6px 0 0; padding-left: 18px; } a { color: var(--accent); }
   footer { margin-top: 32px; color: var(--muted); font-size: 12px; }
 </style></head>
