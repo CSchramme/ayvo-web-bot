@@ -18,7 +18,9 @@ import { voiceStatus } from './voice.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
-const REDIRECT = `${PUBLIC_URL}/auth/callback`;
+// Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
+const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? 'https://team.ayvo-home.eu,https://ayvoteam.spawnport.eu').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)])];
+const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
 // Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.
 const KEY = process.env.SESSION_SECRET || randomBytes(32).toString('hex');
@@ -226,11 +228,12 @@ async function handle(req, res, client, guild) {
   const url = new URL(req.url, PUBLIC_URL);
   const path = url.pathname;
 
-  // Andere Domain (z.B. die alte ayvoteam.spawnport.eu) auf PUBLIC_URL umleiten, damit Login-Cookies und der
-  // Discord-Redirect nur eine Adresse kennen und alte Links weiter gehen. team.<domain> als Kurzlink ins Panel.
+  // Adressen aus PUBLIC_URL und WEB_URLS laufen direkt, jede mit eigenem Discord-Redirect (Cookies gelten je Adresse).
+  // Jede andere Domain leitet auf PUBLIC_URL um, team.<domain> als Kurzlink ins Panel.
   // X-Forwarded-Host zuerst: Ein Proxy, der Host umschreibt, löst so keine Endlos-Weiterleitung aus.
   const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim().replace(/:\d+$/, '').toLowerCase();
-  if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && host !== new URL(PUBLIC_URL).hostname) {
+  const REDIRECT = `${HOSTS.get(host) ?? PUBLIC_URL}/auth/callback`;
+  if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
     res.writeHead(301, { ...HEADERS, Location: `${PUBLIC_URL}${host.startsWith('team.') && path === '/' ? '/panel' : path}${url.search}` });
     return res.end();
   }
@@ -382,5 +385,5 @@ export function startWeb(client) {
   createServer((req, res) => handle(req, res, client, guild).catch((err) => {
     if (!err.status) console.error(err);
     if (!res.headersSent) send(res, err.status ?? 500, { error: err.status ? err.message : 'Interner Fehler' });
-  })).listen(PORT, () => console.log(`Team-Panel: ${PUBLIC_URL} (Port ${PORT})`));
+  })).listen(PORT, () => console.log(`Team-Panel: ${BASES.join(', ')} (Port ${PORT})`));
 }
