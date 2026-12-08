@@ -69,7 +69,7 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 
 | Kategorie | Kanäle |
 |---|---|
-| Information | #willkommen, #regeln, #wichtige-links, #ankündigungen, #updates, #team-updates, #rollen (nur lesen) |
+| Information | #willkommen, #kommen-und-gehen, #regeln, #wichtige-links, #ankündigungen, #updates, #team-updates, #rollen (nur lesen) |
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
@@ -183,6 +183,19 @@ Stammdaten aller Teammitglieder, damit die Teamliste aktuell ist.
 - Beide Befehle nur mit *Rollen verwalten* (Owner, Discord Manager, Management).
 - Wer keine Team-Rolle mehr hat oder den Server verlässt, dessen Teamdaten löscht der Bot (beim Abgleich alle 10 Minuten). Gespeichert wird in `data/state.json` auf dem Server.
 
+## Begrüßung und Abschied
+
+Wer dem Server beitritt, bekommt in #kommen-und-gehen eine Karte mit Profilbild, Hinweis auf #regeln und Mitgliedsnummer. Wer geht, bekommt einen kurzen Abschied mit der neuen Mitgliederzahl. Niemand wird dabei gepingt, Bots werden übergangen. Braucht den *Server Members Intent*.
+
+## Vorschläge
+
+Wer in #vorschläge schreibt, dessen Nachricht macht der Bot zu einer Karte „Vorschlag #N“ mit Profilbild, Text und den Buttons **Dafür** und **Dagegen** (mit Zahl). Darunter steht der Stand mit Zustimmung in Prozent.
+
+- Pro Person eine Stimme. Nochmal klicken nimmt sie zurück, die andere Seite wechselt sie.
+- Zu jedem Vorschlag öffnet der Bot einen Thread zur Diskussion. Angehängte Bilder landen dort.
+- Die ursprüngliche Nachricht löscht der Bot erst, wenn die Karte steht. Nachrichten ohne Text bleiben unverändert.
+- Braucht den *Message Content Intent*.
+
 ## Team-Updates
 
 Für Owner, Discord Manager und Management (Recht *Rollen verwalten*): `/teamupdate user role` gibt der Person die Rolle und postet in #team-updates, das alle Mitglieder lesen können.
@@ -201,7 +214,7 @@ Alle im Logo-Stil: dunkle Kachel, Chrom-Linien-Icon. In Discord als `:name:` nut
 | Marke | `ayvo` |
 | Changelog | `ayvo_neu`, `ayvo_verbessert`, `ayvo_behoben`, `ayvo_entfernt`, `ayvo_geaendert`, `ayvo_bug`, `ayvo_version`, `ayvo_update`, `ayvo_beta` |
 | Status | `ayvo_info`, `ayvo_warnung`, `ayvo_erfolg`, `ayvo_fehler`, `ayvo_status`, `ayvo_bald` |
-| Community | `ayvo_ankuendigung`, `ayvo_regeln`, `ayvo_ticket`, `ayvo_support`, `ayvo_community`, `ayvo_kalender`, `ayvo_link`, `ayvo_pfeil`, `ayvo_sicherheit`, `ayvo_schloss` |
+| Community | `ayvo_ankuendigung`, `ayvo_regeln`, `ayvo_ticket`, `ayvo_support`, `ayvo_community`, `ayvo_kalender`, `ayvo_link`, `ayvo_pfeil`, `ayvo_sicherheit`, `ayvo_schloss`, `ayvo_dafuer`, `ayvo_dagegen` |
 | Smart Home | `ayvo_licht`, `ayvo_wlan`, `ayvo_display`, `ayvo_chip`, `ayvo_mikrofon`, `ayvo_einstellungen`, `ayvo_temperatur`, `ayvo_automation` |
 
 ## Grafiken
@@ -234,6 +247,8 @@ Der Bot setzt Avatar und Banner selbst. Klappt das nicht (Discord begrenzt Profi
 Den Bot nie gleichzeitig lokal und auf dem Server laufen lassen. Lief `/setup` schon lokal, `data/state.json` mit hochladen.
 
 - `data/state.json` speichert IDs, Ticket-Zähler und offene Tickets. Beim Umzug auf einen Server mitnehmen, nicht löschen.
-- Der Bot verbindet sich nur mit den Intents *Guilds* und *Voice States*. Für den Ticket-Verlauf im Panel muss zusätzlich der *Message Content Intent* im Developer Portal an sein. ffmpeg braucht er im Betrieb nicht. Im Dauerbetrieb läuft er z.B. mit `pm2` oder als Dienst.
+- Intents: Der Bot fragt beim Start ab, welche privilegierten Intents im Developer Portal (unter *Bot*) eingeschaltet sind, und nutzt nur diese. Im Log steht dazu eine Zeile `Intents: …`.
+  - *Server Members Intent*: Begrüßung und Abschied, sofortiger Abgleich der Rolle Ayvo Team, vollständige Mitgliederlisten.
+  - *Message Content Intent*: Vorschlags-Abstimmungen und Ticket-Verlauf im Panel. ffmpeg braucht er im Betrieb nicht. Im Dauerbetrieb läuft er z.B. mit `pm2` oder als Dienst.
 
 Die Icons basieren auf [Lucide](https://lucide.dev) (ISC-Lizenz).

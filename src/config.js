@@ -82,6 +82,7 @@ const posters = Object.fromEntries(['manager', 'management', 'social', 'devLead'
 export const CATEGORIES = [
   { key: 'catInfo', name: 'Information', perms: { everyone: { deny: WRITE } }, channels: [
     { key: 'welcome', emoji: '👋', name: 'willkommen', topic: 'Willkommen bei Ayvo. Hier findest du alles Wichtige auf einen Blick.', perms: { everyone: { allow: READ } } },
+    { key: 'joins', emoji: '🚪', name: 'kommen-und-gehen', topic: 'Wer neu dazukommt und wer uns verlässt. Nur der Bot schreibt hier.' },
     { key: 'rules', emoji: '📜', name: 'regeln', topic: 'Die Regeln des Servers. Einmal bestätigen, dann ist alles freigeschaltet.', perms: { everyone: { allow: READ } } },
     { key: 'links', emoji: '🔗', name: 'wichtige-links', topic: 'Alle wichtigen Links rund um Ayvo. Nur das Team schreibt hier.' },
     { key: 'news', emoji: '📢', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: posters },
@@ -92,7 +93,7 @@ export const CATEGORIES = [
   { key: 'catCommunity', name: 'Community', channels: [
     { key: 'general', emoji: '💬', name: 'allgemein', topic: 'Der Treffpunkt rund um Ayvo und Smart Home. Alle schreiben hier.' },
     { key: 'setups', emoji: '🏠', name: 'setups', topic: 'Smart-Home-Setups zeigen: Bilder, Automationen, Ideen. Alle schreiben hier.' },
-    { key: 'ideas', emoji: '💡', name: 'vorschläge', topic: 'Ideen und Wünsche für Ayvo. Diskussion bitte im Thread zum Vorschlag.' },
+    { key: 'ideas', emoji: '💡', name: 'vorschläge', topic: 'Ideen und Wünsche für Ayvo. Einfach schreiben: Der Bot macht daraus eine Abstimmung, diskutiert wird im Thread.' },
     { key: 'offtopic', emoji: '🎲', name: 'off-topic', topic: 'Alles, was nicht zu Ayvo gehört. Alle schreiben hier.' },
     { key: 'lounge', emoji: '☕', name: 'Lounge', voice: true },
   ] },

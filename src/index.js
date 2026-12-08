@@ -1,22 +1,34 @@
 import './env.js'; // zuerst: .env laden, bevor config/web ihre Werte lesen
 import {
   ActionRowBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType,
-  MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
+  MessageFlags, ModalBuilder, Partials, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
 } from 'discord.js';
 import { GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, isOgWeek } from './config.js';
 import { runSetup } from './setup.js';
-import { announceTeam, setTeamRole, syncTeam } from './team.js';
+import { goodbye, welcome } from './members.js';
+import { onSuggestion, voteSuggestion } from './suggestions.js';
+import { announceTeam, setTeamRole, syncTeam, syncTeamRole } from './team.js';
 import { claimTicket, closeTicket, createTicket, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
-import { teamDataCommand } from './teamdata.js';
+import { dropTeamData, teamDataCommand } from './teamdata.js';
 
 if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt. Lege eine .env nach Vorlage .env.example an.');
 
+// Privilegierte Intents nur anfordern, wenn sie im Developer Portal eingeschaltet sind: sonst scheitert der Login.
+const app = await fetch('https://discord.com/api/v10/applications/@me', { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } })
+  .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const flag = (bits) => ((app?.flags ?? 0) & bits) !== 0;
+const MEMBERS = flag((1 << 14) | (1 << 15)); // GATEWAY_GUILD_MEMBERS(_LIMITED)
+const CONTENT = flag((1 << 18) | (1 << 19)); // GATEWAY_MESSAGE_CONTENT(_LIMITED)
+if (app) console.log(`Intents: Server Members ${MEMBERS ? 'an' : 'AUS (keine Begrüßung)'}, Message Content ${CONTENT ? 'an' : 'AUS (keine Vorschlags-Karten)'}`);
+
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages,
+    ...(MEMBERS ? [GatewayIntentBits.GuildMembers] : []), ...(CONTENT ? [GatewayIntentBits.MessageContent] : [])],
+  partials: [Partials.GuildMember], // Abschied auch für Mitglieder, die der Bot seit dem Start nicht gesehen hat
   // Emoji-Uploads hat Discord stark limitiert (teils eine Stunde Sperre): lieber abbrechen als still warten.
   rest: { rejectOnRateLimit: (d) => d.route.includes('/emojis') && Math.max(d.retryAfter, d.sublimitTimeout ?? 0) > 30_000 },
 });
@@ -75,6 +87,20 @@ client.once(Events.ClientReady, async () => {
 
 client.on(Events.VoiceStateUpdate, (oldS, newS) => {
   if (newS.guild.id === GUILD_ID) onVoiceState(oldS, newS).catch(console.error);
+});
+
+// Begrüßung, Abschied und Team-Rolle sofort abgleichen (nur mit Server Members Intent)
+client.on(Events.GuildMemberAdd, (m) => { if (m.guild.id === GUILD_ID) welcome(m).catch(console.error); });
+client.on(Events.GuildMemberRemove, (m) => {
+  if (m.guild.id !== GUILD_ID) return;
+  dropTeamData(m.id);
+  goodbye(m).catch(console.error);
+});
+client.on(Events.GuildMemberUpdate, (_, m) => { if (m.guild.id === GUILD_ID) syncTeamRole(m).catch(console.error); });
+
+// #vorschläge: Nachrichten werden zu Abstimmungskarten
+client.on(Events.MessageCreate, (msg) => {
+  if (msg.guildId === GUILD_ID && msg.channelId === state.channels.ideas && !msg.author.bot && !msg.system) onSuggestion(msg).catch(console.error);
 });
 
 // OG-Woche: wer in den ersten Tagen schreibt, bekommt die Rolle OG.
@@ -273,6 +299,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'ticket' && action === 'close') return await closeTicket(i);
       if (scope === 'voice' && action === 'accept') return await acceptCall(i, arg);
       if (scope === 'apply') return await decideApplication(i, action === 'accept', arg);
+      if (scope === 'idea') return await voteSuggestion(i, action);
     }
     if (i.isModalSubmit()) {
       if (scope === 'ticket') return await createTicket(i, arg);
