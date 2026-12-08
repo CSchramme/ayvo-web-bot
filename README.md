@@ -122,6 +122,8 @@ ffmpeg -i aufnahme.mp3 -ar 48000 -ac 2 -c:a libopus -b:a 96k assets/voice/warter
 | `/bewerben` | Bewerbungsformular |
 | `/teamdaten` | Teamdaten-Formular |
 
+Eine Adresse für alles: `PUBLIC_URL` ist die Hauptadresse (z.B. `https://ayvo-home.eu`). Zeigt zusätzlich `team.<domain>` auf denselben Server, leitet der Bot sie aufs Team-Panel um (`team.ayvo-home.eu` → `ayvo-home.eu/panel`, andere Pfade entsprechend). Login und Discord-Redirect laufen so immer über die Hauptadresse.
+
 Den Einladungslink legt der Bot beim ersten Aufruf der Startseite selbst an (dauerhaft, auf #willkommen) und merkt ihn sich. Hat der Server eine Vanity-URL, wird die genommen. Alte Ticket-Links auf `/#ticket=…` leiten aufs Panel weiter. Texte der Startseite stehen in `web/landing.html`.
 
 ## Team-Panel (Webseite)

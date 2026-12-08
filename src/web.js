@@ -230,6 +230,14 @@ async function handle(req, res, client, guild) {
   const url = new URL(req.url, PUBLIC_URL);
   const path = url.pathname;
 
+  // team.<domain> zeigt auf denselben Server: Kurzlink ins Team-Panel. Alles läuft über die Hauptadresse,
+  // damit Login-Cookies und der Discord-Redirect nur eine Domain kennen.
+  const host = String(req.headers.host ?? '').split(':')[0].toLowerCase();
+  if (host.startsWith('team.') && host !== new URL(PUBLIC_URL).hostname) {
+    res.writeHead(301, { ...HEADERS, Location: `${PUBLIC_URL}${path === '/' ? '/panel' : path}${url.search}` });
+    return res.end();
+  }
+
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
 
   if (req.method === 'GET' && path === '/auth/login') {
