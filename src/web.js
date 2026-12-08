@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { PermissionFlagsBits } from 'discord.js';
 import { nextApplyAt, submitApplication } from './apply.js';
 import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TEAM_KEYS as TEAM, TICKET_TYPES } from './config.js';
+import { CL, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
 import { requestTeamData, saveTeamData, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
@@ -287,7 +288,7 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me) });
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canTeamData(me) });
   }
   if (req.method === 'GET' && path === '/api/overview') return send(res, 200, overview(guild, ticketScope(me)));
 
@@ -305,6 +306,26 @@ async function handle(req, res, client, guild) {
       return typeof r === 'string' ? send(res, 409, { error: r }) : send(res, 200, { open: r.open, total: r.total });
     }
     return send(res, 405, { error: 'Nicht erlaubt' });
+  }
+
+  // Updates (Changelog in #updates): nur Owner, Discord Manager und Management
+  if (path === '/api/updates') {
+    if (!canTeamData(me)) return send(res, 403, { error: 'Updates schreiben nur Owner, Discord Manager und Management.' });
+    if (req.method === 'GET') return send(res, 200, { list: state.changelogs, channel: !!state.channels.changelog });
+    if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
+    const b = await jsonBody(req);
+    const fields = { version: String(b.version ?? '').trim().replace(/\s+/g, ' ') };
+    if (!fields.version || fields.version.length > 30) return send(res, 400, { error: 'Bitte eine Version angeben (höchstens 30 Zeichen).' });
+    for (const [id, label] of CL) {
+      fields[id] = String(b[id] ?? '');
+      if (fields[id].length > 900) return send(res, 400, { error: `${label}: höchstens 900 Zeichen.` });
+    }
+    if (!changelogCard(fields, '')) return send(res, 400, { error: 'Bitte mindestens einen Punkt eintragen.' });
+    const msg = await postChangelog(guild, fields, me.displayName, b.ping === true).catch((e) => {
+      // 50035: Discord lehnt die Nachricht ab, meist weil alles zusammen über 4000 Zeichen hat
+      throw e.code === 50035 ? Object.assign(new Error('Das Update ist zu lang für eine Discord-Nachricht. Bitte kürzen.'), { status: 400 }) : e;
+    });
+    return send(res, 200, { url: msg.url, list: state.changelogs });
   }
 
   if (path === '/api/team' || path === '/api/team/role' || path === '/api/server/update') {

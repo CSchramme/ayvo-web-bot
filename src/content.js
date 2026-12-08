@@ -106,7 +106,7 @@ export function teamInfoPanel() {
       `### ${em('verbessert')} Rollen und Posts\n` +
       `- \`/teamupdate vergeben\`, \`entziehen\` und \`verlassen\` ändern Team-Rollen und verkünden Neuzugänge und Abschiede in ${ch('teamUpdates')}. Leitungen vergeben die Rollen ihres Teams im Team-Panel.\n` +
       '- Die Rolle Ayvo Team kommt automatisch mit jeder Team-Rolle.\n' +
-      `- \`/ankuendigung\` und \`/changelog\` posten im Ayvo-Design in ${ch('news')} und ${ch('changelog')}.`,
+      `- \`/ankuendigung\` und \`/changelog\` posten im Ayvo-Design in ${ch('news')} und ${ch('changelog')}. Updates schreiben Owner, Discord Manager und Management auch im Team-Panel unter Updates.`,
       `### ${em('schloss')} Vertraulich\n` +
       'Tickets, Bewerbungen und alles aus dem Team-Bereich bleiben im Team. Frag nie nach Passwörtern oder Zugangsdaten und gib keine persönlichen Daten weiter.',
     ],

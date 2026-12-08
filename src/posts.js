@@ -1,0 +1,45 @@
+// Ankündigung und Changelog im Ayvo-Design. Gemeinsam für /ankuendigung, /changelog und den Reiter Updates im Team-Panel.
+import { ChannelType } from 'discord.js';
+import { card, em, save, state } from './ui.js';
+
+state.changelogs ??= []; // zuletzt veröffentlichte Updates fürs Team-Panel: { version, url, by, at }
+
+export const CL = [['new', 'Neu', 'neu'], ['improved', 'Verbessert', 'verbessert'], ['fixed', 'Behoben', 'behoben'], ['removed', 'Entfernt', 'entfernt']];
+
+// Discord ersetzt :name: in Modals und Webtext nicht, daher eigene Emojis im Text selbst auflösen.
+export const withEmojis = (s) => s.replace(/(?<!<):(ayvo(?:_[a-z]+)?):/g, (m, n) => (state.emojis[n] ? `<:${n}:${state.emojis[n]}>` : m));
+
+export const footer = (byName) => `${byName} · Ayvo Team · <t:${Math.floor(Date.now() / 1000)}:D>`;
+
+/** Karte für ein Update. fields: { version, new, improved, fixed, removed } (je ein Punkt pro Zeile). Null, wenn kein Punkt drinsteht. */
+export function changelogCard(fields, byName) {
+  const sections = CL.map(([id, label, icon]) => {
+    const lines = String(fields[id] ?? '').split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
+    return lines.length && `### ${em(icon)} ${label}\n${lines.map((l) => `- ${withEmojis(l)}`).join('\n')}`;
+  }).filter(Boolean);
+  if (!sections.length) return null;
+  return card({ header: 'changelog', sections: [`## ${em('version')} Ayvo ${fields.version}`, ...sections], footer: footer(byName) });
+}
+
+/** Postet in den Kanal (mit Rollen-Ping, falls pingKey) und veröffentlicht in Ankündigungskanälen für folgende Server. */
+export async function publish(guild, channelKey, payload, pingKey) {
+  const channel = guild.channels.cache.get(state.channels[channelKey]);
+  if (!channel) throw Object.assign(new Error('Den Kanal gibt es noch nicht, bitte /server update ausführen.'), { status: 409 });
+  if (pingKey && state.roles[pingKey]) {
+    payload.components[0].addTextDisplayComponents((t) => t.setContent(`<@&${state.roles[pingKey]}>`));
+    payload.allowedMentions.roles = [state.roles[pingKey]];
+  }
+  const msg = await channel.send(payload);
+  if (channel.type === ChannelType.GuildAnnouncement) await msg.crosspost().catch(console.error);
+  return msg;
+}
+
+/** Update in #updates veröffentlichen und für die Liste im Panel merken. */
+export async function postChangelog(guild, fields, byName, ping) {
+  const payload = changelogCard(fields, byName);
+  if (!payload) return null;
+  const msg = await publish(guild, 'changelog', payload, ping && 'pingUpdates');
+  state.changelogs = [{ version: fields.version, url: msg.url, by: byName, at: Date.now() }, ...state.changelogs].slice(0, 20);
+  save();
+  return msg;
+}

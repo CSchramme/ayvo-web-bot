@@ -49,6 +49,7 @@
           <button class="tab" type="button" role="tab" data-view="support" aria-selected="true"><span data-icon="ticket"></span>Support</button>
           <button class="tab" type="button" role="tab" data-view="team" aria-selected="false"><span data-icon="users"></span>Team</button>
           <button class="tab" type="button" role="tab" data-view="data" aria-selected="false" hidden><span data-icon="idcard"></span>Teamdaten</button>
+          <button class="tab" type="button" role="tab" data-view="updates" aria-selected="false" hidden><span data-icon="megaphone"></span>Updates</button>
         </nav>
       </div>
 
@@ -159,6 +160,37 @@
             </table>
           </div>
           <p class="muted small data-foot">Diese Angaben sind vertraulich. Wer das Team verlässt, dessen Daten löscht der Bot automatisch.</p>
+        </div>
+      </section>
+
+      <!-- Updates: Changelog in #updates, nur Owner, Discord Manager und Management -->
+      <section id="view-updates" class="team-grid" hidden>
+        <form id="update-form" class="card form-card" novalidate>
+          <h2><span data-icon="megaphone"></span>Neues Update</h2>
+          <label class="field"><span>Version</span>
+            <input id="up-version" maxlength="30" placeholder="z.B. 1.4.0" autocomplete="off" required>
+          </label>
+          <div class="grid-2 even">
+            <label class="field"><span>Neu <em>ein Punkt pro Zeile</em></span><textarea id="up-new" maxlength="900"></textarea></label>
+            <label class="field"><span>Verbessert</span><textarea id="up-improved" maxlength="900"></textarea></label>
+            <label class="field"><span>Behoben</span><textarea id="up-fixed" maxlength="900"></textarea></label>
+            <label class="field"><span>Entfernt</span><textarea id="up-removed" maxlength="900"></textarea></label>
+          </div>
+          <p class="hint">Markdown geht, eigene Emojis z.B. mit :ayvo_neu:. Leere Bereiche werden weggelassen.</p>
+          <label class="check"><input id="up-ping" type="checkbox">Rolle @Updates pingen</label>
+          <div class="update-actions">
+            <button id="up-send" class="btn btn-primary" type="submit"><span data-icon="send"></span>In #updates veröffentlichen</button>
+          </div>
+        </form>
+        <div class="team-side">
+          <div class="card form-card">
+            <h2><span data-icon="layers"></span>Vorschau</h2>
+            <div id="up-preview" class="preview" aria-live="polite"></div>
+          </div>
+          <div class="card form-card">
+            <h2><span data-icon="refresh"></span>Zuletzt veröffentlicht</h2>
+            <ul id="up-list" class="up-list"></ul>
+          </div>
         </div>
       </section>
     </main>

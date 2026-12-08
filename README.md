@@ -163,6 +163,7 @@ Für Owner, Discord Manager, Management und Developer (alle mit dem Recht *@ever
 
 - `/ankuendigung ping:True|False`: Formular mit Titel und Text, Post in #ankündigungen.
 - `/changelog ping:True|False`: Formular mit Version und den Abschnitten *Neu*, *Verbessert*, *Behoben*, *Entfernt*, ein Punkt pro Zeile. Post in #updates.
+- **Team-Panel, Reiter *Updates*** (nur Owner, Discord Manager und Management, also wer *Rollen verwalten* darf): dasselbe Formular im Browser, mit Vorschau, optionalem Ping auf @Updates und einer Liste der zuletzt veröffentlichten Updates (auch die per `/changelog`). Der Bot postet im selben Design, im Fuß steht der Name der Person. Erst der zweite Klick veröffentlicht.
 
 Beide Posts haben Header-Grafik und Ayvo-Design und werden in Ankündigungskanälen automatisch veröffentlicht. `ping` erwähnt die Abonnenten aus #rollen. Emojis im Formulartext einfach als `:ayvo_neu:` schreiben.
 

@@ -26,6 +26,11 @@ const ICONS = {
   refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  plus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/>',
+  trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  minus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
 };
 const STATUS = { open: 'Offen', claimed: 'In Bearbeitung', closed: 'Geschlossen' };
 const FILTERS = [['open', 'Offen'], ['claimed', 'In Bearbeitung'], ['closed', 'Geschlossen'], ['all', 'Alle']];
@@ -121,9 +126,10 @@ async function boot() {
   $('#me-avatar').src = me.avatar;
   $('#me-name').textContent = me.name;
   $('#me-role').textContent = me.role;
-  if (me.canTeam || me.canTeamData) setupViews(me);
+  if (me.canTeam || me.canTeamData || me.canUpdates) setupViews(me);
   if (me.canTeam) setupTeam();
   if (me.canTeamData) setupData();
+  if (me.canUpdates) setupUpdates();
   $('#logout').addEventListener('click', async () => {
     await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     showLogin();
@@ -373,6 +379,8 @@ const tint = (el, r) => { el.style.setProperty('--c1', r.color); el.style.setPro
 function setupViews(me) {
   $('#views').hidden = false;
   $('#views [data-view="team"]').hidden = !me.canTeam;
+  $('#views [data-view="data"]').hidden = !me.canTeamData;
+  $('#views [data-view="updates"]').hidden = !me.canUpdates;
   document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
 }
 
@@ -388,10 +396,12 @@ function showView(view) {
   $('#view-support').hidden = view !== 'support';
   $('#view-team').hidden = view !== 'team';
   $('#view-data').hidden = view !== 'data';
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten' }[view];
+  $('#view-updates').hidden = view !== 'updates';
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
+  if (view === 'updates') loadUpdates();
 }
 
 async function loadTeam() {
@@ -607,4 +617,76 @@ async function requestData(e) {
     const r = await api('/api/team/data/request', {});
     toast(`Erinnerung in #team-news gepostet. Noch offen: ${r.open} von ${r.total}.`);
   } catch (err) { toast(err.message); } finally { b.disabled = false; }
+}
+
+// ---------- Updates (Changelog in #updates) ----------
+const UP = [['new', 'Neu', 'plus'], ['improved', 'Verbessert', 'trend'], ['fixed', 'Behoben', 'wrench'], ['removed', 'Entfernt', 'minus']];
+const points = (id) => $(`#up-${id}`).value.split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
+let upArmed = null;
+
+function setupUpdates() {
+  $('#update-form').addEventListener('input', () => { disarmUpdate(); previewUpdate(); });
+  $('#update-form').addEventListener('submit', sendUpdate);
+  previewUpdate();
+}
+
+async function loadUpdates() {
+  try { renderUpdates((await api('/api/updates')).list); } catch (e) { toast(e.message); }
+}
+
+function renderUpdates(list) {
+  $('#up-list').replaceChildren(...(list.length ? list.map((u) => h('li', {},
+    h('a', { href: u.url, target: '_blank', rel: 'noopener' }, h('strong', {}, `Ayvo ${u.version}`), icon('external')),
+    h('span', { class: 'muted small' }, u.by, ' · ', time(u.at)),
+  )) : [h('li', { class: 'muted small' }, 'Noch nichts über das Panel oder /changelog veröffentlicht.')]));
+}
+
+// So ungefähr sieht es in Discord aus: Titel, dann je Bereich eine Überschrift mit Punkten.
+function previewUpdate() {
+  const version = $('#up-version').value.trim();
+  const parts = UP.map(([id, label, ic]) => [label, ic, points(id)]).filter(([, , p]) => p.length);
+  $('#up-preview').replaceChildren(
+    h('strong', { class: 'preview-title' }, `Ayvo ${version || '…'}`),
+    ...(parts.length ? parts.map(([label, ic, p]) => h('div', { class: 'preview-part' },
+      h('span', { class: 'preview-head' }, icon(ic), label),
+      h('ul', {}, p.map((l) => h('li', {}, l))),
+    )) : [h('p', { class: 'muted small' }, 'Trag links mindestens einen Punkt ein.')]),
+  );
+}
+
+function disarmUpdate() {
+  if (!upArmed) return;
+  clearTimeout(upArmed);
+  upArmed = null;
+  $('#up-send').classList.remove('armed');
+  $('#up-send').lastChild.textContent = 'In #updates veröffentlichen';
+}
+
+async function sendUpdate(e) {
+  e.preventDefault();
+  if (!$('#up-version').value.trim()) return toast('Bitte eine Version angeben.');
+  if (!UP.some(([id]) => points(id).length)) return toast('Bitte mindestens einen Punkt eintragen.');
+  const btn = $('#up-send');
+  // Erster Klick fragt nach: Der Post ist öffentlich und lässt sich im Panel nicht zurückholen.
+  if (!upArmed) {
+    btn.classList.add('armed');
+    btn.lastChild.textContent = $('#up-ping').checked ? 'Wirklich mit Ping veröffentlichen?' : 'Wirklich veröffentlichen?';
+    upArmed = setTimeout(disarmUpdate, 5000);
+    return;
+  }
+  disarmUpdate();
+  btn.disabled = true;
+  try {
+    const body = { version: $('#up-version').value, ping: $('#up-ping').checked };
+    for (const [id] of UP) body[id] = $(`#up-${id}`).value;
+    const r = await api('/api/updates', body);
+    $('#update-form').reset();
+    previewUpdate();
+    renderUpdates(r.list);
+    toast('Update in #updates veröffentlicht.');
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
 }

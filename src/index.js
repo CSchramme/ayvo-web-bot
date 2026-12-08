@@ -1,6 +1,6 @@
 import './env.js'; // zuerst: .env laden, bevor config/web ihre Werte lesen
 import {
-  ActionRowBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType,
+  ActionRowBuilder, ButtonStyle, Client, Events, GatewayIntentBits, InteractionContextType,
   MessageFlags, ModalBuilder, Partials, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
 } from 'discord.js';
 import { GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, isOgWeek } from './config.js';
@@ -14,6 +14,7 @@ import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
+import { CL, changelogCard, footer, postChangelog, publish, withEmojis } from './posts.js';
 
 if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt. Lege eine .env nach Vorlage .env.example an.');
 
@@ -154,47 +155,27 @@ const announceModal = (ping) => new ModalBuilder().setCustomId(`announce:${ping 
   field('title', 'Titel', TextInputStyle.Short, true, 100),
   field('text', 'Text', TextInputStyle.Paragraph, true, 3000, 'Markdown erlaubt. Emojis z.B. mit :ayvo_neu:'),
 );
-const CL = [['new', 'Neu', 'neu'], ['improved', 'Verbessert', 'verbessert'], ['fixed', 'Behoben', 'behoben'], ['removed', 'Entfernt', 'entfernt']];
 const changelogModal = (ping) => new ModalBuilder().setCustomId(`changelog:${ping ? 1 : 0}`).setTitle('Changelog').addLabelComponents(
   field('version', 'Version', TextInputStyle.Short, true, 30, 'z.B. 1.4.0'),
   ...CL.map(([id, label]) => field(id, label, TextInputStyle.Paragraph, false, 900, 'Ein Punkt pro Zeile')),
 );
 
-// Discord ersetzt :name: in Modals nicht, daher eigene Emojis im Text selbst auflösen.
-const withEmojis = (s) => s.replace(/(?<!<):(ayvo(?:_[a-z]+)?):/g, (m, n) => (state.emojis[n] ? `<:${n}:${state.emojis[n]}>` : m));
-
-async function publish(i, channelKey, payload, pingKey) {
+async function done(i, post) {
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const channel = i.guild.channels.cache.get(state.channels[channelKey]);
-  if (pingKey) {
-    payload.components[0].addTextDisplayComponents((t) => t.setContent(`<@&${state.roles[pingKey]}>`));
-    payload.allowedMentions.roles = [state.roles[pingKey]];
-  }
-  const msg = await channel.send(payload);
-  if (channel.type === ChannelType.GuildAnnouncement) await msg.crosspost().catch(console.error);
+  const msg = await post();
   await i.editReply(`${em('erfolg')} Veröffentlicht: ${msg.url}`);
 }
-
-const footer = (i) => `${i.user.displayName} · Ayvo Team · <t:${Math.floor(Date.now() / 1000)}:D>`;
 
 function postAnnouncement(i, ping) {
   const title = i.fields.getTextInputValue('title');
   const text = withEmojis(i.fields.getTextInputValue('text'));
-  return publish(i, 'news', card({ header: 'ankuendigung', sections: [`## ${title}\n${text}`], footer: footer(i) }), ping && 'pingNews');
+  return done(i, () => publish(i.guild, 'news', card({ header: 'ankuendigung', sections: [`## ${title}\n${text}`], footer: footer(i.user.displayName) }), ping && 'pingNews'));
 }
 
-function postChangelog(i, ping) {
-  const version = i.fields.getTextInputValue('version');
-  const sections = CL.map(([id, label, icon]) => {
-    const lines = i.fields.getTextInputValue(id).split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
-    return lines.length && `### ${em(icon)} ${label}\n${lines.map((l) => `- ${withEmojis(l)}`).join('\n')}`;
-  }).filter(Boolean);
-  if (!sections.length) return i.reply(ephemeral('Bitte mindestens einen Punkt eintragen.'));
-  return publish(i, 'changelog', card({
-    header: 'changelog',
-    sections: [`## ${em('version')} Ayvo ${version}`, ...sections],
-    footer: footer(i),
-  }), ping && 'pingUpdates');
+function changelogCommand(i, ping) {
+  const fields = Object.fromEntries(['version', ...CL.map(([id]) => id)].map((id) => [id, i.fields.getTextInputValue(id)]));
+  if (!changelogCard(fields, '')) return i.reply(ephemeral('Bitte mindestens einen Punkt eintragen.'));
+  return done(i, () => postChangelog(i.guild, fields, i.user.displayName, ping));
 }
 
 async function postTeamNews(i) {
@@ -324,7 +305,7 @@ client.on(Events.InteractionCreate, async (i) => {
     if (i.isModalSubmit()) {
       if (scope === 'ticket') return await createTicket(i, arg);
       if (scope === 'announce') return await postAnnouncement(i, action === '1');
-      if (scope === 'changelog') return await postChangelog(i, action === '1');
+      if (scope === 'changelog') return await changelogCommand(i, action === '1');
     }
   } catch (err) {
     console.error(err);
