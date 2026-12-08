@@ -182,7 +182,8 @@ Stammdaten aller Teammitglieder, damit die Teamliste aktuell ist.
 - Nach einer angenommenen Bewerbung sind die Angaben schon vorausgefüllt und gelten als *noch nicht bestätigt*, bis die Person sie speichert.
 - `/teamdaten anfrage`: postet in #team-news eine Bitte mit Ping an Ayvo Team und Button zum Formular, die Antwort zeigt, wie viele noch fehlen.
 - `/teamdaten liste`: alle Teammitglieder mit ihren Angaben, Stand und Status (geprüft, noch nicht bestätigt, fehlt). Nur für dich sichtbar.
-- Beide Befehle nur mit *Rollen verwalten* (Owner, Discord Manager, Management).
+- **Team-Panel, Reiter *Teamdaten***: dieselbe Liste als Tabelle. Kennzahlen (im Team, geprüft, nicht bestätigt, fehlt), Filter nach Status und Rolle, Suche über Name, Benutzername, Rolle, Alter, Verfügbarkeit und Sprachen, Sortieren per Klick auf die Spaltenüberschrift. *CSV* lädt alles für Excel herunter, *Erinnern* postet dasselbe wie `/teamdaten anfrage` (zweiter Klick bestätigt, weil es @Ayvo Team pingt).
+- Befehle und Reiter nur mit *Rollen verwalten* (Owner, Discord Manager, Management).
 - Wer keine Team-Rolle mehr hat oder den Server verlässt, dessen Teamdaten löscht der Bot (beim Abgleich alle 10 Minuten). Gespeichert wird in `data/state.json` auf dem Server.
 
 ## Begrüßung und Abschied

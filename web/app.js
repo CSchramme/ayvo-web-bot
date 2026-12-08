@@ -10,6 +10,9 @@ const ICONS = {
   mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
   login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  idcard: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4M14 14h4"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  sort: '<path d="m18 15-6-6-6 6"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
   external: '<path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   send: '<path d="M14.54 21.69a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.93l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.85 2.15-10.94 10.94"/>',
@@ -118,7 +121,9 @@ async function boot() {
   $('#me-avatar').src = me.avatar;
   $('#me-name').textContent = me.name;
   $('#me-role').textContent = me.role;
+  if (me.canTeam || me.canTeamData) setupViews(me);
   if (me.canTeam) setupTeam();
+  if (me.canTeamData) setupData();
   $('#logout').addEventListener('click', async () => {
     await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     showLogin();
@@ -365,9 +370,13 @@ const role = (k) => T.data.roles.find((r) => r.key === k);
 const label = (p) => `${p.name} (@${p.tag})`;
 const tint = (el, r) => { el.style.setProperty('--c1', r.color); el.style.setProperty('--c2', r.color2 ?? r.color); return el; };
 
-function setupTeam() {
+function setupViews(me) {
   $('#views').hidden = false;
+  $('#views [data-view="team"]').hidden = !me.canTeam;
   document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+}
+
+function setupTeam() {
   $('#team-search').addEventListener('input', (e) => { T.query = e.target.value.trim().toLowerCase(); renderTeam(); });
   $('#grant-role').addEventListener('change', syncAnnounce);
   $('#grant').addEventListener('submit', grant);
@@ -378,9 +387,11 @@ function showView(view) {
   document.querySelectorAll('#views .tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
   $('#view-support').hidden = view !== 'support';
   $('#view-team').hidden = view !== 'team';
-  $('#page-title').textContent = view === 'team' ? 'Team' : 'Support';
-  $('#page-sub').hidden = view === 'team';
+  $('#view-data').hidden = view !== 'data';
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten' }[view];
+  $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
+  if (view === 'data') loadData();
 }
 
 async function loadTeam() {
@@ -500,3 +511,100 @@ async function serverUpdate(e) {
 }
 
 boot();
+
+// ---------- Teamdaten (nur mit "Rollen verwalten": Owner, Discord Manager, Management) ----------
+const DSTATUS = { checked: 'Geprüft', unchecked: 'Nicht bestätigt', missing: 'Fehlt' };
+const DFILTERS = [['all', 'Alle'], ['checked', 'Geprüft'], ['unchecked', 'Nicht bestätigt'], ['missing', 'Fehlt']];
+const LAST = '￿'; // leere Angaben beim Sortieren ans Ende
+const COLS = [ // [Schlüssel, Überschrift, Sortierwert]
+  ['name', 'Mitglied', (r) => r.name.toLowerCase()],
+  ['real', 'Name', (r) => `${r.firstName} ${r.lastName}`.trim().toLowerCase() || LAST],
+  ['role', 'Rolle', (r) => r.role?.rank ?? 99],
+  ['age', 'Alter', (r) => r.age ?? 999],
+  ['availability', 'Verfügbarkeit', (r) => r.availability.toLowerCase() || LAST],
+  ['languages', 'Sprachen', (r) => r.languages.toLowerCase() || LAST],
+  ['since', 'Im Team seit', (r) => r.since ?? Infinity],
+  ['status', 'Status', (r) => ({ missing: 0, unchecked: 1, checked: 2 })[r.status]],
+];
+const D = { data: null, filter: 'all', role: '', query: '', sort: 'role', dir: 1, armed: null };
+
+function setupData() {
+  $('#views [data-view="data"]').hidden = false;
+  $('#data-tabs').append(...DFILTERS.map(([key, text]) => h('button', {
+    class: 'tab', role: 'tab', type: 'button', 'data-filter': key, 'aria-selected': String(D.filter === key),
+    onclick: () => { D.filter = key; renderData(); },
+  }, text, h('span', { class: 'tab-count' }, '0'))));
+  $('#data-cols').append(...COLS.map(([key, text]) => h('th', { scope: 'col', 'data-col': key, 'aria-sort': 'none' },
+    h('button', { class: 'th-btn', type: 'button', onclick: () => { D.dir = D.sort === key ? -D.dir : 1; D.sort = key; renderData(); } }, text, icon('sort')))));
+  $('#data-search').addEventListener('input', (e) => { D.query = e.target.value.trim().toLowerCase(); renderData(); });
+  $('#data-role').addEventListener('change', (e) => { D.role = e.target.value; renderData(); });
+  $('#data-request').addEventListener('click', requestData);
+}
+
+async function loadData() {
+  try { D.data = await api('/api/team/data'); } catch (e) { return toast(e.message); }
+  const roles = [...new Map(D.data.rows.filter((r) => r.role).map((r) => [r.role.name, r.role])).values()].sort((a, b) => a.rank - b.rank);
+  const sel = $('#data-role');
+  sel.replaceChildren(h('option', { value: '' }, 'Alle Rollen'), ...roles.map((r) => h('option', { value: r.name }, r.name)));
+  if (!roles.some((r) => r.name === D.role)) D.role = '';
+  sel.value = D.role;
+  $('#data-hint').hidden = D.data.complete;
+  $('#data-hint').textContent = 'Die Liste zeigt nur Teammitglieder, die der Bot gerade kennt. Für alle im Discord Developer Portal unter Bot den „Server Members Intent“ einschalten.';
+  renderData();
+}
+
+function renderData() {
+  const rows = D.data?.rows;
+  if (!rows) return;
+  for (const k of ['checked', 'unchecked', 'missing']) $(`#data-${k}`).textContent = rows.filter((r) => r.status === k).length;
+  $('#data-total').textContent = rows.length;
+  const base = rows.filter((r) => (!D.role || r.role?.name === D.role) && (!D.query ||
+    [r.name, r.tag, r.firstName, r.lastName, r.role?.name, r.availability, r.languages, r.age].join(' ').toLowerCase().includes(D.query)));
+  document.querySelectorAll('#data-tabs .tab').forEach((b) => {
+    const k = b.dataset.filter;
+    b.setAttribute('aria-selected', String(k === D.filter));
+    b.querySelector('.tab-count').textContent = k === 'all' ? base.length : base.filter((r) => r.status === k).length;
+  });
+  const list = base.filter((r) => D.filter === 'all' || r.status === D.filter);
+  const val = COLS.find(([k]) => k === D.sort)[2];
+  list.sort((a, b) => { const x = val(a); const y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * D.dir || a.name.localeCompare(b.name); });
+  document.querySelectorAll('#data-cols th').forEach((th) => th.setAttribute('aria-sort', th.dataset.col !== D.sort ? 'none' : D.dir > 0 ? 'ascending' : 'descending'));
+  const none = rows.length
+    ? empty('search', 'Niemand gefunden', 'Suche oder Filter ändern.')
+    : empty('users', 'Noch kein Team', 'Sobald jemand eine Team-Rolle hat, erscheint die Person hier.');
+  $('#data-rows').replaceChildren(...(list.length ? list.map(dataRow) : [h('tr', {}, h('td', { colspan: String(COLS.length) }, none))]));
+}
+
+const dash = (v) => v || h('span', { class: 'dim' }, '–');
+function dataRow(r) {
+  return h('tr', {},
+    h('td', {}, h('div', { class: 'who' }, avatar(r, 'sm'),
+      h('div', { class: 'member-main' }, h('strong', {}, r.name), h('span', { class: 'muted small' }, `@${r.tag}`)))),
+    h('td', {}, dash([r.firstName, r.lastName].filter(Boolean).join(' '))),
+    h('td', {}, r.role ? tint(h('span', { class: 'role-chip' }, h('span', { class: 'role-dot', 'aria-hidden': 'true' }), r.role.name), r.role) : dash()),
+    h('td', { class: 'num' }, dash(r.age && String(r.age))),
+    h('td', { class: 'wrap' }, dash(r.availability)),
+    h('td', { class: 'wrap' }, dash(r.languages)),
+    h('td', {}, r.since ? h('span', { title: abs(r.since) }, new Date(r.since).toLocaleDateString('de-DE')) : dash()),
+    h('td', {}, h('span', { class: `dstatus dstatus-${r.status}`, title: r.status === 'checked' ? `Geprüft am ${abs(r.at)}` : null },
+      DSTATUS[r.status], r.status === 'checked' && h('span', { class: 'dim' }, ` · ${rel(r.at)}`))));
+}
+
+// Pingt @Ayvo Team in #team-news, darum zweiter Klick zur Bestätigung
+async function requestData(e) {
+  const b = e.currentTarget;
+  if (!D.armed) {
+    b.classList.add('armed');
+    toast('Die Erinnerung pingt @Ayvo Team in #team-news. Zum Senden erneut klicken.');
+    D.armed = setTimeout(() => { D.armed = null; b.classList.remove('armed'); }, 4000);
+    return;
+  }
+  clearTimeout(D.armed);
+  D.armed = null;
+  b.classList.remove('armed');
+  b.disabled = true;
+  try {
+    const r = await api('/api/team/data/request', {});
+    toast(`Erinnerung in #team-news gepostet. Noch offen: ${r.open} von ${r.total}.`);
+  } catch (err) { toast(err.message); } finally { b.disabled = false; }
+}

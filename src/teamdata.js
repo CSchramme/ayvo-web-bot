@@ -1,5 +1,5 @@
 // Teamdaten: Stammdaten aller Teammitglieder (Vorname, Alter, ...). Eingetragen über /teamdaten auf der Website
-// oder aus einer angenommenen Bewerbung. Einsehen nur über /teamdaten liste (Rollen verwalten).
+// oder aus einer angenommenen Bewerbung. Einsehen nur mit "Rollen verwalten": /teamdaten liste und Reiter Teamdaten im Team-Panel.
 // Wer das Team verlässt, dessen Daten löscht der Bot (team.js).
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
 import { ROLES, TEAM_KEYS } from './config.js';
@@ -75,12 +75,74 @@ export const teamDataView = (member) => ({
   role: teamRole(member), team: isTeam(member), data: state.teamData[member.id] ?? null,
 });
 
-// ---------- /teamdaten anfrage | liste (Rollen verwalten: Owner, Discord Manager, Management) ----------
+// ---------- /teamdaten anfrage | liste und Team-Panel (Rollen verwalten: Owner, Discord Manager, Management) ----------
 const pos = (m) => m.roles.highest.position;
 async function teamMembers(guild) {
   // Braucht den "Server Members Intent", sonst nur Mitglieder, die der Bot schon kennt.
-  const list = await guild.members.list({ limit: 1000 }).catch(() => guild.members.cache);
-  return [...list.values()].filter((m) => !m.user.bot && isTeam(m)).sort((a, b) => pos(b) - pos(a) || a.displayName.localeCompare(b.displayName));
+  const full = await guild.members.list({ limit: 1000 }).catch(() => null);
+  const team = [...(full ?? guild.members.cache).values()].filter((m) => !m.user.bot && isTeam(m))
+    .sort((a, b) => pos(b) - pos(a) || a.displayName.localeCompare(b.displayName));
+  return Object.assign(team, { complete: !!full });
+}
+
+const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+const status = (d) => (!d ? 'missing' : d.checked ? 'checked' : 'unchecked');
+
+/** Tabelle fürs Team-Panel: alle Teammitglieder mit ihren Angaben (fehlende Angaben als status "missing"). */
+export async function teamDataRows(guild) {
+  const team = await teamMembers(guild);
+  return {
+    complete: team.complete,
+    rows: team.map((m) => {
+      const r = ROLES.find((x) => TEAM_KEYS.includes(x.key) && m.roles.cache.has(state.roles[x.key]));
+      const d = state.teamData[m.id];
+      return {
+        id: m.id, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }),
+        role: r && { name: guild.roles.cache.get(state.roles[r.key])?.name ?? r.name, color: hex(r.color), color2: r.color2 ? hex(r.color2) : null, rank: ROLES.indexOf(r) },
+        status: status(d),
+        firstName: d?.firstName ?? '', lastName: d?.lastName ?? '', age: d?.age ?? null,
+        availability: d?.availability ?? '', languages: d?.languages ?? '', since: d?.since ?? null, at: d?.at ?? null,
+      };
+    }),
+  };
+}
+
+/** CSV für Excel (Semikolon, BOM). Zellen mit = + - @ am Anfang werden entschärft, damit Excel keine Formel ausführt. */
+export async function teamDataCsv(guild) {
+  const { rows } = await teamDataRows(guild);
+  const cell = (v) => {
+    const s = String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&");
+    return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const day = (ms) => (ms ? new Date(ms).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }) : '');
+  const STATUS = { checked: 'geprüft', unchecked: 'nicht bestätigt', missing: 'fehlt' };
+  const lines = [
+    ['Discord-Name', 'Benutzername', 'Discord-ID', 'Rolle', 'Vorname', 'Nachname', 'Alter', 'Verfügbarkeit', 'Sprachen', 'Im Team seit', 'Zuletzt geprüft', 'Status'],
+    ...rows.map((r) => [r.name, r.tag, r.id, r.role?.name, r.firstName, r.lastName, r.age, r.availability, r.languages, day(r.since),
+      r.status === 'checked' ? day(r.at) : '', STATUS[r.status]]),
+  ];
+  return `﻿${lines.map((l) => l.map(cell).join(';')).join('\r\n')}\r\n`;
+}
+
+/** Bitte an alle in #team-news, die Angaben zu prüfen. Rückgabe: Fehlertext oder { channel, open, total }. */
+export async function requestTeamData(guild) {
+  const channel = guild.channels.cache.get(state.channels.teamNews);
+  const form = webUrl('/teamdaten');
+  if (!channel || !form) return 'Dafür braucht es #team-news (/server update) und die laufende Website.';
+  const team = await teamMembers(guild);
+  const role = state.roles.team;
+  await channel.send(card({
+    header: 'team',
+    sections: [
+      `## ${em('regeln')} Teamdaten prüfen\n` + (role ? `<@&${role}>, ` : '') +
+      'damit unsere Teamliste aktuell ist, prüft bitte eure Angaben: Vorname, Nachname, Alter, Verfügbarkeit und Sprachen. ' +
+      'Discord-Name und Team-Rolle trägt der Bot selbst ein.\n\nDas dauert eine Minute: mit Discord anmelden, Angaben prüfen, speichern.',
+    ],
+    footer: 'Die Teamdaten sehen nur Owner, Discord Manager und Management. Wer das Team verlässt, dessen Daten werden gelöscht.',
+    rows: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Teamdaten prüfen').setURL(form))],
+    mentions: role ? { roles: [role] } : {},
+  }));
+  return { channel, open: team.filter((m) => !state.teamData[m.id]?.checked).length, total: team.length };
 }
 
 function line(m) {
@@ -98,27 +160,13 @@ export async function teamDataCommand(i) {
     return i.reply({ content: `${em('schloss')} Teamdaten sehen nur Owner, Discord Manager und Management.`, flags: MessageFlags.Ephemeral });
   }
   await i.deferReply({ flags: MessageFlags.Ephemeral });
+  if (i.options.getSubcommand() === 'anfrage') {
+    const r = await requestTeamData(i.guild);
+    if (typeof r === 'string') return i.editReply(`${em('fehler')} ${r}`);
+    return i.editReply(`${em('erfolg')} Anfrage in ${r.channel} gepostet. Noch offen: ${r.open} von ${r.total}.`);
+  }
   const team = await teamMembers(i.guild);
   const open = team.filter((m) => !state.teamData[m.id]?.checked);
-
-  if (i.options.getSubcommand() === 'anfrage') {
-    const channel = i.guild.channels.cache.get(state.channels.teamNews);
-    const form = webUrl('/teamdaten');
-    if (!channel || !form) return i.editReply(`${em('fehler')} Dafür braucht es #team-news (/server update) und die laufende Website.`);
-    const role = state.roles.team;
-    await channel.send(card({
-      header: 'team',
-      sections: [
-        `## ${em('regeln')} Teamdaten prüfen\n` + (role ? `<@&${role}>, ` : '') +
-        'damit unsere Teamliste aktuell ist, prüft bitte eure Angaben: Vorname, Nachname, Alter, Verfügbarkeit und Sprachen. ' +
-        'Discord-Name und Team-Rolle trägt der Bot selbst ein.\n\nDas dauert eine Minute: mit Discord anmelden, Angaben prüfen, speichern.',
-      ],
-      footer: 'Die Teamdaten sehen nur Owner, Discord Manager und Management. Wer das Team verlässt, dessen Daten werden gelöscht.',
-      rows: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Teamdaten prüfen').setURL(form))],
-      mentions: role ? { roles: [role] } : {},
-    }));
-    return i.editReply(`${em('erfolg')} Anfrage in ${channel} gepostet. Noch offen: ${open.length} von ${team.length}.`);
-  }
 
   // liste: in Blöcke teilen, eine Nachricht fasst höchstens 4000 Zeichen Text
   const lines = [`## ${em('community')} Teamdaten\n${team.length - open.length} von ${team.length} geprüft. Nur für dich sichtbar.`, ...team.map(line)];

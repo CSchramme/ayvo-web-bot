@@ -8,7 +8,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { nextApplyAt, submitApplication } from './apply.js';
 import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TEAM_KEYS as TEAM, TICKET_TYPES } from './config.js';
 import { runSetup } from './setup.js';
-import { saveTeamData, teamDataView } from './teamdata.js';
+import { requestTeamData, saveTeamData, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { claim, close, isStaff, reply, unclaim } from './tickets.js';
 import { allMessages, plain, transcriptHtml, transcriptName } from './transcript.js';
@@ -126,6 +126,7 @@ async function teamView(guild, me) {
     people: people.map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username })),
   };
 }
+const canTeamData = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles);
 let setupRunning = false;
 const status = (t) => (t.closedAt ? 'closed' : t.claimedBy ? 'claimed' : 'open');
 const ticketView = (id, t) => ({
@@ -285,9 +286,25 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canTeam: canServer(me) || grantable(me).length > 0 });
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me) });
   }
   if (req.method === 'GET' && path === '/api/overview') return send(res, 200, overview(guild, ticketScope(me)));
+
+  // Teamdaten (Vorname, Alter ...): nur mit "Rollen verwalten", wie /teamdaten liste
+  if (path.startsWith('/api/team/data')) {
+    if (!canTeamData(me)) return send(res, 403, { error: 'Teamdaten sehen nur Owner, Discord Manager und Management.' });
+    if (req.method === 'GET' && path === '/api/team/data') return send(res, 200, await teamDataRows(guild));
+    if (req.method === 'GET' && path === '/api/team/data.csv') {
+      res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="Ayvo-Teamdaten-${new Date().toISOString().slice(0, 10)}.csv"` });
+      return res.end(await teamDataCsv(guild));
+    }
+    if (req.method === 'POST' && path === '/api/team/data/request') {
+      const r = await requestTeamData(guild);
+      return typeof r === 'string' ? send(res, 409, { error: r }) : send(res, 200, { open: r.open, total: r.total });
+    }
+    return send(res, 405, { error: 'Nicht erlaubt' });
+  }
 
   if (path === '/api/team' || path === '/api/team/role' || path === '/api/server/update') {
     if (!canServer(me) && !grantable(me).length) return send(res, 403, { error: 'Keine Berechtigung für die Team-Verwaltung.' });
