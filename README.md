@@ -73,7 +73,7 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-hilfe-gesucht (Forum: pro Anliegen ein Beitrag, Tags ESP Hardware, ESP Software, Image, Home Assistant, Sonstiges, Erledigt), #team-bewerbungen (nur Leitungen und Management), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+| Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
 
 ### Team-Infos
 

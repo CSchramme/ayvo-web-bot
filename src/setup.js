@@ -4,7 +4,7 @@ import {
   ChannelType, GuildDefaultMessageNotifications as Notify, GuildExplicitContentFilter as Filter,
   GuildFeature, GuildVerificationLevel as Verify,
 } from 'discord.js';
-import { CATEGORIES, MANAGER_ID, OWNER_ID, ROLES } from './config.js';
+import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
 import { linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from './content.js';
 import { asset, ours, save, state, upsert } from './ui.js';
 
@@ -146,24 +146,24 @@ export async function runSetup(guild, { wipe = false } = {}) {
     const parent = await ensure(cat.key, { name: cat.name, type: ChannelType.GuildCategory, permissionOverwrites: overwrites(cat.perms), reason: REASON });
     categories.push(parent);
     for (const c of cat.channels) {
-      const old = guild.channels.cache.get(state.channels[c.key]);
       await ensure(c.key, {
         name: c.emoji ? `${c.emoji}│${c.name}` : c.name,
-        type: c.voice ? ChannelType.GuildVoice : c.stage ? ChannelType.GuildStageVoice : c.forum ? ChannelType.GuildForum : ChannelType.GuildText,
+        type: c.voice ? ChannelType.GuildVoice : c.stage ? ChannelType.GuildStageVoice : ChannelType.GuildText,
         parent: parent.id,
         ...(c.topic ? { topic: c.topic } : {}),
-        // Vorhandene Tag-IDs behalten, sonst verlieren bestehende Beiträge ihre Tags
-        ...(c.tags ? { availableTags: c.tags.map(([name, icon]) => ({
-          id: old?.availableTags?.find((t) => t.name === name)?.id, name,
-          emoji: state.emojis[`ayvo_${icon}`] ? { id: state.emojis[`ayvo_${icon}`], name: null } : null,
-        })) } : {}),
         permissionOverwrites: overwrites(cat.perms, c.perms),
         reason: REASON,
       }).catch((err) => { // Bühne geht erst mit Community, die Schritt 4 einschaltet
-        if (!c.stage && !c.forum) throw err;
+        if (!c.stage) throw err;
         notes.push(`${c.name} nicht angelegt (${err.message}). Führe /server update noch einmal aus, sobald Community an ist.`);
       });
     }
+  }
+  // Aus config.js entfernte Kanäle löschen (nur die, die der Bot selbst angelegt hat)
+  for (const key of REMOVED_CHANNELS) {
+    const old = guild.channels.cache.get(state.channels[key]);
+    if (old) await old.delete(REASON).catch((err) => notes.push(`#${old.name} nicht gelöscht (${err.message}). Bitte von Hand entfernen.`));
+    delete state.channels[key];
   }
   save();
   // Kategorien und die Kanäle darin in die Reihenfolge aus config.js bringen (auch bestehende nach /server update)

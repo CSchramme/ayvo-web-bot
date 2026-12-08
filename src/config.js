@@ -124,11 +124,6 @@ export const CATEGORIES = [
     { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Wichtige Infos fürs Team. Nur Leitungen und Management schreiben hier.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
     { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
-    // Forum: pro Anliegen ein Beitrag mit Tag. Tags: [Name, Emoji aus assets/emojis].
-    { key: 'teamHelp', emoji: '🛠️', name: 'team-hilfe-gesucht', forum: true,
-      topic: 'Du brauchst Hilfe, z.B. beim ESP reparieren, bei ESP-Software oder einem Image? Pro Anliegen einen Beitrag mit passendem Tag. ' +
-        'Wer helfen kann, antwortet im Beitrag. Ist es gelöst, Tag Erledigt setzen.',
-      tags: [['ESP Hardware', 'chip'], ['ESP Software', 'einstellungen'], ['Image', 'display'], ['Home Assistant', 'automation'], ['Sonstiges', 'info'], ['Erledigt', 'erfolg']] },
     // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Owner.
     { key: 'applications', emoji: '📄', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['social', 'developer', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
@@ -137,6 +132,9 @@ export const CATEGORIES = [
     { key: 'teamVoice', emoji: '🎧', name: 'Team-Besprechung', voice: true },
   ] },
 ];
+
+// Kanäle, die es nicht mehr geben soll: /server update löscht sie, falls der Bot sie angelegt hat (Schlüssel wie oben).
+export const REMOVED_CHANNELS = ['teamHelp'];
 
 // ---------- Links in #wichtige-links (Buttons, höchstens 20) ----------
 // Bewerbung und Ticket kommen automatisch dazu. Eigene Links hier eintragen, danach /server update.
