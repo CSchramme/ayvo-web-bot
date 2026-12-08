@@ -19,7 +19,7 @@ import { voiceStatus } from './voice.js';
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 // Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
-const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? 'https://team.ayvo-home.eu,https://ayvoteam.spawnport.eu').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)])];
+const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
 // Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.

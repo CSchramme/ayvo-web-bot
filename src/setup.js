@@ -24,6 +24,7 @@ async function purge(guild, keep = new Set()) {
 
 export async function runSetup(guild, { wipe = false } = {}) {
   const notes = [];
+  if (process.env.PUBLIC_URL_ERROR) notes.push(`PUBLIC_URL „${process.env.PUBLIC_URL_ERROR}“ ist keine gültige Adresse, darum fehlen die Website-Buttons. In .env z.B. PUBLIC_URL=https://team.ayvo-home.eu eintragen und den Bot neu starten.`);
   const step = (s) => console.log(`[setup] ${s}`);
 
   // 0. Optional: kompletter Reset. Kanäle, Rollen und Emojis löschen.
