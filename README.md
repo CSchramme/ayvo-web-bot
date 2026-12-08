@@ -149,10 +149,26 @@ Mit eingeschaltetem Team-Panel führt der Button *Bewerbung* in #support zum For
 
 1. Bewerber melden sich mit Discord an. Sie müssen auf dem Server sein, Zugriff aufs Team-Panel bekommen sie dadurch nicht.
 2. Formular: Name, Alter, Position (Support, Moderation, Developer, Sonstiges), Zeit, Über dich, Erfahrung, Motivation, Einwilligung.
-3. Der Bot erzeugt daraus ein PDF im Ayvo-Design („Bewerbung von …“ mit Header-Grafik) und postet es mit einer Kurzübersicht in #team-bewerbungen.
-4. Pro Person eine Bewerbung alle 7 Tage (`APPLY_COOLDOWN_DAYS`). Der Bot speichert nur Zeitpunkt und Nummer, die Inhalte stehen allein im PDF in Discord.
+3. Der Bot erzeugt daraus ein PDF im Ayvo-Design („Bewerbung von …“ mit Header-Grafik) und postet es mit einer Kurzübersicht und den Buttons **Annehmen** und **Ablehnen** in #team-bewerbungen.
+4. Gleichzeitig öffnet er ein Ticket (Kategorie Bewerbung) mit der Person und pingt Management und Team-Leitungen. Dort klärt das Team Rückfragen. Hat die Person schon ein offenes Ticket, kommt die Bewerbung dort hinein.
+5. Entscheiden dürfen alle mit *Rollen verwalten* und die Team-Leitungen:
+   - **Annehmen**: Die Person bekommt die passende Rolle (Support → Support Trainee, Moderation → Moderator, Developer → Developer, bei *Sonstiges* von Hand per `/teamupdate`), die Begrüßung in #team-updates und die Rolle Ayvo Team. Name, Alter und Zeit wandern in die Teamdaten, im Ticket steht der Glückwunsch mit Link zum Teamdaten-Formular.
+   - **Ablehnen**: freundliche Absage im Ticket.
+   - Die Buttons an der Bewerbung werden durch das Ergebnis ersetzt.
+6. Pro Person eine Bewerbung alle 7 Tage (`APPLY_COOLDOWN_DAYS`). Bis zur Entscheidung speichert der Bot Name, Alter, Position und Zeit, danach nur noch Nummer, Zeitpunkt und Ergebnis. Die ausführlichen Texte stehen allein im PDF in Discord.
 
-Positionen und Wartezeit stehen in `src/config.js`. Kein zusätzlicher Redirect im Developer Portal nötig.
+Positionen, Wartezeit, Rollen pro Position (`APPLY_ROLES`) und wer im Ticket gepingt wird (`APPLY_PING`) stehen in `src/config.js`. Kein zusätzlicher Redirect im Developer Portal nötig.
+
+## Teamdaten
+
+Stammdaten aller Teammitglieder, damit die Teamliste aktuell ist.
+
+- **Formular** unter `https://deine-adresse/teamdaten`: Anmeldung mit Discord, nur für Mitglieder mit einer Team-Rolle. Discord-Name und Team-Rolle trägt der Bot ein, das Mitglied prüft Vorname, Nachname (optional), Alter, Verfügbarkeit und Sprachen (optional) und bestätigt die Einwilligung.
+- Nach einer angenommenen Bewerbung sind die Angaben schon vorausgefüllt und gelten als *noch nicht bestätigt*, bis die Person sie speichert.
+- `/teamdaten anfrage`: postet in #team-news eine Bitte mit Ping an Ayvo Team und Button zum Formular, die Antwort zeigt, wie viele noch fehlen.
+- `/teamdaten liste`: alle Teammitglieder mit ihren Angaben, Stand und Status (geprüft, noch nicht bestätigt, fehlt). Nur für dich sichtbar.
+- Beide Befehle nur mit *Rollen verwalten* (Owner, Discord Manager, Management).
+- Wer keine Team-Rolle mehr hat oder den Server verlässt, dessen Teamdaten löscht der Bot (beim Abgleich alle 10 Minuten). Gespeichert wird in `data/state.json` auf dem Server.
 
 ## Team-Updates
 

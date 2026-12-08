@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, PermissionFlagsBits,
   TextInputStyle, ThreadAutoArchiveDuration,
 } from 'discord.js';
-import { MANAGER_ID, TICKET_PING, TICKET_TYPES } from './config.js';
+import { APPLY_PING, MANAGER_ID, TICKET_PING, TICKET_TYPES } from './config.js';
 import { button, card, em, ephemeral, save, state, teamPing } from './ui.js';
 
 // Staff = darf Threads in #support verwalten (Support, Moderator, Developer, Management, Discord Manager, Owner).
@@ -47,39 +47,32 @@ export async function openTicket(i, type) {
     ));
 }
 
-// Formular abgeschickt -> privater Thread
-export async function createTicket(i, type) {
+/** Legt den privaten Ticket-Thread an, begrüßt und protokolliert. Auch für Bewerbungen über die Website. */
+export async function openThread(guild, member, type, subject, details) {
   const t = TICKET_TYPES[type];
-  if (!t) return;
-  await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const open = await openTicketOf(i.client, i.user.id); // zweites Formular parallel abgeschickt
-  if (open) return i.editReply(`${em('info')} Du hast bereits ein offenes Ticket: ${open}`);
-
-  const subject = i.fields.getTextInputValue('subject');
-  const details = i.fields.getTextInputValue('details');
   const num = String(++state.ticketCount).padStart(4, '0');
   save();
 
-  const support = i.guild.channels.cache.get(state.channels.support);
+  const support = guild.channels.cache.get(state.channels.support);
   const thread = await support.threads.create({
-    name: `${num} · ${t.label} · ${i.user.username}`.slice(0, 100),
+    name: `${num} · ${t.label} · ${member.user.username}`.slice(0, 100),
     type: ChannelType.PrivateThread,
     invitable: false,
     autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek,
-    reason: `Ticket ${num} von ${i.user.tag}`,
+    reason: `Ticket ${num} von ${member.user.tag}`,
   });
-  await thread.members.add(i.user.id);
+  await thread.members.add(member.id);
   state.tickets[thread.id] = {
     num, type, subject, details, createdAt: Date.now(),
-    user: i.user.id, userName: i.member.displayName, userTag: i.user.username, userAvatar: i.user.displayAvatarURL({ size: 64 }),
+    user: member.id, userName: member.displayName, userTag: member.user.username, userAvatar: member.user.displayAvatarURL({ size: 64 }),
   };
   save();
 
-  const ping = teamPing(TICKET_PING);
+  const ping = teamPing(type === 'apply' ? APPLY_PING : TICKET_PING);
   await thread.send(card({
     sections: [
       `## ${em('ticket')} Ticket #${num}\n` +
-      `Hallo <@${i.user.id}>, danke für deine Anfrage. Das Team (${ping.text}) meldet sich hier so schnell wie möglich.\n\n` +
+      `Hallo <@${member.id}>, danke für deine Anfrage. Das Team (${ping.text}) meldet sich hier so schnell wie möglich.\n\n` +
       `**Kategorie:** ${em(t.emoji)} ${t.label}\n**Betreff:** ${subject}`,
       `>>> ${details}`,
     ],
@@ -88,15 +81,30 @@ export async function createTicket(i, type) {
       button('ticket:claim', 'Übernehmen', 'support'),
       button('ticket:close', 'Ticket schließen', 'schloss', ButtonStyle.Danger),
     )],
-    mentions: { users: [i.user.id], roles: ping.ids },
+    mentions: { users: [member.id], roles: ping.ids },
   }));
 
   const panel = process.env.DISCORD_CLIENT_SECRET && process.env.PUBLIC_URL;
-  log(i.guild, card({
-    sections: [`### ${em('ticket')} Ticket #${num} eröffnet\n**Von:** <@${i.user.id}> (${i.user.tag})\n**Kategorie:** ${t.label}\n**Betreff:** ${subject}\n**Thread:** ${thread}`],
+  log(guild, card({
+    sections: [`### ${em('ticket')} Ticket #${num} eröffnet\n**Von:** <@${member.id}> (${member.user.tag})\n**Kategorie:** ${t.label}\n**Betreff:** ${subject}\n**Thread:** ${thread}`],
     rows: panel ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link)
       .setLabel('Im Team-Panel öffnen').setURL(`${panel.replace(/\/$/, '')}/#ticket=${thread.id}`))] : [],
   }));
+  return thread;
+}
+
+/** Offenes Ticket eines Users (für die Website ohne Interaction). */
+export const openTicketFor = (client, userId) => openTicketOf(client, userId);
+
+// Formular abgeschickt -> privater Thread
+export async function createTicket(i, type) {
+  const t = TICKET_TYPES[type];
+  if (!t) return;
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const open = await openTicketOf(i.client, i.user.id); // zweites Formular parallel abgeschickt
+  if (open) return i.editReply(`${em('info')} Du hast bereits ein offenes Ticket: ${open}`);
+
+  const thread = await openThread(i.guild, i.member, type, i.fields.getTextInputValue('subject'), i.fields.getTextInputValue('details'));
   await i.editReply(`${em('erfolg')} Dein Ticket ist eröffnet: ${thread}`);
 }
 

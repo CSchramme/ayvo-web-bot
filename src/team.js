@@ -1,6 +1,7 @@
 // Team-Rollen vergeben und entziehen. Gemeinsam für /teamupdate und das Team-Panel, damit überall dieselben Regeln gelten.
 import { ChannelType, PermissionFlagsBits as P } from 'discord.js';
 import { ASSIGNABLE, STAFF, TEAMS, TEAM_KEYS } from './config.js';
+import { dropTeamData } from './teamdata.js';
 import { card, em, state } from './ui.js';
 
 const isOwner = (m) => m.id === m.guild.ownerId || m.permissions.has(P.Administrator);
@@ -51,6 +52,7 @@ export async function syncTeamRole(member) {
   const id = state.roles.team;
   if (!id || member.user.bot) return;
   const should = TEAM_KEYS.some((k) => member.roles.cache.has(state.roles[k]));
+  if (!should) dropTeamData(member.id); // Teamdaten nur, solange jemand im Team ist
   if (should === member.roles.cache.has(id)) return;
   await (should ? member.roles.add(id, 'Ayvo Team: hat eine Team-Rolle') : member.roles.remove(id, 'Ayvo Team: keine Team-Rolle mehr'));
 }
@@ -59,8 +61,11 @@ export async function syncTeamRole(member) {
 export async function syncTeam(guild) {
   // Braucht den "Server Members Intent". Ohne ihn: nur Mitglieder, die der Bot schon kennt.
   // shortcut: höchstens 1000 Mitglieder, bei größeren Servern mit `after` weiterblättern.
-  const list = await guild.members.list({ limit: 1000 }).catch(() => guild.members.cache);
+  const full = await guild.members.list({ limit: 1000 }).catch(() => null);
+  const list = full ?? guild.members.cache;
   for (const m of list.values()) await syncTeamRole(m).catch(console.error);
+  // Wer den Server verlassen hat, taucht in der Liste nicht mehr auf: Teamdaten löschen (nur mit vollständiger Liste).
+  if (full && full.size < 1000) for (const id of Object.keys(state.teamData ?? {})) if (!full.has(id)) dropTeamData(id);
 }
 
 /** Postet "Willkommen im Team" bzw. "Neue Rolle" in #team-updates. Nur für Team-Rollen. */

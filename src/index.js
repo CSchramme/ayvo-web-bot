@@ -10,6 +10,8 @@ import { claimTicket, closeTicket, createTicket, openTicket, ticketCommand } fro
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
+import { decideApplication } from './apply.js';
+import { teamDataCommand } from './teamdata.js';
 
 if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt. Lege eine .env nach Vorlage .env.example an.');
 
@@ -42,6 +44,11 @@ const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
     .addUserOption((o) => o.setName('user').setDescription('Wer kommt ins Team oder steigt auf?').setRequired(true))
     .addRoleOption((o) => o.setName('role').setDescription('Die neue Rolle').setRequired(true)),
+  // Stammdaten des Teams: Anfrage an alle in #team-news bzw. Übersicht (nur für Rollen verwalten).
+  new SlashCommandBuilder().setName('teamdaten').setDescription('Teamdaten der Teammitglieder')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('anfrage').setDescription('Alle im Team bitten, ihre Daten auf der Website zu prüfen'))
+    .addSubcommand((s) => s.setName('liste').setDescription('Teamdaten anzeigen (nur für dich sichtbar)')),
   // Nur in Ticket-Threads und nur fürs Support-Team (prüft der Bot selbst, weil Support die Rechte nur in #support hat).
   ...[['claim', 'Ticket übernehmen'], ['unclaim', 'Ticket wieder freigeben'], ['callmanager', 'Den Discord Manager ins Ticket rufen']]
     .map(([name, text]) => new SlashCommandBuilder().setName(name).setDescription(text).setContexts(InteractionContextType.Guild)),
@@ -249,6 +256,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'setup') return await setupCommand(i);
       if (i.commandName === 'server') return await serverUpdate(i);
       if (i.commandName === 'teamupdate') return await postTeamNews(i);
+      if (i.commandName === 'teamdaten') return await teamDataCommand(i);
       if (['claim', 'unclaim', 'callmanager'].includes(i.commandName)) return await ticketCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;
       if (i.commandName === 'ankuendigung') return await i.showModal(announceModal(ping));
@@ -264,6 +272,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'ticket' && action === 'claim') return await claimTicket(i);
       if (scope === 'ticket' && action === 'close') return await closeTicket(i);
       if (scope === 'voice' && action === 'accept') return await acceptCall(i, arg);
+      if (scope === 'apply') return await decideApplication(i, action === 'accept', arg);
     }
     if (i.isModalSubmit()) {
       if (scope === 'ticket') return await createTicket(i, arg);

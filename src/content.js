@@ -80,6 +80,7 @@ export const supportPanel = () => card({
 export function teamInfoPanel() {
   const panel = webUrl('/');
   const apply = webUrl('/bewerben');
+  const data = webUrl('/teamdaten');
   return card({
     header: 'team',
     sections: [
@@ -97,7 +98,11 @@ export function teamInfoPanel() {
       'Dort liest und beantwortest du Tickets im Browser, siehst den Sprach-Support live und Leitungen verwalten ihr Team.',
       `### ${em('community')} Bewerbungen\n` +
       (apply ? `Interessierte bewerben sich über das Formular: ${apply}\n` : 'Bewerbungen kommen als Ticket in der Kategorie Bewerbung.\n') +
-      `Jede Bewerbung landet als PDF in ${ch('applications')} (nur Leitungen und Management). Pro Person geht eine Bewerbung alle 7 Tage.`,
+      `Jede Bewerbung landet als PDF in ${ch('applications')} (nur Leitungen und Management) und öffnet ein Ticket mit der Person. ` +
+      'Mit **Annehmen** bekommt sie ihre Rolle samt Ankündigung, mit **Ablehnen** eine freundliche Absage im Ticket. Pro Person geht eine Bewerbung alle 7 Tage.',
+      `### ${em('regeln')} Teamdaten\n` +
+      (data ? `Bitte halte deine Angaben aktuell: ${data}\n` : '') +
+      'Vorname, Alter und Verfügbarkeit sehen nur Owner, Discord Manager und Management (`/teamdaten liste`). Wer das Team verlässt, dessen Daten werden gelöscht.',
       `### ${em('verbessert')} Rollen und Posts\n` +
       `- \`/teamupdate\` vergibt Team-Rollen und verkündet das in ${ch('teamUpdates')}. Leitungen vergeben die Rollen ihres Teams im Team-Panel.\n` +
       '- Die Rolle Ayvo Team kommt automatisch mit jeder Team-Rolle.\n' +
@@ -108,6 +113,7 @@ export function teamInfoPanel() {
     footer: `Ayvo Team · Fragen? Einfach in ${ch('teamChat')} melden.`,
     rows: [panel, apply].some(Boolean) ? [row(...[
       panel && linkButton('Team-Panel', panel, 'status'),
+      data && linkButton('Teamdaten', data, 'regeln'),
       apply && linkButton('Bewerbungsformular', apply, 'community'),
     ].filter(Boolean))] : [],
   });

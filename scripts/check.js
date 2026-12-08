@@ -8,6 +8,7 @@ import { asset, card, em, state } from '../src/ui.js';
 import { newSession, readSession, ticketScope } from '../src/web.js';
 import { grantable } from '../src/team.js';
 import { validateApplication } from '../src/apply.js';
+import { validateTeamData } from '../src/teamdata.js';
 import { PermissionFlagsBits as P } from 'discord.js';
 
 // Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
@@ -87,5 +88,13 @@ assert.equal(typeof validateApplication({ ...appl, position: 'Chef' }), 'string'
 assert.equal(typeof validateApplication({ ...appl, about: 'kurz' }), 'string');
 assert.equal(typeof validateApplication({ ...appl, consent: 'true' }), 'string');
 assert.equal(typeof validateApplication(null), 'string');
+
+// Teamdaten: Vorname und Alter Pflicht, Nachname und Sprachen optional, Einwilligung nötig
+const td = { firstName: 'Lea', age: 19, availability: 'abends', consent: true };
+assert.deepEqual(validateTeamData(td), { firstName: 'Lea', lastName: '', age: 19, availability: 'abends', languages: '' });
+assert.equal(typeof validateTeamData({ ...td, firstName: 'L' }), 'string');
+assert.equal(typeof validateTeamData({ ...td, age: 12.5 }), 'string');
+assert.equal(typeof validateTeamData({ ...td, consent: false }), 'string');
+assert.equal(typeof validateTeamData({ ...td, lastName: 'x'.repeat(61) }), 'string');
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

@@ -131,6 +131,10 @@ export const LINKS = [];
 // ---------- Bewerbungen über die Website (/bewerben) ----------
 export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Sonstiges'];
 export const APPLY_COOLDOWN_DAYS = 7; // so oft darf sich dieselbe Person bewerben
+// Rolle, die eine angenommene Bewerbung automatisch bekommt (Sonstiges: Rolle von Hand per /teamupdate).
+export const APPLY_ROLES = { Support: 'supportTrial', Moderation: 'moderator', Developer: 'developer' };
+// Wer über Bewerbungen entscheidet: alle mit "Rollen verwalten" und die Team-Leitungen. Sie werden im Bewerbungs-Ticket gepingt.
+export const APPLY_PING = ['management', 'devLead', 'modLead', 'supportLead'];
 
 // ---------- Ticket-Kategorien (Buttons im Support-Panel) ----------
 export const TICKET_TYPES = {

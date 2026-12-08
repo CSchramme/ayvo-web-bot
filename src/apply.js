@@ -1,10 +1,16 @@
-// Bewerbungen über die Website: prüfen, als PDF im Ayvo-Design erzeugen und in #team-bewerbungen posten.
-import { escapeMarkdown } from 'discord.js';
-import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS } from './config.js';
+// Bewerbungen über die Website: prüfen, als PDF im Ayvo-Design in #team-bewerbungen posten, Ticket mit dem Bewerber öffnen.
+// Annehmen/Ablehnen per Button: Annehmen vergibt die Rolle, verkündet sie und legt die Teamdaten an.
+import { ActionRowBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
+import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS, APPLY_ROLES, TEAMS } from './config.js';
 import { applicationPdf } from './pdf.js';
-import { card, em, save, state } from './ui.js';
+import { announceTeam, setTeamRole } from './team.js';
+import { seedTeamData } from './teamdata.js';
+import { openThread, openTicketFor } from './tickets.js';
+import { button, card, em, save, state, webUrl } from './ui.js';
 
-state.applications ??= {}; // userId -> { at, num }. Nur Zeitpunkt und Nummer, die Inhalte stehen im PDF in Discord.
+// userId -> { at, num, status, thread } und bis zur Entscheidung { name, age, position, hours } für die Teamdaten.
+// Die ausführlichen Texte stehen nur im PDF in Discord.
+state.applications ??= {};
 
 /** Zeitpunkt, ab dem sich die Person wieder bewerben darf, oder null. */
 export function nextApplyAt(userId, now = Date.now()) {
@@ -56,16 +62,25 @@ export async function submitApplication(guild, member, body) {
 
   state.applicationCount = (state.applicationCount ?? 0) + 1;
   const a = { ...data, num: state.applicationCount, userId: member.id, tag: member.user.username, at: Date.now() };
-  state.applications[member.id] = { at: a.at, num: a.num }; // vor dem Warten eintragen: doppeltes Absenden wird abgewiesen
+  // vor dem Warten eintragen: doppeltes Absenden wird abgewiesen
+  state.applications[member.id] = { at: a.at, num: a.num, status: 'offen', name: a.name, age: a.age, position: a.position, hours: a.hours };
   save();
   try {
     const pdf = await applicationPdf(a);
     const e = (s) => escapeMarkdown(String(s));
+    const thread = await applicationTicket(guild, member, a).catch((err) => { console.error(err); return null; });
+    state.applications[member.id].thread = thread?.id;
+    save();
     await channel.send(card({
       sections: [`### ${em('community')} Bewerbung #${a.num}: ${e(a.position)}\n` +
-        `**Von:** <@${member.id}> (@${e(a.tag)})\n**Name:** ${e(a.name)}\n**Alter:** ${a.age}\n**Verfügbarkeit:** ${e(a.hours)}`],
+        `**Von:** <@${member.id}> (@${e(a.tag)})\n**Name:** ${e(a.name)}\n**Alter:** ${a.age}\n**Verfügbarkeit:** ${e(a.hours)}` +
+        (thread ? `\n**Ticket:** ${thread}` : '')],
       attachments: [{ name: `Bewerbung-${String(a.num).padStart(4, '0')}-${slug(a.name)}.pdf`, data: pdf }],
       footer: `Eingegangen <t:${Math.floor(a.at / 1000)}:F> über das Bewerbungsformular`,
+      rows: [new ActionRowBuilder().addComponents(
+        button(`apply:accept:${member.id}`, 'Annehmen', 'erfolg', ButtonStyle.Success),
+        button(`apply:decline:${member.id}`, 'Ablehnen', 'fehler', ButtonStyle.Danger),
+      )],
     }));
   } catch (err) {
     delete state.applications[member.id]; // nicht angekommen: erneut bewerben erlauben
@@ -73,4 +88,62 @@ export async function submitApplication(guild, member, body) {
     throw err;
   }
   return null;
+}
+
+/** Ticket mit dem Bewerber, damit das Team nachfragen und antworten kann. Ein schon offenes Ticket wird weiterbenutzt. */
+async function applicationTicket(guild, member, a) {
+  const summary = `Bewerbung #${a.num} über das Formular. Position: ${a.position}, Alter: ${a.age}, Zeit: ${a.hours}. ` +
+    'Das vollständige PDF liegt beim Team. Fragen zur Bewerbung klären wir hier.';
+  const open = await openTicketFor(guild.client, member.id);
+  if (!open) return openThread(guild, member, 'apply', `Bewerbung #${a.num}: ${a.position}`, summary);
+  await open.send({ content: `${em('community')} ${summary}`, allowedMentions: { parse: [] } });
+  return open;
+}
+
+/** Darf über Bewerbungen entscheiden: Rollen verwalten oder eine Team-Leitung. */
+const canDecide = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles) || TEAMS.some((t) => m.roles.cache.has(state.roles[t.lead]));
+
+/** Button "Annehmen"/"Ablehnen" an der Bewerbung in #team-bewerbungen. */
+export async function decideApplication(i, accept, userId) {
+  if (!canDecide(i.member)) return i.reply({ content: `${em('schloss')} Über Bewerbungen entscheiden Management und Team-Leitungen.`, flags: MessageFlags.Ephemeral });
+  const a = state.applications[userId];
+  if (!a || a.status !== 'offen') {
+    return i.reply({ content: `${em('info')} Über diese Bewerbung wurde schon entschieden${a?.decidedByName ? ` (von ${a.decidedByName})` : ''}.`, flags: MessageFlags.Ephemeral });
+  }
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const member = await i.guild.members.fetch(userId).catch(() => null);
+  const notes = [];
+  if (accept && member) {
+    const role = APPLY_ROLES[a.position];
+    if (role) {
+      const res = await setTeamRole(i.member, member, role, true);
+      if (typeof res === 'string') notes.push(`Rolle nicht vergeben: ${res} Bitte per /teamupdate nachholen.`);
+      else await announceTeam(i.guild, member, role, res.wasTeam, i.member.displayName).catch(console.error);
+    } else notes.push('Für „Sonstiges“ gibt es keine feste Rolle. Bitte per /teamupdate vergeben.');
+    seedTeamData(userId, a);
+  }
+  if (!member) notes.push('Die Person ist nicht mehr auf dem Server.');
+
+  // Ab jetzt nur noch Nummer, Zeitpunkt und Ergebnis: Name, Alter usw. stehen danach nur in den Teamdaten bzw. im PDF.
+  state.applications[userId] = { at: a.at, num: a.num, thread: a.thread, status: accept ? 'angenommen' : 'abgelehnt', decidedByName: i.member.displayName };
+  save();
+
+  const thread = a.thread && await i.client.channels.fetch(a.thread).catch(() => null);
+  const form = webUrl('/teamdaten');
+  await thread?.send({
+    content: accept
+      ? `${em('erfolg')} <@${userId}>, herzlichen Glückwunsch: Deine Bewerbung ist angenommen. Willkommen im Ayvo Team!` +
+        (form ? `\nBitte prüfe und ergänze kurz deine Teamdaten: ${form}` : '')
+      : `${em('info')} <@${userId}>, danke für deine Bewerbung und dein Interesse an Ayvo. Leider können wir dich diesmal nicht ins Team aufnehmen. ` +
+        `Du kannst dich in ${APPLY_COOLDOWN_DAYS} Tagen erneut bewerben.`,
+    allowedMentions: { users: [userId] },
+  }).catch(console.error);
+
+  // Buttons an der Bewerbung durch das Ergebnis ersetzen (PDF bleibt erhalten)
+  const result = `${em(accept ? 'erfolg' : 'fehler')} **${accept ? 'Angenommen' : 'Abgelehnt'}** von <@${i.user.id}> am <t:${Math.floor(Date.now() / 1000)}:D>`;
+  const json = i.message.components[0].toJSON();
+  json.components = [...json.components.filter((c) => c.type !== 1), { type: 10, content: result }];
+  await i.message.edit({ components: [json], allowedMentions: { parse: [] } }).catch(console.error);
+
+  await i.editReply([`${em('erfolg')} Bewerbung #${a.num} ${accept ? 'angenommen' : 'abgelehnt'}.`, ...notes.map((n) => `- ${n}`)].join('\n'));
 }

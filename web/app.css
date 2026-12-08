@@ -274,9 +274,12 @@ button, input, textarea { font: inherit; color: inherit; }
 .apply-intro h1, .apply-state h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 .apply-intro p { margin: 0; font-size: 13.5px; line-height: 1.6; }
 .grid-2 { display: grid; grid-template-columns: 1fr 140px; gap: 16px; }
+.grid-2.even { grid-template-columns: 1fr 1fr; }
+.grid-2 > .field { min-width: 0; }
 fieldset.field { margin: 0; padding: 0; border: 0; min-width: 0; }
 fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .field em { font-style: normal; font-weight: 400; color: var(--dim); margin-left: 4px; }
+.field input[readonly] { color: var(--dim); background: transparent; cursor: default; }
 .field textarea {
   min-height: 104px; padding: 10px 12px; border-radius: 10px; outline: 0; resize: vertical; line-height: 1.55;
   background: var(--raise); border: 1px solid var(--line); color: var(--text); font-size: 14px; font-weight: 400;
@@ -372,7 +375,7 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 /* ---------- Kleinere Bildschirme ---------- */
 @media (max-width: 640px) {
   .apply-form { padding: 22px 18px 24px; }
-  .grid-2 { grid-template-columns: 1fr; }
+  .grid-2, .grid-2.even { grid-template-columns: 1fr; }
   .apply-actions .btn-lg { width: 100%; }
 }
 @media (max-width: 1100px) {
