@@ -4,7 +4,12 @@ try { process.loadEnvFile(); } catch { /* keine .env: Variablen kommen aus der U
 // Website-Adressen tolerant lesen: Anführungszeichen, Leerzeichen, fehlendes https://, Pfad am Ende, mehrere Adressen mit Komma.
 // Discord lehnt Buttons mit kaputter Adresse ab, und dann bricht /server update ab.
 export const parseUrls = (v) => String(v ?? '').split(/[,\s]+/).map((u) => u.replace(/^["']+|["']+$/g, '')).filter(Boolean).map((u) => {
-  try { return new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`).origin; } catch { return null; }
+  u = u.replace(/^(https?):?\/*/i, '$1://'); // auch "https//..." oder "https:/..."
+  try {
+    const url = new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`);
+    // Nur echte Adressen: Domain mit Punkt, IP oder localhost
+    return /\.|^localhost$|^\[/.test(url.hostname) ? url.origin : null;
+  } catch { return null; }
 });
 
 const raw = process.env.PUBLIC_URL;
