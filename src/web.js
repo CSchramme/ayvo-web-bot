@@ -223,6 +223,38 @@ async function inviteUrl(guild) {
   return invite ?? null;
 }
 
+// ---------- Transkript im Browser: fürs Team (wer das Ticket sehen darf) und für die Person, die es eröffnet hat ----------
+const TRANSCRIPT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src https://cdn.discordapp.com https://media.discordapp.net; " +
+  "frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+function plainPage(res, status, text) {
+  res.writeHead(status, { ...HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(text);
+}
+async function transcriptPage(req, res, url, client, guild, id) {
+  const t = state.tickets[id];
+  if (!t) return plainPage(res, 404, 'Dieses Ticket gibt es nicht.');
+  // Wer über den Transkript-Link kommt, hat die Formular-Sitzung (apply:<id>), das Team meist die Panel-Sitzung
+  const jar = cookies(req);
+  const apply = readSession(jar[C.apply])?.id;
+  const ids = [readSession(jar[C.session])?.id, typeof apply === 'string' && apply.startsWith('apply:') && apply.slice(6)].filter(Boolean);
+  let allowed = ids.includes(t.user);
+  for (const uid of ids) {
+    const member = !allowed && (await guild.members.fetch(uid).catch(() => null));
+    if (member && isStaff(member) && visible(ticketScope(member), t)) allowed = true;
+  }
+  if (!allowed) {
+    if (url.searchParams.has('fehler')) return plainPage(res, 403, 'Die Anmeldung hat nicht geklappt. Bitte den Link noch einmal öffnen.');
+    if (ids.length) return plainPage(res, 403, 'Dieses Transkript kannst du nicht ansehen.');
+    return redirect(res, `/auth/login?ziel=transkript&ticket=${id}`);
+  }
+  const thread = await client.channels.fetch(id).catch(() => null);
+  res.writeHead(200, {
+    ...HEADERS, 'Content-Security-Policy': TRANSCRIPT_CSP, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex', 'Content-Disposition': `${url.searchParams.has('download') ? 'attachment' : 'inline'}; filename="${transcriptName(t)}"`,
+  });
+  res.end(transcriptHtml(t, thread ? await allMessages(thread) : []));
+}
+
 // ---------- Routen ----------
 async function handle(req, res, client, guild) {
   const url = new URL(req.url, PUBLIC_URL);
@@ -242,7 +274,11 @@ async function handle(req, res, client, guild) {
 
   if (req.method === 'GET' && path === '/auth/login') {
     // Erstes Zeichen merkt sich das Ziel: a = Bewerbungsformular, d = Teamdaten, p = Team-Panel
-    const nonce = ({ bewerben: 'a', teamdaten: 'd' }[url.searchParams.get('ziel')] ?? 'p') + randomBytes(16).toString('hex');
+    // t<ticket-id>x: Transkript, nach dem Login direkt dorthin
+    const ticket = url.searchParams.get('ticket');
+    const goal = url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
+      : { bewerben: 'a', teamdaten: 'd' }[url.searchParams.get('ziel')] ?? 'p';
+    const nonce = goal + randomBytes(16).toString('hex');
     res.setHeader('Set-Cookie', cookie(C.oauth, nonce, 600));
     return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
       client_id: client.user.id, response_type: 'code', redirect_uri: REDIRECT, scope: 'identify', state: nonce, prompt: 'none',
@@ -251,7 +287,7 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/auth/callback') {
     const code = url.searchParams.get('code');
     const nonce = cookies(req)[C.oauth];
-    const home = { a: '/bewerben', d: '/teamdaten' }[nonce?.[0]] ?? '/panel';
+    const home = nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}` : { a: '/bewerben', d: '/teamdaten' }[nonce?.[0]] ?? '/panel';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, `${home}?fehler=login`);
     const token = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
@@ -278,6 +314,8 @@ async function handle(req, res, client, guild) {
   }
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
   if (path === '/api/teamdata') return teamDataApi(req, res, guild);
+  const tm = path.match(/^\/transkript\/(\d{17,20})$/);
+  if (req.method === 'GET' && tm) return transcriptPage(req, res, url, client, guild, tm[1]);
   if (req.method === 'GET' && path === '/api/public') return send(res, 200, { invite: await inviteUrl(guild), members: guild.memberCount });
   if (!path.startsWith('/api/')) return send(res, 404, { error: 'Nicht gefunden' });
 
@@ -355,18 +393,11 @@ async function handle(req, res, client, guild) {
     return send(res, 405, { error: 'Nicht erlaubt' });
   }
 
-  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close|transcript))?$/);
+  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close))?$/);
   if (!m || !state.tickets[m[1]] || !visible(ticketScope(me), state.tickets[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' });
   const [, id, action] = m;
   if (req.method === 'GET' && !action) return send(res, 200, await ticketDetail(client, id));
-  if (req.method === 'GET' && action === 'transcript') {
-    const thread = await client.channels.fetch(id).catch(() => null);
-    const t = state.tickets[id];
-    res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-      'Content-Disposition': `attachment; filename="${transcriptName(t)}"` });
-    return res.end(transcriptHtml(t, thread ? await allMessages(thread) : []));
-  }
-  if (req.method !== 'POST' || !action || action === 'transcript') return send(res, 405, { error: 'Nicht erlaubt' });
+  if (req.method !== 'POST' || !action) return send(res, 405, { error: 'Nicht erlaubt' });
 
   let err;
   if (action === 'reply') {

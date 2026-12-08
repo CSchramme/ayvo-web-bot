@@ -253,7 +253,8 @@ function renderDetail(d) {
         d.status === 'open' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'claim', e.currentTarget) }, icon('claim'), 'Übernehmen'),
         d.status === 'claimed' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'unclaim', e.currentTarget) }, icon('back'), 'Freigeben'),
         d.status !== 'closed' && closeButton(d.id),
-        h('a', { class: 'btn', href: `/api/tickets/${d.id}/transcript`, download: '' }, icon('download'), 'Transkript'),
+        h('a', { class: 'btn', href: `/transkript/${d.id}`, target: '_blank', rel: 'noopener' }, icon('layers'), 'Transkript'),
+        h('a', { class: 'btn btn-icon', href: `/transkript/${d.id}?download`, download: '', title: 'Transkript herunterladen', 'aria-label': 'Transkript herunterladen' }, icon('download')),
         h('a', { class: 'btn', href: d.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'In Discord'))),
     h('div', { class: 'd-body', id: 'messages' }),
     d.status === 'closed'

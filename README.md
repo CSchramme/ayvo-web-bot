@@ -98,7 +98,7 @@ Befehle im Ticket-Thread (nur Support-Team):
 
 Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen, Freigeben, Manager-Ruf und Schließen werden in #team-ticket-log protokolliert.
 
-**Transkript:** Beim Schließen baut der Bot den kompletten Verlauf als HTML-Datei (*Transkript-Ticket-<Nr>.html*, im Browser lesbar). Sie hängt an der Schließ-Meldung in #team-ticket-log und geht per DM an den Ersteller (wenn er DMs von Servermitgliedern erlaubt). Im Team-Panel lädt der Button *Transkript* sie für jedes Ticket jederzeit neu herunter. Damit der Text der Nachrichten drin steht, muss der *Message Content Intent* an sein. Links zu Anhängen zeigen auf Discord und laufen nach einiger Zeit ab.
+**Transkript:** Beim Schließen baut der Bot den kompletten Verlauf als HTML-Datei (*Transkript-Ticket-<Nr>.html*, im Browser lesbar). Sie hängt an der Schließ-Meldung in #team-ticket-log und geht per DM an den Ersteller (wenn er DMs von Servermitgliedern erlaubt). Dazu gibt es das Transkript auf der Website unter `/transkript/<Ticket-ID>`: Die Schließ-Meldung hat den Button *Transkript ansehen*, die DM den Button *Im Browser ansehen*. Ansehen darf, wer sich mit Discord anmeldet und das Ticket eröffnet hat oder es im Team-Panel sehen darf. Im Team-Panel öffnet der Button *Transkript* die Seite, das Symbol daneben lädt sie als Datei herunter. Damit der Text der Nachrichten drin steht, muss der *Message Content Intent* an sein. Links zu Anhängen zeigen auf Discord und laufen nach einiger Zeit ab.
 
 ## Sprach-Support
 
@@ -142,7 +142,7 @@ Läuft im selben Prozess wie der Bot unter `https://deine-adresse/panel` (Button
 
 - Kennzahlen: offen, in Bearbeitung, heute geschlossen, gesamt
 - Live-Ansicht des Sprach-Warteraums und der laufenden Support-Gespräche
-- Ticket-Liste mit Filter und Suche, kompletter Verlauf jedes Tickets, auch geschlossener, mit Transkript zum Herunterladen
+- Ticket-Liste mit Filter und Suche, kompletter Verlauf jedes Tickets, auch geschlossener, mit Transkript zum Ansehen und Herunterladen
 - Antworten, Übernehmen, Freigeben und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread.
 - Website und Discord sind ein Ticket: Ein offenes Ticket gleicht sich alle 4 Sekunden ab, jede Meldung in #team-ticket-log hat den Button *Im Team-Panel öffnen*, jedes Ticket im Panel den Button *In Discord*.
 - Reine Developer (ohne weitere Team-Rolle) sehen nur *Fehler melden* und *Technischer Support* (`DEV_TICKET_TYPES` in `src/config.js`).
