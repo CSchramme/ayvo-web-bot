@@ -370,6 +370,7 @@ Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, 
 - `/giveaway stoppen giveaway`: abbrechen, ohne Auslosung und ohne Gewinner (z.B. bei einem Fehler im Preis).
 - `/giveaway reroll giveaway [anzahl]`: neue Gewinner ziehen, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen.
 - `mindestlevel` (optional): nur wer mindestens dieses Level hat (XP aus `/level`), darf mitmachen. Die Karte zeigt die Bedingung, wer darunter liegt, bekommt eine Erklärung.
+- **Im Team-Panel** unter *Funktionen → Giveaways* (`/panel/giveaways`): neues Giveaway starten (Preis, Dauer, Gewinner, Mindest-Level, Beschreibung) und alle Giveaways mit Teilnehmerzahl und Gewinnern sehen, dazu *Auslosen*, *Stoppen* und *Reroll*. Gleiche Rechte wie beim Befehl.
 
 ## Beta-Tester werden
 
@@ -378,3 +379,7 @@ Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, 
 - Die Bewerbung landet in #team-beta-anfragen (Team-Kategorie) mit *Annehmen* und *Ablehnen*. Entscheiden dürfen Lead Developer und alle mit „Rollen verwalten“.
 - Annehmen vergibt die Rolle Beta-Tester (damit sieht die Person #beta-infos und #beta-feedback). Die Person bekommt in beiden Fällen eine Direktnachricht.
 - Pro Person ist immer nur eine Bewerbung offen. Nach einer Absage geht es erst nach `APPLY_COOLDOWN_DAYS` Tagen wieder, wer schon Beta-Tester ist, kann sich nicht bewerben.
+
+## Aufbau des Team-Panels
+
+Links eine Seitenleiste mit allen Bereichen, gruppiert in *Support* (Tickets, Bewerbungen), *Team* (Team, Teamdaten, Updates) und *Funktionen* (Giveaways, Entwicklung). Jeder sieht nur, wofür er Rechte hat, leere Gruppen werden ausgeblendet. Auf dem Handy wird die Seitenleiste zu einer Leiste oben, die man seitlich wischt. Jeder Bereich hat einen eigenen Link (`/panel/team`, `/panel/giveaways` …).

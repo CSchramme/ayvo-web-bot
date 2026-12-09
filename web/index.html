@@ -39,20 +39,34 @@
       </div>
     </header>
 
+    <div class="shell">
+    <!-- Seitenleiste: alle Bereiche, gruppiert. Gruppen ohne sichtbaren Eintrag blendet app.js aus. -->
+    <aside class="sidebar">
+      <nav id="views" class="side-nav" aria-label="Bereiche">
+        <div class="nav-group">
+          <p class="nav-label">Support</p>
+          <button class="tab" type="button" data-view="support" aria-current="page"><span data-icon="ticket"></span>Tickets</button>
+          <button class="tab" type="button" data-view="apps" hidden><span data-icon="idcard"></span>Bewerbungen</button>
+        </div>
+        <div class="nav-group">
+          <p class="nav-label">Team</p>
+          <button class="tab" type="button" data-view="team" hidden><span data-icon="users"></span>Team</button>
+          <button class="tab" type="button" data-view="data" hidden><span data-icon="idcard"></span>Teamdaten</button>
+          <button class="tab" type="button" data-view="updates" hidden><span data-icon="megaphone"></span>Updates</button>
+        </div>
+        <div class="nav-group">
+          <p class="nav-label">Funktionen</p>
+          <button class="tab" type="button" data-view="giveaways" hidden><span data-icon="gift"></span>Giveaways</button>
+          <button class="tab" type="button" data-view="dev" hidden><span data-icon="code"></span>Entwicklung</button>
+        </div>
+      </nav>
+    </aside>
     <main class="content">
       <div class="page-head">
         <div>
           <h1 id="page-title">Support</h1>
           <p id="page-sub" class="muted"><span class="live" aria-hidden="true"></span>Live, aktualisiert sich automatisch</p>
         </div>
-        <nav id="views" class="tabs views" role="tablist" aria-label="Bereich" hidden>
-          <button class="tab" type="button" role="tab" data-view="support" aria-selected="true"><span data-icon="ticket"></span>Support</button>
-          <button class="tab" type="button" role="tab" data-view="team" aria-selected="false"><span data-icon="users"></span>Team</button>
-          <button class="tab" type="button" role="tab" data-view="data" aria-selected="false" hidden><span data-icon="idcard"></span>Teamdaten</button>
-          <button class="tab" type="button" role="tab" data-view="updates" aria-selected="false" hidden><span data-icon="megaphone"></span>Updates</button>
-          <button class="tab" type="button" role="tab" data-view="dev" aria-selected="false" hidden><span data-icon="code"></span>Entwicklung</button>
-          <button class="tab" type="button" role="tab" data-view="apps" aria-selected="false" hidden><span data-icon="idcard"></span>Bewerbungen</button>
-        </nav>
       </div>
 
       <div id="view-support">
@@ -197,6 +211,27 @@
       </section>
 
       <!-- Entwicklung: Aufgaben und wer woran arbeitet (Entwicklung und Leitung) -->
+      <!-- Giveaways: starten, auslosen, stoppen, reroll (Founder, Discord Manager, Management, Social Media Leitung) -->
+      <section id="view-giveaways" class="team-grid" hidden>
+        <form id="gw-form" class="card form-card" novalidate>
+          <h2><span data-icon="gift"></span>Neues Giveaway</h2>
+          <label class="field"><span>Preis</span><input id="gw-prize" maxlength="100" placeholder="z.B. 3 Monate Ayvo Pro" autocomplete="off" required></label>
+          <div class="grid-2 even">
+            <label class="field"><span>Dauer <em>z.B. 30m, 2h, 1d12h</em></span><input id="gw-duration" maxlength="20" value="1d" autocomplete="off" required></label>
+            <label class="field"><span>Gewinner</span><input id="gw-winners" type="number" min="1" max="20" value="1"></label>
+            <label class="field"><span>Mindest-Level <em>0 = alle dürfen mitmachen</em></span><input id="gw-level" type="number" min="0" max="100" value="0"></label>
+          </div>
+          <label class="field"><span>Beschreibung <em>optional</em></span><textarea id="gw-text" maxlength="500" placeholder="Details oder Bedingungen"></textarea></label>
+          <div class="update-actions"><button id="gw-send" class="btn btn-primary" type="submit"><span data-icon="send"></span>In #giveaways starten</button></div>
+        </form>
+        <div class="team-side">
+          <div class="card form-card">
+            <h2><span data-icon="layers"></span>Giveaways</h2>
+            <div id="gw-list" class="gw-list"></div>
+          </div>
+        </div>
+      </section>
+
       <section id="view-apps" hidden>
         <div id="apps-list" class="apps-list"></div>
       </section>
@@ -216,6 +251,7 @@
         </form>
       </section>
     </main>
+    </div>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

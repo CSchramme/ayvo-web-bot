@@ -35,6 +35,7 @@ const ICONS = {
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   minus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
   at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
   smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
 };
 const STATUS = { open: 'Offen', claimed: 'In Bearbeitung', closed: 'Geschlossen' };
@@ -136,11 +137,12 @@ async function boot() {
   $('#me-role').textContent = me.role;
   EMOJIS = (me.emojis ?? []).sort((a, b) => (a.name === 'ayvo' ? -1 : b.name === 'ayvo' ? 1 : a.name.localeCompare(b.name)));
   HOME = me.canSupport ? 'support' : 'apps';
-  if (me.canTeam || me.canTeamData || me.canUpdates || me.canDev || me.canApps) setupViews(me);
+  setupViews(me); // Seitenleiste immer, auch wenn nur Tickets freigegeben sind
   if (me.canTeam) setupTeam();
   if (me.canTeamData) setupData();
   if (me.canUpdates) setupUpdates();
   if (me.canDev) setupDev();
+  if (me.canGiveaway) setupGiveaways();
   const start = sessionStorage.getItem('ayvo-view');
   sessionStorage.removeItem('ayvo-view');
   if (start) showView(start, 'replace');
@@ -497,9 +499,12 @@ function setupViews(me) {
   $('#views [data-view="dev"]').hidden = !me.canDev;
   $('#views [data-view="apps"]').hidden = !me.canApps;
   $('#views [data-view="support"]').hidden = !me.canSupport;
+  $('#views [data-view="giveaways"]').hidden = !me.canGiveaway;
+  // Gruppen ohne sichtbaren Eintrag (z.B. Team für Support) ganz ausblenden
+  document.querySelectorAll('#views .nav-group').forEach((g) => { g.hidden = ![...g.querySelectorAll('.tab')].some((t) => !t.hidden); });
   document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
 }
-const VIEW_PATHS = { support: '/panel', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen' };
+const VIEW_PATHS = { support: '/panel', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways' };
 let HOME = 'support'; // Start-Reiter: Support, oder Bewerbungen für Personen ohne Team-Rolle
 
 function setupTeam() {
@@ -514,20 +519,64 @@ function showView(view, history = 'push') {
   const tab = $(`#views [data-view="${view}"]`);
   if (!tab || tab.hidden || $('#views').hidden) view = HOME; // Reiter ohne Berechtigung: Startseite zeigen
   if (history !== 'none' && location.pathname !== VIEW_PATHS[view]) window.history[`${history}State`](null, '', VIEW_PATHS[view]);
-  document.querySelectorAll('#views .tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
+  document.querySelectorAll('#views .tab').forEach((b) => (b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('#view-support').hidden = view !== 'support';
   $('#view-team').hidden = view !== 'team';
   $('#view-data').hidden = view !== 'data';
   $('#view-updates').hidden = view !== 'updates';
   $('#view-dev').hidden = view !== 'dev';
   $('#view-apps').hidden = view !== 'apps';
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen' }[view];
+  $('#view-giveaways').hidden = view !== 'giveaways';
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
   if (view === 'updates') loadUpdates();
   if (view === 'dev') loadDev();
   if (view === 'apps') loadApps();
+  if (view === 'giveaways') loadGiveaways();
+}
+
+// ---------- Giveaways ----------
+function setupGiveaways() {
+  $('#gw-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#gw-send');
+    btn.disabled = true;
+    try {
+      await api('/api/giveaways', { prize: $('#gw-prize').value, duration: $('#gw-duration').value, winners: Number($('#gw-winners').value),
+        minLevel: Number($('#gw-level').value), text: $('#gw-text').value });
+      toast('Giveaway gestartet.');
+      $('#gw-prize').value = '';
+      $('#gw-text').value = '';
+      loadGiveaways();
+    } catch (err) { toast(err.message); } finally { btn.disabled = false; }
+  });
+}
+
+async function loadGiveaways() {
+  let d;
+  try { d = await api('/api/giveaways'); } catch (e) { return toast(e.message); }
+  const act = async (g, action, ask) => {
+    if (ask && !confirm(ask)) return;
+    try { await api(`/api/giveaways/${g.id}/${action}`, {}); loadGiveaways(); } catch (e) { toast(e.message); }
+  };
+  const date = (ms) => new Date(ms).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+  $('#gw-list').replaceChildren(...(d.list.length ? d.list.map((g) => h('div', { class: 'gw-item' },
+    h('div', { class: 'gw-main' },
+      h('strong', {}, g.prize),
+      h('span', { class: 'muted small' }, [
+        g.cancelled ? `Gestoppt ${date(g.endedAt)}` : g.ended ? `Ausgelost ${date(g.endedAt ?? g.endsAt)}` : `Endet ${date(g.endsAt)}`,
+        `${g.entrants} dabei`, `${g.winners} Gewinner`, ...(g.minLevel ? [`ab Level ${g.minLevel}`] : []),
+      ].join(' · ')),
+      g.won.length ? h('span', { class: 'small' }, `Gewonnen: ${g.won.join(', ')}`) : null),
+    h('div', { class: 'gw-actions' },
+      ...(!g.ended ? [
+        h('button', { class: 'btn', type: 'button', onclick: () => act(g, 'end', `„${g.prize}“ jetzt auslosen?`) }, icon('check'), 'Auslosen'),
+        h('button', { class: 'btn btn-danger', type: 'button', onclick: () => act(g, 'stop', `„${g.prize}“ stoppen? Es wird niemand gezogen.`) }, icon('x'), 'Stoppen'),
+      ] : g.cancelled ? [] : [h('button', { class: 'btn', type: 'button', onclick: () => act(g, 'reroll', `Für „${g.prize}“ einen neuen Gewinner ziehen?`) }, icon('refresh'), 'Reroll')]),
+      g.url ? h('a', { class: 'btn btn-icon', href: g.url, target: '_blank', rel: 'noopener', title: 'In Discord ansehen', 'aria-label': 'In Discord ansehen' }, icon('external')) : null)))
+    : [h('p', { class: 'muted small' }, d.channel ? 'Noch keine Giveaways.' : 'Den Kanal #giveaways gibt es noch nicht. Erst /server update ausführen.')]));
 }
 
 const APP_STATUS = { offen: 'Offen', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' };

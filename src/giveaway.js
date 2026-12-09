@@ -84,50 +84,101 @@ export async function finishDue(client) {
   for (const [id, g] of Object.entries(state.giveaways)) if (!g.ended && g.endsAt <= Date.now()) await finish(client, id).catch(console.error);
 }
 
-export async function giveawayCommand(i) {
-  if (!canGiveaway(i.member)) return i.reply(ephemeral(`${em('schloss')} Giveaways starten Founder, Discord Manager, Management und Social Media Leitung.`));
-  const sub = i.options.getSubcommand();
-  if (sub === 'start') {
-    const ms = parseDuration(i.options.getString('dauer'));
-    if (!ms) return i.reply(ephemeral(`${em('fehler')} Die Dauer verstehe ich nicht. Beispiele: 30m, 2h, 1d, 1d12h. Mindestens 1 Minute, höchstens ${MAX_DAYS} Tage.`));
-    const channel = i.guild.channels.cache.get(state.channels.giveaways);
-    if (!channel) return i.reply(ephemeral(`${em('info')} Den Kanal #giveaways gibt es noch nicht. Bitte erst /server update ausführen.`));
-    const id = Date.now().toString(36);
-    state.giveaways[id] = { channel: channel.id, prize: i.options.getString('preis'), text: i.options.getString('beschreibung') ?? '',
-      winners: i.options.getInteger('gewinner') ?? 1, minLevel: i.options.getInteger('mindestlevel') ?? 0, endsAt: Date.now() + ms, by: i.user.id, entrants: [], won: [], ended: false };
-    const msg = await channel.send(view(id));
-    state.giveaways[id].message = msg.id;
-    save();
-    return i.reply(ephemeral(`${em('erfolg')} Giveaway läuft in ${channel}, Auslosung ${ts(state.giveaways[id].endsAt, 'R')}.`));
-  }
-  const id = i.options.getString('giveaway');
+// ---------- Aktionen für /giveaway und das Team-Panel. Rückgabe: { error } oder { ok, ... } ----------
+export async function startGiveaway(guild, by, { prize, duration, winners = 1, text = '', minLevel = 0 } = {}) {
+  prize = String(prize ?? '').trim();
+  text = String(text ?? '').trim();
+  winners = Number(winners || 1);
+  minLevel = Number(minLevel || 0);
+  if (!prize || prize.length > 100) return { error: 'Bitte einen Preis angeben (höchstens 100 Zeichen).' };
+  if (text.length > 500) return { error: 'Die Beschreibung darf höchstens 500 Zeichen haben.' };
+  if (!Number.isInteger(winners) || winners < 1 || winners > 20) return { error: 'Gewinner: 1 bis 20.' };
+  if (!Number.isInteger(minLevel) || minLevel < 0 || minLevel > 100) return { error: 'Mindest-Level: 0 bis 100.' };
+  const ms = parseDuration(duration);
+  if (!ms) return { error: `Die Dauer verstehe ich nicht. Beispiele: 30m, 2h, 1d, 1d12h. Mindestens 1 Minute, höchstens ${MAX_DAYS} Tage.` };
+  const channel = guild.channels.cache.get(state.channels.giveaways);
+  if (!channel) return { error: 'Den Kanal #giveaways gibt es noch nicht. Bitte erst /server update ausführen.' };
+  const id = Date.now().toString(36);
+  state.giveaways[id] = { channel: channel.id, prize, text, winners, minLevel, endsAt: Date.now() + ms, by, entrants: [], won: [], ended: false };
+  const msg = await channel.send(view(id));
+  state.giveaways[id].message = msg.id;
+  save();
+  return { ok: true, id, channel };
+}
+
+export async function endGiveaway(client, id) {
   const g = state.giveaways[id];
-  if (!g) return i.reply(ephemeral(`${em('info')} Dieses Giveaway gibt es nicht. Bitte aus der Liste auswählen.`));
-  if (sub === 'beenden') {
-    if (g.ended) return i.reply(ephemeral(`${em('info')} Das Giveaway ist schon beendet. Für neue Gewinner: /giveaway reroll.`));
-    await i.deferReply({ flags: MessageFlags.Ephemeral });
-    await finish(i.client, id);
-    return i.editReply(`${em('erfolg')} Ausgelost.`);
-  }
-  if (sub === 'stoppen') { // abbrechen ohne Auslosung, z.B. bei einem Fehler im Preis
-    if (g.ended) return i.reply(ephemeral(`${em('info')} Das Giveaway ist schon beendet.`));
-    Object.assign(g, { ended: true, cancelled: true, endedAt: Date.now() });
-    save();
-    const [, msg] = await messageOf(i.client, g);
-    await msg?.edit(view(id)).catch(console.error);
-    return i.reply(ephemeral(`${em('erfolg')} Giveaway gestoppt, niemand wurde gezogen.`));
-  }
-  if (g.cancelled) return i.reply(ephemeral(`${em('info')} Das Giveaway wurde gestoppt, da gibt es nichts zu ziehen.`));
-  // reroll: Ersatz, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen.
-  if (!g.ended) return i.reply(ephemeral(`${em('info')} Das Giveaway läuft noch. Erst beenden, dann neu ziehen.`));
-  await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const [channel, msg] = await messageOf(i.client, g);
-  const picked = channel ? await draw(channel.guild, g, i.options.getInteger('anzahl') ?? 1) : [];
+  if (!g) return { error: 'Dieses Giveaway gibt es nicht.' };
+  if (g.ended) return { error: 'Das Giveaway ist schon beendet. Für neue Gewinner: reroll.' };
+  await finish(client, id);
+  return { ok: true };
+}
+
+/** Abbrechen ohne Auslosung, z.B. bei einem Fehler im Preis. */
+export async function stopGiveaway(client, id) {
+  const g = state.giveaways[id];
+  if (!g) return { error: 'Dieses Giveaway gibt es nicht.' };
+  if (g.ended) return { error: 'Das Giveaway ist schon beendet.' };
+  Object.assign(g, { ended: true, cancelled: true, endedAt: Date.now() });
+  save();
+  const [, msg] = await messageOf(client, g);
+  await msg?.edit(view(id)).catch(console.error);
+  return { ok: true };
+}
+
+/** Ersatz, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen. */
+export async function rerollGiveaway(client, id, n = 1) {
+  const g = state.giveaways[id];
+  n = Number(n || 1);
+  if (!g) return { error: 'Dieses Giveaway gibt es nicht.' };
+  if (g.cancelled) return { error: 'Das Giveaway wurde gestoppt, da gibt es nichts zu ziehen.' };
+  if (!g.ended) return { error: 'Das Giveaway läuft noch. Erst beenden, dann neu ziehen.' };
+  if (!Number.isInteger(n) || n < 1 || n > 20) return { error: 'Anzahl: 1 bis 20.' };
+  const [channel, msg] = await messageOf(client, g);
+  const picked = channel ? await draw(channel.guild, g, n) : [];
+  if (!picked.length) return { error: 'Es ist niemand mehr übrig, der gezogen werden kann.' };
   g.won.push(...picked);
   save();
   await msg?.edit(view(id)).catch(console.error);
   await announce(channel, g, picked, true);
-  return i.editReply(picked.length ? `${em('erfolg')} Neu gezogen: ${picked.map((u) => `<@${u}>`).join(', ')}` : `${em('info')} Es ist niemand mehr übrig, der gezogen werden kann.`);
+  return { ok: true, picked };
+}
+
+export async function giveawayCommand(i) {
+  if (!canGiveaway(i.member)) return i.reply(ephemeral(`${em('schloss')} Giveaways verwalten Founder, Discord Manager, Management und Social Media Leitung.`));
+  const sub = i.options.getSubcommand();
+  const id = i.options.getString('giveaway');
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const r = sub === 'start'
+    ? await startGiveaway(i.guild, i.user.id, { prize: i.options.getString('preis'), duration: i.options.getString('dauer'),
+      winners: i.options.getInteger('gewinner'), text: i.options.getString('beschreibung'), minLevel: i.options.getInteger('mindestlevel') })
+    : sub === 'beenden' ? await endGiveaway(i.client, id)
+      : sub === 'stoppen' ? await stopGiveaway(i.client, id)
+        : await rerollGiveaway(i.client, id, i.options.getInteger('anzahl'));
+  if (r.error) return i.editReply(`${em('info')} ${r.error}`);
+  const done = { start: () => `Giveaway läuft in ${r.channel}, Auslosung ${ts(state.giveaways[r.id].endsAt, 'R')}.`, beenden: () => 'Ausgelost.',
+    stoppen: () => 'Giveaway gestoppt, niemand wurde gezogen.', reroll: () => `Neu gezogen: ${r.picked.map((u) => `<@${u}>`).join(', ')}` };
+  return i.editReply(`${em('erfolg')} ${done[sub]()}`);
+}
+
+/** Team-Panel (/api/giveaways): [Status, Antwort]. */
+export async function giveawayApi(method, id, action, body, guild, me) {
+  if (!canGiveaway(me)) return [403, { error: 'Giveaways verwalten Founder, Discord Manager, Management und Social Media Leitung.' }];
+  if (method === 'GET' && !id) {
+    const list = Object.entries(state.giveaways).map(([gid, g]) => ({
+      id: gid, prize: g.prize, text: g.text, winners: g.winners, minLevel: g.minLevel ?? 0, endsAt: g.endsAt, endedAt: g.endedAt ?? null,
+      ended: g.ended, cancelled: !!g.cancelled, entrants: g.entrants.length,
+      won: g.won.map((u) => guild.members.cache.get(u)?.displayName ?? 'Unbekannt'),
+      url: g.message ? `https://discord.com/channels/${guild.id}/${g.channel}/${g.message}` : null,
+    })).sort((a, b) => Number(a.ended) - Number(b.ended) || b.endsAt - a.endsAt);
+    return [200, { channel: !!state.channels.giveaways, list }];
+  }
+  if (method !== 'POST') return [405, { error: 'Nicht erlaubt' }];
+  const r = !id ? await startGiveaway(guild, me.id, body)
+    : action === 'end' ? await endGiveaway(guild.client, id)
+      : action === 'stop' ? await stopGiveaway(guild.client, id)
+        : await rerollGiveaway(guild.client, id, body.count);
+  return r.error ? [400, { error: r.error }] : [200, { ok: true }];
 }
 
 /** Auswahlliste für /giveaway beenden und stoppen (laufende) und reroll (beendete, nicht gestoppte). */
