@@ -13,6 +13,7 @@ const ICONS = {
   idcard: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4M14 14h4"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   sort: '<path d="m18 15-6-6-6 6"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
   external: '<path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   send: '<path d="M14.54 21.69a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.93l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.85 2.15-10.94 10.94"/>',
@@ -277,13 +278,16 @@ function renderDetail(d) {
   );
 }
 
-// Bewerbungs-Ticket: die Bewerbung aufklappbar über dem Verlauf (offen, solange noch nicht entschieden)
+// Bewerbungs-Ticket: die Bewerbung als schmale Leiste über dem Verlauf, per Klick aufklappbar (Zustand bleibt gemerkt)
+const appOpen = (num) => localStorage.getItem('ayvo-app-open') === String(num);
 function applicationBox(a) {
   if (!a) return null;
   const facts = [['Name', a.name], ['Alter', `${a.age} Jahre`], ['Position', a.position], ['Verfügbarkeit', a.hours],
     ...(a.github ? [['GitHub', a.github], ['Vibe Coding', a.vibe]] : [])];
-  return h('details', { class: 'd-app', open: a.status === 'offen' },
-    h('summary', {}, icon('layers'), h('strong', {}, `Bewerbung #${a.num}`), h('span', { class: 'muted' }, `${a.position} · ${a.status}`)),
+  const box = h('details', { class: 'd-app', open: appOpen(a.num) },
+    h('summary', {}, icon('layers'), h('strong', {}, `Bewerbung #${a.num}`),
+      h('span', { class: 'muted' }, [a.position, `${a.age} Jahre`, a.status].join(' · ')),
+      h('span', { class: 'd-app-toggle' }, h('span', { class: 'closed-only' }, 'Anzeigen'), h('span', { class: 'open-only' }, 'Ausblenden'), icon('chevron'))),
     h('dl', {}, facts.map(([k, v]) => h('div', {}, h('dt', {}, k),
       h('dd', {}, k === 'GitHub' ? h('a', { href: v, target: '_blank', rel: 'noopener noreferrer' }, v) : String(v))))),
     [['Über mich', a.about], ['Erfahrung', a.experience], ['Motivation', a.motivation]].filter(([, t]) => t)
@@ -291,6 +295,8 @@ function applicationBox(a) {
     h('div', { class: 'd-app-actions' },
       h('a', { class: 'btn', href: `/bewerbung/${a.num}`, target: '_blank', rel: 'noopener' }, icon('external'), 'Online ansehen'),
       h('a', { class: 'btn', href: `/bewerbung/${a.num}?pdf` }, icon('download'), 'PDF')));
+  box.addEventListener('toggle', () => (box.open ? localStorage.setItem('ayvo-app-open', a.num) : localStorage.removeItem('ayvo-app-open')));
+  return box;
 }
 
 function renderMessages(d, force) {

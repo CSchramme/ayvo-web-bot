@@ -222,8 +222,17 @@ button, input, textarea { font: inherit; color: inherit; }
 .d-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 
 /* Bewerbung im Bewerbungs-Ticket */
-.d-app { margin: 0; padding: 12px 24px; border-bottom: 1px solid var(--line); max-height: 45vh; overflow: auto; }
-.d-app summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; font-size: 14px; }
+.d-app { margin: 0; padding: 8px 24px; border-bottom: 1px solid var(--line); max-height: 35vh; overflow: auto; }
+.d-app[open] { padding-bottom: 12px; }
+.d-app summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; font-size: 13px; min-height: 32px; }
+.d-app summary .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-app-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; flex-shrink: 0; }
+.d-app summary:hover .d-app-toggle { color: var(--text); }
+.d-app-toggle .icon { transition: transform .2s; }
+.d-app[open] .d-app-toggle .icon { transform: rotate(180deg); }
+.d-app .open-only, .d-app[open] .closed-only { display: none; }
+.d-app[open] .open-only { display: inline; }
+.d-app summary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
 .d-app summary::-webkit-details-marker { display: none; }
 .d-app summary .icon { width: 16px; height: 16px; color: var(--muted); }
 .d-app dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 20px; margin: 14px 0 6px; }

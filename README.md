@@ -1,4 +1,4 @@
-# Ayvo Discord-Bot
+﻿# Ayvo Discord-Bot
 
 Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betreibt ihn danach: Rollen-Hierarchie mit Rechten, Kanäle, Regeln mit Freischaltung, Benachrichtigungs-Rollen, Ticket-System über private Threads, Sprach-Support mit Warteraum und Ansage, Ankündigungen und Changelogs im Ayvo-Design sowie ein Team-Panel im Browser.
 
@@ -254,7 +254,7 @@ Mit eingeschaltetem Team-Panel führt der Button *Bewerbung* in #support zum For
    - **Ablehnen**: freundliche Absage im Ticket.
    - Die Buttons an der Bewerbung werden durch das Ergebnis ersetzt, der Link *Im Browser ansehen* bleibt.
 6. Pro Person eine Bewerbung alle 7 Tage (`APPLY_COOLDOWN_DAYS`).
-7. **Im Ticket:** Im Team-Panel steht über dem Verlauf eines Bewerbungs-Tickets die Bewerbung selbst (Eckdaten, GitHub, Texte), aufgeklappt solange sie offen ist, mit *Online ansehen* und *PDF*. Nur für alle, die #team-bewerbungen sehen.
+7. **Im Ticket:** Im Team-Panel steht über dem Verlauf eines Bewerbungs-Tickets die Bewerbung selbst (Eckdaten, GitHub, Texte), als schmale Leiste mit Position, Alter und Status, per Klick auf- und zuklappbar (der Zustand bleibt gemerkt), mit *Online ansehen* und *PDF*. Nur für alle, die #team-bewerbungen sehen.
 8. **Online lesen statt herunterladen:** `https://deine-adresse/bewerbungen` listet alle Bewerbungen (offen zuerst), `/bewerbung/<nr>` zeigt eine komplett mit allen Texten, Link zum Ticket und *PDF herunterladen*. Login mit Discord; sehen darf, wer #team-bewerbungen sieht (Founder, Discord Manager, Management, Team-Leitungen). Dafür speichert der Bot die ganze Bewerbung bis 30 Tage nach der Entscheidung, danach steht sie nur noch im PDF in Discord.
 
 Positionen, Wartezeit, Rollen pro Position (`APPLY_ROLES`) und wer im Ticket gepingt wird (`APPLY_PING`) stehen in `src/config.js`. Kein zusätzlicher Redirect im Developer Portal nötig.
