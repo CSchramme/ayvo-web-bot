@@ -795,9 +795,10 @@ async function createTask(e) {
   btn.disabled = true;
   try {
     const assignees = [...document.querySelectorAll('#dev-assign input:checked')].map((i) => i.value);
+    const lead = !$('#dev-ping').closest('label').hidden;
     renderDev(await api('/api/dev', { action: 'create', title: $('#dev-title').value, text: $('#dev-text').value, assignees, ping: $('#dev-ping').checked }));
     $('#dev-form').reset();
-    toast('Aufgabe angelegt und in #team-news gepostet.');
+    toast(lead ? 'Aufgabe angelegt und in #team-news gepostet.' : 'Eingetragen: Du arbeitest jetzt daran.');
   } catch (err) {
     toast(err.message);
   } finally {
@@ -818,8 +819,12 @@ function renderDev(d) {
           : h('p', { class: 'muted small' }, 'Gerade keine Aufgabe')));
   }) : [h('p', { class: 'muted small' }, 'Noch niemand mit einer Entwickler-Rolle.')]));
 
-  // Formular nur für die Leitung; Häkchen beim Neuladen behalten
-  $('#dev-form').hidden = !d.lead;
+  // Leitung legt Aufgaben für alle an, Entwickler tragen ein, woran sie selbst arbeiten. Häkchen beim Neuladen behalten
+  $('#dev-form').hidden = !d.lead && !isDev;
+  $('#dev-assign').closest('.field').hidden = !d.lead;
+  $('#dev-ping').closest('label').hidden = !d.lead;
+  $('#dev-form-title').textContent = d.lead ? 'Neue Aufgabe' : 'Woran arbeitest du gerade?';
+  $('#dev-send').lastChild.textContent = d.lead ? 'Anlegen und in #team-news posten' : 'Eintragen';
   const checked = new Set([...document.querySelectorAll('#dev-assign input:checked')].map((i) => i.value));
   $('#dev-assign').replaceChildren(...d.devs.map((p) => h('label', { class: 'check' },
     h('input', { type: 'checkbox', value: p.id, checked: checked.has(p.id) }), p.name)));

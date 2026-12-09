@@ -17,6 +17,7 @@ import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
 import { onAutoMod, onTeamPing, warnCommand } from './automod.js';
 import { checkTrainees } from './trainees.js';
+import { woranCommand } from './devboard.js';
 import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
 import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
@@ -271,6 +272,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'teamdaten') return await teamDataCommand(i);
       if (i.commandName === 'verwarnung') return await warnCommand(i);
       if (['level', 'rangliste'].includes(i.commandName)) return await levelCommand(i);
+      if (i.commandName === 'woran') return await woranCommand(i);
       if (['claim', 'unclaim', 'call', 'zuweisen'].includes(i.commandName)) return await ticketCommand(i);
       if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;

@@ -192,6 +192,8 @@ Unter `/panel/entwicklung` sehen Lead Developer, Developer und Dev Trainee sowie
 
 Lead Developer und alle mit *Rollen verwalten* legen Aufgaben an (Titel, Beschreibung, Zuständige), weisen zu, ändern den Status und löschen. Jede neue Aufgabe erscheint in #team-news, auf Wunsch mit Ping an die Entwicklung, die Zuständigen werden immer erwähnt. Developer und Dev Trainees übernehmen Aufgaben selbst (*Übernehmen*, *Abgeben*) und setzen den Status ihrer eigenen Aufgaben.
 
+**Selbst eintragen, woran man arbeitet:** Developer und Dev Trainees tragen im Dashboard unter *Woran arbeitest du gerade?* oder mit `/woran was:…` in Discord ein, woran sie gerade sitzen. Das wird ihre eigene Aufgabe *In Arbeit*, ohne Post in #team-news. Status und Erledigt setzen sie danach im Dashboard. `/woran` ohne Text zeigt allen in der Entwicklung, wer gerade woran arbeitet, und wie viele Aufgaben noch niemand hat.
+
 ## Wer macht was und Bot-Befehle (Website)
 
 `/befehle` auf der Website (verlinkt auf der Startseite und im Team-Info-Panel) zeigt:

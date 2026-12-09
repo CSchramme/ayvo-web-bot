@@ -59,6 +59,8 @@ export const COMMANDS = [
     .addStringOption((o) => o.setName('grund').setDescription('Optional, z.B. "Problem ist mit Version 1.4 behoben"').setMaxLength(300)),
   new SlashCommandBuilder().setName('zuweisen').setDescription('Ticket an jemanden aus dem Team geben, der gerade aktiv ist').setContexts(InteractionContextType.Guild)
     .addUserOption((o) => o.setName('user').setDescription('Nur wer in den letzten 30 Minuten etwas geschrieben hat').setRequired(true)),
+  new SlashCommandBuilder().setName('woran').setDescription('Eintragen, woran du gerade arbeitest, oder sehen, wer woran arbeitet').setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('was').setDescription('Leer lassen für die Übersicht').setMaxLength(100)),
   new SlashCommandBuilder().setName('call').setDescription('Jemanden aus Leitung oder Management ins Ticket rufen').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('rolle').setDescription('Wen brauchst du? Dahinter steht, wofür').setRequired(true)
       .addChoices(...CALLS.map(([value, name]) => ({ name, value })))),
@@ -84,6 +86,9 @@ export const HELP = [
   ['Beiträge', 'Founder, Discord Manager, Management, Developer (Recht „@everyone erwähnen“)', 'In jedem Kanal, es öffnet sich ein Formular', {
     ankuendigung: 'Erscheint im Ayvo-Design in #ankündigungen. Mit ping:True wird die Rolle Ankündigungen erwähnt.',
     changelog: 'Erscheint in #changelog, gegliedert in Neu, Verbessert, Behoben und Entfernt. Mit ping:True wird die Rolle Updates erwähnt. Geht auch im Team-Panel unter Updates, mit Vorschau und Emojis.',
+  }],
+  ['Entwicklung', 'Lead Developer, Developer, Dev Trainee und die Leitung', 'In jedem Kanal, die Antwort siehst nur du', {
+    woran: 'Mit was:… trägst du ein, woran du gerade arbeitest. Es landet als deine Aufgabe „In Arbeit“ im Entwickler-Dashboard, dort setzt du später Prüfen oder Erledigt. Ohne was zeigt es, wer gerade woran arbeitet.',
   }],
   ['Team', 'Founder, Discord Manager, Management (Recht „Rollen verwalten“)', 'In jedem Kanal', {
     teamupdate: 'Ändert Team-Rollen und verkündet es in #team-updates. Team-Leitungen vergeben ihre Rollen im Team-Panel.',

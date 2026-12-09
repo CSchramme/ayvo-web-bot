@@ -1,8 +1,9 @@
 // Entwickler-Dashboard im Team-Panel (/panel/entwicklung): Aufgaben, Status und wer woran arbeitet.
 // Sehen: Entwicklung (Lead Developer, Developer, Dev Trainee) und alle mit "Rollen verwalten" (Founder, Discord Manager, Management).
-// Anlegen, zuweisen, löschen: Lead Developer und "Rollen verwalten". Developer übernehmen Aufgaben selbst und setzen den Status ihrer Aufgaben.
+// Anlegen für andere, zuweisen, löschen: Lead Developer und "Rollen verwalten". Developer tragen ein, woran sie selbst gerade arbeiten
+// (Panel oder /woran), übernehmen Aufgaben und setzen den Status ihrer Aufgaben.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } from 'discord.js';
-import { card, em, save, state, webUrl } from './ui.js';
+import { card, em, ephemeral, save, state, webUrl } from './ui.js';
 
 state.tasks ??= {}; // Nummer -> { title, text, status, assignees: [id], by, byName, createdAt, updatedAt }
 state.taskCount ??= 0;
@@ -53,17 +54,19 @@ export async function devApi(method, body, guild, me) {
   const { action } = body;
 
   if (action === 'create') {
-    if (!lead) return [403, { error: 'Aufgaben legen Lead Developer, Founder, Discord Manager und Management an.' }];
+    // Ohne Leitung (oder mit self): "Ich arbeite gerade an ...", nur für sich selbst und ohne Post in #team-news
+    const self = !lead || body.self === true;
+    if (self && !devIds.has(me.id)) return [403, { error: 'Eintragen, woran du arbeitest, können nur Entwickler.' }];
     const title = String(body.title ?? '').trim().replace(/\s+/g, ' ');
     const text = String(body.text ?? '').trim();
     if (!title || title.length > 100) return [400, { error: 'Bitte einen Titel angeben (höchstens 100 Zeichen).' }];
     if (text.length > 1000) return [400, { error: 'Beschreibung: höchstens 1000 Zeichen.' }];
     const n = ++state.taskCount;
     const now = Date.now();
-    const assignees = cleanAssignees(body.assignees);
+    const assignees = self ? [me.id] : cleanAssignees(body.assignees);
     state.tasks[n] = { title, text, status: assignees.length ? 'doing' : 'open', assignees, by: me.id, byName: me.displayName, createdAt: now, updatedAt: now };
     save();
-    await announce(guild, n, body.ping === true);
+    if (!self) await announce(guild, n, body.ping === true);
     return [200, await view(guild, me)];
   }
 
@@ -94,4 +97,24 @@ export async function devApi(method, body, guild, me) {
   t.updatedAt = Date.now();
   save();
   return [200, await view(guild, me)];
+}
+
+/** /woran: mit "was" eintragen, woran du gerade arbeitest; ohne zeigt es, wer woran arbeitet. */
+export async function woranCommand(i) {
+  if (!canDev(i.member)) return i.reply(ephemeral(`${em('schloss')} Nur für die Entwicklung und die Leitung.`));
+  const was = i.options.getString('was');
+  if (was) {
+    const [code, body] = await devApi('POST', { action: 'create', title: was, self: true }, i.guild, i.member);
+    if (code !== 200) return i.reply(ephemeral(`${em('fehler')} ${body.error}`));
+    return i.reply(ephemeral(`${em('erfolg')} Eingetragen: Du arbeitest an **${was.trim()}** (#${state.taskCount}). Status und Erledigt im Entwickler-Dashboard.`));
+  }
+  const { devs, tasks } = await view(i.guild, i.member);
+  const lines = devs.map((d) => {
+    const mine = tasks.filter((t) => t.status !== 'done' && t.assignees.includes(d.id));
+    return `**${d.name}:** ${mine.length ? mine.map((t) => `#${t.id} ${t.title}${t.status === 'review' ? ' (zum Prüfen)' : ''}`).join(', ') : 'gerade nichts'}`;
+  });
+  const open = tasks.filter((t) => t.status === 'open' && !t.assignees.length).length;
+  const link = webUrl('/panel/entwicklung');
+  return i.reply(ephemeral(`### ${em('einstellungen')} Wer arbeitet woran?\n${lines.join('\n') || 'Noch niemand mit einer Entwickler-Rolle.'}` +
+    (open ? `\n\n${open} offene Aufgabe${open === 1 ? '' : 'n'} ohne Zuständige.` : '') + (link ? `\nDashboard: ${link}` : '')));
 }
