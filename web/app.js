@@ -270,7 +270,7 @@ function renderDetail(d) {
         h('a', { class: 'btn', href: `/transkript/${d.id}`, target: '_blank', rel: 'noopener' }, icon('layers'), 'Transkript'),
         h('a', { class: 'btn btn-icon', href: `/transkript/${d.id}?download`, download: '', title: 'Transkript herunterladen', 'aria-label': 'Transkript herunterladen' }, icon('download')),
         h('a', { class: 'btn', href: d.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'In Discord'))),
-    applicationBox(d.application),
+    ...[applicationBox(d.application)].filter(Boolean), // replaceChildren schreibt null sonst als Text
     h('div', { class: 'd-body', id: 'messages' }),
     d.status === 'closed'
       ? h('div', { class: 'd-closed' }, icon('lock'), `Geschlossen ${rel(d.closedAt)} von ${d.closedByName ?? 'Unbekannt'}. Der Verlauf bleibt lesbar.`)
