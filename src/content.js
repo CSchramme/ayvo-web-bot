@@ -41,6 +41,7 @@ export const rulesPanel = () => card({
     RULES.map(([t, d], i) => `**${i + 1}. ${t}**\n${d}`).join('\n\n'),
     `${em('warnung')} Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.\n` +
     'AutoMod blockt Beleidigungen, Werbung für andere Server, Massen-Erwähnungen und Spam, jeder Block ist eine Verwarnung. ' +
+    'Markiere das Team nicht ohne Grund, dafür gibt es den Support: beim ersten Mal gibt es eine Verwarnung, danach einen Timeout. ' +
     `Verwarnungen gelten ${WARN_DAYS} Tage: ${WARN_STEPS.map(([n, m]) => `ab ${n} gibt es ${minutes(m)} Timeout`).join(', ')}.`,
   ],
   footer: 'Bestätige die Regeln, um alle Kanäle freizuschalten.',

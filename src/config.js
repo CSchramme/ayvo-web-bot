@@ -84,6 +84,8 @@ export const LEVEL_ROLES = [[5, 'lvl5'], [15, 'lvl15'], [30, 'lvl30']];
 // Verwarnungen (AutoMod und /verwarnung) gelten so viele Tage. Ab [Anzahl] aktiven Verwarnungen: Timeout in Minuten.
 export const WARN_DAYS = 30;
 export const WARN_STEPS = [[3, 60], [5, 24 * 60], [7, 7 * 24 * 60]];
+// Wer Teammitglieder ohne Grund markiert (außerhalb von Tickets): beim 1. Mal Verwarnung, ab dem 2. Mal zusätzlich so viele Minuten Timeout.
+export const PING_TIMEOUT = 60;
 // Wer ist wofür zuständig: steht so auf der Website unter /befehle. Neue Team-Rolle: hier eintragen.
 export const DUTIES = [
   ['Leitung', [

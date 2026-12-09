@@ -15,7 +15,7 @@ import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
-import { onAutoMod, warnCommand } from './automod.js';
+import { onAutoMod, onTeamPing, warnCommand } from './automod.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
 import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
 import { CL, changelogCard, footer, postChangelog, publish, withEmojis } from './posts.js';
@@ -83,6 +83,7 @@ client.on(Events.MessageCreate, (msg) => {
 });
 
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) levelMessage(msg).catch(console.error); });
+client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onTeamPing(msg).catch(console.error); });
 // Wer im Team schreibt, gilt 30 Minuten als aktiv und bekommt Tickets zugewiesen
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && msg.member) noteActivity(msg.member); });
 

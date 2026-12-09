@@ -4,7 +4,8 @@ import {
   AutoModerationActionType as Action, AutoModerationRuleEventType, AutoModerationRuleKeywordPresetType as Preset,
   AutoModerationRuleTriggerType as Trigger, MessageFlags, PermissionFlagsBits,
 } from 'discord.js';
-import { STAFF, WARN_DAYS, WARN_STEPS } from './config.js';
+import { PING_TIMEOUT, STAFF, WARN_DAYS, WARN_STEPS } from './config.js';
+import { isTeam } from './teamdata.js';
 import { card, em, ephemeral, save, state } from './ui.js';
 
 state.warnings ??= {}; // userId -> [{ reason, by, byName, at }]
@@ -48,12 +49,12 @@ const active = (userId) => (state.warnings[userId] ?? []).filter((w) => Date.now
 export const minutes = (m) => (m >= 1440 ? `${m / 1440} ${m === 1440 ? 'Tag' : 'Tage'}` : m >= 60 ? `${m / 60} ${m === 60 ? 'Stunde' : 'Stunden'}` : `${m} Minuten`);
 
 /** Verwarnung speichern, per DM mitteilen, protokollieren, ggf. Timeout. Rückgabe: { count, timeout } (timeout in Minuten oder 0). */
-export async function warn(member, reason, byName, byId = null) {
+export async function warn(member, reason, byName, byId = null, minTimeout = 0) {
   const list = (state.warnings[member.id] ??= []);
   list.push({ reason, by: byId, byName, at: Date.now() });
   save();
   const count = active(member.id).length;
-  const timeout = WARN_STEPS.filter(([n]) => count >= n).at(-1)?.[1] ?? 0;
+  const timeout = Math.max(WARN_STEPS.filter(([n]) => count >= n).at(-1)?.[1] ?? 0, minTimeout);
   if (timeout && member.moderatable) await member.timeout(timeout * 60_000, `${count}. Verwarnung: ${reason}`).catch(console.error);
   const after = timeout ? `Du bist für **${minutes(timeout)}** stummgeschaltet.` : `Ab ${WARN_STEPS[0][0]} Verwarnungen gibt es einen Timeout.`;
   await member.send(card({
@@ -76,6 +77,25 @@ export async function onAutoMod(execution) {
   if (!def) return;
   const member = execution.member ?? await execution.guild.members.fetch(execution.userId).catch(() => null);
   if (member && !member.user.bot) await warn(member, `AutoMod: ${def.label}`, 'AutoMod');
+}
+
+// ---------- Teammitglieder ohne Grund markieren: 1. Mal Verwarnung, ab dem 2. Mal (in WARN_DAYS) zusätzlich Timeout ----------
+state.teamPings ??= {}; // userId -> [Zeitpunkte]
+export async function onTeamPing(msg) {
+  if (!msg.member || msg.author.bot || msg.system || isTeam(msg.member) || state.tickets[msg.channelId]) return; // im Ticket ist Markieren erlaubt
+  const replied = msg.mentions.repliedUser?.id; // Antwort auf eine Nachricht aus dem Team pingt automatisch: zählt nicht
+  const pinged = [...(msg.mentions.members?.values() ?? [])].filter((m) => m.id !== replied && m.id !== msg.author.id && !m.user.bot && isTeam(m));
+  if (!pinged.length) return;
+  const since = Date.now() - WARN_DAYS * 86_400_000;
+  const list = (state.teamPings[msg.author.id] = [...(state.teamPings[msg.author.id] ?? []).filter((at) => at > since), Date.now()]);
+  save();
+  const again = list.length >= 2;
+  const { timeout } = await warn(msg.member, 'Teammitglied ohne Grund markiert', 'Bot', null, again ? PING_TIMEOUT : 0);
+  await msg.reply({
+    content: `${em('warnung')} Bitte markiere das Team nicht ohne Grund. Für Fragen öffne ein Ticket im Support. ` +
+      (timeout ? `Das war nicht das erste Mal: **${minutes(timeout)}** Timeout.` : 'Das ist eine Verwarnung, beim nächsten Mal gibt es einen Timeout.'),
+    allowedMentions: { repliedUser: true, parse: [] },
+  }).catch(() => {});
 }
 
 // ---------- /verwarnung geben | liste | entfernen (Moderation: "Mitglieder moderieren") ----------

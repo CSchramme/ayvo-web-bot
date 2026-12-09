@@ -150,6 +150,8 @@ Den Einladungslink legt der Bot beim ersten Aufruf der Startseite selbst an (dau
 
 Jeder Block ist eine **Verwarnung**: Die Person bekommt eine DM mit Grund und Anzahl, #team-moderation ein Protokoll. Verwarnungen gelten 30 Tage. Ab 3 aktiven gibt es automatisch 1 Stunde Timeout, ab 5 einen Tag, ab 7 eine Woche (`WARN_DAYS`, `WARN_STEPS` in `src/config.js`). Die Regeln in #regeln erklären das.
 
+**Teammitglieder ohne Grund markieren:** Markiert ein Mitglied ohne Team-Rolle jemanden aus dem Team (außerhalb von Tickets), gibt es beim ersten Mal eine Verwarnung mit Hinweis auf den Support, ab dem zweiten Mal in 30 Tagen zusätzlich 1 Stunde Timeout (`PING_TIMEOUT` in `src/config.js`). Eine Antwort auf eine Nachricht aus dem Team zählt nicht. Steht auch in #regeln.
+
 - `/verwarnung geben user grund`: von Hand verwarnen, gleiche Folgen (nur Personen unter der eigenen Rolle)
 - `/verwarnung liste user`: alle Verwarnungen einer Person, nur für dich sichtbar
 - `/verwarnung entfernen user [nummer]`: eine oder alle entfernen
