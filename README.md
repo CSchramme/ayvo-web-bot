@@ -112,7 +112,7 @@ Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen, Freigeben,
 1. Ein Mitglied betritt den Sprachkanal **Warteraum**. Dort kann es nur zuhören.
 2. Der Bot kommt in den Kanal und spielt nach einem Gong die Ansage: *„Guten Tag und willkommen beim Support. Bitte haben Sie einen Moment Geduld. Ein Support-Mitarbeiter ist bereits auf dem Weg zu Ihnen.“*
    Solange jemand wartet, folgt jede Minute eine kurze Erinnerung.
-3. In #team-ticket-log erscheint gleichzeitig eine Meldung mit Ping an @Support und @Moderator und dem Button **Annehmen**.
+3. In #team-ticket-log erscheint gleichzeitig eine Meldung mit dem Button **Annehmen**. Gepingt werden nur Teammitglieder, die in den letzten 30 Minuten etwas geschrieben haben (höchstens 5). Ist niemand aktiv, pingt der Bot @Support und @Moderator.
 4. Klickt ein Teammitglied auf *Annehmen*, legt der Bot einen privaten Sprachkanal `Support · Name` an und verschiebt das Mitglied hinein. Ist das Teammitglied gerade in einem Sprachkanal, wird es mit verschoben, sonst klickt es auf den Raum-Link in der Meldung.
 5. Sobald der Raum leer ist, löscht der Bot ihn. Wenn niemand mehr wartet, verlässt der Bot den Warteraum.
 

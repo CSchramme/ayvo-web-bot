@@ -6,7 +6,7 @@ import {
 } from '@discordjs/voice';
 import { ActionRowBuilder, ButtonStyle, ChannelType, PermissionFlagsBits as P } from 'discord.js';
 import { STAFF, TICKET_PING } from './config.js';
-import { isStaff } from './tickets.js';
+import { ACTIVE_MINUTES, activeTeam, isStaff } from './tickets.js';
 import { asset, button, card, em, ephemeral, save, state, teamPing } from './ui.js';
 
 const REMINDER_MS = 60_000;     // Erinnerungsansage, solange jemand wartet
@@ -41,12 +41,15 @@ function hangUp(guildId) {
 async function notify(member, channel) {
   if (calls.has(member.id)) return;
   const log = member.guild.channels.cache.get(state.channels.ticketLog);
-  const ping = teamPing(TICKET_PING);
+  // Wie bei Tickets: nur wer im Team gerade aktiv ist (in den letzten 30 Minuten geschrieben), sonst die Support-Rollen
+  const active = (await activeTeam(member.guild, { user: member.id, type: 'general' })).slice(0, 5);
+  const ping = active.length ? null : teamPing(TICKET_PING);
   const msg = await log.send(card({
     sections: [`### ${em('mikrofon')} Sprach-Support: <@${member.id}> wartet\n` +
-      `im ${channel} seit <t:${now()}:R> · ${ping.text}`],
+      `im ${channel} seit <t:${now()}:R> · ` +
+      (ping ? ping.text : `${active.map((m) => `<@${m.id}>`).join(' ')} (aktiv in den letzten ${ACTIVE_MINUTES} Minuten)`)],
     rows: [new ActionRowBuilder().addComponents(button(`voice:accept:${member.id}`, 'Annehmen', 'support', ButtonStyle.Success))],
-    mentions: { roles: ping.ids },
+    mentions: ping ? { roles: ping.ids } : { users: active.map((m) => m.id) },
   }));
   calls.set(member.id, { msg, since: Date.now() });
 }
