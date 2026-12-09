@@ -15,6 +15,7 @@ import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
 import { onAutoMod, warnCommand } from './automod.js';
+import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
 import { CL, changelogCard, footer, postChangelog, publish, withEmojis } from './posts.js';
 
 if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt. Lege eine .env nach Vorlage .env.example an.');
@@ -321,11 +322,15 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'voice' && action === 'accept') return await acceptCall(i, arg);
       if (scope === 'apply') return await decideApplication(i, action === 'accept', arg);
       if (scope === 'idea') return await voteSuggestion(i, action);
+      if (scope === 'complaint' && action === 'open') return await i.showModal(complaintModal());
+      if (scope === 'complaint') return await complaintButton(i, action, arg);
     }
     if (i.isModalSubmit()) {
       if (scope === 'ticket') return await createTicket(i, arg);
       if (scope === 'announce') return await postAnnouncement(i, action === '1');
       if (scope === 'changelog') return await changelogCommand(i, action === '1');
+      if (scope === 'complaint' && action === 'submit') return await submitComplaint(i);
+      if (scope === 'complaint' && action === 'reply') return await replyComplaint(i, arg);
     }
   } catch (err) {
     console.error(err);

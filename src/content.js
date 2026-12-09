@@ -68,15 +68,19 @@ export const supportPanel = () => card({
     `- Schau in ${ch('changelog')}, ob dein Problem schon behoben ist\n` +
     '- Halte Software-Version und eine kurze Fehlerbeschreibung bereit\n' +
     '- Pro Person ist ein Ticket gleichzeitig offen',
-    `### ${em('mikrofon')} Sprach-Support
-` +
+    `### ${em('mikrofon')} Sprach-Support\n` +
     `Lieber persönlich sprechen? Komm in den ${ch('waitingRoom')}. Ein Teammitglied holt dich dort ab und spricht mit dir in einem privaten Raum.`,
+    `### ${em('warnung')} Teambeschwerde\n` +
+    'Ärger mit einem Teammitglied? Über **Teambeschwerde** unten meldest du es vertraulich. ' +
+    'Nur Owner, Discord Manager und Management lesen mit, nicht das betroffene Teammitglied. Die Antwort kommt per DM.',
   ],
   footer: 'Bitte teile niemals Passwörter oder Zugangsdaten, auch nicht im Ticket.',
+  // Zweite Zeile: höchstens 5 Buttons pro Zeile
   // Bewerbung: mit Team-Panel über das Formular auf der Website (PDF für das Team), sonst als Ticket.
   rows: [row(...Object.entries(TICKET_TYPES).map(([k, t]) => (k === 'apply' && webUrl('/bewerben')
     ? linkButton(t.label, webUrl('/bewerben'), t.emoji)
-    : button(`ticket:open:${k}`, t.label, t.emoji))))],
+    : button(`ticket:open:${k}`, t.label, t.emoji)))),
+    row(button('complaint:open', 'Teambeschwerde', 'warnung'))],
 });
 
 // Steht oben in #team-news: alles, was nur das Team wissen muss.

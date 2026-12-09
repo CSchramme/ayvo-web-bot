@@ -74,7 +74,7 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+| Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-beschwerden (nur Owner, Discord Manager, Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
 
 ### Team-Infos
 
@@ -149,6 +149,12 @@ Jeder Block ist eine **Verwarnung**: Die Person bekommt eine DM mit Grund und An
 - `/verwarnung entfernen user [nummer]`: eine oder alle entfernen
 
 Sichtbar für alle mit *Mitglieder moderieren* (Moderation, Leitungen, Management). Für den Grund eines AutoMod-Treffers im Protokoll braucht der Bot den *Message Content Intent*.
+
+## Teambeschwerde
+
+Unter dem Support-Panel gibt es den Button **Teambeschwerde**. Im Formular wählt man das Teammitglied aus und beschreibt, was passiert ist (Belege optional). Die Beschwerde landet in #team-beschwerden, den nur Owner, Discord Manager und Management sehen, nie das betroffene Teammitglied. Die Person bekommt eine Bestätigung per DM.
+
+In #team-beschwerden: **Antworten** schickt eine Antwort per DM an die Person (steht auch im Kanal), **Erledigt** schließt die Beschwerde. Pro Person höchstens eine Beschwerde alle 10 Minuten.
 
 ## Team-Panel (Webseite)
 
