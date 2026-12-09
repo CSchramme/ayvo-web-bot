@@ -10,7 +10,7 @@ import { applicationPdf } from './pdf.js';
 import { APPLY_POSITIONS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
-import { requestTeamData, saveTeamData, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
+import { requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { activeTeam, assign, claim, close, isStaff, reply, ticketScope, unclaim, visible } from './tickets.js';
 export { ticketScope };
@@ -184,6 +184,7 @@ async function teamDataApi(req, res, guild) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
   if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
   const err = saveTeamData(member, await jsonBody(req));
+  if (!err) syncNick(member).catch(console.error);
   return err ? send(res, 400, { error: err }) : send(res, 200, { ok: true });
 }
 

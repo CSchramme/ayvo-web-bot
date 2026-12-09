@@ -63,6 +63,13 @@ export function seedTeamData(userId, a) {
   save();
 }
 
+/** Geprüfte Teammitglieder heißen auf dem Server mit Vornamen. Den Server-Owner und Rollen über dem Bot kann Discord nicht umbenennen. */
+export async function syncNick(member) {
+  const name = state.teamData[member.id]?.checked && state.teamData[member.id].firstName?.slice(0, 32);
+  if (!name || member.nickname === name || !member.manageable) return;
+  await member.setNickname(name, 'Teamdaten: Vorname als Nickname');
+}
+
 export function dropTeamData(userId) {
   if (!state.teamData[userId]) return;
   delete state.teamData[userId];

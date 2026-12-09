@@ -256,6 +256,7 @@ Stammdaten aller Teammitglieder, damit die Teamliste aktuell ist.
 
 - **Formular** unter `https://deine-adresse/teamdaten`: Anmeldung mit Discord, nur für Mitglieder mit einer Team-Rolle. Discord-Name und Team-Rolle trägt der Bot ein, das Mitglied prüft Vorname, Nachname (optional), Alter, Verfügbarkeit und Sprachen (optional) und bestätigt die Einwilligung.
 - Nach einer angenommenen Bewerbung sind die Angaben schon vorausgefüllt und gelten als *noch nicht bestätigt*, bis die Person sie speichert.
+- **Vorname als Nickname:** Sobald jemand seine Angaben bestätigt hat, setzt der Bot den Vornamen als Server-Nickname und stellt ihn wieder her, wenn er geändert wird. Beim Start gleicht er alle ab. Wer das Team verlässt, bekommt seinen alten Discord-Namen zurück. Den Server-Owner und Rollen über der Bot-Rolle kann Discord nicht umbenennen.
 - `/teamdaten anfrage`: postet in #team-news eine Bitte mit Ping an Ayvo Team und Button zum Formular, die Antwort zeigt, wie viele noch fehlen.
 - `/teamdaten liste`: alle Teammitglieder mit ihren Angaben, Stand und Status (geprüft, noch nicht bestätigt, fehlt). Nur für dich sichtbar.
 - **Team-Panel, Reiter *Teamdaten***: dieselbe Liste als Tabelle. Kennzahlen (im Team, geprüft, nicht bestätigt, fehlt), Filter nach Status und Rolle, Suche über Name, Benutzername, Rolle, Alter, Verfügbarkeit und Sprachen, Sortieren per Klick auf die Spaltenüberschrift. *CSV* lädt alles für Excel herunter, *Erinnern* postet dasselbe wie `/teamdaten anfrage` (zweiter Klick bestätigt, weil es @Ayvo Team pingt).

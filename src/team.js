@@ -1,7 +1,7 @@
 // Team-Rollen vergeben und entziehen. Gemeinsam für /teamupdate und das Team-Panel, damit überall dieselben Regeln gelten.
 import { ChannelType, escapeMarkdown, PermissionFlagsBits as P } from 'discord.js';
 import { ASSIGNABLE, STAFF, TEAMS, TEAM_KEYS } from './config.js';
-import { dropTeamData } from './teamdata.js';
+import { dropTeamData, syncNick } from './teamdata.js';
 import { card, em, state } from './ui.js';
 
 const isOwner = (m) => m.id === m.guild.ownerId || m.permissions.has(P.Administrator);
@@ -67,7 +67,11 @@ export async function syncTeamRole(member) {
   const id = state.roles.team;
   if (!id || member.user.bot) return;
   const should = TEAM_KEYS.some((k) => member.roles.cache.has(state.roles[k]));
-  if (!should) dropTeamData(member.id); // Teamdaten nur, solange jemand im Team ist
+  const first = state.teamData[member.id]?.firstName;
+  if (!should) { // Teamdaten (und den Vornamen als Nickname) nur, solange jemand im Team ist
+    if (first && member.nickname === first.slice(0, 32) && member.manageable) await member.setNickname(null, 'Nicht mehr im Team').catch(console.error);
+    dropTeamData(member.id);
+  } else await syncNick(member).catch(console.error);
   if (should === member.roles.cache.has(id)) return;
   await (should ? member.roles.add(id, 'Ayvo Team: hat eine Team-Rolle') : member.roles.remove(id, 'Ayvo Team: keine Team-Rolle mehr'));
 }
