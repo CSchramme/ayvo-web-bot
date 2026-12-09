@@ -16,6 +16,7 @@ import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
 import { onAutoMod, warnCommand } from './automod.js';
+import { levelCommand, onMessage as levelMessage } from './levels.js';
 import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
 import { CL, changelogCard, footer, postChangelog, publish, withEmojis } from './posts.js';
 
@@ -80,6 +81,8 @@ client.on(Events.GuildMemberUpdate, (_, m) => { if (m.guild.id === GUILD_ID) syn
 client.on(Events.MessageCreate, (msg) => {
   if (msg.guildId === GUILD_ID && msg.channelId === state.channels.ideas && !msg.author.bot && !msg.system) onSuggestion(msg).catch(console.error);
 });
+
+client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) levelMessage(msg).catch(console.error); });
 
 // OG-Woche: wer in den ersten Tagen schreibt, bekommt die Rolle OG.
 client.on(Events.MessageCreate, (msg) => {
@@ -253,6 +256,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'teamupdate') return await postTeamNews(i);
       if (i.commandName === 'teamdaten') return await teamDataCommand(i);
       if (i.commandName === 'verwarnung') return await warnCommand(i);
+      if (['level', 'rangliste'].includes(i.commandName)) return await levelCommand(i);
       if (['claim', 'unclaim', 'call'].includes(i.commandName)) return await ticketCommand(i);
       if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;

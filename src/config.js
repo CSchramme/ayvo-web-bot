@@ -52,6 +52,10 @@ export const ROLES = [
   { key: 'og',           name: 'OG',                 color: 0xFDBA74, color2: 0xEA580C, icon: 'erfolg', perms: [] },
   { key: 'beta',         name: 'Beta-Tester',        color: 0x7DD3FC, color2: 0x0284C7, icon: 'beta', perms: [] },
   { key: 'customer',     name: 'Ayvo Besitzer',      color: 0xCBD5E1, color2: 0x64748B, icon: 'display', perms: [] },
+  // Level-Rollen: vergibt das Level-System selbst (nur die höchste erreichte), nie von Hand
+  { key: 'lvl5',         name: 'Aktiv',              color: 0xA5B4FC, auto: true, perms: [] },
+  { key: 'lvl15',        name: 'Stammgast',          color: 0x818CF8, auto: true, perms: [] },
+  { key: 'lvl30',        name: 'Legende',            color: 0xE0E7FF, color2: 0x6366F1, auto: true, perms: [] },
   { key: 'member',       name: 'Mitglied',           color: 0, perms: BASE },
   { key: 'pingNews',     name: 'Ankündigungen',      color: 0, perms: [], ping: { label: 'Ankündigungen', emoji: 'ankuendigung' } },
   { key: 'pingUpdates',  name: 'Updates',            color: 0, perms: [], ping: { label: 'Updates', emoji: 'update' } },
@@ -73,6 +77,8 @@ export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, b
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
 export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
+// Level-System: ab diesem Level gibt es diese Rolle.
+export const LEVEL_ROLES = [[5, 'lvl5'], [15, 'lvl15'], [30, 'lvl30']];
 // Verwarnungen (AutoMod und /verwarnung) gelten so viele Tage. Ab [Anzahl] aktiven Verwarnungen: Timeout in Minuten.
 export const WARN_DAYS = 30;
 export const WARN_STEPS = [[3, 60], [5, 24 * 60], [7, 7 * 24 * 60]];

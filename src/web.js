@@ -293,7 +293,7 @@ export function commandsHtml() {
 <p class="section-lead">Wer im Ayvo-Team wofür zuständig ist, an wen du dich mit deinem Anliegen wendest und welche Bot-Befehle es gibt.</p>
 ${duties}
 <h2 class="cmd-title" id="befehle">Bot-Befehle</h2>
-<p class="section-lead">Tippe im Discord <code>/</code> und den Namen. Discord zeigt dir nur die Befehle, die du nutzen darfst. Mitglieder brauchen keine Befehle: Regeln, Rollen, Support und Teambeschwerde laufen über Buttons in den Kanälen.</p>
+<p class="section-lead">Tippe im Discord <code>/</code> und den Namen. Discord zeigt dir nur die Befehle, die du nutzen darfst. Mitglieder brauchen nur /level und /rangliste: Regeln, Rollen, Support und Teambeschwerde laufen über Buttons in den Kanälen.</p>
 ${groups}
 <section class="cmd-group" id="fragen"><h2>Häufige Fragen</h2>
 <article class="cmd"><h3>Ich sehe einen Befehl nicht.</h3><p>Dann fehlt dir das Recht dafür. Ticket-Befehle erscheinen überall, funktionieren aber nur im Ticket-Thread und nur fürs Team.</p></article>

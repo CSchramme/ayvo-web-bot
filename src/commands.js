@@ -46,6 +46,10 @@ export const COMMANDS = [
     .addSubcommand((s) => s.setName('entfernen').setDescription('Eine oder alle Verwarnungen einer Person entfernen')
       .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true))
       .addIntegerOption((o) => o.setName('nummer').setDescription('Nummer aus /verwarnung liste. Leer: alle').setMinValue(1))),
+  // Level-System: für alle
+  new SlashCommandBuilder().setName('level').setDescription('Dein Level und deine XP (oder die von jemand anderem)').setContexts(InteractionContextType.Guild)
+    .addUserOption((o) => o.setName('user').setDescription('Optional: wessen Level?')),
+  new SlashCommandBuilder().setName('rangliste').setDescription('Die zehn aktivsten Mitglieder').setContexts(InteractionContextType.Guild),
   // Nur in Ticket-Threads und nur fürs Support-Team (prüft der Bot selbst, weil Support die Rechte nur in #support hat).
   ...[['claim', 'Ticket übernehmen'], ['unclaim', 'Ticket wieder freigeben']]
     .map(([name, text]) => new SlashCommandBuilder().setName(name).setDescription(text).setContexts(InteractionContextType.Guild)),
@@ -60,6 +64,10 @@ export const COMMANDS = [
 
 // Für die Seite /befehle: wer den Befehl nutzt, wo und was er genau macht. Reihenfolge = Reihenfolge auf der Seite.
 export const HELP = [
+  ['Community', 'Alle Mitglieder', 'In jedem Kanal', {
+    level: 'Zeigt Level, Platz in der Rangliste und wie viele XP bis zum nächsten Level fehlen. XP gibt es fürs Schreiben, höchstens einmal pro Minute, Tickets zählen nicht. Ab Level 5 gibt es die Rolle Aktiv, ab 15 Stammgast, ab 30 Legende.',
+    rangliste: 'Die zehn Mitglieder mit den meisten XP.',
+  }],
   ['Tickets', 'Support-Team, Moderation, Leitungen', 'Nur im Ticket-Thread', {
     claim: 'Du übernimmst das Ticket. Die Person sieht, wer sich kümmert, das Team sieht im Panel, dass es vergeben ist.',
     unclaim: 'Gibt das Ticket wieder frei, zum Beispiel wenn du Schluss machst oder jemand anderes besser passt.',

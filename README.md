@@ -57,6 +57,7 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **OG** | wer vom 7.12. bis 14.12.2026 etwas schreibt | Anzeige, vergibt der Bot automatisch (Zeitraum: `OG_WEEK` in `src/config.js`) |
 | **Beta-Tester** | Tester | Zugang zum Beta-Bereich |
 | **Ayvo Besitzer** | Kunden mit Gerät | Anzeige, wird manuell vergeben |
+| **Aktiv**, **Stammgast**, **Legende** | Level 5, 15 und 30 im Level-System | Anzeige, vergibt der Bot selbst (nur die höchste erreichte) |
 | **Mitglied** | alle nach Bestätigung der Regeln | Schreiben, Reagieren, Dateien, Threads erstellen, Voice |
 | **Ankündigungen**, **Updates** | Selbstwahl in #rollen | keine Rechte, nur für Pings |
 
@@ -157,6 +158,13 @@ Sichtbar für alle mit *Mitglieder moderieren* (Moderation, Leitungen, Managemen
 Unter dem Support-Panel gibt es den Button **Teambeschwerde**. Im Formular wählt man das Teammitglied aus und beschreibt, was passiert ist (Belege optional). Die Beschwerde landet in #team-beschwerden, den nur Founder, Discord Manager und Management sehen, nie das betroffene Teammitglied. Die Person bekommt eine Bestätigung per DM.
 
 In #team-beschwerden: **Antworten** schickt eine Antwort per DM an die Person (steht auch im Kanal), **Erledigt** schließt die Beschwerde. Pro Person höchstens eine Beschwerde alle 10 Minuten.
+
+## Level-System
+
+Wer schreibt, sammelt XP: 15 bis 25 pro Nachricht, höchstens einmal pro Minute. Tickets zählen nicht. Pro Level braucht es etwas mehr XP (100, 155, 220, …). Beim Aufstieg schreibt der Bot eine kurze Glückwunsch-Nachricht in den Kanal. Ab Level 5 gibt es die Rolle **Aktiv**, ab 15 **Stammgast**, ab 30 **Legende**; der Bot behält nur die höchste (`LEVEL_ROLES` in `src/config.js`).
+
+- `/level [user]`: Level, Platz, XP bis zum nächsten Level und nächste Rolle
+- `/rangliste`: die zehn aktivsten Mitglieder
 
 ## Entwickler-Dashboard (Team-Panel, Reiter *Entwicklung*)
 
