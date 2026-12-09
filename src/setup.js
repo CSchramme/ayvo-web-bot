@@ -113,7 +113,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
   else notes.push(`Der Founder (${OWNER_ID}) ist noch nicht auf dem Server. /setup erneut ausführen, sobald er beigetreten ist.`);
   const manager = await guild.members.fetch(MANAGER_ID).catch(() => null);
   if (manager) {
-    await manager.roles.add([state.roles.manager, state.roles.member], REASON).catch((e) => notes.push(`Manager-Rollen nicht vergeben: ${e.message}`));
+    await manager.roles.add([state.roles.manager, state.roles.botWeb, state.roles.member].filter(Boolean), REASON).catch((e) => notes.push(`Manager-Rollen nicht vergeben: ${e.message}`));
     if (MANAGER_ID !== OWNER_ID) await manager.roles.remove(state.roles.founder, REASON).catch(() => {}); // Founder-Rolle nur für den Founder
   }
 

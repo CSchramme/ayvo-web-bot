@@ -27,7 +27,7 @@ Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betre
 
 1. Löscht auf Wunsch alle Kanäle, Rollen und Emojis. Ausgenommen sind nur Rollen, die Discord selbst verwaltet (Bot-Rolle, Server-Booster), und Rollen, die über der Bot-Rolle stehen.
 2. Lädt die 34 Ayvo-Emojis hoch.
-3. Legt die Rollen an und setzt Rechte und Reihenfolge. Der Founder (`1325861926663880769`) bekommt *Founder*, der Discord Manager (`1227890622153883668`) bekommt *Discord Manager*, beide zusätzlich *Mitglied*. Die IDs stehen in `src/config.js`.
+3. Legt die Rollen an und setzt Rechte und Reihenfolge. Der Founder (`1325861926663880769`) bekommt *Founder*, der Discord Manager (`1227890622153883668`) bekommt *Discord Manager* und *Bot & Website Lead*, beide zusätzlich *Mitglied*. Die IDs stehen in `src/config.js`.
 4. Legt Kategorien und Kanäle mit Rechten an.
 5. Setzt die Servereinstellungen: Verifizierungsstufe *Mittel*, Inhaltsfilter für alle, Benachrichtigungen standardmäßig *nur @Erwähnungen*. Sprache Deutsch, AFK-Kanal *AFK* nach 15 Minuten, Sicherheitsmeldungen von Discord in #team-hinweise. Das Server-Icon wird nur gesetzt, wenn noch keins da ist. Aktiviert die Community-Funktion, damit #ankündigungen, #updates und #team-updates echte Ankündigungskanäle sind, denen andere Server folgen können.
 6. Postet die Panels in #willkommen, #regeln, #rollen und #support. Bei einem erneuten Lauf werden sie bearbeitet, nicht doppelt gepostet.
@@ -41,6 +41,7 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 |---|---|---|
 | **Founder** | Inhaber von Ayvo | Administrator |
 | **Discord Manager** | Verwaltung des Discord-Servers, darf `/setup` | wie Management |
+| **Bot & Website Lead** | leitet Discord-Bot und Team-Website (bekommt der Discord Manager automatisch) | wie Developer, über `/call` im Ticket rufbar |
 | **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
 | **Social Media Manager** | Social Media und Außenauftritt | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates, #team-updates und #beta-infos posten, gehört zum Team (sieht den Team-Bereich, bekommt Ayvo Team) |
 | **Lead Developer** | Leitung Entwicklung | wie Developer, vergibt im Team-Panel Developer und Dev Trainee |
