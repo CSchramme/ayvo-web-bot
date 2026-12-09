@@ -6,6 +6,7 @@ if (/^#ticket=\d{17,20}$/.test(location.hash)) location.replace(`/panel${locatio
 
 // Linien-Icons (basieren auf Lucide, ISC-Lizenz). Feste Werte, keine Nutzerdaten.
 const ICONS = {
+  download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   pin: '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
   login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>',
@@ -27,13 +28,15 @@ function icon(name) {
   t.innerHTML = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
   return t.content.firstChild;
 }
+// Auch auf /befehle und /bewerbungen geladen, dort fehlen Uhr, Jahr usw.: dann still nichts tun
+const byId = (id) => document.getElementById(id) ?? document.createElement('span');
 document.querySelectorAll('[data-icon]').forEach((el) => el.replaceWith(icon(el.dataset.icon)));
-document.getElementById('year').textContent = new Date().getFullYear();
+byId('year').textContent = new Date().getFullYear();
 
 function tick() {
   const now = new Date();
-  document.getElementById('clock').textContent = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  document.getElementById('date').textContent = now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  byId('clock').textContent = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  byId('date').textContent = now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 tick();
 setInterval(tick, 10_000);
@@ -48,7 +51,7 @@ fetch('/api/public').then((r) => (r.ok ? r.json() : null)).then((p) => {
     });
   }
   if (p.members) {
-    document.getElementById('members-text').textContent = `${p.members.toLocaleString('de-DE')} Mitglieder auf Discord`;
-    document.getElementById('members').hidden = false;
+    byId('members-text').textContent = `${p.members.toLocaleString('de-DE')} Mitglieder auf Discord`;
+    byId('members').hidden = false;
   }
 }).catch(() => {});

@@ -122,6 +122,7 @@ export function teamInfoPanel() {
       `### ${em('community')} Bewerbungen\n` +
       (apply ? `Interessierte bewerben sich über das Formular: ${apply}\n` : 'Bewerbungen kommen als Ticket in der Kategorie Bewerbung.\n') +
       `Jede Bewerbung landet als PDF in ${ch('applications')} (nur Leitungen und Management) und öffnet ein Ticket mit der Person. ` +
+        (webUrl('/bewerbungen') ? `Ohne Download lesen: ${webUrl('/bewerbungen')} ` : '') +
       'Mit **Annehmen** bekommt sie ihre Rolle samt Ankündigung, mit **Ablehnen** eine freundliche Absage im Ticket. Pro Person geht eine Bewerbung alle 7 Tage.',
       `### ${em('regeln')} Teamdaten\n` +
       (data ? `Bitte halte deine Angaben aktuell: ${data}\n` : '') +

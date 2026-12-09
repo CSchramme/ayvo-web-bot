@@ -1,6 +1,6 @@
 // Bewerbungen über die Website: prüfen, als PDF im Ayvo-Design in #team-bewerbungen posten, Ticket mit dem Bewerber öffnen.
 // Annehmen/Ablehnen per Button: Annehmen vergibt die Rolle, verkündet sie und legt die Teamdaten an.
-import { ActionRowBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
 import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS, APPLY_ROLES, TEAMS } from './config.js';
 import { applicationPdf } from './pdf.js';
 import { announceTeam, setTeamRole } from './team.js';
@@ -9,8 +9,18 @@ import { openThread, openTicketFor } from './tickets.js';
 import { button, card, em, save, state, webUrl } from './ui.js';
 
 // userId -> { at, num, status, thread } und bis zur Entscheidung { name, age, position, hours } für die Teamdaten.
-// Die ausführlichen Texte stehen nur im PDF in Discord.
 state.applications ??= {};
+// Vollständige Bewerbungen für die Ansicht im Browser (/bewerbungen): Nummer -> Bewerbung samt Texten.
+// Nach der Entscheidung bleiben sie APPLY_KEEP_DAYS Tage online, danach steht alles nur noch im PDF in #team-bewerbungen.
+state.applicationDocs ??= {};
+const APPLY_KEEP_DAYS = 30;
+export function applicationDocs() {
+  const cut = Date.now() - APPLY_KEEP_DAYS * 86_400_000;
+  const old = Object.keys(state.applicationDocs).filter((n) => state.applicationDocs[n].decidedAt < cut);
+  for (const n of old) delete state.applicationDocs[n];
+  if (old.length) save();
+  return state.applicationDocs;
+}
 
 /** Zeitpunkt, ab dem sich die Person wieder bewerben darf, oder null. */
 export function nextApplyAt(userId, now = Date.now()) {
@@ -64,13 +74,15 @@ export async function submitApplication(guild, member, body) {
   const a = { ...data, num: state.applicationCount, userId: member.id, tag: member.user.username, at: Date.now() };
   // vor dem Warten eintragen: doppeltes Absenden wird abgewiesen
   state.applications[member.id] = { at: a.at, num: a.num, status: 'offen', name: a.name, age: a.age, position: a.position, hours: a.hours };
+  state.applicationDocs[a.num] = { ...a, status: 'offen' };
   save();
   try {
     const pdf = await applicationPdf(a);
     const e = (s) => escapeMarkdown(String(s));
     const thread = await applicationTicket(guild, member, a).catch((err) => { console.error(err); return null; });
-    state.applications[member.id].thread = thread?.id;
+    state.applications[member.id].thread = state.applicationDocs[a.num].thread = thread?.id;
     save();
+    const online = webUrl(`/bewerbung/${a.num}`);
     await channel.send(card({
       sections: [`### ${em('community')} Bewerbung #${a.num}: ${e(a.position)}\n` +
         `**Von:** <@${member.id}> (@${e(a.tag)})\n**Name:** ${e(a.name)}\n**Alter:** ${a.age}\n**Verfügbarkeit:** ${e(a.hours)}` +
@@ -80,10 +92,12 @@ export async function submitApplication(guild, member, body) {
       rows: [new ActionRowBuilder().addComponents(
         button(`apply:accept:${member.id}`, 'Annehmen', 'erfolg', ButtonStyle.Success),
         button(`apply:decline:${member.id}`, 'Ablehnen', 'fehler', ButtonStyle.Danger),
+        ...(online ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Im Browser ansehen').setURL(online)] : []),
       )],
     }));
   } catch (err) {
     delete state.applications[member.id]; // nicht angekommen: erneut bewerben erlauben
+    delete state.applicationDocs[a.num];
     save();
     throw err;
   }
@@ -126,6 +140,7 @@ export async function decideApplication(i, accept, userId) {
 
   // Ab jetzt nur noch Nummer, Zeitpunkt und Ergebnis: Name, Alter usw. stehen danach nur in den Teamdaten bzw. im PDF.
   state.applications[userId] = { at: a.at, num: a.num, thread: a.thread, status: accept ? 'angenommen' : 'abgelehnt', decidedByName: i.member.displayName };
+  if (state.applicationDocs[a.num]) Object.assign(state.applicationDocs[a.num], { status: state.applications[userId].status, decidedByName: i.member.displayName, decidedAt: Date.now() });
   save();
 
   const thread = a.thread && await i.client.channels.fetch(a.thread).catch(() => null);
@@ -142,7 +157,9 @@ export async function decideApplication(i, accept, userId) {
   // Buttons an der Bewerbung durch das Ergebnis ersetzen (PDF bleibt erhalten)
   const result = `${em(accept ? 'erfolg' : 'fehler')} **${accept ? 'Angenommen' : 'Abgelehnt'}** von <@${i.user.id}> am <t:${Math.floor(Date.now() / 1000)}:D>`;
   const json = i.message.components[0].toJSON();
-  json.components = [...json.components.filter((c) => c.type !== 1), { type: 10, content: result }];
+  const online = webUrl(`/bewerbung/${a.num}`);
+  json.components = [...json.components.filter((c) => c.type !== 1), { type: 10, content: result },
+    ...(online ? [{ type: 1, components: [{ type: 2, style: ButtonStyle.Link, label: 'Im Browser ansehen', url: online }] }] : [])];
   await i.message.edit({ components: [json], allowedMentions: { parse: [] } }).catch(console.error);
 
   await i.editReply([`${em('erfolg')} Bewerbung #${a.num} ${accept ? 'angenommen' : 'abgelehnt'}.`, ...notes.map((n) => `- ${n}`)].join('\n'));

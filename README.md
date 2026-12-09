@@ -232,8 +232,9 @@ Mit eingeschaltetem Team-Panel führt der Button *Bewerbung* in #support zum For
 5. Entscheiden dürfen alle mit *Rollen verwalten* und die Team-Leitungen:
    - **Annehmen**: Die Person bekommt die passende Rolle (Support → Support Trainee, Moderation → Moderator, Developer → Developer, bei *Sonstiges* von Hand per `/teamupdate vergeben`), die Begrüßung in #team-updates und die Rolle Ayvo Team. Name, Alter und Zeit wandern in die Teamdaten, im Ticket steht der Glückwunsch mit Link zum Teamdaten-Formular.
    - **Ablehnen**: freundliche Absage im Ticket.
-   - Die Buttons an der Bewerbung werden durch das Ergebnis ersetzt.
-6. Pro Person eine Bewerbung alle 7 Tage (`APPLY_COOLDOWN_DAYS`). Bis zur Entscheidung speichert der Bot Name, Alter, Position und Zeit, danach nur noch Nummer, Zeitpunkt und Ergebnis. Die ausführlichen Texte stehen allein im PDF in Discord.
+   - Die Buttons an der Bewerbung werden durch das Ergebnis ersetzt, der Link *Im Browser ansehen* bleibt.
+6. Pro Person eine Bewerbung alle 7 Tage (`APPLY_COOLDOWN_DAYS`).
+7. **Online lesen statt herunterladen:** `https://deine-adresse/bewerbungen` listet alle Bewerbungen (offen zuerst), `/bewerbung/<nr>` zeigt eine komplett mit allen Texten, Link zum Ticket und *PDF herunterladen*. Login mit Discord; sehen darf, wer #team-bewerbungen sieht (Founder, Discord Manager, Management, Team-Leitungen). Dafür speichert der Bot die ganze Bewerbung bis 30 Tage nach der Entscheidung, danach steht sie nur noch im PDF in Discord.
 
 Positionen, Wartezeit, Rollen pro Position (`APPLY_ROLES`) und wer im Ticket gepingt wird (`APPLY_PING`) stehen in `src/config.js`. Kein zusätzlicher Redirect im Developer Portal nötig.
 

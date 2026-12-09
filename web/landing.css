@@ -163,3 +163,9 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .duties dt { font-weight: 600; }
 .duties dd { margin: 0; color: var(--text-2); line-height: 1.55; }
 @media (max-width: 640px) { .duties > div { grid-template-columns: 1fr; gap: 4px; } }
+.cmd-page .eyebrow a { color: inherit; text-decoration: none; }
+.cmd-page .eyebrow a:hover { color: var(--text); }
+.cmd-page .duties a { color: var(--text); text-decoration: none; }
+.cmd-page .duties a:hover { text-decoration: underline; }
+.app-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 22px; }
+.longtext { margin: 0; color: var(--text-2); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }

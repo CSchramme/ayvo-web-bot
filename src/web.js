@@ -5,7 +5,8 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PermissionFlagsBits } from 'discord.js';
-import { nextApplyAt, submitApplication } from './apply.js';
+import { applicationDocs, nextApplyAt, submitApplication } from './apply.js';
+import { applicationPdf } from './pdf.js';
 import { APPLY_POSITIONS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
@@ -229,13 +230,17 @@ function plainPage(res, status, text) {
   res.writeHead(status, { ...HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(text);
 }
+/** Discord-IDs aus beiden Sitzungen: Panel (Team) und Formular (apply:<id>, z.B. nach dem Login über einen Transkript-Link). */
+function sessionIds(req) {
+  const jar = cookies(req);
+  const apply = readSession(jar[C.apply])?.id;
+  return [readSession(jar[C.session])?.id, typeof apply === 'string' && apply.startsWith('apply:') && apply.slice(6)].filter(Boolean);
+}
+
 async function transcriptPage(req, res, url, client, guild, id) {
   const t = state.tickets[id];
   if (!t) return plainPage(res, 404, 'Dieses Ticket gibt es nicht.');
-  // Wer über den Transkript-Link kommt, hat die Formular-Sitzung (apply:<id>), das Team meist die Panel-Sitzung
-  const jar = cookies(req);
-  const apply = readSession(jar[C.apply])?.id;
-  const ids = [readSession(jar[C.session])?.id, typeof apply === 'string' && apply.startsWith('apply:') && apply.slice(6)].filter(Boolean);
+  const ids = sessionIds(req);
   let allowed = ids.includes(t.user);
   for (const uid of ids) {
     const member = !allowed && (await guild.members.fetch(uid).catch(() => null));
@@ -252,6 +257,68 @@ async function transcriptPage(req, res, url, client, guild, id) {
     'X-Robots-Tag': 'noindex', 'Content-Disposition': `${url.searchParams.has('download') ? 'attachment' : 'inline'}; filename="${transcriptName(t)}"`,
   });
   res.end(transcriptHtml(t, thread ? await allMessages(thread) : []));
+}
+
+// ---------- Bewerbungen im Browser: /bewerbungen (Liste) und /bewerbung/<nr> (eine, ?pdf lädt das PDF) ----------
+// Sehen darf, wer #team-bewerbungen sieht: Founder, Discord Manager, Management und Team-Leitungen.
+const deDate = (ms) => new Date(ms).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });
+const STATUS_TEXT = { offen: 'Offen', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' };
+const teamShell = (title, main) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Ayvo · ${esc(title)}</title><link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/landing.css"><script src="/landing.js" defer></script></head>
+<body class="landing"><header class="topbar"><a class="brand" href="/" aria-label="Ayvo Startseite"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
+<nav class="nav" aria-label="Bereiche"><a href="/bewerbungen">Bewerbungen</a></nav><a class="btn" href="/panel"><span data-icon="login"></span>Team-Panel</a></header>
+<main class="cmd-page">${main}</main></body></html>`;
+
+function applicationListHtml(list) {
+  const row = (a) => `<div><dt><a href="/bewerbung/${a.num}">#${a.num} ${esc(a.name)}</a></dt><dd>${esc(a.position)} · ${a.age} Jahre · eingegangen ${deDate(a.at)}` +
+    `${a.decidedAt ? ` · ${STATUS_TEXT[a.status]} von ${esc(a.decidedByName)}` : ''}</dd></div>`;
+  const open = list.filter((a) => a.status === 'offen').sort((a, b) => a.at - b.at);
+  const done = list.filter((a) => a.status !== 'offen').sort((a, b) => b.decidedAt - a.decidedAt);
+  return teamShell('Bewerbungen', `<p class="eyebrow">Team</p><h1>Bewerbungen</h1>
+<p class="section-lead">Alle Bewerbungen aus dem Formular. Annehmen und Ablehnen geht über die Buttons in #team-bewerbungen. Nach der Entscheidung bleiben sie 30 Tage hier, das PDF in Discord bleibt.</p>
+<section class="cmd-group"><h2>Offen (${open.length})</h2>${open.length ? `<dl class="duties">${open.map(row).join('')}</dl>` : '<p class="muted">Gerade keine offenen Bewerbungen.</p>'}</section>
+<section class="cmd-group"><h2>Entschieden (${done.length})</h2>${done.length ? `<dl class="duties">${done.map(row).join('')}</dl>` : '<p class="muted">Noch nichts entschieden.</p>'}</section>`);
+}
+
+function applicationHtml(a) {
+  const facts = [['Name', a.name], ['Alter', `${a.age} Jahre`], ['Position', a.position], ['Verfügbarkeit', a.hours], ['Discord', `@${a.tag}`],
+    ['Eingegangen', deDate(a.at)], ['Status', `${STATUS_TEXT[a.status]}${a.decidedAt ? ` von ${a.decidedByName}, ${deDate(a.decidedAt)}` : ''}`]];
+  const block = (title, text) => (text ? `<section class="cmd-group"><h2>${title}</h2><p class="longtext">${esc(text)}</p></section>` : '');
+  return teamShell(`Bewerbung #${a.num}`, `<p class="eyebrow"><a href="/bewerbungen">Alle Bewerbungen</a></p><h1>Bewerbung #${a.num}: ${esc(a.name)}</h1>
+<p class="section-lead">${esc(a.position)} · ${STATUS_TEXT[a.status]}</p>
+<div class="app-actions"><a class="btn" href="/bewerbung/${a.num}?pdf"><span data-icon="download"></span>PDF herunterladen</a>` +
+    (a.thread ? `<a class="btn" href="https://discord.com/channels/${GUILD_ID}/${a.thread}" rel="noopener noreferrer"><span data-icon="message"></span>Ticket in Discord</a>` : '') + `</div>
+<dl class="duties">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+${block('Über mich', a.about)}${block('Erfahrung', a.experience)}${block('Motivation', a.motivation)}`);
+}
+
+async function applicationsPage(req, res, url, guild, num) {
+  const ids = sessionIds(req);
+  const channel = guild.channels.cache.get(state.channels.applications);
+  let allowed = false;
+  for (const uid of ids) {
+    const m = await guild.members.fetch(uid).catch(() => null);
+    if (m && channel && m.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel)) { allowed = true; break; }
+  }
+  if (!allowed) {
+    if (url.searchParams.has('fehler')) return plainPage(res, 403, 'Die Anmeldung hat nicht geklappt. Bitte den Link noch einmal öffnen.');
+    if (ids.length) return plainPage(res, 403, 'Bewerbungen sehen nur Founder, Discord Manager, Management und Team-Leitungen.');
+    return redirect(res, `/auth/login?ziel=bewerbungen${num ? `&nr=${num}` : ''}`);
+  }
+  const docs = applicationDocs();
+  const head = { ...HEADERS, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
+  if (!num) {
+    res.writeHead(200, { ...head, 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(applicationListHtml(Object.values(docs)));
+  }
+  const a = docs[num];
+  if (!a) return plainPage(res, 404, 'Diese Bewerbung ist nicht (mehr) online. Das PDF liegt in #team-bewerbungen.');
+  if (url.searchParams.has('pdf')) {
+    res.writeHead(200, { ...head, 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="Bewerbung-${String(a.num).padStart(4, '0')}.pdf"` });
+    return res.end(Buffer.from(await applicationPdf(a)));
+  }
+  res.writeHead(200, { ...head, 'Content-Type': 'text/html; charset=utf-8' });
+  return res.end(applicationHtml(a));
 }
 
 // ---------- /befehle: alle Slash-Befehle mit Erklärung, aus derselben Liste, die der Bot registriert ----------
@@ -325,7 +392,10 @@ async function handle(req, res, client, guild) {
     // Erstes Zeichen merkt sich das Ziel: a = Bewerbungsformular, d = Teamdaten, p = Team-Panel
     // t<ticket-id>x: Transkript, nach dem Login direkt dorthin
     const ticket = url.searchParams.get('ticket');
+    // b<nr>x: Bewerbung (ohne Nummer: Liste)
+    const nr = url.searchParams.get('nr');
     const goal = url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
+      : url.searchParams.get('ziel') === 'bewerbungen' ? `b${/^\d{1,6}$/.test(nr ?? '') ? nr : ''}x`
       : { bewerben: 'a', teamdaten: 'd' }[url.searchParams.get('ziel')] ?? 'p';
     const nonce = goal + randomBytes(16).toString('hex');
     res.setHeader('Set-Cookie', cookie(C.oauth, nonce, 600));
@@ -336,7 +406,8 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/auth/callback') {
     const code = url.searchParams.get('code');
     const nonce = cookies(req)[C.oauth];
-    const home = nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}` : { a: '/bewerben', d: '/teamdaten' }[nonce?.[0]] ?? '/panel';
+    const home = nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
+      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten' }[nonce?.[0]] ?? '/panel';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, `${home}?fehler=login`);
     const token = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
@@ -365,6 +436,8 @@ async function handle(req, res, client, guild) {
   if (path === '/api/teamdata') return teamDataApi(req, res, guild);
   const tm = path.match(/^\/transkript\/(\d{17,20})$/);
   if (req.method === 'GET' && tm) return transcriptPage(req, res, url, client, guild, tm[1]);
+  const bm = path.match(/^\/bewerbung(?:en|\/(\d{1,6}))$/);
+  if (req.method === 'GET' && bm) return applicationsPage(req, res, url, guild, bm[1]);
   if (req.method === 'GET' && path === '/api/public') return send(res, 200, { invite: await inviteUrl(guild), members: guild.memberCount });
   if (!path.startsWith('/api/')) return send(res, 404, { error: 'Nicht gefunden' });
 
