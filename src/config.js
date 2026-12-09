@@ -184,6 +184,8 @@ export const CATEGORIES = [
       perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
   ] },
   { key: 'catBeta', name: 'Beta', perms: { everyone: { deny: [P.ViewChannel] }, beta: { allow: [P.ViewChannel] }, ...staffSee }, channels: [
+    // Bewerben als Beta-Tester: sehen alle, auch ohne Beta-Rolle (Button und Formular, Entscheidung in #team-beta-anfragen)
+    { key: 'betaApply', emoji: '📝', name: 'beta-bewerbung', topic: 'Beta-Tester werden: per Button bewerben, das Team meldet sich per Direktnachricht.', perms: { everyone: { allow: [P.ViewChannel], deny: WRITE } } },
     { key: 'betaNews', emoji: '🧪', name: 'beta-infos', topic: 'Infos zu Beta-Versionen. Nur das Team schreibt hier.', perms: { everyone: { deny: WRITE }, ...posters } },
     { key: 'betaFeedback', emoji: '📝', name: 'beta-feedback', topic: 'Feedback und Fehler aus der Beta. Version bitte immer mit angeben.' },
   ] },
@@ -202,6 +204,7 @@ export const CATEGORIES = [
     // Teambeschwerden sehen nur Founder, Discord Manager und Management (nie das betroffene Teammitglied).
     { key: 'complaints', emoji: '📮', name: 'team-beschwerden', topic: 'Beschwerden über Teammitglieder. Nur Founder, Discord Manager und Management. Antworten gehen per DM.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'management'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
+    { key: 'betaRequests', emoji: '🧪', name: 'team-beta-anfragen', topic: 'Beta-Bewerbungen. Annehmen und Ablehnen dürfen Lead Developer und die Leitung.', perms: { everyone: { deny: WRITE } } },
     { key: 'modLog', emoji: '🛡️', name: 'team-moderation', topic: 'AutoMod-Meldungen und Verwarnungen. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'updates', emoji: '📡', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.', perms: { everyone: { deny: WRITE } } },

@@ -24,8 +24,9 @@ const APPLY_PROMPT = 'Du fasst Bewerbungen für das Team von Ayvo (Oberfläche f
 // ---------- Wissen über den Discord-Server, aus der Konfiguration (bleibt so automatisch aktuell) ----------
 const hidden = (perms) => perms?.everyone?.deny?.includes(PermissionFlagsBits.ViewChannel); // für Mitglieder unsichtbar
 /** Kanäle, die alle Mitglieder sehen (Name ohne Emoji, wie die KI ihn schreibt). Team-, Büro- und Beta-Kanäle nicht. */
-export const publicChannels = () => CATEGORIES.filter((c) => !hidden(c.perms))
-  .flatMap((c) => c.channels.filter((ch) => !hidden(ch.perms)).map((ch) => ({ ...ch, category: c.name })));
+const shown = (perms) => perms?.everyone?.allow?.includes(PermissionFlagsBits.ViewChannel); // Kanal für alle, auch in versteckter Kategorie
+export const publicChannels = () => CATEGORIES
+  .flatMap((c) => c.channels.filter((ch) => shown(ch.perms) || (!hidden(c.perms) && !hidden(ch.perms))).map((ch) => ({ ...ch, category: c.name })));
 export function serverKnowledge() {
   const ch = publicChannels().map((c) => `- ${c.voice || c.stage ? `Sprachkanal „${c.name}“` : `#${c.name}`} (${c.category})${c.topic ? `: ${c.topic}` : ''}`);
   const cmds = HELP.filter(([group]) => group === 'Community').flatMap(([, , , c]) => Object.entries(c).map(([n, d]) => `- /${n}: ${d}`));
@@ -34,7 +35,7 @@ export function serverKnowledge() {
     'Wissen über den Ayvo-Discord (nur das hier gilt, erfinde keine weiteren Kanäle, Rollen, Befehle oder Funktionen):',
     'Ayvo ist eine Oberfläche für Home Assistant mit Cloud, eine Online-Verwaltung ist geplant.',
     'Kanäle für alle:', ...ch,
-    'Beta-Kanäle (#beta-infos, #beta-feedback) sieht nur, wer die Rolle Beta-Tester hat. Die vergibt das Team.',
+    'Beta-Kanäle (#beta-infos, #beta-feedback) sieht nur, wer die Rolle Beta-Tester hat. Bewerben dafür geht in #beta-bewerbung.',
     `Ticket-Kategorien in #support: ${Object.values(TICKET_TYPES).map((t) => t.label).join(', ')}. Antworten kommen im privaten Ticket-Thread.`,
     `Benachrichtigungen in #rollen per Button: ${ROLES.filter((r) => r.ping).map((r) => r.ping.label).join(', ')}.`,
     'Befehle für alle:', ...cmds,

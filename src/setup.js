@@ -9,6 +9,7 @@ import { dutiesPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfo
 import { ensureAutoMod } from './automod.js';
 import { receptionPanel, syncOffices } from './office.js';
 import { checkAi } from './triage.js';
+import { betaPanel } from './beta.js';
 import { asset, ours, save, state, upsert } from './ui.js';
 
 const REASON = 'Ayvo Server-Setup';
@@ -227,6 +228,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
   await upsert(get('links'), 'links', linksPanel());
   await upsert(get('roles'), 'roles', rolesPanel());
   await upsert(get('support'), 'support', supportPanel());
+  await upsert(get('betaApply'), 'betaApply', betaPanel());
   await guild.members.fetch().catch(() => {}); // für Rezeption und Zuständigkeiten (braucht den Server Members Intent)
   await syncOffices(guild).catch((e) => notes.push(`Büros nicht vollständig angelegt: ${e.message}`));
   await upsert(get('reception'), 'reception', receptionPanel(guild));

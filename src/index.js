@@ -19,6 +19,7 @@ import { onAutoMod, onTeamPing, warnCommand } from './automod.js';
 import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
 import { backfillApplications } from './triage.js';
+import { betaButton, submitBeta } from './beta.js';
 import { finishDue, giveawayAutocomplete, giveawayCommand, giveawayJoin } from './giveaway.js';
 import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
@@ -307,11 +308,13 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'complaint') return await complaintButton(i, action, arg);
       if (scope === 'devtask') return await devTaskButton(i, arg);
       if (scope === 'giveaway') return await giveawayJoin(i, arg);
+      if (scope === 'beta') return await betaButton(i, action, arg);
     }
     if (i.isStringSelectMenu() && scope === 'office') return await officePick(i);
     if (i.isButton() && scope === 'office') return await officeDecide(i, action === 'accept', arg);
     if (i.isModalSubmit()) {
       if (scope === 'ticket') return await createTicket(i, arg);
+      if (scope === 'beta') return await submitBeta(i);
       if (scope === 'announce') return await postAnnouncement(i, action === '1');
       if (scope === 'changelog') return await changelogCommand(i, action === '1');
       if (scope === 'complaint' && action === 'submit') return await submitComplaint(i);

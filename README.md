@@ -368,3 +368,11 @@ Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, 
 - Am Ende lost der Bot selbst aus, auch wenn er zwischendurch neu gestartet wurde. Gezogen wird nur, wer noch auf dem Server ist. Die Karte zeigt danach die Gewinner, darunter kommt eine Gratulation mit Erwähnung.
 - `/giveaway beenden giveaway`: jetzt auslosen (Auswahlliste der laufenden Giveaways).
 - `/giveaway neu-ziehen giveaway [anzahl]`: Ersatzgewinner, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen.
+
+## Beta-Tester werden
+
+#beta-bewerbung (Kategorie Beta, sehen alle) zeigt nach `/server update` ein Panel mit *Bewerben*-Button. Das Formular fragt nach Setup (Home Assistant, Geräte, Android oder iOS), warum die Person testen will und wie oft sie Zeit hat.
+
+- Die Bewerbung landet in #team-beta-anfragen (Team-Kategorie) mit *Annehmen* und *Ablehnen*. Entscheiden dürfen Lead Developer und alle mit „Rollen verwalten“.
+- Annehmen vergibt die Rolle Beta-Tester (damit sieht die Person #beta-infos und #beta-feedback). Die Person bekommt in beiden Fällen eine Direktnachricht.
+- Pro Person ist immer nur eine Bewerbung offen. Nach einer Absage geht es erst nach `APPLY_COOLDOWN_DAYS` Tagen wieder, wer schon Beta-Tester ist, kann sich nicht bewerben.
