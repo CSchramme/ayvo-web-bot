@@ -27,7 +27,7 @@ Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betre
 
 1. Löscht auf Wunsch alle Kanäle, Rollen und Emojis. Ausgenommen sind nur Rollen, die Discord selbst verwaltet (Bot-Rolle, Server-Booster), und Rollen, die über der Bot-Rolle stehen.
 2. Lädt die 34 Ayvo-Emojis hoch.
-3. Legt die Rollen an und setzt Rechte und Reihenfolge. Der Founder (`1325861926663880769`) bekommt *Founder*, der Discord Manager (`1227890622153883668`) bekommt *Discord Manager* und *Bot & Website Lead*, beide zusätzlich *Mitglied*. Die IDs stehen in `src/config.js`.
+3. Legt die Rollen an und setzt Rechte und Reihenfolge. Der Founder (`1325861926663880769`) bekommt *Founder*, der Discord Manager (`1227890622153883668`) bekommt *Discord Manager*, *Bot & Website Lead* und *Moderations-Leitung*, beide zusätzlich *Mitglied*. Die IDs stehen in `src/config.js`.
 4. Legt Kategorien und Kanäle mit Rechten an.
 5. Setzt die Servereinstellungen: Verifizierungsstufe *Mittel*, Inhaltsfilter für alle, Benachrichtigungen standardmäßig *nur @Erwähnungen*. Sprache Deutsch, AFK-Kanal *AFK* nach 15 Minuten, Sicherheitsmeldungen von Discord in #team-hinweise. Das Server-Icon wird nur gesetzt, wenn noch keins da ist. Aktiviert die Community-Funktion, damit #ankündigungen, #updates und #team-updates echte Ankündigungskanäle sind, denen andere Server folgen können.
 6. Postet die Panels in #willkommen, #regeln, #rollen und #support. Bei einem erneuten Lauf werden sie bearbeitet, nicht doppelt gepostet.
