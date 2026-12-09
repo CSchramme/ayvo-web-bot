@@ -24,7 +24,7 @@ export const welcomePanel = () => card({
   footer: 'Ayvo Community',
 });
 
-const RULES = [
+export const RULES = [
   ['Respekt', 'Behandle alle respektvoll. Beleidigungen, Diskriminierung, Belästigung und Hassrede sind verboten.'],
   ['Kein Spam', 'Keine Werbung, Eigenwerbung, Massen-Pings oder Kettennachrichten ohne Freigabe durch das Team.'],
   ['Passende Kanäle', 'Nutze jeden Kanal für seinen Zweck. Persönliche Supportanfragen gehören in ein Ticket.'],
