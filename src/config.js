@@ -232,20 +232,59 @@ export const LINKS = [];
 export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Sonstiges'];
 // Nur bei Developer: Antworten auf "Programmierst du mit KI (Vibe Coding)?" (dazu ist das GitHub-Profil Pflicht)
 export const APPLY_VIBE = ['Ja, vor allem mit KI', 'Teilweise, KI als Hilfe', 'Nein, ich schreibe selbst'];
-// Testaufgabe für Developer-Bewerbungen: steht im Bewerbungs-Ticket, Abgabe per Button als GitHub-Link (src/devtask.js)
+// Testaufgabe für Developer-Bewerbungen. Daraus entstehen die Karte im Ticket und die PDF-Anleitung (src/pdf.js).
 export const DEV_TASK = {
   days: 7,
   title: 'Licht-Kachel',
-  text: [
-    'Baue eine kleine Web-Seite mit Kacheln für Lichter, so wie im Ayvo-Dashboard. HTML, CSS und JavaScript reichen, React, Vue oder Svelte sind auch in Ordnung.',
-    '- Drei Räume aus einer kleinen JSON-Datei, je Kachel Name und Zustand (an oder aus)',
-    '- Klick auf die Kachel schaltet das Licht an oder aus',
-    '- Schieberegler für die Helligkeit von 0 bis 100 %, bei 0 ist das Licht aus',
-    '- Dunkles, ruhiges Design, das auch auf dem Handy funktioniert',
-    'Lege alles in ein öffentliches GitHub-Repository mit einer kurzen README: wie man es startet und wofür du KI genutzt hast. KI ist erlaubt, du solltest den Code aber erklären können.',
-    'Rechne mit etwa 2 bis 3 Stunden.',
-  ].join('\n'),
+  hours: '2 bis 3 Stunden',
+  intro: 'Baue eine kleine Web-Seite mit Kacheln für Lichter, so wie im Ayvo-Dashboard. HTML, CSS und JavaScript reichen, React, Vue oder Svelte sind auch in Ordnung.',
+  must: [
+    'Drei Räume aus einer kleinen JSON-Datei, je Kachel Name und Zustand (an oder aus)',
+    'Klick auf die Kachel schaltet das Licht an oder aus',
+    'Schieberegler für die Helligkeit von 0 bis 100 %, bei 0 ist das Licht aus',
+    'Dunkles, ruhiges Design, das auch auf dem Handy funktioniert',
+  ],
+  readme: 'Lege alles in ein öffentliches GitHub-Repository mit einer kurzen README: wie man es startet und wofür du KI genutzt hast. KI ist erlaubt, du solltest den Code aber erklären können.',
+  // Nur in der PDF-Anleitung
+  example: [
+    '{',
+    '  "rooms": [',
+    '    { "name": "Wohnzimmer", "lights": [',
+    '      { "id": "decke", "name": "Deckenlicht", "on": true, "brightness": 80 },',
+    '      { "id": "stehlampe", "name": "Stehlampe", "on": false, "brightness": 0 }',
+    '    ] },',
+    '    { "name": "Küche", "lights": [',
+    '      { "id": "arbeitsplatte", "name": "Arbeitsplatte", "on": true, "brightness": 100 }',
+    '    ] },',
+    '    { "name": "Schlafzimmer", "lights": [',
+    '      { "id": "nachttisch", "name": "Nachttisch", "on": false, "brightness": 0 }',
+    '    ] }',
+    '  ]',
+    '}',
+  ],
+  steps: [
+    'Lege ein öffentliches GitHub-Repository an, z.B. ayvo-testaufgabe.',
+    'Speichere die Beispieldaten als lights.json und lade sie beim Start der Seite.',
+    'Zeige je Raum eine Überschrift und darunter eine Kachel pro Licht mit Name, Zustand und Helligkeit.',
+    'Ein Klick auf die Kachel schaltet um. Beim Einschalten ohne Helligkeit startet das Licht bei 100 %.',
+    'Der Schieberegler ändert die Helligkeit. Steht er auf 0, ist das Licht aus, wird er hochgezogen, geht es an.',
+    'Mach das Design dunkel und ruhig und prüfe es auf einem schmalen Bildschirm (etwa 375 Pixel breit).',
+    'Schreib die README: Start in ein bis zwei Befehlen oder einfach index.html öffnen, und wofür du KI genutzt hast.',
+    'Gib den Link zum Repository über den Button im Ticket ab.',
+  ],
+  criteria: [
+    'Funktioniert alles aus der Liste, ohne Fehler in der Browser-Konsole?',
+    'Ist der Code verständlich aufgebaut und kannst du ihn erklären?',
+    'Sieht es ordentlich aus, auch auf dem Handy?',
+    'Lässt sich das Projekt mit der README ohne Rückfragen starten?',
+  ],
+  bonus: [
+    'Zustand bleibt nach dem Neuladen erhalten (z.B. localStorage)',
+    'Bedienbar mit der Tastatur (Tab und Enter oder Leertaste)',
+    'Ein Schalter "Alle aus" pro Raum',
+  ],
 };
+DEV_TASK.text = [DEV_TASK.intro, ...DEV_TASK.must.map((m) => `- ${m}`), DEV_TASK.readme, `Rechne mit etwa ${DEV_TASK.hours}. Die ausführliche Anleitung steht im PDF.`].join('\n');
 export const APPLY_COOLDOWN_DAYS = 7; // so oft darf sich dieselbe Person bewerben
 // Rolle, die eine angenommene Bewerbung automatisch bekommt (Sonstiges: Rolle von Hand per /teamupdate).
 // Testphase: Trainee-Rolle -> [volle Rolle, zuständige Leitung]. Nach TRIAL_DAYS Tagen meldet der Bot in #leitung.

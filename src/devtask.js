@@ -3,6 +3,7 @@
 import { ActionRowBuilder, ButtonStyle, ModalBuilder, TextInputStyle } from 'discord.js';
 import { DEV_TASK } from './config.js';
 import { isDevLead } from './devboard.js';
+import { devTaskPdf } from './pdf.js';
 import { button, card, em, ephemeral, save, state } from './ui.js';
 
 state.devTasks ??= {}; // Ticket-ID -> { user, at, url, note, submittedAt }
@@ -23,11 +24,14 @@ export async function postDevTask(thread, userId, at = Date.now()) {
   state.devTasks[thread.id] ??= { user: userId, at };
   save();
   const due = Math.floor((state.devTasks[thread.id].at + DEV_TASK.days * 86_400_000) / 1000);
+  const name = thread.guild?.members.cache.get(userId)?.displayName ?? '';
+  const pdf = await devTaskPdf({ name, due: due * 1000 }).catch((err) => { console.error('Testaufgabe-PDF:', err); return null; }); // ohne PDF trotzdem posten
   await thread.send(card({
     sections: [`## ${em('einstellungen')} Testaufgabe: ${DEV_TASK.title}\n<@${userId}>, das ist deine Testaufgabe.\n\n${DEV_TASK.text}`,
       `**Abgabe bis:** <t:${due}:D> (<t:${due}:R>). Abgeben mit dem Button unten. Solange das Ticket offen ist, kannst du den Link noch ändern.`],
     rows: [new ActionRowBuilder().addComponents(button(`devtask:open:${thread.id}`, 'Testaufgabe abgeben', 'erfolg', ButtonStyle.Success))],
     mentions: { users: [userId] },
+    attachments: pdf ? [{ name: `Testaufgabe-${DEV_TASK.title}.pdf`, data: pdf }] : [],
   }));
 }
 
