@@ -78,6 +78,7 @@ export async function applicationPdf(a) {
   for (const [label, value] of [
     ['Discord', `@${a.tag}`], ['Discord-ID', a.userId], ['Alter', `${a.age} Jahre`],
     ['Position', a.position], ['Verfügbarkeit', a.hours],
+    ...(a.github ? [['GitHub', a.github], ['Vibe Coding', a.vibe]] : []),
   ]) {
     const lines = wrap(clean(value), font, 10.5, W - 2 * M - 130);
     need(lines.length * 15 + 8);

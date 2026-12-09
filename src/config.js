@@ -222,6 +222,8 @@ export const LINKS = [];
 
 // ---------- Bewerbungen über die Website (/bewerben) ----------
 export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Sonstiges'];
+// Nur bei Developer: Antworten auf "Programmierst du mit KI (Vibe Coding)?" (dazu ist das GitHub-Profil Pflicht)
+export const APPLY_VIBE = ['Ja, vor allem mit KI', 'Teilweise, KI als Hilfe', 'Nein, ich schreibe selbst'];
 export const APPLY_COOLDOWN_DAYS = 7; // so oft darf sich dieselbe Person bewerben
 // Rolle, die eine angenommene Bewerbung automatisch bekommt (Sonstiges: Rolle von Hand per /teamupdate).
 export const APPLY_ROLES = { Support: 'supportTrial', Moderation: 'moderator', Developer: 'devTrial' };

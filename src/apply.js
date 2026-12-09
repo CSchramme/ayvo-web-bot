@@ -1,7 +1,7 @@
 // Bewerbungen über die Website: prüfen, als PDF im Ayvo-Design in #team-bewerbungen posten, Ticket mit dem Bewerber öffnen.
 // Annehmen/Ablehnen per Button: Annehmen vergibt die Rolle, verkündet sie und legt die Teamdaten an.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
-import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS, APPLY_ROLES, TEAMS } from './config.js';
+import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS, APPLY_ROLES, APPLY_VIBE, TEAMS } from './config.js';
 import { applicationPdf } from './pdf.js';
 import { announceTeam, setTeamRole } from './team.js';
 import { seedTeamData } from './teamdata.js';
@@ -34,14 +34,23 @@ const text = (v, min, max) => {
   return s.length >= min && s.length <= max ? s : null;
 };
 
+/** "name", "@name" oder ein github.com-Link -> https://github.com/name, sonst null. */
+export function githubUrl(v) {
+  const m = String(v ?? '').trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?@?([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)\/?$/i);
+  return m ? `https://github.com/${m[1]}` : null;
+}
+
 /** Prüft die Formulardaten. Rückgabe: Fehlertext oder die bereinigten Angaben. */
 export function validateApplication(b) {
   const age = Number(b?.age);
+  const dev = b?.position === 'Developer';
   const data = {
     name: text(b?.name, 2, 60),
     age: Number.isInteger(age) && age >= 13 && age <= 99 ? age : null,
     position: APPLY_POSITIONS.includes(b?.position) ? b.position : null,
     hours: text(b?.hours, 2, 120),
+    github: dev ? githubUrl(b?.github) : '',
+    vibe: dev ? (APPLY_VIBE.includes(b?.vibe) ? b.vibe : null) : '',
     about: text(b?.about, 30, 1500),
     experience: text(b?.experience, 0, 1500),
     motivation: text(b?.motivation, 30, 1500),
@@ -51,6 +60,8 @@ export function validateApplication(b) {
     age: 'Bitte gib ein gültiges Alter an (ab 13).',
     position: 'Bitte wähle eine Position.',
     hours: 'Bitte gib an, wie viel Zeit du hast.',
+    github: 'Bitte gib dein GitHub-Profil an (Link oder Benutzername).',
+    vibe: 'Bitte sag uns, ob du mit KI programmierst (Vibe Coding).',
     about: 'Erzähl uns etwas mehr über dich (mindestens 30 Zeichen).',
     experience: 'Der Text zur Erfahrung ist zu lang (höchstens 1500 Zeichen).',
     motivation: 'Schreib uns etwas mehr zu deiner Motivation (mindestens 30 Zeichen).',
@@ -86,6 +97,7 @@ export async function submitApplication(guild, member, body) {
     await channel.send(card({
       sections: [`### ${em('community')} Bewerbung #${a.num}: ${e(a.position)}\n` +
         `**Von:** <@${member.id}> (@${e(a.tag)})\n**Name:** ${e(a.name)}\n**Alter:** ${a.age}\n**Verfügbarkeit:** ${e(a.hours)}` +
+        (a.github ? `\n**GitHub:** ${a.github}\n**Vibe Coding:** ${e(a.vibe)}` : '') +
         (thread ? `\n**Ticket:** ${thread}` : '')],
       attachments: [{ name: `Bewerbung-${String(a.num).padStart(4, '0')}-${slug(a.name)}.pdf`, data: pdf }],
       footer: `Eingegangen <t:${Math.floor(a.at / 1000)}:F> über das Bewerbungsformular`,
@@ -107,6 +119,7 @@ export async function submitApplication(guild, member, body) {
 /** Ticket mit dem Bewerber, damit das Team nachfragen und antworten kann. Ein schon offenes Ticket wird weiterbenutzt. */
 async function applicationTicket(guild, member, a) {
   const summary = `Bewerbung #${a.num} über das Formular. Position: ${a.position}, Alter: ${a.age}, Zeit: ${a.hours}. ` +
+    (a.github ? `GitHub: ${a.github}, Vibe Coding: ${a.vibe}. ` : '') +
     'Das vollständige PDF liegt beim Team. Fragen zur Bewerbung klären wir hier.';
   const open = await openTicketFor(guild.client, member.id);
   if (!open) return openThread(guild, member, 'apply', `Bewerbung #${a.num}: ${a.position}`, summary);

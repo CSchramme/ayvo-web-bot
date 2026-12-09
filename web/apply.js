@@ -56,13 +56,23 @@ async function boot() {
 
   $('#form').hidden = false;
   $('#f-name').value = me.name.slice(0, 60);
-  $('#positions').append(...me.positions.map((p, i) => {
-    const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'position', value: p, required: true, checked: i === 0 });
+  const radios = (name, list, first) => list.map((p, i) => {
+    const input = Object.assign(document.createElement('input'), { type: 'radio', name, value: p, required: true, checked: first && i === 0 });
     const label = document.createElement('label');
     label.className = 'choice-item';
     label.append(input, document.createTextNode(p));
     return label;
-  }));
+  });
+  $('#positions').append(...radios('position', me.positions, true));
+  $('#vibe').append(...radios('vibe', me.vibe ?? [], false));
+  // GitHub und Vibe Coding nur bei Developer (und nur dann Pflicht)
+  const devFields = () => {
+    const dev = $('#form').position.value === 'Developer';
+    $('#dev-fields').hidden = !dev;
+    $('#dev-fields').querySelectorAll('input').forEach((el) => { el.required = dev; });
+  };
+  $('#positions').addEventListener('change', devFields);
+  devFields();
   document.querySelectorAll('.count').forEach((c) => {
     const ta = document.getElementById(c.dataset.for);
     const upd = () => { c.textContent = `${ta.value.trim().length} / ${ta.maxLength}`; };
@@ -88,6 +98,7 @@ async function submit(e) {
   }
   const body = {
     name: $('#f-name').value, age: Number($('#f-age').value), position: form.position.value, hours: $('#f-hours').value,
+    github: $('#f-github').value, vibe: form.vibe?.value ?? '',
     about: $('#f-about').value, experience: $('#f-experience').value, motivation: $('#f-motivation').value, consent: $('#f-consent').checked,
   };
   const btn = $('#submit');

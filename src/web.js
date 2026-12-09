@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { PermissionFlagsBits } from 'discord.js';
 import { applicationDocs, nextApplyAt, submitApplication } from './apply.js';
 import { applicationPdf } from './pdf.js';
-import { APPLY_POSITIONS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
+import { APPLY_POSITIONS, APPLY_VIBE, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
 import { requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
@@ -194,7 +194,7 @@ async function applyApi(req, res, path, guild) {
   if (req.method === 'GET' && path === '/api/apply/me') {
     return send(res, 200, {
       name: member.displayName, tag: member.user.username, avatar: member.displayAvatarURL({ size: 64 }),
-      positions: APPLY_POSITIONS, nextAt: nextApplyAt(member.id), open: !!guild.channels.cache.get(state.channels.applications),
+      positions: APPLY_POSITIONS, vibe: APPLY_VIBE, nextAt: nextApplyAt(member.id), open: !!guild.channels.cache.get(state.channels.applications),
     });
   }
   if (req.method !== 'POST' || path !== '/api/apply') return send(res, 405, { error: 'Nicht erlaubt' });
@@ -282,7 +282,8 @@ function applicationListHtml(list) {
 }
 
 function applicationHtml(a) {
-  const facts = [['Name', a.name], ['Alter', `${a.age} Jahre`], ['Position', a.position], ['Verfügbarkeit', a.hours], ['Discord', `@${a.tag}`],
+  const facts = [['Name', a.name], ['Alter', `${a.age} Jahre`], ['Position', a.position], ['Verfügbarkeit', a.hours],
+    ...(a.github ? [['GitHub', a.github], ['Vibe Coding', a.vibe]] : []), ['Discord', `@${a.tag}`],
     ['Eingegangen', deDate(a.at)], ['Status', `${STATUS_TEXT[a.status]}${a.decidedAt ? ` von ${a.decidedByName}, ${deDate(a.decidedAt)}` : ''}`]];
   const block = (title, text) => (text ? `<section class="cmd-group"><h2>${title}</h2><p class="longtext">${esc(text)}</p></section>` : '');
   return teamShell(`Bewerbung #${a.num}`, `<p class="eyebrow"><a href="/bewerbungen">Alle Bewerbungen</a></p><h1>Bewerbung #${a.num}: ${esc(a.name)}</h1>
