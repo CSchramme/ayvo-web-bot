@@ -107,12 +107,13 @@ export async function openThread(guild, member, type, subject, details) {
     save();
     await thread.members.add(pick.id).catch(() => {});
   }
-  const ping = pick ? { text: '', ids: [] } : teamPing(type === 'apply' ? APPLY_PING : TICKET_PING);
+  // Jedes neue Ticket pingt das ganze Support-Team (Bewerbungen: die Leitungen), auch wenn es schon jemandem zugewiesen ist
+  const ping = teamPing(type === 'apply' ? APPLY_PING : TICKET_PING);
   await thread.send(card({
     sections: [
       `## ${em('ticket')} Ticket #${num}\n` +
       `Hallo <@${member.id}>, danke für deine Anfrage. ` +
-      (pick ? `<@${pick.id}> aus dem Team kümmert sich darum und meldet sich hier.\n\n` : `Das Team (${ping.text}) meldet sich hier so schnell wie möglich.\n\n`) +
+      (pick ? `<@${pick.id}> aus dem Team kümmert sich darum und meldet sich hier (${ping.text}).\n\n` : `Das Team (${ping.text}) meldet sich hier so schnell wie möglich.\n\n`) +
       `**Kategorie:** ${em(t.emoji)} ${t.label}\n**Betreff:** ${subject}`,
       `>>> ${details}`,
     ],

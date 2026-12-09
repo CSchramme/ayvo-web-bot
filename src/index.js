@@ -21,6 +21,7 @@ import { woranCommand } from './devboard.js';
 import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
 import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
+import { devTaskButton, submitDevTask } from './devtask.js';
 import { CL, changelogCard, footer, postChangelog, publish, withEmojis } from './posts.js';
 
 if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt. Lege eine .env nach Vorlage .env.example an.');
@@ -295,6 +296,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'idea') return await voteSuggestion(i, action);
       if (scope === 'complaint' && action === 'open') return await i.showModal(complaintModal());
       if (scope === 'complaint') return await complaintButton(i, action, arg);
+      if (scope === 'devtask') return await devTaskButton(i, arg);
     }
     if (i.isStringSelectMenu() && scope === 'office') return await officePick(i);
     if (i.isButton() && scope === 'office') return await officeDecide(i, action === 'accept', arg);
@@ -304,6 +306,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'changelog') return await changelogCommand(i, action === '1');
       if (scope === 'complaint' && action === 'submit') return await submitComplaint(i);
       if (scope === 'complaint' && action === 'reply') return await replyComplaint(i, arg);
+      if (scope === 'devtask') return await submitDevTask(i, arg);
     }
   } catch (err) {
     console.error(err);

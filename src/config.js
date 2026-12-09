@@ -78,7 +78,7 @@ export const STAFF = ['manager', 'botWeb', 'management', 'social', 'devLead', 'd
 export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
-export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
+export const TICKET_PING = ['supportLead', 'support', 'supportTrial', 'moderator']; // neues Ticket: alle davon werden gepingt
 // Level-System: ab diesem Level gibt es diese Rolle.
 export const LEVEL_ROLES = [[5, 'lvl5'], [15, 'lvl15'], [30, 'lvl30']];
 // Verwarnungen (AutoMod und /verwarnung) gelten so viele Tage. Ab [Anzahl] aktiven Verwarnungen: Timeout in Minuten.
@@ -229,6 +229,20 @@ export const LINKS = [];
 export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Sonstiges'];
 // Nur bei Developer: Antworten auf "Programmierst du mit KI (Vibe Coding)?" (dazu ist das GitHub-Profil Pflicht)
 export const APPLY_VIBE = ['Ja, vor allem mit KI', 'Teilweise, KI als Hilfe', 'Nein, ich schreibe selbst'];
+// Testaufgabe für Developer-Bewerbungen: steht im Bewerbungs-Ticket, Abgabe per Button als GitHub-Link (src/devtask.js)
+export const DEV_TASK = {
+  days: 7,
+  title: 'Licht-Kachel',
+  text: [
+    'Baue eine kleine Web-Seite mit Kacheln für Lichter, so wie im Ayvo-Dashboard. HTML, CSS und JavaScript reichen, React, Vue oder Svelte sind auch in Ordnung.',
+    '- Drei Räume aus einer kleinen JSON-Datei, je Kachel Name und Zustand (an oder aus)',
+    '- Klick auf die Kachel schaltet das Licht an oder aus',
+    '- Schieberegler für die Helligkeit von 0 bis 100 %, bei 0 ist das Licht aus',
+    '- Dunkles, ruhiges Design, das auch auf dem Handy funktioniert',
+    'Lege alles in ein öffentliches GitHub-Repository mit einer kurzen README: wie man es startet und wofür du KI genutzt hast. KI ist erlaubt, du solltest den Code aber erklären können.',
+    'Rechne mit etwa 2 bis 3 Stunden.',
+  ].join('\n'),
+};
 export const APPLY_COOLDOWN_DAYS = 7; // so oft darf sich dieselbe Person bewerben
 // Rolle, die eine angenommene Bewerbung automatisch bekommt (Sonstiges: Rolle von Hand per /teamupdate).
 // Testphase: Trainee-Rolle -> [volle Rolle, zuständige Leitung]. Nach TRIAL_DAYS Tagen meldet der Bot in #leitung.

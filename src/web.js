@@ -143,7 +143,7 @@ function ticketApplication(id, me) {
   const a = Object.values(applicationDocs()).find((x) => x.thread === id);
   if (!a) return null;
   const { num, name, age, position, hours, github, vibe, about, experience, motivation, status } = a;
-  return { num, name, age, position, hours, github: github || null, vibe: vibe || null, about, experience, motivation, status };
+  return { num, name, age, position, hours, github: github || null, vibe: vibe || null, about, experience, motivation, status, task: a.task ?? null };
 }
 
 async function ticketDetail(client, id, me) {
@@ -294,7 +294,7 @@ function applicationListHtml(list) {
 
 function applicationHtml(a) {
   const facts = [['Name', a.name], ['Alter', `${a.age} Jahre`], ['Position', a.position], ['Verfügbarkeit', a.hours],
-    ...(a.github ? [['GitHub', a.github], ['Vibe Coding', a.vibe]] : []), ['Discord', `@${a.tag}`],
+    ...(a.github ? [['GitHub', a.github], ['Vibe Coding', a.vibe], ['Testaufgabe', a.task ? a.task.url : 'noch nicht abgegeben']] : []), ['Discord', `@${a.tag}`],
     ['Eingegangen', deDate(a.at)], ['Status', `${STATUS_TEXT[a.status]}${a.decidedAt ? ` von ${a.decidedByName}, ${deDate(a.decidedAt)}` : ''}`]];
   const block = (title, text) => (text ? `<section class="cmd-group"><h2>${title}</h2><p class="longtext">${esc(text)}</p></section>` : '');
   return teamShell(`Bewerbung #${a.num}`, `<p class="eyebrow"><a href="/bewerbungen">Alle Bewerbungen</a></p><h1>Bewerbung #${a.num}: ${esc(a.name)}</h1>

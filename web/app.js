@@ -283,14 +283,14 @@ const appOpen = (num) => localStorage.getItem('ayvo-app-open') === String(num);
 function applicationBox(a) {
   if (!a) return null;
   const facts = [['Name', a.name], ['Alter', `${a.age} Jahre`], ['Position', a.position], ['Verfügbarkeit', a.hours],
-    ...(a.github ? [['GitHub', a.github], ['Vibe Coding', a.vibe]] : [])];
+    ...(a.github ? [['GitHub', a.github], ['Vibe Coding', a.vibe], ['Testaufgabe', a.task?.url ?? 'noch nicht abgegeben']] : [])];
   const box = h('details', { class: 'd-app', open: appOpen(a.num) },
     h('summary', {}, icon('layers'), h('strong', {}, `Bewerbung #${a.num}`),
       h('span', { class: 'muted' }, [a.position, `${a.age} Jahre`, a.status].join(' · ')),
       h('span', { class: 'd-app-toggle' }, h('span', { class: 'closed-only' }, 'Anzeigen'), h('span', { class: 'open-only' }, 'Ausblenden'), icon('chevron'))),
     h('dl', {}, facts.map(([k, v]) => h('div', {}, h('dt', {}, k),
-      h('dd', {}, k === 'GitHub' ? h('a', { href: v, target: '_blank', rel: 'noopener noreferrer' }, v) : String(v))))),
-    [['Über mich', a.about], ['Erfahrung', a.experience], ['Motivation', a.motivation]].filter(([, t]) => t)
+      h('dd', {}, /^https:\/\/github\.com\//.test(v) ? h('a', { href: v, target: '_blank', rel: 'noopener noreferrer' }, v) : String(v))))),
+    [['Über mich', a.about], ['Erfahrung', a.experience], ['Motivation', a.motivation], ['Anmerkung zur Testaufgabe', a.task?.note]].filter(([, t]) => t)
       .map(([k, t]) => h('section', {}, h('h3', {}, k), h('p', {}, t))),
     h('div', { class: 'd-app-actions' },
       h('a', { class: 'btn', href: `/bewerbung/${a.num}`, target: '_blank', rel: 'noopener' }, icon('external'), 'Online ansehen'),
