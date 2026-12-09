@@ -68,10 +68,13 @@ export const COMMANDS = [
       .addStringOption((o) => o.setName('preis').setDescription('Was gibt es zu gewinnen?').setRequired(true).setMaxLength(100))
       .addStringOption((o) => o.setName('dauer').setDescription('Wie lange, z.B. 30m, 2h, 1d oder 1d12h (höchstens 30 Tage)').setRequired(true).setMaxLength(20))
       .addIntegerOption((o) => o.setName('gewinner').setDescription('Wie viele gewinnen (Standard 1)').setMinValue(1).setMaxValue(20))
-      .addStringOption((o) => o.setName('beschreibung').setDescription('Optional: Details oder Bedingungen').setMaxLength(500)))
+      .addStringOption((o) => o.setName('beschreibung').setDescription('Optional: Details oder Bedingungen').setMaxLength(500))
+      .addIntegerOption((o) => o.setName('mindestlevel').setDescription('Optional: nur wer mindestens dieses Level hat (XP), z.B. 2').setMinValue(1).setMaxValue(100)))
     .addSubcommand((s) => s.setName('beenden').setDescription('Ein laufendes Giveaway jetzt auslosen')
       .addStringOption((o) => o.setName('giveaway').setDescription('Welches Giveaway?').setRequired(true).setAutocomplete(true)))
-    .addSubcommand((s) => s.setName('neu-ziehen').setDescription('Ersatzgewinner ziehen, z.B. wenn sich jemand nicht meldet')
+    .addSubcommand((s) => s.setName('stoppen').setDescription('Ein laufendes Giveaway abbrechen, ohne Gewinner')
+      .addStringOption((o) => o.setName('giveaway').setDescription('Welches Giveaway?').setRequired(true).setAutocomplete(true)))
+    .addSubcommand((s) => s.setName('reroll').setDescription('Neue Gewinner ziehen, z.B. wenn sich jemand nicht meldet')
       .addStringOption((o) => o.setName('giveaway').setDescription('Welches Giveaway?').setRequired(true).setAutocomplete(true))
       .addIntegerOption((o) => o.setName('anzahl').setDescription('Wie viele neu ziehen (Standard 1)').setMinValue(1).setMaxValue(20))),
   new SlashCommandBuilder().setName('testaufgabe').setDescription('Der Person in diesem Ticket die Developer-Testaufgabe geben').setContexts(InteractionContextType.Guild),
@@ -111,7 +114,7 @@ export const HELP = [
     teamdaten: 'anfrage bittet alle im Team, ihre Daten auf der Website zu prüfen. liste zeigt die Daten, nur für dich sichtbar.',
   }],
   ['Giveaways', 'Founder, Discord Manager, Management, Social Media Leitung', 'In jedem Kanal, das Giveaway erscheint in #giveaways', {
-    giveaway: 'start: Preis, Dauer (z.B. 30m, 2h, 1d12h, höchstens 30 Tage), Anzahl Gewinner und optional eine Beschreibung. Mitglieder machen per Button mit, der Bot lost am Ende selbst aus und gratuliert. beenden: jetzt auslosen. neu-ziehen: Ersatzgewinner ziehen, wer schon gewonnen hat, wird nicht nochmal gezogen.',
+    giveaway: 'start: Preis, Dauer (z.B. 30m, 2h, 1d12h, höchstens 30 Tage), Anzahl Gewinner, optional eine Beschreibung und ein Mindest-Level (XP aus /level). Mitglieder machen per Button mit, der Bot lost am Ende selbst aus und gratuliert. beenden: jetzt auslosen. stoppen: abbrechen, ohne Gewinner. reroll: neue Gewinner ziehen, wer schon gewonnen hat, wird nicht nochmal gezogen.',
   }],
   ['Server', 'Founder und Discord Manager', 'In jedem Kanal', {
     server: 'Übernimmt neue Kanäle, Rollen, AutoMod-Regeln und Panels aus der Konfiguration. Löscht nichts.',

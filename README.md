@@ -364,10 +364,12 @@ Die Icons basieren auf [Lucide](https://lucide.dev) (ISC-Lizenz).
 
 Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, Discord Manager, Management und Social Media Leitung:
 
-- `/giveaway start preis dauer [gewinner] [beschreibung]`: Dauer z.B. `30m`, `2h`, `1d`, `1d12h`, `3 tage` (1 Minute bis 30 Tage). Postet eine Karte mit *Teilnehmen*-Button, Teilnehmerzahl und Endzeit. Nochmal drücken heißt aussteigen.
+- `/giveaway start preis dauer [gewinner] [beschreibung] [mindestlevel]`: Dauer z.B. `30m`, `2h`, `1d`, `1d12h`, `3 tage` (1 Minute bis 30 Tage). Postet eine Karte mit *Teilnehmen*-Button, Teilnehmerzahl und Endzeit. Nochmal drücken heißt aussteigen.
 - Am Ende lost der Bot selbst aus, auch wenn er zwischendurch neu gestartet wurde. Gezogen wird nur, wer noch auf dem Server ist. Die Karte zeigt danach die Gewinner, darunter kommt eine Gratulation mit Erwähnung.
 - `/giveaway beenden giveaway`: jetzt auslosen (Auswahlliste der laufenden Giveaways).
-- `/giveaway neu-ziehen giveaway [anzahl]`: Ersatzgewinner, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen.
+- `/giveaway stoppen giveaway`: abbrechen, ohne Auslosung und ohne Gewinner (z.B. bei einem Fehler im Preis).
+- `/giveaway reroll giveaway [anzahl]`: neue Gewinner ziehen, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen.
+- `mindestlevel` (optional): nur wer mindestens dieses Level hat (XP aus `/level`), darf mitmachen. Die Karte zeigt die Bedingung, wer darunter liegt, bekommt eine Erklärung.
 
 ## Beta-Tester werden
 

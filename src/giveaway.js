@@ -1,7 +1,8 @@
 // Giveaways in #giveaways: /giveaway start postet eine Karte mit Teilnehmen-Button, der Bot lost zum Ende selbst aus
-// (auch nach einem Neustart, die Daten stehen in state). /giveaway beenden lost früher aus, /giveaway neu-ziehen zieht Ersatzgewinner.
+// (auch nach einem Neustart, die Daten stehen in state). /giveaway beenden lost früher aus, /giveaway stoppen bricht ohne Gewinner ab, /giveaway reroll zieht Ersatzgewinner.
 import { randomInt } from 'node:crypto';
 import { ActionRowBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
+import { levelOf } from './levels.js';
 import { button, card, em, ephemeral, save, state } from './ui.js';
 
 state.giveaways ??= {}; // eigene ID -> { channel, message, prize, text, winners, endsAt, by, entrants: [], won: [], ended }
@@ -27,10 +28,13 @@ function view(id) {
   if (!g.ended) {
     return card({
       sections: [head, `${em('kalender')} **Endet** ${ts(g.endsAt, 'R')} (${ts(g.endsAt, 'f')})\n` +
-        `${em('erfolg')} **${g.winners} Gewinner** · ${em('community')} **${g.entrants.length}** dabei\n-# Mitmachen mit dem Button. Nochmal drücken, um auszusteigen.`],
+        `${em('erfolg')} **${g.winners} Gewinner** · ${em('community')} **${g.entrants.length}** dabei\n` +
+        (g.minLevel ? `${em('regeln')} **Bedingung:** mindestens Level ${g.minLevel} (deins zeigt /level)\n` : '') +
+        '-# Mitmachen mit dem Button. Nochmal drücken, um auszusteigen.'],
       rows: [new ActionRowBuilder().addComponents(button(`giveaway:join:${id}`, 'Teilnehmen', 'erfolg', ButtonStyle.Success))],
     });
   }
+  if (g.cancelled) return card({ sections: [head, `${em('fehler')} **Gestoppt** ${ts(g.endedAt, 'f')}, es gibt keine Gewinner.`] });
   return card({
     sections: [head, `${em('kalender')} **Beendet** ${ts(g.endedAt ?? g.endsAt, 'f')} · ${em('community')} **${g.entrants.length}** waren dabei\n` +
       (g.won.length ? `**Gewonnen:** ${g.won.map((u) => `<@${u}>`).join(', ')}` : 'Niemand hat teilgenommen, es gibt keine Gewinner.')],
@@ -90,7 +94,7 @@ export async function giveawayCommand(i) {
     if (!channel) return i.reply(ephemeral(`${em('info')} Den Kanal #giveaways gibt es noch nicht. Bitte erst /server update ausführen.`));
     const id = Date.now().toString(36);
     state.giveaways[id] = { channel: channel.id, prize: i.options.getString('preis'), text: i.options.getString('beschreibung') ?? '',
-      winners: i.options.getInteger('gewinner') ?? 1, endsAt: Date.now() + ms, by: i.user.id, entrants: [], won: [], ended: false };
+      winners: i.options.getInteger('gewinner') ?? 1, minLevel: i.options.getInteger('mindestlevel') ?? 0, endsAt: Date.now() + ms, by: i.user.id, entrants: [], won: [], ended: false };
     const msg = await channel.send(view(id));
     state.giveaways[id].message = msg.id;
     save();
@@ -100,12 +104,21 @@ export async function giveawayCommand(i) {
   const g = state.giveaways[id];
   if (!g) return i.reply(ephemeral(`${em('info')} Dieses Giveaway gibt es nicht. Bitte aus der Liste auswählen.`));
   if (sub === 'beenden') {
-    if (g.ended) return i.reply(ephemeral(`${em('info')} Das Giveaway ist schon beendet. Für neue Gewinner: /giveaway neu-ziehen.`));
+    if (g.ended) return i.reply(ephemeral(`${em('info')} Das Giveaway ist schon beendet. Für neue Gewinner: /giveaway reroll.`));
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     await finish(i.client, id);
     return i.editReply(`${em('erfolg')} Ausgelost.`);
   }
-  // neu-ziehen: Ersatz, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen.
+  if (sub === 'stoppen') { // abbrechen ohne Auslosung, z.B. bei einem Fehler im Preis
+    if (g.ended) return i.reply(ephemeral(`${em('info')} Das Giveaway ist schon beendet.`));
+    Object.assign(g, { ended: true, cancelled: true, endedAt: Date.now() });
+    save();
+    const [, msg] = await messageOf(i.client, g);
+    await msg?.edit(view(id)).catch(console.error);
+    return i.reply(ephemeral(`${em('erfolg')} Giveaway gestoppt, niemand wurde gezogen.`));
+  }
+  if (g.cancelled) return i.reply(ephemeral(`${em('info')} Das Giveaway wurde gestoppt, da gibt es nichts zu ziehen.`));
+  // reroll: Ersatz, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen.
   if (!g.ended) return i.reply(ephemeral(`${em('info')} Das Giveaway läuft noch. Erst beenden, dann neu ziehen.`));
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   const [channel, msg] = await messageOf(i.client, g);
@@ -117,11 +130,11 @@ export async function giveawayCommand(i) {
   return i.editReply(picked.length ? `${em('erfolg')} Neu gezogen: ${picked.map((u) => `<@${u}>`).join(', ')}` : `${em('info')} Es ist niemand mehr übrig, der gezogen werden kann.`);
 }
 
-/** Auswahlliste für /giveaway beenden (laufende) und neu-ziehen (beendete). */
+/** Auswahlliste für /giveaway beenden und stoppen (laufende) und reroll (beendete, nicht gestoppte). */
 export async function giveawayAutocomplete(i) {
-  const ended = i.options.getSubcommand() === 'neu-ziehen';
+  const ended = i.options.getSubcommand() === 'reroll';
   const q = i.options.getFocused().toLowerCase();
-  const list = Object.entries(state.giveaways).filter(([, g]) => g.ended === ended && g.prize.toLowerCase().includes(q))
+  const list = Object.entries(state.giveaways).filter(([, g]) => g.ended === ended && !g.cancelled && g.prize.toLowerCase().includes(q))
     .sort(([, a], [, b]) => b.endsAt - a.endsAt).slice(0, 25)
     .map(([id, g]) => ({ name: `${g.prize} (${new Date(g.endsAt).toLocaleDateString('de-DE')}, ${g.entrants.length} dabei)`.slice(0, 100), value: id }));
   return i.respond(list);
@@ -131,6 +144,8 @@ export async function giveawayJoin(i, id) {
   const g = state.giveaways[id];
   if (!g || g.ended) return i.reply(ephemeral(`${em('info')} Dieses Giveaway ist schon vorbei.`));
   const inIt = g.entrants.includes(i.user.id);
+  const level = levelOf(state.levels?.[i.user.id]?.xp ?? 0).level;
+  if (!inIt && level < (g.minLevel ?? 0)) return i.reply(ephemeral(`${em('schloss')} Mitmachen ab Level ${g.minLevel}. Du bist Level ${level}, XP gibt es fürs Schreiben auf dem Server. Deinen Stand zeigt /level.`));
   g.entrants = inIt ? g.entrants.filter((u) => u !== i.user.id) : [...g.entrants, i.user.id];
   save();
   await i.update(view(id)); // Teilnehmerzahl sofort aktualisieren
