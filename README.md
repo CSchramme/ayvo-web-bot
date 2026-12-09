@@ -104,7 +104,7 @@ In #wichtige-links postet der Bot eine Karte mit Buttons: *Ticket eröffnen*, *R
 
 **Antworten aus dem Team-Panel** erscheinen im Ticket als Karte mit dem Namen der Person. Über den @-Knopf neben dem Emoji-Knopf markierst du jemanden: zuerst die Leute im Ticket, darunter das Team. Beim Senden wird daraus eine echte Erwähnung. Rollen und @everyone pingt das Panel nie.
 
-**Wo die KI schreibt:** nur in #team-ticket-log (sieht nur das Team), nicht im Ticket selbst. Die Person, die das Ticket eröffnet, bekommt davon nichts mit.
+**Wo die KI schreibt:** Einstufung und Zusammenfassung nur in #team-ticket-log (sieht nur das Team). Im Ticket selbst schreibt sie eine kurze *Erste Rückmeldung* an die Person: bestätigt das Anliegen und fragt nach fehlenden Infos (Version, Gerät, Fehlermeldung, Screenshot), ohne Lösung oder Zeiten zu versprechen und ohne die Dringlichkeit zu nennen. Sie ist als automatische Antwort gekennzeichnet und erwähnt niemanden. In Bewerbungs-Tickets schreibt die KI nichts.
 
 Befehle im Ticket-Thread (nur Support-Team):
 
