@@ -13,6 +13,7 @@ import { requestTeamData, saveTeamData, teamDataCsv, teamDataRows, teamDataView 
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { claim, close, isStaff, reply, unclaim } from './tickets.js';
 import { COMMANDS, HELP } from './commands.js';
+import { canDev, devApi } from './devboard.js';
 import { allMessages, esc, plain, transcriptHtml, transcriptName } from './transcript.js';
 import { save, state } from './ui.js';
 import { voiceStatus } from './voice.js';
@@ -70,7 +71,7 @@ function redirect(res, location) {
 const FILES = {
   '/': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
-  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', // eigene Links je Reiter
+  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png',
@@ -381,7 +382,7 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canTeamData(me),
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canTeamData(me), canDev: canDev(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
       emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }
@@ -401,6 +402,12 @@ async function handle(req, res, client, guild) {
       return typeof r === 'string' ? send(res, 409, { error: r }) : send(res, 200, { open: r.open, total: r.total });
     }
     return send(res, 405, { error: 'Nicht erlaubt' });
+  }
+
+  // Entwickler-Dashboard: Aufgaben und wer woran arbeitet (Rechte prüft devboard.js)
+  if (path === '/api/dev') {
+    const [code, out] = await devApi(req.method, req.method === 'POST' ? await jsonBody(req) : {}, guild, me);
+    return send(res, code, out);
   }
 
   // Updates (Changelog in #updates): nur Founder, Discord Manager und Management

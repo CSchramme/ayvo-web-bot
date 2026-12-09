@@ -25,6 +25,8 @@ const ICONS = {
   userplus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
   refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
   megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
   plus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/>',
@@ -131,10 +133,11 @@ async function boot() {
   $('#me-name').textContent = me.name;
   $('#me-role').textContent = me.role;
   EMOJIS = (me.emojis ?? []).sort((a, b) => (a.name === 'ayvo' ? -1 : b.name === 'ayvo' ? 1 : a.name.localeCompare(b.name)));
-  if (me.canTeam || me.canTeamData || me.canUpdates) setupViews(me);
+  if (me.canTeam || me.canTeamData || me.canUpdates || me.canDev) setupViews(me);
   if (me.canTeam) setupTeam();
   if (me.canTeamData) setupData();
   if (me.canUpdates) setupUpdates();
+  if (me.canDev) setupDev();
   const start = sessionStorage.getItem('ayvo-view');
   sessionStorage.removeItem('ayvo-view');
   if (start) showView(start, 'replace');
@@ -425,9 +428,10 @@ function setupViews(me) {
   $('#views [data-view="team"]').hidden = !me.canTeam;
   $('#views [data-view="data"]').hidden = !me.canTeamData;
   $('#views [data-view="updates"]').hidden = !me.canUpdates;
+  $('#views [data-view="dev"]').hidden = !me.canDev;
   document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
 }
-const VIEW_PATHS = { support: '/panel', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates' };
+const VIEW_PATHS = { support: '/panel', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung' };
 
 function setupTeam() {
   $('#team-search').addEventListener('input', (e) => { T.query = e.target.value.trim().toLowerCase(); renderTeam(); });
@@ -446,11 +450,13 @@ function showView(view, history = 'push') {
   $('#view-team').hidden = view !== 'team';
   $('#view-data').hidden = view !== 'data';
   $('#view-updates').hidden = view !== 'updates';
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates' }[view];
+  $('#view-dev').hidden = view !== 'dev';
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
   if (view === 'updates') loadUpdates();
+  if (view === 'dev') loadDev();
 }
 
 async function loadTeam() {
@@ -743,4 +749,87 @@ async function sendUpdate(e) {
   } finally {
     btn.disabled = false;
   }
+}
+
+// ---------- Entwicklung: Aufgaben und wer woran arbeitet ----------
+const TASK = { open: 'Offen', doing: 'In Arbeit', review: 'Review', done: 'Fertig' };
+
+function setupDev() {
+  $('#dev-form').addEventListener('submit', createTask);
+}
+
+async function loadDev() {
+  try { renderDev(await api('/api/dev')); } catch (e) { toast(e.message); }
+}
+
+async function devAction(body) {
+  try { renderDev(await api('/api/dev', body)); } catch (e) { toast(e.message); }
+}
+
+async function createTask(e) {
+  e.preventDefault();
+  if (!$('#dev-title').value.trim()) return toast('Bitte einen Titel angeben.');
+  const btn = $('#dev-send');
+  btn.disabled = true;
+  try {
+    const assignees = [...document.querySelectorAll('#dev-assign input:checked')].map((i) => i.value);
+    renderDev(await api('/api/dev', { action: 'create', title: $('#dev-title').value, text: $('#dev-text').value, assignees, ping: $('#dev-ping').checked }));
+    $('#dev-form').reset();
+    toast('Aufgabe angelegt und in #team-news gepostet.');
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderDev(d) {
+  const name = (id) => d.devs.find((x) => x.id === id)?.name ?? 'Ehemalig';
+  const isDev = d.devs.some((x) => x.id === d.me);
+
+  // Wer arbeitet woran: alle Entwickler mit ihren offenen Aufgaben
+  $('#dev-people').replaceChildren(...(d.devs.length ? d.devs.map((p) => {
+    const mine = d.tasks.filter((t) => t.status !== 'done' && t.assignees.includes(p.id));
+    return h('div', { class: 'dev-person' }, avatar(p),
+      h('div', {}, h('strong', {}, p.name),
+        mine.length ? h('ul', {}, mine.map((t) => h('li', {}, `#${t.id} ${t.title}`, h('span', { class: `task-status task-${t.status}` }, TASK[t.status]))))
+          : h('p', { class: 'muted small' }, 'Gerade keine Aufgabe')));
+  }) : [h('p', { class: 'muted small' }, 'Noch niemand mit einer Entwickler-Rolle.')]));
+
+  // Formular nur für die Leitung; Häkchen beim Neuladen behalten
+  $('#dev-form').hidden = !d.lead;
+  const checked = new Set([...document.querySelectorAll('#dev-assign input:checked')].map((i) => i.value));
+  $('#dev-assign').replaceChildren(...d.devs.map((p) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', value: p.id, checked: checked.has(p.id) }), p.name)));
+
+  $('#dev-board').replaceChildren(...Object.entries(TASK).map(([status, label]) => {
+    const list = d.tasks.filter((t) => t.status === status);
+    return h('section', { class: 'dev-col card', 'aria-label': label },
+      h('h2', {}, h('span', { class: `task-dot task-${status}` }), label, h('span', { class: 'muted' }, String(list.length))),
+      ...(list.length ? list.map((t) => taskCard(t, d, name, isDev)) : [h('p', { class: 'muted small' }, 'Nichts hier.')]));
+  }));
+}
+
+function taskCard(t, d, name, isDev) {
+  const mine = t.assignees.includes(d.me);
+  const others = d.devs.filter((p) => !t.assignees.includes(p.id));
+  return h('article', { class: 'task' },
+    h('h3', {}, h('span', { class: 'muted' }, `#${t.id}`), ' ', t.title),
+    t.text ? h('p', { class: 'task-text' }, t.text) : null,
+    h('div', { class: 'task-people' },
+      ...(t.assignees.length ? t.assignees.map((id) => h('span', { class: 'task-person' }, name(id),
+        d.lead ? h('button', { type: 'button', class: 'btn btn-icon', title: `${name(id)} entfernen`, 'aria-label': `${name(id)} entfernen`,
+          onclick: () => devAction({ action: 'update', id: t.id, assignees: t.assignees.filter((x) => x !== id) }) }, icon('x')) : null))
+        : [h('span', { class: 'muted small' }, 'Noch niemand zuständig')]),
+      d.lead && others.length ? h('select', { class: 'task-add', 'aria-label': 'Jemanden zuweisen',
+        onchange: (e) => e.target.value && devAction({ action: 'update', id: t.id, assignees: [...t.assignees, e.target.value] }) },
+      h('option', { value: '' }, 'Zuweisen …'), others.map((p) => h('option', { value: p.id }, p.name))) : null),
+    h('div', { class: 'task-actions' },
+      isDev && !mine && t.status !== 'done' ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => devAction({ action: 'update', id: t.id, take: true }) }, icon('claim'), 'Übernehmen') : null,
+      mine ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => devAction({ action: 'update', id: t.id, take: false }) }, 'Abgeben') : null,
+      d.lead || mine ? h('select', { 'aria-label': 'Status', onchange: (e) => devAction({ action: 'update', id: t.id, status: e.target.value }) },
+        Object.entries(TASK).map(([k, l]) => h('option', { value: k, selected: k === t.status }, l))) : null,
+      d.lead ? h('button', { type: 'button', class: 'btn btn-icon', title: 'Aufgabe löschen', 'aria-label': 'Aufgabe löschen',
+        onclick: () => confirm(`Aufgabe #${t.id} „${t.title}“ löschen?`) && devAction({ action: 'delete', id: t.id }) }, icon('trash')) : null),
+    h('p', { class: 'muted small' }, `von ${t.byName} · `, time(t.updatedAt)));
 }

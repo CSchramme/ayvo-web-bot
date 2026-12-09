@@ -158,6 +158,15 @@ Unter dem Support-Panel gibt es den Button **Teambeschwerde**. Im Formular wähl
 
 In #team-beschwerden: **Antworten** schickt eine Antwort per DM an die Person (steht auch im Kanal), **Erledigt** schließt die Beschwerde. Pro Person höchstens eine Beschwerde alle 10 Minuten.
 
+## Entwickler-Dashboard (Team-Panel, Reiter *Entwicklung*)
+
+Unter `/panel/entwicklung` sehen Lead Developer, Developer und Dev Trainee sowie Founder, Discord Manager und Management:
+
+- **Wer arbeitet woran**: jede Person mit Entwickler-Rolle und ihre offenen Aufgaben samt Status
+- **Aufgaben-Spalten** Offen, In Arbeit, Review, Fertig
+
+Lead Developer und alle mit *Rollen verwalten* legen Aufgaben an (Titel, Beschreibung, Zuständige), weisen zu, ändern den Status und löschen. Jede neue Aufgabe erscheint in #team-news, auf Wunsch mit Ping an die Entwicklung, die Zuständigen werden immer erwähnt. Developer und Dev Trainees übernehmen Aufgaben selbst (*Übernehmen*, *Abgeben*) und setzen den Status ihrer eigenen Aufgaben.
+
 ## Wer macht was und Bot-Befehle (Website)
 
 `/befehle` auf der Website (verlinkt auf der Startseite und im Team-Info-Panel) zeigt:

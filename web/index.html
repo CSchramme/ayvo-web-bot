@@ -50,6 +50,7 @@
           <button class="tab" type="button" role="tab" data-view="team" aria-selected="false"><span data-icon="users"></span>Team</button>
           <button class="tab" type="button" role="tab" data-view="data" aria-selected="false" hidden><span data-icon="idcard"></span>Teamdaten</button>
           <button class="tab" type="button" role="tab" data-view="updates" aria-selected="false" hidden><span data-icon="megaphone"></span>Updates</button>
+          <button class="tab" type="button" role="tab" data-view="dev" aria-selected="false" hidden><span data-icon="code"></span>Entwicklung</button>
         </nav>
       </div>
 
@@ -192,6 +193,23 @@
             <ul id="up-list" class="up-list"></ul>
           </div>
         </div>
+      </section>
+
+      <!-- Entwicklung: Aufgaben und wer woran arbeitet (Entwicklung und Leitung) -->
+      <section id="view-dev" hidden>
+        <div class="card form-card">
+          <h2><span data-icon="users"></span>Wer arbeitet woran</h2>
+          <div id="dev-people" class="dev-people"></div>
+        </div>
+        <div id="dev-board" class="dev-board"></div>
+        <form id="dev-form" class="card form-card" novalidate hidden>
+          <h2><span data-icon="plus"></span>Neue Aufgabe</h2>
+          <label class="field"><span>Titel</span><input id="dev-title" maxlength="100" placeholder="z.B. Wetter-Kachel für das Display" autocomplete="off" required></label>
+          <div class="field"><span>Zuständig <em>optional, mehrere möglich</em></span><div id="dev-assign" class="dev-assign"></div></div>
+          <label class="field"><span>Beschreibung <em>optional</em></span><textarea id="dev-text" maxlength="1000" placeholder="Was genau, Links, Hinweise"></textarea></label>
+          <label class="check"><input id="dev-ping" type="checkbox">Entwicklung in #team-news pingen</label>
+          <div class="update-actions"><button id="dev-send" class="btn btn-primary" type="submit"><span data-icon="send"></span>Anlegen und in #team-news posten</button></div>
+        </form>
       </section>
     </main>
   </div>
