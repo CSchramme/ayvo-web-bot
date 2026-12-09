@@ -572,3 +572,14 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 .am-rules { display: grid; gap: 10px; }
 .am-rule { align-items: flex-start; }
 .am-rule > span { display: grid; gap: 2px; }
+
+/* Ladeanzeige */
+.loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 28px 12px; color: var(--muted); font-size: 13px; }
+.spinner { width: 16px; height: 16px; border: 2px solid var(--line-strong); border-top-color: var(--text); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+.up-targets { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.row-input { display: flex; gap: 8px; }
+.row-input select { flex: 1; min-width: 0; }
+.raid-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid rgba(244, 63, 94, 0.5); border-radius: 10px; background: rgba(244, 63, 94, 0.08); }
+.raid-status > div { display: grid; gap: 2px; }

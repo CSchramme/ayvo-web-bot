@@ -35,11 +35,15 @@ export async function publish(guild, channelKey, payload, pingKey) {
 }
 
 /** Update in #updates veröffentlichen und für die Liste im Panel merken. */
-export async function postChangelog(guild, fields, byName, ping) {
-  const payload = changelogCard(fields, byName);
-  if (!payload) return null;
-  const msg = await publish(guild, 'changelog', payload, ping && 'pingUpdates');
-  state.changelogs = [{ version: fields.version, url: msg.url, by: byName, at: Date.now() }, ...state.changelogs].slice(0, 20);
+// Kanäle, in die ein Update im Team-Panel gehen darf: [Schlüssel, Name]
+export const UPDATE_TARGETS = [['changelog', 'updates'], ['news', 'ankündigungen'], ['betaNews', 'beta-infos'], ['general', 'allgemein'], ['teamNews', 'team-news']];
+
+/** Update in einen oder mehrere Kanäle posten (Ping nur im ersten) und für die Liste im Panel merken. Rückgabe: erste Nachricht. */
+export async function postChangelog(guild, fields, byName, ping, targets = ['changelog']) {
+  if (!changelogCard(fields, byName)) return null;
+  const msgs = [];
+  for (const [n, key] of targets.entries()) msgs.push(await publish(guild, key, changelogCard(fields, byName), n === 0 && ping && 'pingUpdates'));
+  state.changelogs = [{ version: fields.version, url: msgs[0].url, channels: msgs.map((m) => m.channel.name), by: byName, at: Date.now() }, ...state.changelogs].slice(0, 20);
   save();
-  return msg;
+  return msgs[0];
 }

@@ -29,34 +29,34 @@ const WRITE = [P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads, P
 // color2: zweite Farbe für einen Verlauf (nur wenn der Server Verlaufsfarben freigeschaltet hat, sonst nur color).
 // icon: Rollen-Icon aus assets/emojis (nur ab Boost-Stufe 2 sichtbar).
 const DEV = [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents, P.PrioritySpeaker];
-// Farben: jede Abteilung eine Farbfamilie (Leitung mit Verlauf, Mitglieder einfarbig), abgestimmt auf das dunkle Discord-Design.
+// Farben: jede Abteilung eine Farbfamilie (alle mit Verlauf, seit Boost-Stufe 3; Leitung kräftiger), abgestimmt auf das dunkle Discord-Design.
 export const ROLES = [
   { key: 'founder',      name: 'Founder',              color: 0xFFFFFF, color2: 0xA7B0BD, hoist: true, icon: 'ayvo', perms: [P.Administrator] },
   { key: 'manager',      name: 'Discord Manager',    color: 0x818CF8, color2: 0x6366F1, hoist: true, icon: 'einstellungen', perms: LEAD },
   // Leitet Discord-Bot und Team-Website. Bekommt MANAGER_ID automatisch, kann aber auch weiteren vergeben werden.
   { key: 'botWeb',       name: 'Bot & Website Lead',  color: 0x93C5FD, color2: 0x3B82F6, hoist: true, icon: 'automation', perms: DEV },
   { key: 'management',   name: 'Management',         color: 0xC084FC, color2: 0xA855F7, hoist: true, icon: 'status', perms: LEAD },
-  { key: 'social',       name: 'Social Media Leitung', color: 0xF472B6, hoist: true, icon: 'ankuendigung', perms: [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents] },
+  { key: 'social',       name: 'Social Media Leitung', color: 0xF472B6, color2: 0xDB2777, hoist: true, icon: 'ankuendigung', perms: [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents] },
   { key: 'devLead',      name: 'Lead Developer',     color: 0x5EEAD4, color2: 0x0D9488, hoist: true, icon: 'chip', perms: DEV },
-  { key: 'developer',    name: 'Developer',          color: 0x2DD4BF, hoist: true, icon: 'chip', perms: DEV },
+  { key: 'developer',    name: 'Developer',          color: 0x2DD4BF, color2: 0x0F766E, hoist: true, icon: 'chip', perms: DEV },
   // id: von Hand angelegte Rolle übernehmen statt eine neue anzulegen
-  { key: 'devTrial',     id: '1580214553315123340', name: 'Dev Trainee', color: 0x8ECFC6, hoist: true, icon: 'chip', perms: BASE },
+  { key: 'devTrial',     id: '1580214553315123340', name: 'Dev Trainee', color: 0x8ECFC6, color2: 0x4B9C91, hoist: true, icon: 'chip', perms: BASE },
   { key: 'modLead',      name: 'Moderations-Leitung', color: 0xFB7185, color2: 0xE11D48, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
-  { key: 'moderator',    name: 'Moderator',          color: 0xF43F5E, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
+  { key: 'moderator',    name: 'Moderator',          color: 0xF43F5E, color2: 0xBE123C, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'supportLead',  name: 'Support-Leitung',    color: 0x86EFAC, color2: 0x16A34A, hoist: true, icon: 'support', perms: [...BASE, P.MoveMembers, P.MuteMembers] },
-  { key: 'support',      name: 'Support',            color: 0x4ADE80, hoist: true, icon: 'support', perms: BASE },
-  { key: 'supportTrial', name: 'Support Trainee',    color: 0x9BCFB0, hoist: true, icon: 'support', perms: BASE },
+  { key: 'support',      name: 'Support',            color: 0x4ADE80, color2: 0x15803D, hoist: true, icon: 'support', perms: BASE },
+  { key: 'supportTrial', name: 'Support Trainee',    color: 0x9BCFB0, color2: 0x5E9E78, hoist: true, icon: 'support', perms: BASE },
   // Bekommt jedes Teammitglied automatisch (Founder und alle Team-Rollen), wird nie von Hand vergeben.
   // Chrom-Silber: färbt @Ayvo Team-Erwähnungen. Der Name im Chat zeigt die Farbe der höchsten Rolle (Support, Moderator ...).
-  { key: 'team',         name: 'Ayvo Team',          color: 0xC9D1DC, auto: true, perms: [] },
-  { key: 'bots',         name: 'Bots',               color: 0x8B95A5, hoist: true, icon: 'automation', perms: [] },
+  { key: 'team',         name: 'Ayvo Team',          color: 0xC9D1DC, color2: 0x7C8796, auto: true, perms: [] },
+  { key: 'bots',         name: 'Bots',               color: 0x8B95A5, color2: 0x4B5563, hoist: true, icon: 'automation', perms: [] },
   { key: 'partner',      name: 'Partner',            color: 0xFCD34D, color2: 0xD97706, hoist: true, icon: 'link', perms: [] },
   { key: 'og',           name: 'OG',                 color: 0xFDBA74, color2: 0xEA580C, icon: 'erfolg', perms: [] },
   { key: 'beta',         name: 'Beta-Tester',        color: 0x7DD3FC, color2: 0x0284C7, icon: 'beta', perms: [] },
   { key: 'customer',     name: 'Ayvo Besitzer',      color: 0xCBD5E1, color2: 0x64748B, icon: 'display', perms: [] },
   // Level-Rollen: vergibt das Level-System selbst (nur die höchste erreichte), nie von Hand
-  { key: 'lvl5',         name: 'Aktiv',              color: 0xA5B4FC, auto: true, perms: [] },
-  { key: 'lvl15',        name: 'Stammgast',          color: 0x818CF8, auto: true, perms: [] },
+  { key: 'lvl5',         name: 'Aktiv',              color: 0xA5B4FC, color2: 0x818CF8, auto: true, perms: [] },
+  { key: 'lvl15',        name: 'Stammgast',          color: 0x818CF8, color2: 0x4F46E5, auto: true, perms: [] },
   { key: 'lvl30',        name: 'Legende',            color: 0xE0E7FF, color2: 0x6366F1, auto: true, perms: [] },
   { key: 'member',       name: 'Mitglied',           color: 0, perms: BASE },
   { key: 'pingNews',     name: 'Ankündigungen',      color: 0, perms: [], ping: { label: 'Ankündigungen', emoji: 'ankuendigung' } },

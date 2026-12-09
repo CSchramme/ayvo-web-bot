@@ -141,3 +141,19 @@ export async function checkAi() {
   if (!key()) return 'KI-Vorprüfung der Tickets ist aus: SANDAI_API_KEY fehlt in der .env (im Bot-Ordner, eine Zeile SANDAI_API_KEY=dein-schlüssel). Danach den Bot neu starten.';
   try { await ask('Antworte ausschließlich mit JSON: {"ok":true}', 'Test'); return null; } catch (err) { return `KI-Vorprüfung antwortet nicht: ${why(err)}.`; }
 }
+
+// ---------- Team-Panel: Update-Text aus Notizen oder Markdown ----------
+const UPDATE_PROMPT = `Du schreibst den Changelog für Ayvo, eine Oberfläche für Home Assistant. Ayvo hat eine Cloud, eine Online-Verwaltung ist geplant.
+Du bekommst Notizen, Stichpunkte oder Markdown (auch von einer anderen KI). Sortiere jede Änderung in genau einen Bereich:
+neu (neue Funktionen), verbessert (Änderungen an Bestehendem), behoben (Fehler), entfernt (weggefallen).
+Regeln: Deutsch, kurze Punkte für Nutzer ohne Fachjargon, ein Punkt pro Änderung, keine Emojis, kein Markdown außer **fett** für Namen,
+nichts erfinden, was nicht in den Notizen steht. Steht eine Versionsnummer drin, übernimm sie, sonst leer lassen.
+Antworte ausschließlich mit JSON: {"version":"","neu":[],"verbessert":[],"behoben":[],"entfernt":[]}`;
+
+/** Notizen -> { version, new, improved, fixed, removed } (je ein Punkt pro Zeile). Wirft ohne Schlüssel. */
+export async function draftUpdate(text) {
+  if (!key()) throw new Error('SANDAI_API_KEY fehlt in der .env des Bots.');
+  const json = await ask(UPDATE_PROMPT, String(text).slice(0, 6000));
+  const list = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map((l) => clip(l, 200).replace(/^[-*•]\s*/, '')).filter(Boolean).slice(0, 25).join('\n');
+  return { version: clip(json.version, 30), new: list(json.neu), improved: list(json.verbessert), fixed: list(json.behoben), removed: list(json.entfernt) };
+}

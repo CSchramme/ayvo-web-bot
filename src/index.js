@@ -15,7 +15,7 @@ import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
-import { onAutoMod, onTeamPing, warnCommand } from './automod.js';
+import { onAutoMod, onJoinRaid, onTeamPing, warnCommand } from './automod.js';
 import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
 import { backfillApplications } from './triage.js';
@@ -84,7 +84,7 @@ client.on(Events.VoiceStateUpdate, (oldS, newS) => {
 });
 
 // Begrüßung, Abschied und Team-Rolle sofort abgleichen (nur mit Server Members Intent)
-client.on(Events.GuildMemberAdd, (m) => { if (m.guild.id === GUILD_ID) welcome(m).catch(console.error); });
+client.on(Events.GuildMemberAdd, (m) => { if (m.guild.id === GUILD_ID) { onJoinRaid(m).catch(console.error); welcome(m).catch(console.error); } });
 client.on(Events.GuildMemberRemove, (m) => {
   if (m.guild.id !== GUILD_ID) return;
   dropTeamData(m.id);

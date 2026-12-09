@@ -197,12 +197,23 @@
             <label class="field"><span>Entfernt</span><textarea id="up-removed" maxlength="900"></textarea></label>
           </div>
           <p class="hint">Markdown geht. Eigene Emojis über den Emoji-Knopf unten oder als :ayvo_neu:. Leere Bereiche werden weggelassen.</p>
-          <label class="check"><input id="up-ping" type="checkbox">Rolle @Updates pingen</label>
+          <div class="field"><span>Kanäle <em>mehrere möglich</em></span><div id="up-targets" class="up-targets"></div></div>
+          <label class="check"><input id="up-ping" type="checkbox">Rolle @Updates pingen <em class="muted small">nur im ersten Kanal</em></label>
           <div class="update-actions">
-            <button id="up-send" class="btn btn-primary" type="submit"><span data-icon="send"></span>In #updates veröffentlichen</button>
+            <button id="up-send" class="btn btn-primary" type="submit"><span data-icon="send"></span>Veröffentlichen</button>
           </div>
         </form>
         <div class="team-side">
+          <div class="card form-card">
+            <h2><span data-icon="sparkle"></span>Schneller ausfüllen</h2>
+            <div id="up-tpl-box" class="field" hidden><span>Vorlage <em>fertige Changelogs, z.B. zu Bot-Updates</em></span>
+              <div class="row-input"><select id="up-template"></select><button id="up-tpl-load" class="btn" type="button">Laden</button></div>
+            </div>
+            <label class="field"><span>Notizen oder Markdown <em>SandAI sortiert sie in Neu, Verbessert, Behoben, Entfernt</em></span>
+              <textarea id="up-ai" rows="5" maxlength="6000" placeholder="Stichpunkte, Commit-Liste oder ein Changelog von einer anderen KI einfügen"></textarea></label>
+            <div class="update-actions"><button id="up-ai-go" class="btn" type="button"><span data-icon="sparkle"></span>Mit KI ausfüllen</button></div>
+            <p class="hint">Füllt nur das Formular aus. Bitte prüfen, veröffentlicht wird erst mit dem Knopf links.</p>
+          </div>
           <div class="card form-card">
             <h2><span data-icon="layers"></span>Vorschau</h2>
             <div id="up-preview" class="preview" aria-live="polite"></div>
@@ -251,9 +262,24 @@
             <div class="update-actions"><button id="am-save" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
           </form>
         </div>
+        <div class="team-side">
+        <form id="raid-form" class="card form-card" novalidate>
+          <h2><span data-icon="users"></span>Anti-Raid</h2>
+          <div id="raid-status" class="raid-status" hidden></div>
+          <p class="hint">Kommen sehr viele Leute auf einmal, schaltet der Bot den Raid-Modus an: Meldung in #team-moderation, neue Konten werden gekickt, auf Wunsch werden Einladungen pausiert. Nach 30 Minuten endet er von selbst.</p>
+          <label class="check"><input id="raid-on" type="checkbox">Anti-Raid an</label>
+          <div class="grid-2 even">
+            <label class="field"><span>Beitritte</span><input id="raid-joins" type="number" min="3" max="100"></label>
+            <label class="field"><span>in Sekunden</span><input id="raid-seconds" type="number" min="10" max="600"></label>
+            <label class="field"><span>Konto jünger als <em>Tage, 0 = niemand kicken</em></span><input id="raid-age" type="number" min="0" max="90"></label>
+          </div>
+          <label class="check"><input id="raid-pause" type="checkbox">Einladungen im Raid-Modus pausieren</label>
+          <div class="update-actions"><button id="raid-save" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
+        </form>
         <div class="card form-card">
           <h2><span data-icon="bell"></span>Letzte Verwarnungen</h2>
           <div id="am-warns" class="gw-list"></div>
+        </div>
         </div>
       </section>
 

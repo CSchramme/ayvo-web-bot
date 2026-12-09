@@ -105,7 +105,7 @@ export function dutiesPanel(guild) {
 }
 
 export function teamInfoPanel() {
-  const panel = webUrl('/panel');
+  const panel = webUrl('/');
   const apply = webUrl('/bewerben');
   const data = webUrl('/teamdaten');
   return card({

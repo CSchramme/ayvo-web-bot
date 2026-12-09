@@ -11,7 +11,7 @@ import { canGiveaway, giveawayApi } from './giveaway.js';
 import { automodApi, canMod } from './automod.js';
 import { applicationPdf } from './pdf.js';
 import { APPLY_POSITIONS, APPLY_VIBE, APPLY_VIEWERS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
-import { CL, changelogCard, postChangelog } from './posts.js';
+import { CL, UPDATE_TARGETS, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
 import { requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
@@ -20,6 +20,7 @@ export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
 import { canDev, devApi } from './devboard.js';
 import { allMessages, esc, plain, transcriptHtml, transcriptName } from './transcript.js';
+import { draftUpdate } from './triage.js';
 import { save, state } from './ui.js';
 import { voiceStatus } from './voice.js';
 
@@ -74,7 +75,8 @@ function redirect(res, location) {
   res.end();
 }
 const FILES = {
-  '/': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
+  // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
+  '/': 'web/index.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
@@ -294,8 +296,8 @@ const deDate = (ms) => new Date(ms).toLocaleString('de-DE', { timeZone: 'Europe/
 const STATUS_TEXT = { offen: 'Offen', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' };
 const teamShell = (title, main) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Ayvo · ${esc(title)}</title><link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/landing.css"><script src="/landing.js" defer></script></head>
-<body class="landing"><header class="topbar"><a class="brand" href="/" aria-label="Ayvo Startseite"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
-<nav class="nav" aria-label="Bereiche"><a href="/bewerbungen">Bewerbungen</a></nav><a class="btn" href="/panel"><span data-icon="login"></span>Team-Panel</a></header>
+<body class="landing"><header class="topbar"><a class="brand" href="/mitmachen" aria-label="Ayvo Mitmachen"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
+<nav class="nav" aria-label="Bereiche"><a href="/bewerbungen">Bewerbungen</a></nav><a class="btn" href="/"><span data-icon="login"></span>Team-Panel</a></header>
 <main class="cmd-page">${main}</main></body></html>`;
 
 function applicationListHtml(list) {
@@ -381,9 +383,9 @@ export function commandsHtml(guild) {
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ayvo · Wer macht was und Bot-Befehle</title><meta name="description" content="Wer im Ayvo-Team wofür zuständig ist und alle Befehle des Ayvo-Bots.">
 <link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/landing.css"><script src="/landing.js" defer></script></head>
-<body class="landing"><header class="topbar"><a class="brand" href="/" aria-label="Ayvo Startseite"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
+<body class="landing"><header class="topbar"><a class="brand" href="/mitmachen" aria-label="Ayvo Mitmachen"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
 <nav class="nav" aria-label="Bereiche"><a href="#zustaendig">Zuständig</a>${HELP.map(([t]) => `<a href="#${esc(t.toLowerCase())}">${esc(t)}</a>`).join('')}</nav>
-<a class="btn" href="/panel"><span data-icon="login"></span>Team-Login</a></header>
+<a class="btn" href="/"><span data-icon="login"></span>Team-Login</a></header>
 <main class="cmd-page"><p class="eyebrow">Team und FAQ</p><h1>Wer macht was</h1>
 <p class="section-lead">Wer im Ayvo-Team wofür zuständig ist, an wen du dich mit deinem Anliegen wendest und welche Bot-Befehle es gibt.</p>
 ${duties}
@@ -393,10 +395,10 @@ ${groups}
 <section class="cmd-group" id="fragen"><h2>Häufige Fragen</h2>
 <article class="cmd"><h3>Ich sehe einen Befehl nicht.</h3><p>Dann fehlt dir das Recht dafür. Ticket-Befehle erscheinen überall, funktionieren aber nur im Ticket-Thread und nur fürs Team.</p></article>
 <article class="cmd"><h3>Der Befehl antwortet „nicht verfügbar“.</h3><p>Manche Befehle prüft der Bot zusätzlich, etwa /setup und /server. Melde dich beim Discord Manager.</p></article>
-<article class="cmd"><h3>Wo geht das ohne Discord?</h3><p>Tickets, Team-Rollen, Teamdaten und Updates gibt es auch im <a href="/panel">Team-Panel</a>.</p></article>
+<article class="cmd"><h3>Wo geht das ohne Discord?</h3><p>Tickets, Team-Rollen, Teamdaten und Updates gibt es auch im <a href="/">Team-Panel</a>.</p></article>
 </section></main>
 <footer class="footer"><div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>
-<nav class="footer-links" aria-label="Weitere Seiten"><a href="/">Startseite</a><a href="/bewerben">Bewerben</a><a href="/panel">Team-Panel</a></nav></footer></body></html>`;
+<nav class="footer-links" aria-label="Weitere Seiten"><a href="/mitmachen">Mitmachen</a><a href="/bewerben">Bewerben</a><a href="/">Team-Panel</a></nav></footer></body></html>`;
 }
 
 // ---------- Routen ----------
@@ -410,7 +412,7 @@ async function handle(req, res, client, guild) {
   const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim().replace(/:\d+$/, '').toLowerCase();
   const REDIRECT = `${HOSTS.get(host) ?? PUBLIC_URL}/auth/callback`;
   if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
-    res.writeHead(301, { ...HEADERS, Location: `${PUBLIC_URL}${host.startsWith('team.') && path === '/' ? '/panel' : path}${url.search}` });
+    res.writeHead(301, { ...HEADERS, Location: `${PUBLIC_URL}${path}${url.search}` });
     return res.end();
   }
 
@@ -439,7 +441,7 @@ async function handle(req, res, client, guild) {
     const code = url.searchParams.get('code');
     const nonce = cookies(req)[C.oauth];
     const home = nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
-      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten' }[nonce?.[0]] ?? '/panel';
+      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten' }[nonce?.[0]] ?? '/';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, `${home}?fehler=login`);
     const token = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
@@ -451,14 +453,14 @@ async function handle(req, res, client, guild) {
     if (!token.access_token) return redirect(res, `${home}?fehler=login`);
     const user = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` } }).then((r) => r.json());
     const member = user.id && (await guild.members.fetch(user.id).catch(() => null));
-    if (home !== '/panel') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
+    if (home !== '/') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
       if (!member) return redirect(res, `${home}?fehler=server`);
       res.setHeader('Set-Cookie', [cookie(C.apply, newSession(`apply:${member.id}`), 86_400), cookie(C.oauth, '', 0)]);
       return redirect(res, home);
     }
-    if (!member || !(isStaff(member) || canApps(member))) return redirect(res, '/panel?fehler=team');
+    if (!member || !(isStaff(member) || canApps(member))) return redirect(res, '/?fehler=team');
     res.setHeader('Set-Cookie', [cookie(C.session, newSession(member.id), 7 * 86_400), cookie(C.oauth, '', 0)]);
-    return redirect(res, '/panel');
+    return redirect(res, '/');
   }
   if (req.method === 'POST' && path === '/auth/logout') {
     res.setHeader('Set-Cookie', [cookie(C.session, '', 0), cookie(C.apply, '', 0)]);
@@ -519,7 +521,7 @@ async function handle(req, res, client, guild) {
   }
 
   // AutoMod: Regeln, eigene Wörter, Verwarnungen (Rechte prüft automod.js)
-  const am = path.match(/^\/api\/automod(?:\/(rule|words|unwarn))?$/);
+  const am = path.match(/^\/api\/automod(?:\/(rule|words|unwarn|raid|raidend))?$/);
   if (am) {
     const [code, out] = await automodApi(req.method, am[1], req.method === 'POST' ? await jsonBody(req, 40_000) : {}, guild, me);
     return send(res, code, out);
@@ -533,9 +535,23 @@ async function handle(req, res, client, guild) {
   }
 
   // Updates (Changelog in #updates): nur Founder, Discord Manager und Management
+  // Update-Vorlagen: liegen im Repo unter vorlagen/updates.json (kommen per git auf den Server). Benutzte blendet das Panel aus.
+  if (path === '/api/updates/templates' || path === '/api/updates/ai') {
+    if (!canTeamData(me)) return send(res, 403, { error: 'Updates schreiben nur Founder, Discord Manager und Management.' });
+    if (path === '/api/updates/ai') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
+      const { text } = await jsonBody(req, 20_000);
+      if (!String(text ?? '').trim()) return send(res, 400, { error: 'Bitte Notizen oder Markdown einfügen.' });
+      try { return send(res, 200, await draftUpdate(text)); } catch (err) { return send(res, 502, { error: `KI nicht erreichbar: ${err.name === 'TimeoutError' ? 'SandAI hat nicht rechtzeitig geantwortet' : err.message}` }); }
+    }
+    const all = await readFile(fileURLToPath(new URL('../vorlagen/updates.json', import.meta.url)), 'utf8').then(JSON.parse).catch(() => []);
+    return send(res, 200, { list: all.filter((t) => t.id && !(state.usedTemplates ?? []).includes(t.id)) });
+  }
+
   if (path === '/api/updates') {
     if (!canTeamData(me)) return send(res, 403, { error: 'Updates schreiben nur Founder, Discord Manager und Management.' });
-    if (req.method === 'GET') return send(res, 200, { list: state.changelogs, channel: !!state.channels.changelog });
+    const targets = UPDATE_TARGETS.filter(([k]) => guild.channels.cache.has(state.channels[k])).map(([key, name]) => ({ key, name }));
+    if (req.method === 'GET') return send(res, 200, { list: state.changelogs, channel: !!state.channels.changelog, targets });
     if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
     const b = await jsonBody(req);
     const fields = { version: String(b.version ?? '').trim().replace(/\s+/g, ' ') };
@@ -545,10 +561,13 @@ async function handle(req, res, client, guild) {
       if (fields[id].length > 900) return send(res, 400, { error: `${label}: höchstens 900 Zeichen.` });
     }
     if (!changelogCard(fields, '')) return send(res, 400, { error: 'Bitte mindestens einen Punkt eintragen.' });
-    const msg = await postChangelog(guild, fields, me.displayName, b.ping === true).catch((e) => {
+    const to = targets.map((t) => t.key).filter((k) => (Array.isArray(b.targets) ? b.targets : ['changelog']).includes(k));
+    if (!to.length) return send(res, 400, { error: 'Bitte mindestens einen Kanal auswählen.' });
+    const msg = await postChangelog(guild, fields, me.displayName, b.ping === true, to).catch((e) => {
       // 50035: Discord lehnt die Nachricht ab, meist weil alles zusammen über 4000 Zeichen hat
       throw e.code === 50035 ? Object.assign(new Error('Das Update ist zu lang für eine Discord-Nachricht. Bitte kürzen.'), { status: 400 }) : e;
     });
+    if (b.template) { state.usedTemplates = [...new Set([...(state.usedTemplates ?? []), String(b.template).slice(0, 60)])].slice(-200); save(); }
     return send(res, 200, { url: msg.url, list: state.changelogs });
   }
 

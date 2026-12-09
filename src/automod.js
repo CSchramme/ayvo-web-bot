@@ -54,6 +54,61 @@ export async function ensureAutoMod(guild, notes) {
   }
 }
 
+// ---------- Anti-Raid: viele Beitritte in kurzer Zeit -> Raid-Modus ----------
+// Im Raid-Modus: Einladungen pausiert (optional), neue Konten unter minAgeDays werden gekickt, Meldung an Moderation.
+state.antiRaid ??= { enabled: true, joins: 10, seconds: 60, minAgeDays: 7, pauseInvites: true };
+state.raid ??= null; // { since, joins, kicked } solange der Raid-Modus läuft
+const RAID_MINUTES = 30; // danach endet der Raid-Modus von selbst
+const recentJoins = [];
+let raidTimer;
+
+async function modLog(guild, text, ping) {
+  const roles = ping ? ['modLead', 'manager'].map((k) => state.roles[k]).filter(Boolean) : [];
+  await guild.channels.cache.get(state.channels.modLog)?.send(card({
+    sections: [`### ${em('warnung')} ${text}${roles.length ? `\n${roles.map((r) => `<@&${r}>`).join(' ')}` : ''}`], mentions: { roles },
+  })).catch(console.error);
+}
+
+/** Event GuildMemberAdd (braucht den Server Members Intent). */
+export async function onJoinRaid(member) {
+  const cfg = state.antiRaid;
+  if (!cfg.enabled || member.user.bot) return;
+  const now = Date.now();
+  if (state.raid && now - state.raid.since > RAID_MINUTES * 60_000) await endRaid(member.guild, 'Zeit abgelaufen'); // z.B. nach Neustart
+  recentJoins.push(now);
+  while (recentJoins[0] < now - cfg.seconds * 1000) recentJoins.shift();
+  if (state.raid) {
+    state.raid.joins++;
+    if (cfg.minAgeDays && now - member.user.createdTimestamp < cfg.minAgeDays * 86_400_000 && member.kickable) {
+      await member.send(`Der Ayvo-Server nimmt gerade keine neuen Konten auf (Schutz vor Spam). Bitte versuch es später noch einmal.`).catch(() => {});
+      if (await member.kick('Anti-Raid: Konto zu neu').then(() => true, () => false)) state.raid.kicked++;
+    }
+    return save();
+  }
+  if (recentJoins.length >= cfg.joins) await startRaid(member.guild, recentJoins.length);
+}
+
+async function startRaid(guild, joins) {
+  state.raid = { since: Date.now(), joins, kicked: 0 };
+  save();
+  const paused = state.antiRaid.pauseInvites && await guild.disableInvites(true).then(() => true, () => false);
+  await modLog(guild, `Raid-Modus an: ${joins} Beitritte in ${state.antiRaid.seconds} Sekunden.` +
+    `${paused ? ' Einladungen sind pausiert.' : ''} Konten jünger als ${state.antiRaid.minAgeDays} Tage werden gekickt.` +
+    ` Endet nach ${RAID_MINUTES} Minuten oder im Team-Panel unter AutoMod.`, true);
+  clearTimeout(raidTimer);
+  raidTimer = setTimeout(() => endRaid(guild, 'Zeit abgelaufen').catch(console.error), RAID_MINUTES * 60_000);
+}
+
+export async function endRaid(guild, byName) {
+  if (!state.raid) return;
+  const { joins, kicked } = state.raid;
+  state.raid = null;
+  save();
+  clearTimeout(raidTimer);
+  if (state.antiRaid.pauseInvites) await guild.disableInvites(false).catch(console.error);
+  await modLog(guild, `Raid-Modus aus (${byName}). ${joins} Beitritte, ${kicked} neue Konten gekickt. Einladungen sind wieder offen.`);
+}
+
 // ---------- Team-Panel: AutoMod-Regeln, eigene Wörter, Verwarnungen ----------
 export const canMod = (m) => m.permissions.has(PermissionFlagsBits.ModerateMembers);
 const canEditMod = (m) => m.permissions.has(PermissionFlagsBits.ManageGuild);
@@ -71,7 +126,7 @@ export async function automodApi(method, action, body, guild, me) {
       userId, name: guild.members.cache.get(userId)?.displayName ?? `ID ${userId}`, reason: w.reason, by: w.byName, at: w.at,
       active: Date.now() - w.at < WARN_DAYS * 86_400_000,
     }))).sort((a, b) => b.at - a.at).slice(0, 100);
-    return [200, { canEdit: canEditMod(me), rules, words: state.automodWords, warnings, warnDays: WARN_DAYS }];
+    return [200, { canEdit: canEditMod(me), rules, words: state.automodWords, warnings, warnDays: WARN_DAYS, antiRaid: state.antiRaid, raid: state.raid }];
   }
   if (method !== 'POST') return [405, { error: 'Nicht erlaubt' }];
   if (action === 'unwarn') {
@@ -83,7 +138,19 @@ export async function automodApi(method, action, body, guild, me) {
     save();
     return [200, { ok: true }];
   }
+  if (action === 'raidend') { // beenden darf die Moderation
+    if (!state.raid) return [400, { error: 'Der Raid-Modus ist gerade nicht an.' }];
+    await endRaid(guild, me.displayName);
+    return [200, { ok: true }];
+  }
   if (!canEditMod(me)) return [403, { error: 'Regeln und Wörter ändern Founder, Discord Manager und Management (Recht „Server verwalten“).' }];
+  if (action === 'raid') {
+    const int = (v, min, max) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
+    state.antiRaid = { enabled: body.enabled === true, joins: int(body.joins, 3, 100), seconds: int(body.seconds, 10, 600),
+      minAgeDays: int(body.minAgeDays, 0, 90), pauseInvites: body.pauseInvites === true };
+    save();
+    return [200, { ok: true }];
+  }
   let rule;
   if (action === 'rule') {
     rule = RULES.find((x) => x.name === body.key);

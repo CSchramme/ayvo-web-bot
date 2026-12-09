@@ -1,0 +1,11 @@
+[
+  {
+    "id": "bot-2026-12-09",
+    "title": "Discord-Bot, 09.12.2026",
+    "version": "Discord-Bot 09.12.2026",
+    "new": "**Giveaways** in #giveaways: per Button mitmachen, der Bot lost automatisch aus\nGiveaways können ein **Mindest-Level** haben, z.B. ab Level 2\n**Beta-Tester werden:** in #beta-bewerbung per Button bewerben\nTickets bekommen eine **erste Rückmeldung** von der KI, bis jemand aus dem Team übernimmt\nIm Ticket kann das Team mit **/add** weitere Personen dazuholen",
+    "improved": "Die KI kennt den Server und verlinkt passende Kanäle direkt\nAntworten aus dem Support kommen als übersichtliche Karte\nAutoMod blockt jetzt auch eigene gesperrte Wörter und erkennt Raids",
+    "fixed": "Oben im Ticket stand manchmal „null“",
+    "removed": ""
+  }
+]

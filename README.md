@@ -393,3 +393,18 @@ Unter *Moderation → AutoMod* (`/panel/automod`):
 - **Letzte Verwarnungen** (bis 100) mit Grund, wer verwarnt hat und Datum; einzelne lassen sich entfernen.
 
 Rechte: Ansehen und Verwarnungen entfernen mit „Mitglieder moderieren“, Regeln und Wörter ändern mit „Server verwalten“.
+
+## Adressen der Website
+
+- `https://team.ayvo-home.eu/` ist direkt das **Team-Panel** (Login mit Discord). Alte Links auf `/panel` gehen weiter.
+- Öffentliche Seiten liegen getrennt davon: `/mitmachen` (Infos zum Team und Bewerben), `/bewerben` (Formular), `/befehle` (Wer macht was), `/teamdaten`.
+
+## Updates: mehrere Kanäle, KI und Vorlagen
+
+- Im Panel unter *Updates* wählt man die Kanäle (#updates, #ankündigungen, #beta-infos, #allgemein, #team-news). Der Ping auf @Updates geht nur in den ersten.
+- **Mit KI ausfüllen:** Notizen, Stichpunkte oder Markdown (auch von einer anderen KI) einfügen, SandAI sortiert sie in Neu, Verbessert, Behoben, Entfernt. Es wird nur das Formular gefüllt, veröffentlicht wird erst per Knopf.
+- **Vorlagen:** fertige Changelogs stehen in `vorlagen/updates.json` (kommt per git auf den Server). Im Panel unter *Schneller ausfüllen → Vorlage* laden. Nach dem Veröffentlichen verschwindet die Vorlage aus der Auswahl. Format: `{ "id", "title", "version", "new", "improved", "fixed", "removed" }`, ein Punkt pro Zeile.
+
+## Anti-Raid
+
+Im Panel unter *AutoMod → Anti-Raid*: Kommen mehr als *Beitritte* in *Sekunden* (Standard 10 in 60), schaltet der Bot den Raid-Modus an. Dann meldet er sich in #team-moderation (Ping Moderations-Leitung und Discord Manager), kickt neue Konten unter *Tagen* (Standard 7) mit kurzer DM und pausiert auf Wunsch die Einladungen. Nach 30 Minuten oder per Knopf *Beenden* ist er wieder aus. Braucht den Server Members Intent.

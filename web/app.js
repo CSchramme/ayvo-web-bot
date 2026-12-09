@@ -35,6 +35,7 @@ const ICONS = {
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   minus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
   at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/>',
+  sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
   smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
@@ -71,6 +72,15 @@ const avatar = (u, size = '') => (u.avatar
   ? h('img', { class: `avatar ${size}`, src: u.avatar, alt: '', loading: 'lazy' })
   : h('span', { class: `avatar avatar-fallback ${size}`, 'aria-hidden': 'true' }, (u.name || '?').slice(0, 1).toUpperCase()));
 const chip = (status) => h('span', { class: `status status-${status}` }, STATUS[status]);
+// Beim ersten Laden steht "Wird geladen" im leeren Bereich; beim Aktualisieren bleibt die alte Liste stehen.
+function loading(...sels) {
+  for (const sel of sels) {
+    const el = $(sel);
+    if (el.children.length) continue;
+    const box = h('div', { class: 'loading', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Wird geladen …');
+    el.replaceChildren(el.tagName === 'TBODY' ? h('tr', {}, h('td', { colspan: '99' }, box)) : el.tagName === 'UL' ? h('li', {}, box) : box);
+  }
+}
 const empty = (ic, title, text) => h('div', { class: 'empty' }, h('div', { class: 'empty-icon' }, icon(ic)), h('strong', {}, title), h('p', {}, text));
 
 // ---------- Zeit ----------
@@ -126,9 +136,9 @@ async function boot() {
   const linked = location.hash.match(/^#ticket=(\d{17,20})$/)?.[1];
   if (linked) sessionStorage.setItem('ayvo-ticket', linked);
   // Eigener Link je Reiter (/panel/team ...): über den Discord-Login hinweg merken, der kommt immer auf /panel zurück
-  const fromPath = Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === location.pathname.replace(/\/$/, ''));
+  const fromPath = Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === (location.pathname.replace(/\/$/, '') || '/'));
   if (fromPath && fromPath !== 'support') sessionStorage.setItem('ayvo-view', fromPath);
-  history.replaceState(null, '', VIEW_PATHS[fromPath] ?? '/panel');
+  history.replaceState(null, '', VIEW_PATHS[fromPath] ?? '/'); // altes /panel landet auf /
   let me;
   try { me = await api('/api/me'); } catch { return showLogin(err); }
   $('#login').hidden = true;
@@ -507,7 +517,7 @@ function setupViews(me) {
   document.querySelectorAll('#views .nav-group').forEach((g) => { g.hidden = ![...g.querySelectorAll('.tab')].some((t) => !t.hidden); });
   document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
 }
-const VIEW_PATHS = { support: '/panel', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod' };
+const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod' };
 let HOME = 'support'; // Start-Reiter: Support, oder Bewerbungen für Personen ohne Team-Rolle
 
 function setupTeam() {
@@ -544,6 +554,16 @@ function showView(view, history = 'push') {
 
 // ---------- AutoMod ----------
 function setupAutomod() {
+  $('#raid-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#raid-save').disabled = true;
+    try {
+      await api('/api/automod/raid', { enabled: $('#raid-on').checked, joins: $('#raid-joins').value, seconds: $('#raid-seconds').value,
+        minAgeDays: $('#raid-age').value, pauseInvites: $('#raid-pause').checked });
+      toast('Anti-Raid gespeichert.');
+      loadAutomod();
+    } catch (err) { toast(err.message); } finally { $('#raid-save').disabled = false; }
+  });
   $('#am-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#am-save').disabled = true;
@@ -552,9 +572,26 @@ function setupAutomod() {
 }
 
 async function loadAutomod() {
+  loading('#am-rules', '#am-warns');
   let d;
   try { d = await api('/api/automod'); } catch (e) { return toast(e.message); }
   $('#am-words').value = d.words.join('\n');
+  const r = d.antiRaid;
+  $('#raid-on').checked = r.enabled;
+  $('#raid-joins').value = r.joins;
+  $('#raid-seconds').value = r.seconds;
+  $('#raid-age').value = r.minAgeDays;
+  $('#raid-pause').checked = r.pauseInvites;
+  for (const el of document.querySelectorAll('#raid-form input')) el.disabled = !d.canEdit;
+  $('#raid-save').hidden = !d.canEdit;
+  $('#raid-status').hidden = !d.raid;
+  if (d.raid) {
+    $('#raid-status').replaceChildren(h('div', {}, h('strong', {}, 'Raid-Modus ist an'),
+      h('span', { class: 'small' }, `seit ${new Date(d.raid.since).toLocaleTimeString('de-DE', { timeStyle: 'short' })} · ${d.raid.joins} Beitritte · ${d.raid.kicked} gekickt`)),
+    h('button', { class: 'btn btn-danger', type: 'button', onclick: async () => {
+      try { await api('/api/automod/raidend', {}); toast('Raid-Modus beendet.'); loadAutomod(); } catch (err) { toast(err.message); }
+    } }, icon('x'), 'Beenden'));
+  }
   $('#am-words').disabled = !d.canEdit;
   $('#am-save').hidden = !d.canEdit;
   $('#am-rules').replaceChildren(...d.rules.map((r) => {
@@ -595,6 +632,7 @@ function setupGiveaways() {
 }
 
 async function loadGiveaways() {
+  loading('#gw-list');
   let d;
   try { d = await api('/api/giveaways'); } catch (e) { return toast(e.message); }
   const act = async (g, action, ask) => {
@@ -621,6 +659,7 @@ async function loadGiveaways() {
 
 const APP_STATUS = { offen: 'Offen', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' };
 async function loadApps() {
+  loading('#apps-list');
   let list;
   try { list = await api('/api/applications'); } catch (e) { return toast(e.message); }
   $('#apps-list').replaceChildren(...(list.length ? list.map((a) => h('div', { class: 'card app-row' },
@@ -634,6 +673,7 @@ async function loadApps() {
 }
 
 async function loadTeam() {
+  loading('#team-list');
   try { T.data = await api('/api/team'); } catch (e) { return toast(e.message); }
   const d = T.data;
   $('#team-hint').hidden = d.membersIntent;
@@ -781,6 +821,7 @@ function setupData() {
 }
 
 async function loadData() {
+  loading('#data-rows');
   try { D.data = await api('/api/team/data'); } catch (e) { return toast(e.message); }
   const roles = [...new Map(D.data.rows.filter((r) => r.role).map((r) => [r.role.name, r.role])).values()].sort((a, b) => a.rank - b.rank);
   const sel = $('#data-role');
@@ -861,17 +902,58 @@ function setupUpdates() {
   if (picker) $('#update-form .update-actions').prepend(picker);
   $('#update-form').addEventListener('input', () => { disarmUpdate(); previewUpdate(); });
   $('#update-form').addEventListener('submit', sendUpdate);
+  $('#up-tpl-load').addEventListener('click', () => {
+    const t = upTemplates.find((x) => x.id === $('#up-template').value);
+    if (t && fillUpdate(t)) upTemplate = t.id;
+  });
+  $('#up-ai-go').addEventListener('click', async () => {
+    const btn = $('#up-ai-go');
+    btn.disabled = true;
+    btn.lastChild.textContent = 'SandAI schreibt …';
+    try { if (fillUpdate(await api('/api/updates/ai', { text: $('#up-ai').value }))) toast('Ausgefüllt. Bitte prüfen.'); } catch (err) { toast(err.message); } finally {
+      btn.disabled = false;
+      btn.lastChild.textContent = 'Mit KI ausfüllen';
+    }
+  });
   previewUpdate();
 }
 
+let upTemplates = [];
+let upTemplate = null; // id der geladenen Vorlage, wird nach dem Veröffentlichen ausgeblendet
+// Formular füllen; fragt nach, wenn schon etwas drinsteht. Leere Version bleibt wie sie ist.
+function fillUpdate(f) {
+  if (UP.some(([id]) => $(`#up-${id}`).value.trim()) && !confirm('Das Formular überschreiben?')) return false;
+  if (f.version) $('#up-version').value = f.version;
+  for (const [id] of UP) $(`#up-${id}`).value = f[id] ?? '';
+  upTemplate = null;
+  disarmUpdate();
+  previewUpdate();
+  return true;
+}
+
+async function loadTemplates() {
+  try { upTemplates = (await api('/api/updates/templates')).list; } catch { upTemplates = []; }
+  $('#up-tpl-box').hidden = !upTemplates.length;
+  $('#up-template').replaceChildren(...upTemplates.map((t) => h('option', { value: t.id }, t.title || t.version)));
+}
+
 async function loadUpdates() {
-  try { renderUpdates((await api('/api/updates')).list); } catch (e) { toast(e.message); }
+  loadTemplates();
+  loading('#up-list');
+  let d;
+  try { d = await api('/api/updates'); } catch (e) { return toast(e.message); }
+  const on = new Set([...document.querySelectorAll('#up-targets input:checked')].map((x) => x.value));
+  if (!$('#up-targets').children.length) on.add('changelog');
+  $('#up-targets').replaceChildren(...(d.targets.length ? d.targets.map((t) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', value: t.key, checked: on.has(t.key) }), `#${t.name}`))
+    : [h('span', { class: 'muted small' }, 'Keine Kanäle gefunden. Erst /server update ausführen.')]));
+  renderUpdates(d.list);
 }
 
 function renderUpdates(list) {
   $('#up-list').replaceChildren(...(list.length ? list.map((u) => h('li', {},
     h('a', { href: u.url, target: '_blank', rel: 'noopener' }, h('strong', {}, `Ayvo ${u.version}`), icon('external')),
-    h('span', { class: 'muted small' }, u.by, ' · ', time(u.at)),
+    h('span', { class: 'muted small' }, u.by, ' · ', time(u.at), u.channels ? ` · ${u.channels.map((c) => `#${c}`).join(', ')}` : ''),
   )) : [h('li', { class: 'muted small' }, 'Noch nichts über das Panel oder /changelog veröffentlicht.')]));
 }
 
@@ -900,6 +982,7 @@ async function sendUpdate(e) {
   e.preventDefault();
   if (!$('#up-version').value.trim()) return toast('Bitte eine Version angeben.');
   if (!UP.some(([id]) => points(id).length)) return toast('Bitte mindestens einen Punkt eintragen.');
+  if (!document.querySelector('#up-targets input:checked')) return toast('Bitte mindestens einen Kanal auswählen.');
   const btn = $('#up-send');
   // Erster Klick fragt nach: Der Post ist öffentlich und lässt sich im Panel nicht zurückholen.
   if (!upArmed) {
@@ -911,13 +994,16 @@ async function sendUpdate(e) {
   disarmUpdate();
   btn.disabled = true;
   try {
-    const body = { version: $('#up-version').value, ping: $('#up-ping').checked };
+    const targets = [...document.querySelectorAll('#up-targets input:checked')].map((x) => x.value);
+    const body = { version: $('#up-version').value, ping: $('#up-ping').checked, targets, template: upTemplate };
     for (const [id] of UP) body[id] = $(`#up-${id}`).value;
     const r = await api('/api/updates', body);
     $('#update-form').reset();
+    upTemplate = null;
+    loadTemplates();
     previewUpdate();
     renderUpdates(r.list);
-    toast('Update in #updates veröffentlicht.');
+    toast(`Update in ${targets.length} ${targets.length === 1 ? 'Kanal' : 'Kanälen'} veröffentlicht.`);
   } catch (err) {
     toast(err.message);
   } finally {
@@ -933,6 +1019,7 @@ function setupDev() {
 }
 
 async function loadDev() {
+  loading('#dev-board');
   try { renderDev(await api('/api/dev')); } catch (e) { toast(e.message); }
 }
 
