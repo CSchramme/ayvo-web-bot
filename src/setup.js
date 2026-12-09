@@ -80,7 +80,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
   const me = (guild.members.me ?? await guild.members.fetchMe()).roles.highest;
   const blocked = [];
   for (const r of ROLES) {
-    const existing = guild.roles.cache.get(state.roles[r.key]) ?? guild.roles.cache.find((x) => x.name === r.name && !x.managed);
+    const existing = guild.roles.cache.get(state.roles[r.key] ?? r.id) ?? guild.roles.cache.find((x) => x.name === r.name && !x.managed);
     if (existing && !existing.editable) { // steht über (oder auf) der Bot-Rolle: unverändert lassen statt abzubrechen
       blocked.push(existing.name);
       state.roles[r.key] = existing.id;

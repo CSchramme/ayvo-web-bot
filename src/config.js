@@ -37,6 +37,8 @@ export const ROLES = [
   { key: 'social',       name: 'Social Media Manager', color: 0xF472B6, hoist: true, icon: 'ankuendigung', perms: [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents] },
   { key: 'devLead',      name: 'Lead Developer',     color: 0x5EEAD4, color2: 0x0D9488, hoist: true, icon: 'chip', perms: DEV },
   { key: 'developer',    name: 'Developer',          color: 0x2DD4BF, hoist: true, icon: 'chip', perms: DEV },
+  // id: von Hand angelegte Rolle übernehmen statt eine neue anzulegen
+  { key: 'devTrial',     id: '1580214553315123340', name: 'Dev Trainee', color: 0x8ECFC6, hoist: true, icon: 'chip', perms: BASE },
   { key: 'modLead',      name: 'Moderations-Leitung', color: 0xFB7185, color2: 0xE11D48, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'moderator',    name: 'Moderator',          color: 0xF43F5E, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'supportLead',  name: 'Support-Leitung',    color: 0x86EFAC, color2: 0x16A34A, hoist: true, icon: 'support', perms: [...BASE, P.MoveMembers, P.MuteMembers] },
@@ -57,7 +59,7 @@ export const ROLES = [
 // Teams: Die Leitung darf (über /teamupdate und das Team-Panel) die Rollen ihres Teams vergeben und entziehen.
 // Wer die Leitung bekommt, erhält die erste Team-Rolle automatisch mit (Ticket-Pings, Gruppierung).
 export const TEAMS = [
-  { lead: 'devLead', roles: ['developer'] },
+  { lead: 'devLead', roles: ['developer', 'devTrial'] },
   { lead: 'modLead', roles: ['moderator'] },
   { lead: 'supportLead', roles: ['support', 'supportTrial'] },
 ];
@@ -66,9 +68,9 @@ export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && r.key !== 'm
 // Wer in diesem Zeitraum (deutsche Zeit) etwas schreibt, bekommt automatisch die Rolle OG. Ende ist exklusiv.
 export const OG_WEEK = { from: new Date('2026-12-07T00:00:00+01:00'), until: new Date('2026-12-15T00:00:00+01:00') };
 export const isOgWeek = (now = new Date()) => now >= OG_WEEK.from && now < OG_WEEK.until;
-export const STAFF = ['manager', 'management', 'social', 'devLead', 'developer', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
+export const STAFF = ['manager', 'management', 'social', 'devLead', 'developer', 'devTrial', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
 export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
-export const DEV_ROLES = ['devLead', 'developer'];
+export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
 export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
 
@@ -126,7 +128,7 @@ export const CATEGORIES = [
     { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
     // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Owner.
     { key: 'applications', emoji: '📄', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
-      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['social', 'developer', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
+      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['social', 'developer', 'devTrial', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
     { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'updates', emoji: '📡', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.' },
     { key: 'teamVoice', emoji: '🎧', name: 'Team-Besprechung', voice: true },
@@ -145,7 +147,7 @@ export const LINKS = [];
 export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Sonstiges'];
 export const APPLY_COOLDOWN_DAYS = 7; // so oft darf sich dieselbe Person bewerben
 // Rolle, die eine angenommene Bewerbung automatisch bekommt (Sonstiges: Rolle von Hand per /teamupdate).
-export const APPLY_ROLES = { Support: 'supportTrial', Moderation: 'moderator', Developer: 'developer' };
+export const APPLY_ROLES = { Support: 'supportTrial', Moderation: 'moderator', Developer: 'devTrial' };
 // Wer über Bewerbungen entscheidet: alle mit "Rollen verwalten" und die Team-Leitungen. Sie werden im Bewerbungs-Ticket gepingt.
 export const APPLY_PING = ['management', 'devLead', 'modLead', 'supportLead'];
 
