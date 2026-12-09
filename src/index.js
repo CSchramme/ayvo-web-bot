@@ -26,6 +26,9 @@ const MEMBERS = flag((1 << 14) | (1 << 15)); // GATEWAY_GUILD_MEMBERS(_LIMITED)
 const CONTENT = flag((1 << 18) | (1 << 19)); // GATEWAY_MESSAGE_CONTENT(_LIMITED)
 if (app) console.log(`Intents: Server Members ${MEMBERS ? 'an' : 'AUS (keine Begrüßung)'}, Message Content ${CONTENT ? 'an' : 'AUS (keine Vorschlags-Karten)'}`);
 
+// Von Hand angelegte Rollen (id in config.js) gelten sofort, nicht erst nach /server update
+for (const r of ROLES) if (r.id) state.roles[r.key] ??= r.id;
+
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages,
     ...(MEMBERS ? [GatewayIntentBits.GuildMembers] : []), ...(CONTENT ? [GatewayIntentBits.MessageContent] : [])],
