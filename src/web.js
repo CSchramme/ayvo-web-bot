@@ -136,12 +136,23 @@ const ticketView = (id, t) => ({
   createdAt: t.createdAt ?? null, claimedByName: t.claimedByName ?? null, closedAt: t.closedAt ?? null, closedByName: t.closedByName ?? null,
 });
 
-async function ticketDetail(client, id) {
+/** Die Bewerbung zu einem Bewerbungs-Ticket, nur für alle, die #team-bewerbungen sehen. */
+function ticketApplication(id, me) {
+  const channel = me.guild.channels.cache.get(state.channels.applications);
+  if (!channel || !me.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel)) return null;
+  const a = Object.values(applicationDocs()).find((x) => x.thread === id);
+  if (!a) return null;
+  const { num, name, age, position, hours, github, vibe, about, experience, motivation, status } = a;
+  return { num, name, age, position, hours, github: github || null, vibe: vibe || null, about, experience, motivation, status };
+}
+
+async function ticketDetail(client, id, me) {
   const thread = await client.channels.fetch(id).catch(() => null);
   const msgs = thread ? await allMessages(thread) : [];
   return {
     ...ticketView(id, state.tickets[id]),
     details: state.tickets[id].details ?? '',
+    application: ticketApplication(id, me),
     // Zuweisen geht nur an Teammitglieder, die in den letzten 30 Minuten geschrieben haben
     active: (await activeTeam(client.guilds.cache.get(GUILD_ID), state.tickets[id])).map((m) => ({ id: m.id, name: m.displayName })),
     url: `https://discord.com/channels/${GUILD_ID}/${id}`,
@@ -530,7 +541,7 @@ async function handle(req, res, client, guild) {
   const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close|assign))?$/);
   if (!m || !state.tickets[m[1]] || !visible(ticketScope(me), state.tickets[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' });
   const [, id, action] = m;
-  if (req.method === 'GET' && !action) return send(res, 200, await ticketDetail(client, id));
+  if (req.method === 'GET' && !action) return send(res, 200, await ticketDetail(client, id, me));
   if (req.method !== 'POST' || !action) return send(res, 405, { error: 'Nicht erlaubt' });
 
   let err;

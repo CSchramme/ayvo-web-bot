@@ -269,11 +269,28 @@ function renderDetail(d) {
         h('a', { class: 'btn', href: `/transkript/${d.id}`, target: '_blank', rel: 'noopener' }, icon('layers'), 'Transkript'),
         h('a', { class: 'btn btn-icon', href: `/transkript/${d.id}?download`, download: '', title: 'Transkript herunterladen', 'aria-label': 'Transkript herunterladen' }, icon('download')),
         h('a', { class: 'btn', href: d.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'In Discord'))),
+    applicationBox(d.application),
     h('div', { class: 'd-body', id: 'messages' }),
     d.status === 'closed'
       ? h('div', { class: 'd-closed' }, icon('lock'), `Geschlossen ${rel(d.closedAt)} von ${d.closedByName ?? 'Unbekannt'}. Der Verlauf bleibt lesbar.`)
       : composer(d.id),
   );
+}
+
+// Bewerbungs-Ticket: die Bewerbung aufklappbar über dem Verlauf (offen, solange noch nicht entschieden)
+function applicationBox(a) {
+  if (!a) return null;
+  const facts = [['Name', a.name], ['Alter', `${a.age} Jahre`], ['Position', a.position], ['Verfügbarkeit', a.hours],
+    ...(a.github ? [['GitHub', a.github], ['Vibe Coding', a.vibe]] : [])];
+  return h('details', { class: 'd-app', open: a.status === 'offen' },
+    h('summary', {}, icon('layers'), h('strong', {}, `Bewerbung #${a.num}`), h('span', { class: 'muted' }, `${a.position} · ${a.status}`)),
+    h('dl', {}, facts.map(([k, v]) => h('div', {}, h('dt', {}, k),
+      h('dd', {}, k === 'GitHub' ? h('a', { href: v, target: '_blank', rel: 'noopener noreferrer' }, v) : String(v))))),
+    [['Über mich', a.about], ['Erfahrung', a.experience], ['Motivation', a.motivation]].filter(([, t]) => t)
+      .map(([k, t]) => h('section', {}, h('h3', {}, k), h('p', {}, t))),
+    h('div', { class: 'd-app-actions' },
+      h('a', { class: 'btn', href: `/bewerbung/${a.num}`, target: '_blank', rel: 'noopener' }, icon('external'), 'Online ansehen'),
+      h('a', { class: 'btn', href: `/bewerbung/${a.num}?pdf` }, icon('download'), 'PDF')));
 }
 
 function renderMessages(d, force) {
