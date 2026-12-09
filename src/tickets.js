@@ -6,6 +6,7 @@ import {
 import { APPLY_PING, CALLS, DEV_ROLES, DEV_TICKET_TYPES, STAFF, TICKET_PING, TICKET_TYPES } from './config.js';
 import { withEmojis } from './posts.js';
 import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
+import { triageTicket } from './triage.js';
 import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
 
 // Staff = darf Threads in #support verwalten (Support, Moderator, Developer, Management, Discord Manager, Founder).
@@ -132,6 +133,7 @@ export async function openThread(guild, member, type, subject, details) {
     rows: panel ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link)
       .setLabel('Im Team-Panel öffnen').setURL(`${panel.replace(/\/$/, '')}/panel#ticket=${thread.id}`))] : [],
   }));
+  triageTicket(guild, thread.id).catch(console.error); // KI-Einschätzung läuft nebenher, das Ticket wartet nicht darauf
   return thread;
 }
 

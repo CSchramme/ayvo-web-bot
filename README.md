@@ -96,6 +96,8 @@ In #wichtige-links postet der Bot eine Karte mit Buttons: *Ticket eröffnen*, *R
 3. Der Bot öffnet einen **privaten Thread** (`0001 · Kategorie · Name`), fügt das Mitglied hinzu und erwähnt @Support.
 4. Ein Teammitglied klickt *Übernehmen*. Ersteller oder Team klickt *Ticket schließen*: Der Thread wird gesperrt und archiviert, der Verlauf bleibt für das Team lesbar.
 
+**KI-Vorprüfung (SandAI, optional):** Mit `SANDAI_API_KEY` in der `.env` schickt der Bot Kategorie, Betreff und Text jedes neuen Tickets (nicht Bewerbungen) an SandAI. Die KI stuft es als *dringend*, *normal* oder *niedrig* ein und schreibt eine Zusammenfassung in zwei Sätzen. Das Ergebnis erscheint in #team-ticket-log, bei *dringend* mit Ping an die Support-Leitung. Das Ticket selbst wartet nicht darauf: Ist SandAI langsam oder nicht erreichbar, läuft alles normal weiter. Die Einschätzung ist nur ein Hinweis für das Team. Weil Ticket-Texte an einen externen Dienst gehen, gehört das in die Datenschutzerklärung.
+
 Befehle im Ticket-Thread (nur Support-Team):
 
 - `/claim`: Ticket übernehmen (wie der Button)
