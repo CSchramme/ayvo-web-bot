@@ -18,7 +18,7 @@ const roleKeys = new Set(ROLES.map((r) => r.key));
 assert.equal(roleKeys.size, ROLES.length, 'doppelter Rollen-Key');
 const chans = CATEGORIES.flatMap((c) => [c, ...c.channels]);
 assert.equal(new Set(chans.map((c) => c.key)).size, chans.length, 'doppelter Kanal-Key');
-for (const c of chans) for (const k of Object.keys(c.perms ?? {})) assert.ok(k === 'everyone' || roleKeys.has(k), `${c.key}: unbekannte Rolle ${k}`);
+for (const c of chans) for (const k of Object.keys(c.perms ?? {})) assert.ok(k === 'everyone' || roleKeys.has(k) || /^[0-9]{17,20}$/.test(k), `${c.key}: unbekannte Rolle ${k}`); // oder Discord-ID einer Person
 for (const k of STAFF) assert.ok(roleKeys.has(k), `STAFF: ${k}`);
 assert.equal(ROLES.filter((r) => r.perms.includes(8n)).length, 1, 'genau eine Rolle mit Administrator');
 for (const k of ['welcome', 'rules', 'news', 'changelog', 'roles', 'general', 'support', 'ticketLog', 'updates', 'waitingRoom', 'catSupport']) {

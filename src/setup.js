@@ -1,7 +1,7 @@
 // /setup: baut den Server nach config.js auf. Mehrfach ausführbar, bestehende Elemente werden aktualisiert.
 import { readdirSync } from 'node:fs';
 import {
-  ChannelType, GuildDefaultMessageNotifications as Notify, GuildExplicitContentFilter as Filter,
+  ChannelType, OverwriteType, GuildDefaultMessageNotifications as Notify, GuildExplicitContentFilter as Filter,
   GuildFeature, GuildVerificationLevel as Verify,
 } from 'discord.js';
 import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
@@ -132,7 +132,10 @@ export async function runSetup(guild, { wipe = false } = {}) {
         deny: [...(m[k]?.deny ?? []).filter((p) => !allow.includes(p)), ...deny],
       };
     }
-    return Object.entries(m).map(([k, v]) => ({ id: k === 'everyone' ? guild.id : state.roles[k], ...v }));
+    // Schlüssel sind Rollen aus config.js, oder Discord-IDs einzelner Personen (z.B. APPLY_VIEWERS)
+    return Object.entries(m).filter(([k]) => !/^[0-9]{17,20}$/.test(k) || guild.members.cache.has(k)) // Personen nur, wenn sie auf dem Server sind
+      .map(([k, v]) => (/^\d{17,20}$/.test(k) ? { id: k, type: OverwriteType.Member, ...v }
+      : { id: k === 'everyone' ? guild.id : state.roles[k], ...v }));
   };
   const ensure = async (key, data) => {
     const found = guild.channels.cache.get(state.channels[key])
@@ -143,6 +146,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
     return channel;
   };
 
+  await guild.members.fetch().catch(() => {}); // für Kanalrechte einzelner Personen (APPLY_VIEWERS)
   const categories = [];
   for (const cat of CATEGORIES) {
     const parent = await ensure(cat.key, { name: cat.name, type: ChannelType.GuildCategory, permissionOverwrites: overwrites(cat.perms), reason: REASON });

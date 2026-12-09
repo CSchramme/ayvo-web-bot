@@ -120,6 +120,8 @@ export const CONTACTS = [
   ['Ins Team kommen', 'Bewerbung über /bewerben auf dieser Website'],
   ['Problem mit dem Discord-Server oder dem Bot', 'Ticket in #support, das Team holt den Discord Manager mit /call dazu'],
 ];
+// Einzelne Personen (Discord-IDs), die zusätzlich alle Bewerbungen sehen und die PDFs herunterladen dürfen (#team-bewerbungen, /bewerbungen)
+export const APPLY_VIEWERS = ['1544071645608804443', '1554257051369214076'];
 // Büro (#rezeption): wer mindestens eine dieser Rollen hat, kann dort besucht werden.
 export const OFFICE = ['founder', 'manager', 'social', 'devLead'];
 // /call im Ticket: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
@@ -193,9 +195,9 @@ export const CATEGORIES = [
     // Chat der Leitung (Founder, Discord Manager, Management und alle Leitungen). Hier meldet der Bot das Ende der Testphase.
     { key: 'leadChat', emoji: '🗝️', name: 'leitung', topic: 'Austausch der Leitung. Der Bot meldet hier, wenn die Testphase eines Trainees vorbei ist.',
       perms: Object.fromEntries(['developer', 'devTrial', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) },
-    // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Founder.
+    // Bewerbungen sehen nur Leitungen, Management, Discord Manager, Founder und APPLY_VIEWERS (einzelne Personen, auch PDFs und /bewerbungen).
     { key: 'applications', emoji: '📄', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
-      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['social', 'developer', 'devTrial', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
+      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(APPLY_VIEWERS.map((id) => [id, { allow: [P.ViewChannel] }])), ...Object.fromEntries(['social', 'developer', 'devTrial', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
     // Teambeschwerden sehen nur Founder, Discord Manager und Management (nie das betroffene Teammitglied).
     { key: 'complaints', emoji: '📮', name: 'team-beschwerden', topic: 'Beschwerden über Teammitglieder. Nur Founder, Discord Manager und Management. Antworten gehen per DM.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'management'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
