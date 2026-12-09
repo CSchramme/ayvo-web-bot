@@ -6,7 +6,8 @@ import { CALLS, CATEGORIES, DUTIES, ROLES, STAFF, TICKET_TYPES, isOgWeek } from 
 import { COMMANDS, HELP } from '../src/commands.js';
 import { linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from '../src/content.js';
 import { asset, card, em, state } from '../src/ui.js';
-import { commandsHtml, newSession, readSession, ticketScope } from '../src/web.js';
+import { commandsHtml, newSession, readSession } from '../src/web.js';
+import { ticketScope } from '../src/tickets.js';
 import { grantable } from '../src/team.js';
 import { validateApplication } from '../src/apply.js';
 import { validateTeamData } from '../src/teamdata.js';

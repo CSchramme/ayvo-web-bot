@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, PermissionFlagsBits,
   TextInputStyle, ThreadAutoArchiveDuration,
 } from 'discord.js';
-import { APPLY_PING, CALLS, TICKET_PING, TICKET_TYPES } from './config.js';
+import { APPLY_PING, CALLS, DEV_ROLES, DEV_TICKET_TYPES, STAFF, TICKET_PING, TICKET_TYPES } from './config.js';
 import { withEmojis } from './posts.js';
 import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
 import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
@@ -14,6 +14,34 @@ export function isStaff(member) {
   const support = member.guild.channels.cache.get(state.channels.support);
   return (support ? member.permissionsIn(support) : member.permissions).has(PermissionFlagsBits.ManageThreads);
 }
+/** Ticket-Kategorien, die jemand sieht: null = alle. Reine Developer sehen nur Fehler- und Technik-Tickets. */
+export function ticketScope(member) {
+  const has = (k) => member.roles.cache.has(state.roles[k]);
+  const full = member.permissions.has(PermissionFlagsBits.Administrator) || STAFF.some((k) => !DEV_ROLES.includes(k) && has(k));
+  return !full && DEV_ROLES.some(has) ? DEV_TICKET_TYPES : null;
+}
+export const visible = (scope, t) => !scope || scope.includes(t.type);
+
+// ---------- Zuweisen: nur an Teammitglieder, die in den letzten 30 Minuten geschrieben haben ----------
+// shortcut: nur im Speicher, nach einem Neustart zählt erst die nächste Nachricht. Bei Bedarf in state speichern.
+export const ACTIVE_MINUTES = 30;
+const lastActive = new Map(); // userId -> Zeitpunkt der letzten Nachricht (Discord oder Antwort im Team-Panel)
+export function noteActivity(member) {
+  if (member && !member.user.bot && isStaff(member)) lastActive.set(member.id, Date.now());
+}
+/** Aktive Teammitglieder, die dieses Ticket sehen dürfen (nicht die Person, die es eröffnet hat). */
+export async function activeTeam(guild, t) {
+  const since = Date.now() - ACTIVE_MINUTES * 60_000;
+  const team = [];
+  for (const [id, at] of lastActive) {
+    if (at < since || id === t.user) continue;
+    const m = await guild.members.fetch(id).catch(() => null);
+    if (m && isStaff(m) && visible(ticketScope(m), t)) team.push(m);
+  }
+  return team;
+}
+const openLoad = (id) => Object.values(state.tickets).filter((t) => t.claimedBy === id && !t.closedAt).length;
+
 const log = (guild, payload) => guild.channels.cache.get(state.channels.ticketLog)?.send(payload).catch(console.error);
 const threadOf = (client, id) => client.channels.fetch(id).catch(() => null);
 
@@ -70,11 +98,21 @@ export async function openThread(guild, member, type, subject, details) {
   };
   save();
 
-  const ping = teamPing(type === 'apply' ? APPLY_PING : TICKET_PING);
+  // Automatisch zuweisen: wer im Team gerade aktiv ist und am wenigsten offene Tickets hat. Bewerbungen nicht (gehen an die Leitungen).
+  const ticket = state.tickets[thread.id];
+  const pick = type === 'apply' ? null
+    : (await activeTeam(guild, ticket)).sort((a, b) => openLoad(a.id) - openLoad(b.id) || lastActive.get(b.id) - lastActive.get(a.id))[0];
+  if (pick) {
+    Object.assign(ticket, { claimedBy: pick.id, claimedByName: pick.displayName, claimedAt: Date.now(), assignedAuto: true });
+    save();
+    await thread.members.add(pick.id).catch(() => {});
+  }
+  const ping = pick ? { text: '', ids: [] } : teamPing(type === 'apply' ? APPLY_PING : TICKET_PING);
   await thread.send(card({
     sections: [
       `## ${em('ticket')} Ticket #${num}\n` +
-      `Hallo <@${member.id}>, danke für deine Anfrage. Das Team (${ping.text}) meldet sich hier so schnell wie möglich.\n\n` +
+      `Hallo <@${member.id}>, danke für deine Anfrage. ` +
+      (pick ? `<@${pick.id}> aus dem Team kümmert sich darum und meldet sich hier.\n\n` : `Das Team (${ping.text}) meldet sich hier so schnell wie möglich.\n\n`) +
       `**Kategorie:** ${em(t.emoji)} ${t.label}\n**Betreff:** ${subject}`,
       `>>> ${details}`,
     ],
@@ -83,12 +121,13 @@ export async function openThread(guild, member, type, subject, details) {
       button('ticket:claim', 'Übernehmen', 'support'),
       button('ticket:close', 'Ticket schließen', 'schloss', ButtonStyle.Danger),
     )],
-    mentions: { users: [member.id], roles: ping.ids },
+    mentions: { users: [member.id, ...(pick ? [pick.id] : [])], roles: ping.ids },
   }));
 
   const panel = process.env.DISCORD_CLIENT_SECRET && process.env.PUBLIC_URL;
   log(guild, card({
-    sections: [`### ${em('ticket')} Ticket #${num} eröffnet\n**Von:** <@${member.id}> (${member.user.tag})\n**Kategorie:** ${t.label}\n**Betreff:** ${subject}\n**Thread:** ${thread}`],
+    sections: [`### ${em('ticket')} Ticket #${num} eröffnet\n**Von:** <@${member.id}> (${member.user.tag})\n**Kategorie:** ${t.label}\n**Betreff:** ${subject}\n**Thread:** ${thread}` +
+      (pick ? `\n**Zugewiesen:** <@${pick.id}> (automatisch, hat in den letzten ${ACTIVE_MINUTES} Minuten geschrieben)` : '')],
     rows: panel ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link)
       .setLabel('Im Team-Panel öffnen').setURL(`${panel.replace(/\/$/, '')}/panel#ticket=${thread.id}`))] : [],
   }));
@@ -121,6 +160,30 @@ export async function claim(client, id, member) {
   await thread?.send({ content: `${em('support')} <@${member.id}> kümmert sich ab jetzt um dein Ticket.`, allowedMentions: { parse: [] } });
   log(member.guild, card({ sections: [`### ${em('support')} Ticket #${t.num} übernommen
 von <@${member.id}> · <#${id}>`] }));
+  return null;
+}
+
+/** Ticket an ein aktives Teammitglied geben (/zuweisen, Team-Panel). Weitergeben darf, wer es hat, oder das Management. */
+export async function assign(client, id, actor, targetId) {
+  const t = state.tickets[id];
+  if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
+  if (t.claimedBy === targetId) return `Das Ticket liegt schon bei ${t.claimedByName}.`;
+  if (t.claimedBy && t.claimedBy !== actor.id && !actor.permissions.has(PermissionFlagsBits.ManageGuild)) {
+    return `Nur ${t.claimedByName} oder das Management kann das Ticket weitergeben.`;
+  }
+  const team = await activeTeam(actor.guild, t);
+  const target = team.find((m) => m.id === targetId);
+  if (!target) {
+    return `Zuweisen geht nur an Teammitglieder, die in den letzten ${ACTIVE_MINUTES} Minuten etwas geschrieben haben` +
+      (team.length ? `: ${team.map((m) => m.displayName).join(', ')}.` : '. Gerade ist niemand aktiv.');
+  }
+  const before = t.claimedByName;
+  Object.assign(t, { claimedBy: target.id, claimedByName: target.displayName, claimedAt: Date.now(), assignedAuto: false });
+  save();
+  const thread = await threadOf(client, id);
+  await thread?.members.add(target.id).catch(() => {});
+  await thread?.send({ content: `${em('support')} <@${target.id}>, **${actor.displayName}** hat dir dieses Ticket zugewiesen.`, allowedMentions: { users: [target.id] } });
+  log(actor.guild, card({ sections: [`### ${em('support')} Ticket #${t.num} zugewiesen\nan <@${target.id}> von <@${actor.id}>${before ? ` (vorher bei ${before})` : ''} · <#${id}>`] }));
   return null;
 }
 
@@ -206,6 +269,7 @@ Im Anhang findest du den kompletten Verlauf zum Nachlesen. Neue Fragen? Öffne j
 
 /** Antwort aus dem Team-Panel: der Bot schreibt im Namen des Teammitglieds in den Thread. */
 export async function reply(client, id, member, text) {
+  noteActivity(member); // Antwort im Team-Panel zählt wie eine Nachricht in Discord
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist geschlossen.';
   const thread = await threadOf(client, id);
@@ -262,13 +326,14 @@ const TICKET_COMMANDS = {
   claim: [claim, 'Du hast das Ticket übernommen.'],
   unclaim: [unclaim, 'Das Ticket ist wieder frei.'],
   call: [callRole, 'Gerufen. Die Personen sind jetzt im Ticket.'],
+  zuweisen: [assign, 'Zugewiesen.'],
 };
 export async function ticketCommand(i) {
   if (!state.tickets[i.channelId]) return i.reply(ephemeral(`${em('info')} Diesen Befehl kannst du nur in einem Ticket-Thread nutzen.`));
   if (!isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Das kann nur das Support-Team.`));
   const [fn, done] = TICKET_COMMANDS[i.commandName];
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const err = await fn(i.client, i.channelId, i.member, i.options.getString('rolle'));
+  const err = await fn(i.client, i.channelId, i.member, i.options.getString('rolle') ?? i.options.getUser('user')?.id);
   return i.editReply(err ? `${em('info')} ${err}` : `${em('erfolg')} ${done}`);
 }
 

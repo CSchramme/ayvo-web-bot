@@ -264,6 +264,7 @@ function renderDetail(d) {
       h('div', { class: 'd-actions' },
         d.status === 'open' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'claim', e.currentTarget) }, icon('claim'), 'Übernehmen'),
         d.status === 'claimed' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'unclaim', e.currentTarget) }, icon('back'), 'Freigeben'),
+        d.status !== 'closed' && assignSelect(d),
         d.status !== 'closed' && closeButton(d.id),
         h('a', { class: 'btn', href: `/transkript/${d.id}`, target: '_blank', rel: 'noopener' }, icon('layers'), 'Transkript'),
         h('a', { class: 'btn btn-icon', href: `/transkript/${d.id}?download`, download: '', title: 'Transkript herunterladen', 'aria-label': 'Transkript herunterladen' }, icon('download')),
@@ -403,6 +404,27 @@ function closeButton(id) {
     act(id, 'close', b);
   });
   return b;
+}
+
+// Zuweisen: nur an Teammitglieder, die in den letzten 30 Minuten geschrieben haben (liefert der Server mit)
+function assignSelect(d) {
+  const people = (d.active ?? []).filter((p) => p.name !== d.claimedByName);
+  const sel = h('select', { class: 'assign', 'aria-label': 'Ticket zuweisen', disabled: !people.length,
+    title: people.length ? 'An jemanden geben, der in den letzten 30 Minuten geschrieben hat' : 'Gerade hat niemand aus dem Team in den letzten 30 Minuten geschrieben' },
+  h('option', { value: '' }, people.length ? 'Zuweisen …' : 'Niemand aktiv'), people.map((p) => h('option', { value: p.id }, p.name)));
+  sel.addEventListener('change', async () => {
+    if (!sel.value) return;
+    sel.disabled = true;
+    try {
+      await api(`/api/tickets/${d.id}/assign`, { userId: sel.value });
+      toast('Ticket zugewiesen.');
+      await refresh();
+    } catch (e) {
+      toast(e.message);
+      sel.disabled = false;
+    }
+  });
+  return sel;
 }
 
 async function act(id, action, button) {

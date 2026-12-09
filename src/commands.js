@@ -57,6 +57,8 @@ export const COMMANDS = [
     .addStringOption((o) => o.setName('grund').setDescription('Optional, steht in der Abschlussnachricht und der DM').setMaxLength(300)),
   new SlashCommandBuilder().setName('close-request').setDescription('Die Person fragen, ob das Ticket geschlossen werden kann').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('grund').setDescription('Optional, z.B. "Problem ist mit Version 1.4 behoben"').setMaxLength(300)),
+  new SlashCommandBuilder().setName('zuweisen').setDescription('Ticket an jemanden aus dem Team geben, der gerade aktiv ist').setContexts(InteractionContextType.Guild)
+    .addUserOption((o) => o.setName('user').setDescription('Nur wer in den letzten 30 Minuten etwas geschrieben hat').setRequired(true)),
   new SlashCommandBuilder().setName('call').setDescription('Jemanden aus Leitung oder Management ins Ticket rufen').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('rolle').setDescription('Wen brauchst du? Dahinter steht, wofür').setRequired(true)
       .addChoices(...CALLS.map(([value, name]) => ({ name, value })))),
@@ -73,6 +75,7 @@ export const HELP = [
     unclaim: 'Gibt das Ticket wieder frei, zum Beispiel wenn du Schluss machst oder jemand anderes besser passt.',
     close: 'Schließt das Ticket sofort. Die Person bekommt das Transkript per DM, das Team im Ticket-Log. Auch die Person selbst kann /close nutzen.',
     'close-request': 'Fragt die Person mit Erwähnung, ob ihr Anliegen erledigt ist. Sie klickt „Ja, schließen“ oder „Nein, offen lassen“.',
+    zuweisen: 'Gibt das Ticket an ein Teammitglied, das in den letzten 30 Minuten etwas geschrieben hat (Discord oder Team-Panel). Die Person wird erwähnt und dem Thread hinzugefügt. Neue Tickets weist der Bot selbst zu: an die aktive Person mit den wenigsten offenen Tickets.',
     call: 'Holt Leitung oder Management dazu: Alle mit der gewählten Rolle kommen in den privaten Thread und werden erwähnt. Je Rolle höchstens alle 10 Minuten.',
   }],
   ['Moderation', 'Moderation, Leitungen, Management (Recht „Mitglieder moderieren“)', 'In jedem Kanal, die Antwort siehst nur du', {

@@ -9,7 +9,7 @@ import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
 import { onSuggestion, voteSuggestion } from './suggestions.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
-import { claimTicket, closeCommand, closeTicket, createTicket, keepTicket, openTicket, ticketCommand } from './tickets.js';
+import { claimTicket, closeCommand, closeTicket, createTicket, keepTicket, noteActivity, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
@@ -83,6 +83,8 @@ client.on(Events.MessageCreate, (msg) => {
 });
 
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) levelMessage(msg).catch(console.error); });
+// Wer im Team schreibt, gilt 30 Minuten als aktiv und bekommt Tickets zugewiesen
+client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && msg.member) noteActivity(msg.member); });
 
 // OG-Woche: wer in den ersten Tagen schreibt, bekommt die Rolle OG.
 client.on(Events.MessageCreate, (msg) => {
@@ -257,7 +259,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'teamdaten') return await teamDataCommand(i);
       if (i.commandName === 'verwarnung') return await warnCommand(i);
       if (['level', 'rangliste'].includes(i.commandName)) return await levelCommand(i);
-      if (['claim', 'unclaim', 'call'].includes(i.commandName)) return await ticketCommand(i);
+      if (['claim', 'unclaim', 'call', 'zuweisen'].includes(i.commandName)) return await ticketCommand(i);
       if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;
       if (i.commandName === 'ankuendigung') return await i.showModal(announceModal(ping));

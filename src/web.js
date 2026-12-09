@@ -6,12 +6,13 @@ import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PermissionFlagsBits } from 'discord.js';
 import { nextApplyAt, submitApplication } from './apply.js';
-import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
+import { APPLY_POSITIONS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
 import { requestTeamData, saveTeamData, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
-import { claim, close, isStaff, reply, unclaim } from './tickets.js';
+import { activeTeam, assign, claim, close, isStaff, reply, ticketScope, unclaim, visible } from './tickets.js';
+export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
 import { canDev, devApi } from './devboard.js';
 import { allMessages, esc, plain, transcriptHtml, transcriptName } from './transcript.js';
@@ -92,13 +93,6 @@ async function jsonBody(req, max = 10_000) {
 }
 
 // ---------- Daten fürs Panel ----------
-/** Ticket-Kategorien, die jemand sieht: null = alle. Reine Developer sehen nur Fehler- und Technik-Tickets. */
-export function ticketScope(member) {
-  const has = (k) => member.roles.cache.has(state.roles[k]);
-  const full = member.permissions.has(PermissionFlagsBits.Administrator) || STAFF.some((k) => !DEV_ROLES.includes(k) && has(k));
-  return !full && DEV_ROLES.some(has) ? DEV_TICKET_TYPES : null;
-}
-const visible = (scope, t) => !scope || scope.includes(t.type);
 
 // ---------- Team-Verwaltung ----------
 const canServer = (member) => [OWNER_ID, MANAGER_ID].includes(member.id);
@@ -147,6 +141,8 @@ async function ticketDetail(client, id) {
   return {
     ...ticketView(id, state.tickets[id]),
     details: state.tickets[id].details ?? '',
+    // Zuweisen geht nur an Teammitglieder, die in den letzten 30 Minuten geschrieben haben
+    active: (await activeTeam(client.guilds.cache.get(GUILD_ID), state.tickets[id])).map((m) => ({ id: m.id, name: m.displayName })),
     url: `https://discord.com/channels/${GUILD_ID}/${id}`,
     messages: msgs.map((m) => ({
       id: m.id,
@@ -454,7 +450,7 @@ async function handle(req, res, client, guild) {
     return send(res, 405, { error: 'Nicht erlaubt' });
   }
 
-  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close))?$/);
+  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close|assign))?$/);
   if (!m || !state.tickets[m[1]] || !visible(ticketScope(me), state.tickets[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' });
   const [, id, action] = m;
   if (req.method === 'GET' && !action) return send(res, 200, await ticketDetail(client, id));
@@ -465,6 +461,8 @@ async function handle(req, res, client, guild) {
     const text = String((await jsonBody(req)).text ?? '').trim();
     if (!text || text.length > 1800) return send(res, 400, { error: 'Nachricht leer oder länger als 1800 Zeichen.' });
     err = await reply(client, id, me, text);
+  } else if (action === 'assign') {
+    err = await assign(client, id, me, String((await jsonBody(req)).userId ?? ''));
   } else {
     err = await { claim, unclaim, close }[action](client, id, me);
   }
