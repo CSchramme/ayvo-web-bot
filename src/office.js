@@ -1,11 +1,13 @@
 // Büro wie eine Rezeption: Wer zu Founder, Discord Manager, Social Media oder Lead Developer möchte, geht in den
 // Büro-Warteraum und wählt in #rezeption die Person. Sie bekommt in #büro-anfragen einen Ping mit Annehmen/Ablehnen.
-// Annehmen legt einen privaten Büro-Raum an und holt beide hinein (verschwindet wie beim Sprach-Support, sobald er leer ist).
-import { ActionRowBuilder, ButtonStyle, ChannelType, PermissionFlagsBits as P, StringSelectMenuBuilder } from 'discord.js';
+// Jede dieser Personen hat ein festes Büro (Sprachkanal "Büro · Name"): das Team sieht es, betreten kann es nur die Person.
+// Annehmen gibt dem Besuch Zutritt und holt ihn hinein. Wer das Büro wieder verlässt, verliert den Zutritt.
+import { ActionRowBuilder, ButtonStyle, ChannelType, StringSelectMenuBuilder } from 'discord.js';
 import { OFFICE, ROLES } from './config.js';
 import { dutiesPanel } from './content.js';
 import { button, card, em, ephemeral, save, state, upsert } from './ui.js';
 
+state.offices ??= {}; // Personen-ID -> Kanal-ID des festen Büros
 const requests = new Map(); // Besucher-ID -> { host, msg } (nur im Speicher: nach einem Neustart neu auswählen)
 const ch = (k) => `<#${state.channels[k]}>`;
 const roleName = (k) => ROLES.find((r) => r.key === k)?.name ?? k;
@@ -74,35 +76,62 @@ export async function officeDecide(i, accept, visitorId) {
     return done(`<@${visitorId}> abgelehnt${dm ? ', per DM informiert' : ' (DM nicht zugestellt)'}.`);
   }
   if (visitor?.voice.channelId !== state.channels.officeWait) return done(`<@${visitorId}> ist nicht mehr im Büro-Warteraum.`);
-  const allow = [P.ViewChannel, P.Connect, P.Speak, P.Stream, P.UseVAD];
-  const room = await i.guild.channels.create({
-    name: `Büro · ${i.member.displayName}`.slice(0, 100),
-    type: ChannelType.GuildVoice,
-    parent: state.channels.catOffice,
-    permissionOverwrites: [{ id: i.guild.id, deny: [P.ViewChannel] }, { id: visitorId, allow }, { id: i.user.id, allow: [...allow, P.MoveMembers] }],
-    reason: `Büro-Termin ${visitor.user.tag} bei ${i.user.tag}`,
-  });
-  state.voiceRooms[room.id] = visitorId; // leer -> wird gelöscht (voice.js)
-  save();
+  let room = i.guild.channels.cache.get(state.offices[i.user.id]);
+  if (!room) { await syncOffices(i.guild); room = i.guild.channels.cache.get(state.offices[i.user.id]); }
+  if (!room) return done('Dein Büro fehlt und konnte nicht angelegt werden. Bitte `/server update` ausführen.');
+  await room.permissionOverwrites.edit(visitorId, GUEST, { reason: `Büro-Termin ${visitor.user.tag} bei ${i.user.tag}` });
   await visitor.voice.setChannel(room, 'Büro-Termin angenommen');
   const moved = i.member.voice.channelId && await i.member.voice.setChannel(room).then(() => true, () => false);
   return done(`<@${visitorId}> ist bei <@${i.user.id}> in ${room}${moved ? '' : '. Komm dazu, die Person wartet dort'}.`);
 }
 
-/** Verlässt jemand den Büro-Warteraum vor der Antwort, ist die Anfrage erledigt. */
+/** Verlässt ein Besuch ein Büro, verliert er den Zutritt. Verlässt jemand den Büro-Warteraum vor der Antwort, ist die Anfrage erledigt. */
 export async function officeVoice(oldS, newS) {
-  if (oldS.channelId !== state.channels.officeWait || newS.channelId === oldS.channelId) return;
+  if (newS.channelId === oldS.channelId) return;
+  const owner = Object.keys(state.offices).find((id) => state.offices[id] === oldS.channelId);
+  if (owner && owner !== oldS.member.id) await oldS.channel?.permissionOverwrites.delete(oldS.member.id, 'Besuch beendet').catch(console.error);
+  if (oldS.channelId !== state.channels.officeWait) return;
   const r = requests.get(oldS.member.id);
   if (!r) return;
   requests.delete(oldS.member.id);
   await r.msg.edit(card({ sections: [`### ${em('fehler')} Besuch abgebrochen\n<@${oldS.member.id}> hat den Büro-Warteraum vor der Antwort verlassen.`] })).catch(console.error);
 }
 
-/** Rollen geändert: Rezeption (wer ein Büro hat) und Zuständigkeiten (wer welche Rolle hat) nachziehen, gebündelt. */
+const GUEST = { ViewChannel: true, Connect: true, Speak: true, Stream: true, UseVAD: true };
+
+/** Feste Büros abgleichen: eins pro Person mit Büro-Rolle (Name folgt dem Anzeigenamen), ohne Rolle wird es gelöscht.
+ *  Rechte: wie die Kategorie (nur das Team sieht es), betreten kann es nur die Person selbst. */
+export async function syncOffices(guild) {
+  const parent = guild.channels.cache.get(state.channels.catOffice);
+  if (!parent) return;
+  const people = new Map(hosts(guild).map((h) => [h.member.id, h.member]));
+  for (const [id, channelId] of Object.entries(state.offices)) {
+    if (people.has(id)) continue;
+    await guild.channels.cache.get(channelId)?.delete('Keine Büro-Rolle mehr').catch(console.error);
+    delete state.offices[id];
+  }
+  for (const [id, member] of people) {
+    const name = `Büro · ${member.displayName}`.slice(0, 100);
+    const room = guild.channels.cache.get(state.offices[id]);
+    if (room) { if (room.name !== name) await room.setName(name).catch(console.error); continue; }
+    // Kategorie-Rechte übernehmen (nur das Team sieht es), dazu Betreten nur für die Person
+    const ow = parent.permissionOverwrites.cache.map((o) => ({ id: o.id, allow: o.allow.toArray(), deny: o.deny.toArray() }));
+    let everyone = ow.find((o) => o.id === guild.id);
+    if (!everyone) ow.push(everyone = { id: guild.id, allow: [], deny: [] });
+    everyone.deny.push('Connect');
+    ow.push({ id, allow: ['ViewChannel', 'Connect', 'Speak', 'Stream', 'UseVAD', 'MoveMembers'] });
+    const created = await guild.channels.create({ name, type: ChannelType.GuildVoice, parent: parent.id, permissionOverwrites: ow, reason: `Festes Büro für ${member.user.tag}` });
+    state.offices[id] = created.id;
+  }
+  save();
+}
+
+/** Rollen geändert: Büros, Rezeption (wer ein Büro hat) und Zuständigkeiten (wer welche Rolle hat) nachziehen, gebündelt. */
 let timer;
 export function refreshPeoplePanels(guild) {
   clearTimeout(timer);
   timer = setTimeout(async () => {
+    await syncOffices(guild).catch(console.error);
     const panels = [['reception', 'reception', () => receptionPanel(guild)], ['teamInfo', 'duties', () => dutiesPanel(guild)]];
     for (const [channelKey, key, build] of panels) {
       const channel = guild.channels.cache.get(state.channels[channelKey]);

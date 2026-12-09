@@ -173,10 +173,10 @@ Die Kategorie **Büro** steht ganz unten unter *Team* und ist nur für das Team 
 
 1. Man geht in den **Büro-Warteraum** und wählt in **#rezeption** aus, zu wem man möchte. Zur Auswahl stehen nur Personen, die eine dieser Rollen haben, jede einmal, auch mit mehreren Rollen (dahinter stehen ihre Rollen).
 2. Die gewählte Person bekommt in **#büro-anfragen** einen Ping mit **Annehmen** und **Ablehnen**. Nur sie kann entscheiden.
-3. **Annehmen** legt einen privaten Raum „Büro · Name“ an und holt den Besuch hinein, die Person selbst auch, wenn sie gerade in einem Sprachkanal ist. Der Raum verschwindet, sobald er leer ist. **Ablehnen** schickt dem Besuch eine DM.
+3. Jede dieser Personen hat ein **festes Büro**, einen Sprachkanal „Büro · Name“ unter der Kategorie Büro. Das Team sieht es, betreten kann es nur die Person selbst. **Annehmen** gibt dem Besuch Zutritt und holt ihn hinein (die Person selbst auch, wenn sie gerade in einem Sprachkanal ist). Verlässt der Besuch das Büro, verliert er den Zutritt wieder. **Ablehnen** schickt dem Besuch eine DM.
 4. Wer den Warteraum vorher verlässt, bricht die Anfrage ab. Pro Person eine offene Anfrage.
 
-Die Auswahl in #rezeption und die Zuständigkeiten in #team-info (wer welche Rolle hat) aktualisiert der Bot von selbst, wenn sich Rollen ändern. Dafür braucht er den *Server Members Intent*.
+Die Büros legt `/server update` an. Danach gleicht der Bot sie von selbst ab, wenn sich Rollen ändern, und nach jedem Start: neue Person mit Büro-Rolle bekommt ein Büro, wer die Rolle verliert, dessen Büro wird gelöscht, der Kanalname folgt dem Anzeigenamen. Genauso aktualisiert er die Auswahl in #rezeption und die Zuständigkeiten in #team-info (wer welche Rolle hat). Dafür braucht er den *Server Members Intent*.
 
 ## Level-System
 

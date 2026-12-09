@@ -41,6 +41,40 @@ function tick() {
 tick();
 setInterval(tick, 10_000);
 
+// Display zum Ausprobieren: Szenen setzen das Licht, ein Klick auf einen Raum schaltet ihn an oder aus.
+const ROOMS = { wohnzimmer: '21,5 °', kueche: '19,8 °', schlafzimmer: '18,4 °', flur: '20,1 °' };
+const SCENES = {
+  abend: { wohnzimmer: 72, kueche: 0, schlafzimmer: 20, flur: 40 },
+  morgen: { wohnzimmer: 0, kueche: 100, schlafzimmer: 50, flur: 80 },
+  kino: { wohnzimmer: 15, kueche: 0, schlafzimmer: 0, flur: 0 },
+  aus: { wohnzimmer: 0, kueche: 0, schlafzimmer: 0, flur: 0 },
+};
+const light = { ...SCENES.abend };
+const lastOn = {};
+function renderDevice() {
+  document.querySelectorAll('[data-room]').forEach((b) => {
+    const v = light[b.dataset.room];
+    b.classList.toggle('on', v > 0);
+    b.setAttribute('aria-pressed', String(v > 0));
+    b.querySelector('small').textContent = `${ROOMS[b.dataset.room]} · ${v ? `Licht ${v} %` : 'Licht aus'}`;
+  });
+  document.querySelectorAll('[data-scene]').forEach((b) => {
+    const on = Object.entries(SCENES[b.dataset.scene]).every(([room, v]) => light[room] === v);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+document.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => {
+  Object.assign(light, SCENES[b.dataset.scene]);
+  renderDevice();
+}));
+document.querySelectorAll('[data-room]').forEach((b) => b.addEventListener('click', () => {
+  const room = b.dataset.room;
+  if (light[room]) lastOn[room] = light[room];
+  light[room] = light[room] ? 0 : lastOn[room] ?? 80;
+  renderDevice();
+}));
+
 fetch('/api/public').then((r) => (r.ok ? r.json() : null)).then((p) => {
   if (!p) return;
   if (p.invite) {

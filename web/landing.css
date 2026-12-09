@@ -39,7 +39,8 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .local { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .local .pulse { width: 6px; height: 6px; }
 .scenes { display: flex; gap: 8px; flex-wrap: wrap; }
-.scenes span { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.scenes button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: transparent; font-family: inherit; font-size: 12px; cursor: pointer; transition: color .2s, background .2s, border-color .2s; }
+.scenes button:hover { color: #fff; border-color: rgba(255, 255, 255, 0.22); }
 .scenes .on { color: #0b0c0e; background: var(--chrome); border-color: transparent; font-weight: 600; }
 .more { display: inline-flex; align-items: center; gap: 8px; margin-top: 28px; color: var(--text-2); font-weight: 600; text-decoration: none; }
 .more:hover { color: #fff; }
@@ -58,6 +59,11 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .tile small { color: var(--dim); }
 .tile.on { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.16); }
 .tile.on .icon { color: #fff; }
+/* Display zum Ausprobieren: Szenen und Räume sind Buttons */
+.tile { color: inherit; font-family: inherit; text-align: left; cursor: pointer; transition: background .2s, border-color .2s; }
+.tile:hover { border-color: rgba(255, 255, 255, 0.22); }
+.tile .icon { transition: color .2s; }
+.scenes button:focus-visible, .tile:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ---------- Abschnitte ---------- */
 .section { padding: 96px 0; border-top: 1px solid var(--line); }

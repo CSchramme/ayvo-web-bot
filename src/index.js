@@ -59,6 +59,7 @@ client.once(Events.ClientReady, async () => {
   await resumeVoice(guild);
   ogBackfill(guild).catch(console.error);
   syncTeam(guild).catch(console.error);
+  refreshPeoplePanels(guild); // feste Büros, Rezeption und Zuständigkeiten nach dem Start abgleichen
   // Ohne Server-Members-Events: Rollen, die in Discord von Hand geändert werden, alle 10 Minuten abgleichen.
   setInterval(() => {
     syncTeam(guild).catch(console.error);

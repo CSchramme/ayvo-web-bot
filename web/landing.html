@@ -39,19 +39,24 @@
         <p id="members" class="hero-meta" hidden><span class="pulse" aria-hidden="true"></span><span id="members-text"></span></p>
       </div>
 
-      <!-- Beispielansicht des Displays, nur Gestaltung -->
-      <div class="device" aria-hidden="true">
+      <!-- Beispielansicht des Displays zum Ausprobieren (nur auf der Seite, schaltet nichts Echtes) -->
+      <div class="device" role="group" aria-label="Ayvo zum Ausprobieren: Szene wählen oder Räume an- und ausschalten">
         <div class="screen">
           <div class="screen-top">
             <div><div id="clock" class="clock">18:42</div><div id="date" class="date">Montag, 7. Dezember</div></div>
             <span class="local"><span class="pulse"></span>Lokal verbunden</span>
           </div>
-          <div class="scenes"><span class="on">Abend</span><span>Morgen</span><span>Kino</span><span>Alles aus</span></div>
+          <div class="scenes">
+            <button type="button" data-scene="abend" class="on" aria-pressed="true">Abend</button>
+            <button type="button" data-scene="morgen" aria-pressed="false">Morgen</button>
+            <button type="button" data-scene="kino" aria-pressed="false">Kino</button>
+            <button type="button" data-scene="aus" aria-pressed="false">Alles aus</button>
+          </div>
           <div class="tiles">
-            <div class="tile on"><span data-icon="bulb"></span><b>Wohnzimmer</b><small>21,5 ° · Licht 72 %</small></div>
-            <div class="tile"><span data-icon="thermo"></span><b>Küche</b><small>19,8 ° · Licht aus</small></div>
-            <div class="tile"><span data-icon="thermo"></span><b>Schlafzimmer</b><small>18,4 ° · 41 % rF</small></div>
-            <div class="tile on"><span data-icon="bulb"></span><b>Flur</b><small>20,1 ° · Bewegung</small></div>
+            <button type="button" class="tile on" data-room="wohnzimmer" aria-pressed="true"><span data-icon="bulb"></span><b>Wohnzimmer</b><small>21,5 ° · Licht 72 %</small></button>
+            <button type="button" class="tile" data-room="kueche" aria-pressed="false"><span data-icon="bulb"></span><b>Küche</b><small>19,8 ° · Licht aus</small></button>
+            <button type="button" class="tile on" data-room="schlafzimmer" aria-pressed="true"><span data-icon="bulb"></span><b>Schlafzimmer</b><small>18,4 ° · Licht 20 %</small></button>
+            <button type="button" class="tile on" data-room="flur" aria-pressed="true"><span data-icon="bulb"></span><b>Flur</b><small>20,1 ° · Licht 40 %</small></button>
           </div>
         </div>
       </div>
