@@ -569,3 +569,6 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 .gw-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
 .gw-main { display: grid; gap: 3px; min-width: 0; }
 .gw-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.am-rules { display: grid; gap: 10px; }
+.am-rule { align-items: flex-start; }
+.am-rule > span { display: grid; gap: 2px; }

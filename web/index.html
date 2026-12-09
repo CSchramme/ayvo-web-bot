@@ -59,6 +59,10 @@
           <button class="tab" type="button" data-view="giveaways" hidden><span data-icon="gift"></span>Giveaways</button>
           <button class="tab" type="button" data-view="dev" hidden><span data-icon="code"></span>Entwicklung</button>
         </div>
+        <div class="nav-group">
+          <p class="nav-label">Moderation</p>
+          <button class="tab" type="button" data-view="automod" hidden><span data-icon="shield"></span>AutoMod</button>
+        </div>
       </nav>
     </aside>
     <main class="content">
@@ -229,6 +233,27 @@
             <h2><span data-icon="layers"></span>Giveaways</h2>
             <div id="gw-list" class="gw-list"></div>
           </div>
+        </div>
+      </section>
+
+      <!-- AutoMod: Regeln, eigene Wörter (Server verwalten), Verwarnungen (Mitglieder moderieren) -->
+      <section id="view-automod" class="team-grid" hidden>
+        <div class="team-side">
+          <div class="card form-card">
+            <h2><span data-icon="shield"></span>Regeln</h2>
+            <p class="hint">Jeder Block durch eine dieser Regeln ist eine Verwarnung. Das Team ist ausgenommen.</p>
+            <div id="am-rules" class="am-rules"></div>
+          </div>
+          <form id="am-form" class="card form-card" novalidate>
+            <h2><span data-icon="lock"></span>Gesperrte Wörter</h2>
+            <label class="field"><span>Ein Wort pro Zeile <em>*wort* sperrt es auch innerhalb anderer Wörter</em></span>
+              <textarea id="am-words" rows="8" placeholder="z.B. ein Schimpfwort pro Zeile"></textarea></label>
+            <div class="update-actions"><button id="am-save" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
+          </form>
+        </div>
+        <div class="card form-card">
+          <h2><span data-icon="bell"></span>Letzte Verwarnungen</h2>
+          <div id="am-warns" class="gw-list"></div>
         </div>
       </section>
 

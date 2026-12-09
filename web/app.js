@@ -35,6 +35,7 @@ const ICONS = {
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   minus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
   at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
   smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
 };
@@ -143,6 +144,7 @@ async function boot() {
   if (me.canUpdates) setupUpdates();
   if (me.canDev) setupDev();
   if (me.canGiveaway) setupGiveaways();
+  if (me.canMod) setupAutomod();
   const start = sessionStorage.getItem('ayvo-view');
   sessionStorage.removeItem('ayvo-view');
   if (start) showView(start, 'replace');
@@ -500,11 +502,12 @@ function setupViews(me) {
   $('#views [data-view="apps"]').hidden = !me.canApps;
   $('#views [data-view="support"]').hidden = !me.canSupport;
   $('#views [data-view="giveaways"]').hidden = !me.canGiveaway;
+  $('#views [data-view="automod"]').hidden = !me.canMod;
   // Gruppen ohne sichtbaren Eintrag (z.B. Team für Support) ganz ausblenden
   document.querySelectorAll('#views .nav-group').forEach((g) => { g.hidden = ![...g.querySelectorAll('.tab')].some((t) => !t.hidden); });
   document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
 }
-const VIEW_PATHS = { support: '/panel', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways' };
+const VIEW_PATHS = { support: '/panel', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod' };
 let HOME = 'support'; // Start-Reiter: Support, oder Bewerbungen für Personen ohne Team-Rolle
 
 function setupTeam() {
@@ -527,7 +530,8 @@ function showView(view, history = 'push') {
   $('#view-dev').hidden = view !== 'dev';
   $('#view-apps').hidden = view !== 'apps';
   $('#view-giveaways').hidden = view !== 'giveaways';
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways' }[view];
+  $('#view-automod').hidden = view !== 'automod';
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
@@ -535,6 +539,42 @@ function showView(view, history = 'push') {
   if (view === 'dev') loadDev();
   if (view === 'apps') loadApps();
   if (view === 'giveaways') loadGiveaways();
+  if (view === 'automod') loadAutomod();
+}
+
+// ---------- AutoMod ----------
+function setupAutomod() {
+  $('#am-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#am-save').disabled = true;
+    try { await api('/api/automod/words', { words: $('#am-words').value }); toast('Gesperrte Wörter gespeichert.'); loadAutomod(); } catch (err) { toast(err.message); } finally { $('#am-save').disabled = false; }
+  });
+}
+
+async function loadAutomod() {
+  let d;
+  try { d = await api('/api/automod'); } catch (e) { return toast(e.message); }
+  $('#am-words').value = d.words.join('\n');
+  $('#am-words').disabled = !d.canEdit;
+  $('#am-save').hidden = !d.canEdit;
+  $('#am-rules').replaceChildren(...d.rules.map((r) => {
+    const box = h('input', { type: 'checkbox', checked: r.exists && r.enabled, disabled: !d.canEdit || (r.words && !d.words.length),
+      onchange: async () => {
+        try { await api('/api/automod/rule', { key: r.key, enabled: box.checked }); toast(`${r.name} ${box.checked ? 'an' : 'aus'}.`); } catch (err) { box.checked = !box.checked; toast(err.message); }
+      } });
+    return h('label', { class: 'check am-rule' }, box, h('span', {}, h('strong', {}, r.name), h('span', { class: 'muted small' },
+      r.words && !d.words.length ? ' · erst Wörter eintragen' : !r.exists ? ' · fehlt, /server update ausführen' : ` · blockt ${r.label}`)));
+  }));
+  $('#am-warns').replaceChildren(...(d.warnings.length ? d.warnings.map((w) => h('div', { class: 'gw-item' },
+    h('div', { class: 'gw-main' },
+      h('strong', {}, w.name),
+      h('span', { class: 'small' }, w.reason),
+      h('span', { class: 'muted small' }, `von ${w.by} · ${new Date(w.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}${w.active ? '' : ' · abgelaufen'}`)),
+    h('button', { class: 'btn', type: 'button', onclick: async () => {
+      if (!confirm(`Verwarnung von ${w.name} entfernen?`)) return;
+      try { await api('/api/automod/unwarn', { userId: w.userId, at: w.at }); loadAutomod(); } catch (err) { toast(err.message); }
+    } }, icon('trash'), 'Entfernen')))
+    : [h('p', { class: 'muted small' }, `Keine Verwarnungen. Sie zählen ${d.warnDays} Tage.`)]));
 }
 
 // ---------- Giveaways ----------

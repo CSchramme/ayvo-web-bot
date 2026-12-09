@@ -382,4 +382,14 @@ Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, 
 
 ## Aufbau des Team-Panels
 
-Links eine Seitenleiste mit allen Bereichen, gruppiert in *Support* (Tickets, Bewerbungen), *Team* (Team, Teamdaten, Updates) und *Funktionen* (Giveaways, Entwicklung). Jeder sieht nur, wofür er Rechte hat, leere Gruppen werden ausgeblendet. Auf dem Handy wird die Seitenleiste zu einer Leiste oben, die man seitlich wischt. Jeder Bereich hat einen eigenen Link (`/panel/team`, `/panel/giveaways` …).
+Links eine Seitenleiste mit allen Bereichen, gruppiert in *Support* (Tickets, Bewerbungen), *Team* (Team, Teamdaten, Updates), *Funktionen* (Giveaways, Entwicklung) und *Moderation* (AutoMod). Jeder sieht nur, wofür er Rechte hat, leere Gruppen werden ausgeblendet. Auf dem Handy wird die Seitenleiste zu einer Leiste oben, die man seitlich wischt. Jeder Bereich hat einen eigenen Link (`/panel/team`, `/panel/giveaways` …).
+
+## AutoMod im Team-Panel
+
+Unter *Moderation → AutoMod* (`/panel/automod`):
+
+- **Regeln** an- und ausschalten (Beleidigungen, Werbung, Massen-Erwähnungen, Spam, eigene Wörter). Ausgeschaltete Regeln bleiben auch nach `/server update` aus.
+- **Gesperrte Wörter** pflegen, ein Wort pro Zeile (`*wort*` sperrt es auch innerhalb anderer Wörter). Daraus macht der Bot die Discord-Regel *Ayvo: Eigene Wörter*; ist die Liste leer, wird sie gelöscht.
+- **Letzte Verwarnungen** (bis 100) mit Grund, wer verwarnt hat und Datum; einzelne lassen sich entfernen.
+
+Rechte: Ansehen und Verwarnungen entfernen mit „Mitglieder moderieren“, Regeln und Wörter ändern mit „Server verwalten“.

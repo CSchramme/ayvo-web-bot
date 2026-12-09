@@ -9,6 +9,8 @@ import { isTeam } from './teamdata.js';
 import { card, em, ephemeral, save, state } from './ui.js';
 
 state.warnings ??= {}; // userId -> [{ reason, by, byName, at }]
+state.automodWords ??= []; // eigene gesperrte Wörter (Team-Panel)
+state.automodOff ??= []; // Namen der Ayvo-Regeln, die im Team-Panel ausgeschaltet wurden
 
 // Regeln, die der Bot verwaltet. Am Namensanfang "Ayvo:" erkennt er sie wieder; andere AutoMod-Regeln bleiben unberührt.
 const RULES = [
@@ -19,29 +21,88 @@ const RULES = [
   { name: 'Ayvo: Massen-Erwähnungen', label: 'zu viele Erwähnungen', triggerType: Trigger.MentionSpam,
     triggerMetadata: { mentionTotalLimit: 5, mentionRaidProtectionEnabled: true } },
   { name: 'Ayvo: Spam', label: 'Spam', triggerType: Trigger.Spam },
+  // Wörter pflegt das Team im Team-Panel. Ohne Wörter gibt es die Regel nicht (Discord verlangt mindestens eins).
+  { name: 'Ayvo: Eigene Wörter', label: 'gesperrtes Wort', triggerType: Trigger.Keyword, words: true },
 ];
 
-/** /server update: Regeln anlegen bzw. aktualisieren. Team-Rollen sind ausgenommen. */
+/** Eine Ayvo-Regel in Discord anlegen, ändern oder (eigene Wörter, Liste leer) löschen. Team-Rollen sind ausgenommen. */
+async function syncRule(guild, r, old) {
+  if (r.words && !state.automodWords.length) return old?.delete('Ayvo: keine eigenen Wörter mehr');
+  const alert = state.channels.modLog;
+  const data = {
+    name: r.name, eventType: AutoModerationRuleEventType.MessageSend, enabled: !state.automodOff.includes(r.name),
+    triggerMetadata: r.words ? { keywordFilter: state.automodWords } : r.triggerMetadata,
+    exemptRoles: ['founder', ...STAFF].map((k) => state.roles[k]).filter(Boolean),
+    actions: [
+      { type: Action.BlockMessage, metadata: { customMessage: 'Blockiert von AutoMod. Das gibt eine Verwarnung, siehe #regeln.' } },
+      ...(alert ? [{ type: Action.SendAlertMessage, metadata: { channel: alert } }] : []),
+    ],
+    reason: 'Ayvo Server-Setup',
+  };
+  return old ? old.edit(data) : guild.autoModerationRules.create({ ...data, triggerType: r.triggerType });
+}
+
+/** /server update: Regeln anlegen bzw. aktualisieren. */
 export async function ensureAutoMod(guild, notes) {
   const existing = await guild.autoModerationRules.fetch();
-  const alert = state.channels.modLog;
   for (const r of RULES) {
-    const data = {
-      name: r.name, eventType: AutoModerationRuleEventType.MessageSend, triggerMetadata: r.triggerMetadata, enabled: true,
-      exemptRoles: ['founder', ...STAFF].map((k) => state.roles[k]).filter(Boolean),
-      actions: [
-        { type: Action.BlockMessage, metadata: { customMessage: 'Blockiert von AutoMod. Das gibt eine Verwarnung, siehe #regeln.' } },
-        ...(alert ? [{ type: Action.SendAlertMessage, metadata: { channel: alert } }] : []),
-      ],
-      reason: 'Ayvo Server-Setup',
-    };
-    const old = existing.find((x) => x.name === r.name);
     try {
-      await (old ? old.edit(data) : guild.autoModerationRules.create({ ...data, triggerType: r.triggerType }));
+      await syncRule(guild, r, existing.find((x) => x.name === r.name));
     } catch (err) { // z.B. Discord-Limit: nur eine Spam- und eine Erwähnungs-Regel pro Server
       notes.push(`AutoMod-Regel „${r.name}“ nicht angelegt (${err.message}). Eine gleichartige Regel von Hand löschen und /server update erneut ausführen.`);
     }
   }
+}
+
+// ---------- Team-Panel: AutoMod-Regeln, eigene Wörter, Verwarnungen ----------
+export const canMod = (m) => m.permissions.has(PermissionFlagsBits.ModerateMembers);
+const canEditMod = (m) => m.permissions.has(PermissionFlagsBits.ManageGuild);
+
+/** /api/automod: [Status, Antwort]. Ansehen und Verwarnungen entfernen: Moderation. Regeln und Wörter: Server verwalten. */
+export async function automodApi(method, action, body, guild, me) {
+  if (!canMod(me)) return [403, { error: 'AutoMod sehen Moderation, Leitungen und Management (Recht „Mitglieder moderieren“).' }];
+  if (method === 'GET') {
+    const existing = await guild.autoModerationRules.fetch().catch(() => null);
+    const rules = RULES.map((r) => {
+      const x = existing?.find((y) => y.name === r.name);
+      return { key: r.name, name: r.name.replace(/^Ayvo: /, ''), label: r.label, exists: !!x, enabled: !!x?.enabled, words: !!r.words };
+    });
+    const warnings = Object.entries(state.warnings).flatMap(([userId, list]) => list.map((w) => ({
+      userId, name: guild.members.cache.get(userId)?.displayName ?? `ID ${userId}`, reason: w.reason, by: w.byName, at: w.at,
+      active: Date.now() - w.at < WARN_DAYS * 86_400_000,
+    }))).sort((a, b) => b.at - a.at).slice(0, 100);
+    return [200, { canEdit: canEditMod(me), rules, words: state.automodWords, warnings, warnDays: WARN_DAYS }];
+  }
+  if (method !== 'POST') return [405, { error: 'Nicht erlaubt' }];
+  if (action === 'unwarn') {
+    const list = state.warnings[body.userId];
+    const n = list ? list.findIndex((w) => w.at === body.at) : -1;
+    if (n < 0) return [404, { error: 'Diese Verwarnung gibt es nicht mehr.' }];
+    list.splice(n, 1);
+    if (!list.length) delete state.warnings[body.userId];
+    save();
+    return [200, { ok: true }];
+  }
+  if (!canEditMod(me)) return [403, { error: 'Regeln und Wörter ändern Founder, Discord Manager und Management (Recht „Server verwalten“).' }];
+  let rule;
+  if (action === 'rule') {
+    rule = RULES.find((x) => x.name === body.key);
+    if (!rule) return [404, { error: 'Diese Regel gibt es nicht.' }];
+    state.automodOff = state.automodOff.filter((n) => n !== rule.name).concat(body.enabled ? [] : [rule.name]);
+  } else if (action === 'words') {
+    const words = [...new Set(String(body.words ?? '').split(/[\n,]/).map((w) => w.trim().toLowerCase()).filter(Boolean))];
+    if (words.length > 1000) return [400, { error: 'Höchstens 1000 Wörter.' }];
+    const long = words.find((w) => w.length > 60);
+    if (long) return [400, { error: `„${long.slice(0, 20)}…“ ist zu lang (höchstens 60 Zeichen pro Wort).` }];
+    state.automodWords = words;
+    rule = RULES.find((x) => x.words);
+  } else return [404, { error: 'Nicht gefunden' }];
+  save();
+  try {
+    const existing = await guild.autoModerationRules.fetch();
+    await syncRule(guild, rule, existing.find((x) => x.name === rule.name));
+  } catch (err) { return [400, { error: `Gespeichert, aber Discord hat die Regel abgelehnt: ${err.message}` }]; }
+  return [200, { ok: true }];
 }
 
 // ---------- Verwarnungen ----------
