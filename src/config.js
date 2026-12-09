@@ -7,10 +7,10 @@ export const MANAGER_ID = '1227890622153883668'; // Discord Manager: bekommt die
 export const GUILD_ID = '1579506402114670612';
 
 // ---------- Rechte-Bausteine ----------
-const BASE = [ // normale Mitglieder
+const BASE = [ // normale Mitglieder (ohne Nickname ändern: das Team heißt mit Vornamen, siehe Teamdaten)
   P.ViewChannel, P.ReadMessageHistory, P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads,
   P.EmbedLinks, P.AttachFiles, P.AddReactions, P.UseExternalEmojis, P.UseExternalStickers,
-  P.UseApplicationCommands, P.ChangeNickname, P.CreateInstantInvite, P.SendVoiceMessages, P.SendPolls,
+  P.UseApplicationCommands, P.CreateInstantInvite, P.SendVoiceMessages, P.SendPolls,
   P.Connect, P.Speak, P.Stream, P.UseVAD,
 ];
 const MOD = [ // Moderation
@@ -36,7 +36,7 @@ export const ROLES = [
   // Leitet Discord-Bot und Team-Website. Bekommt MANAGER_ID automatisch, kann aber auch weiteren vergeben werden.
   { key: 'botWeb',       name: 'Bot & Website Lead',  color: 0x93C5FD, color2: 0x3B82F6, hoist: true, icon: 'automation', perms: DEV },
   { key: 'management',   name: 'Management',         color: 0xC084FC, color2: 0xA855F7, hoist: true, icon: 'status', perms: LEAD },
-  { key: 'social',       name: 'Social Media Manager', color: 0xF472B6, hoist: true, icon: 'ankuendigung', perms: [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents] },
+  { key: 'social',       name: 'Social Media Leitung', color: 0xF472B6, hoist: true, icon: 'ankuendigung', perms: [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents] },
   { key: 'devLead',      name: 'Lead Developer',     color: 0x5EEAD4, color2: 0x0D9488, hoist: true, icon: 'chip', perms: DEV },
   { key: 'developer',    name: 'Developer',          color: 0x2DD4BF, hoist: true, icon: 'chip', perms: DEV },
   // id: von Hand angelegte Rolle übernehmen statt eine neue anzulegen

@@ -43,7 +43,7 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Discord Manager** | Verwaltung des Discord-Servers, darf `/setup` | wie Management |
 | **Bot & Website Lead** | leitet Discord-Bot und Team-Website (bekommt der Discord Manager automatisch) | wie Developer, über `/call` im Ticket rufbar |
 | **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
-| **Social Media Manager** | Social Media und Außenauftritt | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates, #team-updates und #beta-infos posten, gehört zum Team (sieht den Team-Bereich, bekommt Ayvo Team) |
+| **Social Media Leitung** | Social Media und Außenauftritt | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates, #team-updates und #beta-infos posten, gehört zum Team (sieht den Team-Bereich, bekommt Ayvo Team) |
 | **Lead Developer** | Leitung Entwicklung | wie Developer, vergibt im Team-Panel Developer und Dev Trainee |
 | **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates und #beta-infos posten, sieht im Panel nur Fehler- und Technik-Tickets |
 | **Dev Trainee** | neue Entwickler in der Einarbeitung (bestehende Rolle, per ID in `config.js` übernommen) | Mitgliedsrechte, sieht im Panel nur Fehler- und Technik-Tickets, keine Posts in Ankündigungskanälen, keine Bewerbungen. Angenommene Developer-Bewerbungen bekommen diese Rolle |
@@ -75,7 +75,7 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Information | #willkommen, #kommen-und-gehen, #regeln, #wichtige-links, #ankündigungen, #updates, #team-updates, #rollen (nur lesen) |
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
-| Büro | #rezeption (Auswahl, zu wem man möchte), Büro-Warteraum (Voice), #büro-anfragen (nur Founder, Discord Manager, Social Media Manager, Lead Developer) |
+| Büro | #rezeption (Auswahl, zu wem man möchte), Büro-Warteraum (Voice), #büro-anfragen (nur Founder, Discord Manager, Social Media Leitung, Lead Developer) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
 | Team | #team-info (Zuständigkeiten und Abläufe, nur der Bot), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-beschwerden (nur Founder, Discord Manager, Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
 
@@ -167,7 +167,7 @@ In #team-beschwerden: **Antworten** schickt eine Antwort per DM an die Person (s
 
 ## Büro (Rezeption)
 
-Für Gespräche mit Founder, Discord Manager, Social Media Manager und Lead Developer (`OFFICE` in `src/config.js`):
+Für Gespräche mit Founder, Discord Manager, Social Media Leitung und Lead Developer (`OFFICE` in `src/config.js`):
 
 1. Man geht in den **Büro-Warteraum** und wählt in **#rezeption** aus, zu wem man möchte. Zur Auswahl stehen nur Personen, die eine dieser Rollen haben, jede einmal, auch mit mehreren Rollen (dahinter stehen ihre Rollen).
 2. Die gewählte Person bekommt in **#büro-anfragen** einen Ping mit **Annehmen** und **Ablehnen**. Nur sie kann entscheiden.
@@ -256,7 +256,7 @@ Stammdaten aller Teammitglieder, damit die Teamliste aktuell ist.
 
 - **Formular** unter `https://deine-adresse/teamdaten`: Anmeldung mit Discord, nur für Mitglieder mit einer Team-Rolle. Discord-Name und Team-Rolle trägt der Bot ein, das Mitglied prüft Vorname, Nachname (optional), Alter, Verfügbarkeit und Sprachen (optional) und bestätigt die Einwilligung.
 - Nach einer angenommenen Bewerbung sind die Angaben schon vorausgefüllt und gelten als *noch nicht bestätigt*, bis die Person sie speichert.
-- **Vorname als Nickname:** Sobald jemand seine Angaben bestätigt hat, setzt der Bot den Vornamen als Server-Nickname und stellt ihn wieder her, wenn er geändert wird. Beim Start gleicht er alle ab. Wer das Team verlässt, bekommt seinen alten Discord-Namen zurück. Den Server-Owner und Rollen über der Bot-Rolle kann Discord nicht umbenennen.
+- **Vorname als Nickname:** Sobald jemand seine Angaben bestätigt hat, setzt der Bot den Vornamen als Server-Nickname und stellt ihn wieder her, wenn er geändert wird. Beim Start gleicht er alle ab. Wer das Team verlässt, bekommt seinen alten Discord-Namen zurück. Den Server-Owner und Rollen über der Bot-Rolle kann Discord nicht umbenennen. Den eigenen Nickname ändern kann niemand mehr (Mitgliedsrechte ohne *Nickname ändern*), nur Moderation und Leitung über *Nicknames verwalten*.
 - `/teamdaten anfrage`: postet in #team-news eine Bitte mit Ping an Ayvo Team und Button zum Formular, die Antwort zeigt, wie viele noch fehlen.
 - `/teamdaten liste`: alle Teammitglieder mit ihren Angaben, Stand und Status (geprüft, noch nicht bestätigt, fehlt). Nur für dich sichtbar.
 - **Team-Panel, Reiter *Teamdaten***: dieselbe Liste als Tabelle. Kennzahlen (im Team, geprüft, nicht bestätigt, fehlt), Filter nach Status und Rolle, Suche über Name, Benutzername, Rolle, Alter, Verfügbarkeit und Sprachen, Sortieren per Klick auf die Spaltenüberschrift. *CSV* lädt alles für Excel herunter, *Erinnern* postet dasselbe wie `/teamdaten anfrage` (zweiter Klick bestätigt, weil es @Ayvo Team pingt).
