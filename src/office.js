@@ -31,8 +31,7 @@ export function receptionPanel(guild) {
     sections: [`## ${em('community')} Rezeption\n` +
       `Du möchtest mit ${OFFICE.map(roleName).join(', ').replace(/, ([^,]*)$/, ' oder $1')} sprechen?\n\n` +
       `**1.** Geh in den ${ch('officeWait')}.\n**2.** Wähle unten aus, zu wem du möchtest.\n` +
-      '**3.** Die Person bekommt Bescheid und holt dich in ihr Büro, oder sagt dir per DM ab.',
-    `${em('info')} Für normale Fragen ist der Support schneller: ${ch('support')}`],
+      '**3.** Die Person bekommt Bescheid und holt dich in ihr Büro, oder sagt dir per DM ab.'],
     rows: options.length ? [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
       .setCustomId('office:pick').setPlaceholder('Zu wem möchtest du?').addOptions(options))] : [],
   });
@@ -48,7 +47,7 @@ export async function officePick(i) {
   }
   if (requests.has(i.user.id)) return i.reply(ephemeral(`${em('info')} Du hast schon angefragt. Bleib im Büro-Warteraum, du wirst geholt.`));
   const channel = i.guild.channels.cache.get(state.channels.officeRequests);
-  if (!channel) return i.reply(ephemeral(`${em('fehler')} Das Büro ist gerade nicht besetzt. Bitte öffne ein Ticket.`));
+  if (!channel) return i.reply(ephemeral(`${em('fehler')} Das Büro ist gerade nicht besetzt.`));
   const msg = await channel.send(card({
     sections: [`### ${em('community')} Besuch für <@${host.member.id}>\n<@${i.user.id}> möchte zu dir und wartet im ${ch('officeWait')} seit <t:${Math.floor(Date.now() / 1000)}:R>.`],
     rows: [new ActionRowBuilder().addComponents(
@@ -71,7 +70,7 @@ export async function officeDecide(i, accept, visitorId) {
   const done = (text) => i.update(card({ sections: [`### ${em(accept ? 'erfolg' : 'fehler')} Besuch für ${i.member.displayName}\n${text}`] }));
   if (!accept) {
     const dm = await visitor?.send(`${em('info')} **${i.member.displayName}** hat gerade keine Zeit für dich. ` +
-      'Versuch es später noch einmal oder öffne ein Ticket im Support.').then(() => true, () => false);
+      'Versuch es später noch einmal.').then(() => true, () => false);
     return done(`<@${visitorId}> abgelehnt${dm ? ', per DM informiert' : ' (DM nicht zugestellt)'}.`);
   }
   if (visitor?.voice.channelId !== state.channels.officeWait) return done(`<@${visitorId}> ist nicht mehr im Büro-Warteraum.`);

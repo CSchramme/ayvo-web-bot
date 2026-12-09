@@ -178,16 +178,6 @@ export const CATEGORIES = [
     { key: 'waitingRoom', emoji: '📞', name: 'Warteraum', voice: true,
       perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
   ] },
-  // Büro: Termin bei den hochrangigen Rollen (OFFICE). In den Büro-Warteraum, in #rezeption die Person auswählen,
-  // sie bekommt in #büro-anfragen einen Ping und holt einen per "Annehmen" in einen privaten Büro-Raum.
-  { key: 'catOffice', name: 'Büro', channels: [
-    { key: 'reception', emoji: '🛎️', name: 'rezeption', topic: 'Termin im Büro: erst in den Büro-Warteraum, dann hier auswählen, zu wem du möchtest.',
-      perms: { everyone: { deny: WRITE } } },
-    { key: 'officeWait', emoji: '🪑', name: 'Büro-Warteraum', voice: true,
-      perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
-    { key: 'officeRequests', emoji: '📨', name: 'büro-anfragen', topic: 'Anfragen aus der Rezeption. Annehmen holt die Person in einen privaten Büro-Raum.',
-      perms: { everyone: { deny: [P.ViewChannel] }, ...Object.fromEntries(OFFICE.map((k) => [k, { allow: [P.ViewChannel], deny: WRITE }])) } },
-  ] },
   { key: 'catBeta', name: 'Beta', perms: { everyone: { deny: [P.ViewChannel] }, beta: { allow: [P.ViewChannel] }, ...staffSee }, channels: [
     { key: 'betaNews', emoji: '🧪', name: 'beta-infos', topic: 'Infos zu Beta-Versionen. Nur das Team schreibt hier.', perms: { everyone: { deny: WRITE }, ...posters } },
     { key: 'betaFeedback', emoji: '📝', name: 'beta-feedback', topic: 'Feedback und Fehler aus der Beta. Version bitte immer mit angeben.' },
@@ -208,6 +198,17 @@ export const CATEGORIES = [
     { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'updates', emoji: '📡', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.' },
     { key: 'teamVoice', emoji: '🎧', name: 'Team-Besprechung', voice: true },
+  ] },
+  // Büro (nur fürs Team, ganz unten): Termin bei den hochrangigen Rollen (OFFICE). In den Büro-Warteraum, in #rezeption
+  // die Person auswählen, sie bekommt in #büro-anfragen einen Ping und holt einen per "Annehmen" in einen privaten Büro-Raum.
+  { key: 'catOffice', name: 'Büro', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
+    { key: 'reception', emoji: '🛎️', name: 'rezeption', topic: 'Termin im Büro: erst in den Büro-Warteraum, dann hier auswählen, zu wem du möchtest.',
+      perms: { everyone: { deny: WRITE } } },
+    { key: 'officeWait', emoji: '🪑', name: 'Büro-Warteraum', voice: true,
+      perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
+    { key: 'officeRequests', emoji: '📨', name: 'büro-anfragen', topic: 'Anfragen aus der Rezeption. Annehmen holt die Person in einen privaten Büro-Raum.',
+      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !OFFICE.includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])),
+               ...Object.fromEntries(OFFICE.map((k) => [k, { allow: [P.ViewChannel] }])) } },
   ] },
 ];
 

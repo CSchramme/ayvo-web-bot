@@ -75,9 +75,9 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Information | #willkommen, #kommen-und-gehen, #regeln, #wichtige-links, #ankündigungen, #updates, #team-updates, #rollen (nur lesen) |
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
-| Büro | #rezeption (Auswahl, zu wem man möchte), Büro-Warteraum (Voice), #büro-anfragen (nur Founder, Discord Manager, Social Media Leitung, Lead Developer) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
 | Team | #team-info (Zuständigkeiten und Abläufe, nur der Bot), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-beschwerden (nur Founder, Discord Manager, Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+| Büro (nur Team, ganz unten) | #rezeption (Auswahl, zu wem man möchte), Büro-Warteraum (Voice), #büro-anfragen (nur Founder, Discord Manager, Social Media Leitung, Lead Developer) |
 
 ### Team-Infos
 
@@ -167,7 +167,7 @@ In #team-beschwerden: **Antworten** schickt eine Antwort per DM an die Person (s
 
 ## Büro (Rezeption)
 
-Für Gespräche mit Founder, Discord Manager, Social Media Leitung und Lead Developer (`OFFICE` in `src/config.js`):
+Die Kategorie **Büro** steht ganz unten unter *Team* und ist nur für das Team sichtbar. Darüber kann das Team Gespräche mit Founder, Discord Manager, Social Media Leitung und Lead Developer anfragen (`OFFICE` in `src/config.js`). Die Büro-Räume legt der Bot selbst an, man muss nichts vorbereiten:
 
 1. Man geht in den **Büro-Warteraum** und wählt in **#rezeption** aus, zu wem man möchte. Zur Auswahl stehen nur Personen, die eine dieser Rollen haben, jede einmal, auch mit mehreren Rollen (dahinter stehen ihre Rollen).
 2. Die gewählte Person bekommt in **#büro-anfragen** einen Ping mit **Annehmen** und **Ablehnen**. Nur sie kann entscheiden.
