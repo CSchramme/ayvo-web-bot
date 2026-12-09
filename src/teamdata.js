@@ -75,7 +75,7 @@ export const teamDataView = (member) => ({
   role: teamRole(member), team: isTeam(member), data: state.teamData[member.id] ?? null,
 });
 
-// ---------- /teamdaten anfrage | liste und Team-Panel (Rollen verwalten: Owner, Discord Manager, Management) ----------
+// ---------- /teamdaten anfrage | liste und Team-Panel (Rollen verwalten: Founder, Discord Manager, Management) ----------
 const pos = (m) => m.roles.highest.position;
 async function teamMembers(guild) {
   // Braucht den "Server Members Intent", sonst nur Mitglieder, die der Bot schon kennt.
@@ -138,7 +138,7 @@ export async function requestTeamData(guild) {
       'damit unsere Teamliste aktuell ist, prüft bitte eure Angaben: Vorname, Nachname, Alter, Verfügbarkeit und Sprachen. ' +
       'Discord-Name und Team-Rolle trägt der Bot selbst ein.\n\nDas dauert eine Minute: mit Discord anmelden, Angaben prüfen, speichern.',
     ],
-    footer: 'Die Teamdaten sehen nur Owner, Discord Manager und Management. Wer das Team verlässt, dessen Daten werden gelöscht.',
+    footer: 'Die Teamdaten sehen nur Founder, Discord Manager und Management. Wer das Team verlässt, dessen Daten werden gelöscht.',
     rows: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Teamdaten prüfen').setURL(form))],
     mentions: role ? { roles: [role] } : {},
   }));
@@ -157,7 +157,7 @@ function line(m) {
 
 export async function teamDataCommand(i) {
   if (!i.memberPermissions.has(PermissionFlagsBits.ManageRoles)) {
-    return i.reply({ content: `${em('schloss')} Teamdaten sehen nur Owner, Discord Manager und Management.`, flags: MessageFlags.Ephemeral });
+    return i.reply({ content: `${em('schloss')} Teamdaten sehen nur Founder, Discord Manager und Management.`, flags: MessageFlags.Ephemeral });
   }
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   if (i.options.getSubcommand() === 'anfrage') {

@@ -8,7 +8,7 @@ import { withEmojis } from './posts.js';
 import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
 import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
 
-// Staff = darf Threads in #support verwalten (Support, Moderator, Developer, Management, Discord Manager, Owner).
+// Staff = darf Threads in #support verwalten (Support, Moderator, Developer, Management, Discord Manager, Founder).
 // Ohne bekannten #support-Kanal (z.B. vor /setup) zählt das Server-weite Recht.
 export function isStaff(member) {
   const support = member.guild.channels.cache.get(state.channels.support);
@@ -166,15 +166,18 @@ export async function callRole(client, id, member, key) {
   return null;
 }
 
-export async function close(client, id, member) {
+export async function close(client, id, member, reason = null) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
-  Object.assign(t, { closedAt: Date.now(), closedBy: member.id, closedByName: member.displayName });
+  Object.assign(t, { closedAt: Date.now(), closedBy: member.id, closedByName: member.displayName, closeReason: reason });
+  const why = reason ? `
+**Grund:** ${reason}` : '';
   save();
   const thread = await threadOf(client, id);
   await thread?.send(card({
     sections: [`### ${em('schloss')} Ticket geschlossen
-Geschlossen von <@${member.id}>. Danke, dass du dich an den Ayvo Support gewandt hast. ` +
+Geschlossen von <@${member.id}>.${why}
+Danke, dass du dich an den Ayvo Support gewandt hast. ` +
       `Neue Fragen? Öffne jederzeit ein neues Ticket in <#${state.channels.support}>.`],
   }));
   // Transkript vor dem Archivieren: ins Ticket-Log und per DM an den Ersteller
@@ -186,12 +189,12 @@ Geschlossen von <@${member.id}>. Danke, dass du dich an den Ayvo Support gewandt
   log(member.guild, card({
     rows: view('Transkript ansehen'),
     sections: [`### ${em('schloss')} Ticket #${t.num} geschlossen
-von <@${member.id}> · <#${id}>${file ? '' : '\n-# Kein Transkript: Der Verlauf konnte nicht gelesen werden.'}`],
+von <@${member.id}> · <#${id}>${why}${file ? '' : '\n-# Kein Transkript: Der Verlauf konnte nicht gelesen werden.'}`],
     attachments: file ? [file] : [],
   }));
   if (file) {
     client.users.send(t.user, card({
-      sections: [`### ${em('schloss')} Dein Ticket #${t.num} wurde geschlossen
+      sections: [`### ${em('schloss')} Dein Ticket #${t.num} wurde geschlossen${why}
 Im Anhang findest du den kompletten Verlauf zum Nachlesen. Neue Fragen? Öffne jederzeit ein neues Ticket in <#${state.channels.support}>.`],
       attachments: [file],
       rows: view('Im Browser ansehen'),
@@ -210,6 +213,40 @@ export async function reply(client, id, member, text) {
   await thread.send({ content: `**${member.displayName}** · Ayvo Support
 ${withEmojis(text)}`, allowedMentions: { parse: [] } });
   return null;
+}
+
+// ---------- /close [grund] und /close-request [grund] im Ticket-Thread ----------
+export async function closeCommand(i) {
+  const t = state.tickets[i.channelId];
+  if (!t) return i.reply(ephemeral(`${em('info')} Diesen Befehl kannst du nur in einem Ticket-Thread nutzen.`));
+  if (t.closedAt) return i.reply(ephemeral(`${em('info')} Dieses Ticket ist bereits geschlossen.`));
+  const reason = i.options.getString('grund')?.trim() || null;
+  if (i.commandName === 'close') {
+    if (i.user.id !== t.user && !isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Nur der Ersteller oder das Support-Team kann das Ticket schließen.`));
+    await i.reply(ephemeral(`${em('schloss')} Ticket wird geschlossen.`)); // vorher antworten: danach ist der Thread archiviert
+    return close(i.client, i.channelId, i.member, reason);
+  }
+  if (!isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Das kann nur das Support-Team.`));
+  return i.reply(card({
+    sections: [`### ${em('schloss')} Kann das Ticket geschlossen werden?
+<@${t.user}>, **${i.member.displayName}** möchte dieses Ticket schließen.` +
+      `${reason ? `
+**Grund:** ${reason}` : ''}
+Ist dein Anliegen erledigt?`],
+    rows: [new ActionRowBuilder().addComponents(
+      button('ticket:close', 'Ja, schließen', 'erfolg', ButtonStyle.Primary),
+      button('ticket:keep', 'Nein, offen lassen', 'fehler'),
+    )],
+    mentions: { users: [t.user] },
+  }));
+}
+
+/** "Nein, offen lassen" unter /close-request. */
+export async function keepTicket(i) {
+  const t = state.tickets[i.channelId];
+  if (t && i.user.id !== t.user && !isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Das entscheidet die Person, die das Ticket eröffnet hat.`));
+  return i.update(card({ sections: [`### ${em('info')} Ticket bleibt offen
+**${i.member.displayName}** hat noch ein Anliegen. Schreib einfach hier weiter.`] }));
 }
 
 // ---------- Discord-Buttons im Ticket-Thread ----------

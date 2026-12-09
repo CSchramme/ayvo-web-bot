@@ -5,7 +5,7 @@ import {
   GuildFeature, GuildVerificationLevel as Verify,
 } from 'discord.js';
 import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
-import { linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from './content.js';
+import { dutiesPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from './content.js';
 import { ensureAutoMod } from './automod.js';
 import { asset, ours, save, state, upsert } from './ui.js';
 
@@ -109,12 +109,12 @@ export async function runSetup(guild, { wipe = false } = {}) {
     }
   }
   const owner = await guild.members.fetch(OWNER_ID).catch(() => null);
-  if (owner) await owner.roles.add([state.roles.founder, state.roles.member], REASON).catch((e) => notes.push(`Owner-Rollen nicht vergeben: ${e.message}`));
-  else notes.push(`Der Owner (${OWNER_ID}) ist noch nicht auf dem Server. /setup erneut ausführen, sobald er beigetreten ist.`);
+  if (owner) await owner.roles.add([state.roles.founder, state.roles.member], REASON).catch((e) => notes.push(`Founder-Rollen nicht vergeben: ${e.message}`));
+  else notes.push(`Der Founder (${OWNER_ID}) ist noch nicht auf dem Server. /setup erneut ausführen, sobald er beigetreten ist.`);
   const manager = await guild.members.fetch(MANAGER_ID).catch(() => null);
   if (manager) {
     await manager.roles.add([state.roles.manager, state.roles.member], REASON).catch((e) => notes.push(`Manager-Rollen nicht vergeben: ${e.message}`));
-    if (MANAGER_ID !== OWNER_ID) await manager.roles.remove(state.roles.founder, REASON).catch(() => {}); // Owner-Rolle nur für den Owner
+    if (MANAGER_ID !== OWNER_ID) await manager.roles.remove(state.roles.founder, REASON).catch(() => {}); // Founder-Rolle nur für den Founder
   }
 
   // 3. Kategorien und Kanäle mit Rechten
@@ -219,7 +219,13 @@ export async function runSetup(guild, { wipe = false } = {}) {
   await upsert(get('links'), 'links', linksPanel());
   await upsert(get('roles'), 'roles', rolesPanel());
   await upsert(get('support'), 'support', supportPanel());
-  await upsert(get('teamNews'), 'teamNews', teamInfoPanel());
+  // Team-Infos stehen jetzt in #team-info (früher oben in #team-news): alte Karte dort entfernen
+  if (state.messages.teamNews) {
+    await get('teamNews')?.messages.delete(state.messages.teamNews).catch(() => {});
+    delete state.messages.teamNews;
+  }
+  await upsert(get('teamInfo'), 'duties', dutiesPanel());
+  await upsert(get('teamInfo'), 'teamInfo', teamInfoPanel());
   save();
 
   // 6. Bot-Profil (Avatar/Banner nur, wenn noch keins gesetzt ist: Discord limitiert Profiländerungen stark)

@@ -27,7 +27,7 @@ Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betre
 
 1. Löscht auf Wunsch alle Kanäle, Rollen und Emojis. Ausgenommen sind nur Rollen, die Discord selbst verwaltet (Bot-Rolle, Server-Booster), und Rollen, die über der Bot-Rolle stehen.
 2. Lädt die 34 Ayvo-Emojis hoch.
-3. Legt die Rollen an und setzt Rechte und Reihenfolge. Der Owner (`1325861926663880769`) bekommt *Owner*, der Discord Manager (`1227890622153883668`) bekommt *Discord Manager*, beide zusätzlich *Mitglied*. Die IDs stehen in `src/config.js`.
+3. Legt die Rollen an und setzt Rechte und Reihenfolge. Der Founder (`1325861926663880769`) bekommt *Founder*, der Discord Manager (`1227890622153883668`) bekommt *Discord Manager*, beide zusätzlich *Mitglied*. Die IDs stehen in `src/config.js`.
 4. Legt Kategorien und Kanäle mit Rechten an.
 5. Setzt die Servereinstellungen: Verifizierungsstufe *Mittel*, Inhaltsfilter für alle, Benachrichtigungen standardmäßig *nur @Erwähnungen*. Sprache Deutsch, AFK-Kanal *AFK* nach 15 Minuten, Sicherheitsmeldungen von Discord in #team-hinweise. Das Server-Icon wird nur gesetzt, wenn noch keins da ist. Aktiviert die Community-Funktion, damit #ankündigungen, #updates und #team-updates echte Ankündigungskanäle sind, denen andere Server folgen können.
 6. Postet die Panels in #willkommen, #regeln, #rollen und #support. Bei einem erneuten Lauf werden sie bearbeitet, nicht doppelt gepostet.
@@ -35,11 +35,11 @@ Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betre
 
 ## Rollen-Hierarchie
 
-Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderieren. Nur *Owner* hat Administrator.
+Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderieren. Nur *Founder* hat Administrator.
 
 | Rolle | Für wen | Rechte |
 |---|---|---|
-| **Owner** | Inhaber von Ayvo | Administrator |
+| **Founder** | Inhaber von Ayvo | Administrator |
 | **Discord Manager** | Verwaltung des Discord-Servers, darf `/setup` | wie Management |
 | **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
 | **Social Media Manager** | Social Media und Außenauftritt | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates, #team-updates und #beta-infos posten, gehört zum Team (sieht den Team-Bereich, bekommt Ayvo Team) |
@@ -51,7 +51,7 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Support-Leitung** | Leitung Support | wie Support plus Voice verschieben und stummschalten, vergibt im Team-Panel Support und Support Trainee |
 | **Support** | Ticket-Team | Mitgliedsrechte, in #support Threads und Nachrichten verwalten (sieht alle Tickets) |
 | **Support Trainee** | neue Support-Mitglieder in der Einarbeitung | wie Support |
-| **Ayvo Team** | automatisch für alle mit einer Team-Rolle (und den Owner) | keine eigenen Rechte. Der Bot gibt und nimmt sie selbst: sofort bei Vergabe über Bot oder Panel, sonst beim Start, nach `/server update` und alle 10 Minuten |
+| **Ayvo Team** | automatisch für alle mit einer Team-Rolle (und den Founder) | keine eigenen Rechte. Der Bot gibt und nimmt sie selbst: sofort bei Vergabe über Bot oder Panel, sonst beim Start, nach `/server update` und alle 10 Minuten |
 | **Bots** | weitere Bots | nur Sortierung in der Mitgliederliste |
 | **Partner** | Partner | Anzeige |
 | **OG** | wer vom 7.12. bis 14.12.2026 etwas schreibt | Anzeige, vergibt der Bot automatisch (Zeitraum: `OG_WEEK` in `src/config.js`) |
@@ -74,11 +74,11 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-beschwerden (nur Owner, Discord Manager, Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+| Team | #team-info (Zuständigkeiten und Abläufe, nur der Bot), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-beschwerden (nur Founder, Discord Manager, Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
 
 ### Team-Infos
 
-In #team-news steht oben eine Karte mit allem, was nur das Team wissen muss: Tickets und `/claim`, `/unclaim`, `/call`, Sprach-Support, Team-Panel, Bewerbungsformular, Rollen und Vertraulichkeit. Sie wird bei jedem `/server update` aktualisiert.
+In #team-info stehen zwei Karten: **Wer ist wofür zuständig** (jede Team-Rolle mit Aufgaben, dazu „An wen wende ich mich bei …“, gleiche Texte wie auf der Website unter `/befehle`) und eine Karte mit allem, was nur das Team wissen muss: Tickets und `/claim`, `/unclaim`, `/call`, `/close`, Sprach-Support, Team-Panel, Bewerbungsformular, Rollen und Vertraulichkeit. Sie wird bei jedem `/server update` aktualisiert.
 
 ### Wichtige Links
 
@@ -95,7 +95,9 @@ Befehle im Ticket-Thread (nur Support-Team):
 
 - `/claim`: Ticket übernehmen (wie der Button)
 - `/unclaim`: Übernahme zurückgeben. Darf, wer das Ticket hat, oder das Management.
-- `/call rolle:…`: ruft Discord Manager, Owner, Management, Social Media, Lead Developer, Moderations- oder Support-Leitung ins Ticket (fügt alle mit der Rolle dem Thread hinzu und pingt sie, höchstens 10 Personen). In der Auswahl steht, wer wofür da ist. Je Rolle höchstens alle 10 Minuten. Liste und Texte: `CALLS` in `src/config.js`
+- `/close [grund]`: schließt das Ticket sofort, Transkript per DM und ins Ticket-Log. Der Grund steht in Abschlussnachricht, Log und DM. Auch die Person, die das Ticket eröffnet hat, darf es
+- `/close-request [grund]`: fragt die Person mit Erwähnung, ob ihr Anliegen erledigt ist. Buttons „Ja, schließen“ und „Nein, offen lassen“ (nur die Person selbst oder das Team)
+- `/call rolle:…`: ruft Discord Manager, Founder, Management, Social Media, Lead Developer, Moderations- oder Support-Leitung ins Ticket (fügt alle mit der Rolle dem Thread hinzu und pingt sie, höchstens 10 Personen). In der Auswahl steht, wer wofür da ist. Je Rolle höchstens alle 10 Minuten. Liste und Texte: `CALLS` in `src/config.js`
 
 Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen, Freigeben, Manager-Ruf und Schließen werden in #team-ticket-log protokolliert.
 
@@ -152,7 +154,7 @@ Sichtbar für alle mit *Mitglieder moderieren* (Moderation, Leitungen, Managemen
 
 ## Teambeschwerde
 
-Unter dem Support-Panel gibt es den Button **Teambeschwerde**. Im Formular wählt man das Teammitglied aus und beschreibt, was passiert ist (Belege optional). Die Beschwerde landet in #team-beschwerden, den nur Owner, Discord Manager und Management sehen, nie das betroffene Teammitglied. Die Person bekommt eine Bestätigung per DM.
+Unter dem Support-Panel gibt es den Button **Teambeschwerde**. Im Formular wählt man das Teammitglied aus und beschreibt, was passiert ist (Belege optional). Die Beschwerde landet in #team-beschwerden, den nur Founder, Discord Manager und Management sehen, nie das betroffene Teammitglied. Die Person bekommt eine Bestätigung per DM.
 
 In #team-beschwerden: **Antworten** schickt eine Antwort per DM an die Person (steht auch im Kanal), **Erledigt** schließt die Beschwerde. Pro Person höchstens eine Beschwerde alle 10 Minuten.
 
@@ -168,7 +170,7 @@ In #team-beschwerden: **Antworten** schickt eine Antwort per DM an die Person (s
 
 ## Team-Panel (Webseite)
 
-Läuft im selben Prozess wie der Bot unter `https://deine-adresse/panel` (Button *Team-Login* auf der Startseite). Das Team meldet sich mit Discord an. Zugang hat, wer im Server Tickets verwalten darf (Support, Moderator, Developer, Management, Discord Manager, Owner). Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
+Läuft im selben Prozess wie der Bot unter `https://deine-adresse/panel` (Button *Team-Login* auf der Startseite). Das Team meldet sich mit Discord an. Zugang hat, wer im Server Tickets verwalten darf (Support, Moderator, Developer, Management, Discord Manager, Founder). Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
 
 - Kennzahlen: offen, in Bearbeitung, heute geschlossen, gesamt
 - Live-Ansicht des Sprach-Warteraums und der laufenden Support-Gespräche
@@ -176,7 +178,7 @@ Läuft im selben Prozess wie der Bot unter `https://deine-adresse/panel` (Button
 - Antworten, Übernehmen, Freigeben und Schließen direkt im Browser. Antworten postet der Bot mit dem Namen des Teammitglieds in den Ticket-Thread. Eigene Server-Emojis lassen sich über den Emoji-Knopf einfügen (auch im Reiter *Updates*), der Bot setzt sie beim Senden als Emoji ein.
 - Website und Discord sind ein Ticket: Ein offenes Ticket gleicht sich alle 4 Sekunden ab, jede Meldung in #team-ticket-log hat den Button *Im Team-Panel öffnen*, jedes Ticket im Panel den Button *In Discord*.
 - Reine Developer (ohne weitere Team-Rolle) sehen nur *Fehler melden* und *Technischer Support* (`DEV_TICKET_TYPES` in `src/config.js`).
-- **Team-Verwaltung** (Reiter *Team*, für Owner, Discord Manager, Management und Leitungen): alle Team-Mitglieder nach Rolle gruppiert, Rollen vergeben (optional mit Post in #team-updates) und entziehen (letzte Team-Rolle weg: Abschied in #team-updates). Es gelten dieselben Regeln wie bei `/teamupdate`: nur Rollen unter der eigenen, Leitungen nur ihr Team. Owner und Discord Manager können dort auch *Server aktualisieren* (wie `/server update`).
+- **Team-Verwaltung** (Reiter *Team*, für Founder, Discord Manager, Management und Leitungen): alle Team-Mitglieder nach Rolle gruppiert, Rollen vergeben (optional mit Post in #team-updates) und entziehen (letzte Team-Rolle weg: Abschied in #team-updates). Es gelten dieselben Regeln wie bei `/teamupdate`: nur Rollen unter der eigenen, Leitungen nur ihr Team. Founder und Discord Manager können dort auch *Server aktualisieren* (wie `/server update`).
 - Für die vollständige Mitgliederliste im Developer Portal unter *Bot* den *Server Members Intent* einschalten. Ohne ihn zeigt die Seite nur Mitglieder, die der Bot gerade kennt.
 
 **Einrichten:**
@@ -189,11 +191,11 @@ Ohne `DISCORD_CLIENT_SECRET` bleibt das Panel aus, der Bot läuft normal. Für d
 
 ## Ankündigungen und Changelogs
 
-Für Owner, Discord Manager, Management und Developer (alle mit dem Recht *@everyone erwähnen*):
+Für Founder, Discord Manager, Management und Developer (alle mit dem Recht *@everyone erwähnen*):
 
 - `/ankuendigung ping:True|False`: Formular mit Titel und Text, Post in #ankündigungen.
 - `/changelog ping:True|False`: Formular mit Version und den Abschnitten *Neu*, *Verbessert*, *Behoben*, *Entfernt*, ein Punkt pro Zeile. Post in #updates.
-- **Team-Panel, Reiter *Updates*** (nur Owner, Discord Manager und Management, also wer *Rollen verwalten* darf): dasselbe Formular im Browser, mit Vorschau, optionalem Ping auf @Updates und einer Liste der zuletzt veröffentlichten Updates (auch die per `/changelog`). Der Bot postet im selben Design, im Fuß steht der Name der Person. Erst der zweite Klick veröffentlicht.
+- **Team-Panel, Reiter *Updates*** (nur Founder, Discord Manager und Management, also wer *Rollen verwalten* darf): dasselbe Formular im Browser, mit Vorschau, optionalem Ping auf @Updates und einer Liste der zuletzt veröffentlichten Updates (auch die per `/changelog`). Der Bot postet im selben Design, im Fuß steht der Name der Person. Erst der zweite Klick veröffentlicht.
 
 Beide Posts haben Header-Grafik und Ayvo-Design und werden in Ankündigungskanälen automatisch veröffentlicht. `ping` erwähnt die Abonnenten aus #rollen. Emojis im Formulartext einfach als `:ayvo_neu:` schreiben.
 
@@ -222,7 +224,7 @@ Stammdaten aller Teammitglieder, damit die Teamliste aktuell ist.
 - `/teamdaten anfrage`: postet in #team-news eine Bitte mit Ping an Ayvo Team und Button zum Formular, die Antwort zeigt, wie viele noch fehlen.
 - `/teamdaten liste`: alle Teammitglieder mit ihren Angaben, Stand und Status (geprüft, noch nicht bestätigt, fehlt). Nur für dich sichtbar.
 - **Team-Panel, Reiter *Teamdaten***: dieselbe Liste als Tabelle. Kennzahlen (im Team, geprüft, nicht bestätigt, fehlt), Filter nach Status und Rolle, Suche über Name, Benutzername, Rolle, Alter, Verfügbarkeit und Sprachen, Sortieren per Klick auf die Spaltenüberschrift. *CSV* lädt alles für Excel herunter, *Erinnern* postet dasselbe wie `/teamdaten anfrage` (zweiter Klick bestätigt, weil es @Ayvo Team pingt).
-- Befehle und Reiter nur mit *Rollen verwalten* (Owner, Discord Manager, Management).
+- Befehle und Reiter nur mit *Rollen verwalten* (Founder, Discord Manager, Management).
 - Wer keine Team-Rolle mehr hat oder den Server verlässt, dessen Teamdaten löscht der Bot (beim Abgleich alle 10 Minuten). Gespeichert wird in `data/state.json` auf dem Server.
 
 ## Begrüßung und Abschied
@@ -240,7 +242,7 @@ Wer in #vorschläge schreibt, dessen Nachricht macht der Bot zu einer Karte „V
 
 ## Team-Updates
 
-Für Owner, Discord Manager und Management (Recht *Rollen verwalten*). Gepostet wird in #team-updates, das alle Mitglieder lesen können.
+Für Founder, Discord Manager und Management (Recht *Rollen verwalten*). Gepostet wird in #team-updates, das alle Mitglieder lesen können.
 
 | Befehl | Was passiert |
 |---|---|
@@ -281,7 +283,7 @@ Der Bot setzt Avatar und Banner selbst. Klappt das nicht (Discord begrenzt Profi
 - Rollen, Kanäle, Rechte und Ticket-Kategorien: `src/config.js`
 - Texte der Panels: `src/content.js`
 - Grafiken neu erzeugen: `npm run assets` (aus `logo.png` und `scripts/build-assets.js`)
-- Nach Änderungen: `npm run check` (prüft Konfiguration und Panels ohne Discord), Bot neu starten, danach `/server update` (legt Neues an, löscht nichts; nur Owner und Discord Manager)
+- Nach Änderungen: `npm run check` (prüft Konfiguration und Panels ohne Discord), Bot neu starten, danach `/server update` (legt Neues an, löscht nichts; nur Founder und Discord Manager)
 
 ## Betrieb
 

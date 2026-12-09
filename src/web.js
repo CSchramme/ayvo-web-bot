@@ -389,7 +389,7 @@ async function handle(req, res, client, guild) {
 
   // Teamdaten (Vorname, Alter ...): nur mit "Rollen verwalten", wie /teamdaten liste
   if (path.startsWith('/api/team/data')) {
-    if (!canTeamData(me)) return send(res, 403, { error: 'Teamdaten sehen nur Owner, Discord Manager und Management.' });
+    if (!canTeamData(me)) return send(res, 403, { error: 'Teamdaten sehen nur Founder, Discord Manager und Management.' });
     if (req.method === 'GET' && path === '/api/team/data') return send(res, 200, await teamDataRows(guild));
     if (req.method === 'GET' && path === '/api/team/data.csv') {
       res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store',
@@ -403,9 +403,9 @@ async function handle(req, res, client, guild) {
     return send(res, 405, { error: 'Nicht erlaubt' });
   }
 
-  // Updates (Changelog in #updates): nur Owner, Discord Manager und Management
+  // Updates (Changelog in #updates): nur Founder, Discord Manager und Management
   if (path === '/api/updates') {
-    if (!canTeamData(me)) return send(res, 403, { error: 'Updates schreiben nur Owner, Discord Manager und Management.' });
+    if (!canTeamData(me)) return send(res, 403, { error: 'Updates schreiben nur Founder, Discord Manager und Management.' });
     if (req.method === 'GET') return send(res, 200, { list: state.changelogs, channel: !!state.channels.changelog });
     if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
     const b = await jsonBody(req);
@@ -439,7 +439,7 @@ async function handle(req, res, client, guild) {
       return send(res, 200, { ok: true, announced: !!msg, leftTeam: !!result.leftTeam });
     }
     if (req.method === 'POST' && path === '/api/server/update') {
-      if (!canServer(me)) return send(res, 403, { error: 'Nur Owner und Discord Manager.' });
+      if (!canServer(me)) return send(res, 403, { error: 'Nur Founder und Discord Manager.' });
       if (setupRunning) return send(res, 409, { error: 'Das Server-Update läuft bereits.' });
       setupRunning = true;
       try { return send(res, 200, { notes: await runSetup(guild, { wipe: false }) }); } finally { setupRunning = false; }

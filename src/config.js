@@ -2,7 +2,7 @@
 // Änderungen hier und danach /setup erneut ausführen. Bestehendes wird aktualisiert, nicht doppelt angelegt.
 import { PermissionFlagsBits as P } from 'discord.js';
 
-export const OWNER_ID = '1325861926663880769';   // Inhaber von Ayvo: bekommt die Rolle Owner
+export const OWNER_ID = '1325861926663880769';   // Inhaber von Ayvo: bekommt die Rolle Founder
 export const MANAGER_ID = '1227890622153883668'; // Discord Manager: bekommt die Rolle Discord Manager, darf als Einziger /setup
 export const GUILD_ID = '1579506402114670612';
 
@@ -24,14 +24,14 @@ const READ = [P.ViewChannel, P.ReadMessageHistory];
 const WRITE = [P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads, P.CreatePrivateThreads];
 
 // ---------- Rollen, von oben nach unten (= Hierarchie) ----------
-// Nur Owner hat Administrator. Team-Rollen bringen die Mitglieds-Rechte selbst mit.
+// Nur Founder hat Administrator. Team-Rollen bringen die Mitglieds-Rechte selbst mit.
 // Status-Rollen (Partner, Beta, Besitzer) haben keine eigenen Rechte, nur Kanal-Zugänge.
 // color2: zweite Farbe für einen Verlauf (nur wenn der Server Verlaufsfarben freigeschaltet hat, sonst nur color).
 // icon: Rollen-Icon aus assets/emojis (nur ab Boost-Stufe 2 sichtbar).
 const DEV = [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents, P.PrioritySpeaker];
 // Farben: jede Abteilung eine Farbfamilie (Leitung mit Verlauf, Mitglieder einfarbig), abgestimmt auf das dunkle Discord-Design.
 export const ROLES = [
-  { key: 'founder',      name: 'Owner',              color: 0xFFFFFF, color2: 0xA7B0BD, hoist: true, icon: 'ayvo', perms: [P.Administrator] },
+  { key: 'founder',      name: 'Founder',              color: 0xFFFFFF, color2: 0xA7B0BD, hoist: true, icon: 'ayvo', perms: [P.Administrator] },
   { key: 'manager',      name: 'Discord Manager',    color: 0x818CF8, color2: 0x6366F1, hoist: true, icon: 'einstellungen', perms: LEAD },
   { key: 'management',   name: 'Management',         color: 0xC084FC, color2: 0xA855F7, hoist: true, icon: 'status', perms: LEAD },
   { key: 'social',       name: 'Social Media Manager', color: 0xF472B6, hoist: true, icon: 'ankuendigung', perms: [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents] },
@@ -44,7 +44,7 @@ export const ROLES = [
   { key: 'supportLead',  name: 'Support-Leitung',    color: 0x86EFAC, color2: 0x16A34A, hoist: true, icon: 'support', perms: [...BASE, P.MoveMembers, P.MuteMembers] },
   { key: 'support',      name: 'Support',            color: 0x4ADE80, hoist: true, icon: 'support', perms: BASE },
   { key: 'supportTrial', name: 'Support Trainee',    color: 0x9BCFB0, hoist: true, icon: 'support', perms: BASE },
-  // Bekommt jedes Teammitglied automatisch (Owner und alle Team-Rollen), wird nie von Hand vergeben.
+  // Bekommt jedes Teammitglied automatisch (Founder und alle Team-Rollen), wird nie von Hand vergeben.
   // Chrom-Silber: färbt @Ayvo Team-Erwähnungen. Der Name im Chat zeigt die Farbe der höchsten Rolle (Support, Moderator ...).
   { key: 'team',         name: 'Ayvo Team',          color: 0xC9D1DC, auto: true, perms: [] },
   { key: 'bots',         name: 'Bots',               color: 0x8B95A5, hoist: true, icon: 'automation', perms: [] },
@@ -104,7 +104,7 @@ export const CONTACTS = [
   ['Frage zu Ayvo oder Hilfe bei der Einrichtung', 'Ticket „Allgemeine Frage“ oder „Technischer Support“ in #support, oder Sprach-Support im Warteraum'],
   ['Fehler in Ayvo gefunden', 'Ticket „Fehler melden“ in #support. Das landet direkt bei der Entwicklung'],
   ['Jemand hält sich nicht an die Regeln', 'Moderation ansprechen oder ein Ticket öffnen'],
-  ['Ärger mit einem Teammitglied', 'Button „Teambeschwerde“ in #support. Nur Owner, Discord Manager und Management lesen mit'],
+  ['Ärger mit einem Teammitglied', 'Button „Teambeschwerde“ in #support. Nur Founder, Discord Manager und Management lesen mit'],
   ['Partnerschaft, Presse, Kooperation', 'Ticket „Partnerschaft & Presse“ in #support'],
   ['Ins Team kommen', 'Bewerbung über /bewerben auf dieser Website'],
   ['Problem mit dem Discord-Server oder dem Bot', 'Ticket in #support, das Team holt den Discord Manager mit /call dazu'],
@@ -112,7 +112,7 @@ export const CONTACTS = [
 // /call im Ticket: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
 export const CALLS = [
   ['manager', 'Discord Manager: Server, Rollen, Bot und Discord-Probleme'],
-  ['founder', 'Owner: Geschäftliches, Partnerschaften, letzte Entscheidung'],
+  ['founder', 'Founder: Geschäftliches, Partnerschaften, letzte Entscheidung'],
   ['management', 'Management: Beschwerden, Organisation, Absprachen'],
   ['social', 'Social Media: TikTok, Instagram, Kooperationen, Content'],
   ['devLead', 'Lead Developer: Fehler und Technik, die der Support nicht lösen kann'],
@@ -169,14 +169,16 @@ export const CATEGORIES = [
     { key: 'betaFeedback', emoji: '📝', name: 'beta-feedback', topic: 'Feedback und Fehler aus der Beta. Version bitte immer mit angeben.' },
   ] },
   { key: 'catTeam', name: 'Team', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
-    { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Wichtige Infos fürs Team. Nur Leitungen und Management schreiben hier.',
-      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
+    { key: 'teamInfo', emoji: '📌', name: 'team-info', topic: 'Wer ist wofür zuständig, wie Tickets, Bewerbungen und das Team-Panel laufen. Nur der Bot schreibt hier.',
+      perms: { everyone: { deny: WRITE } } },
+    { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Neuigkeiten und neue Aufgaben fürs Team, z.B. für die Entwicklung. Founder, Leitungen und Management schreiben hier.',
+      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
     { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
-    // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Owner.
+    // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Founder.
     { key: 'applications', emoji: '📄', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['social', 'developer', 'devTrial', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
-    // Teambeschwerden sehen nur Owner, Discord Manager und Management (nie das betroffene Teammitglied).
-    { key: 'complaints', emoji: '📮', name: 'team-beschwerden', topic: 'Beschwerden über Teammitglieder. Nur Owner, Discord Manager und Management. Antworten gehen per DM.',
+    // Teambeschwerden sehen nur Founder, Discord Manager und Management (nie das betroffene Teammitglied).
+    { key: 'complaints', emoji: '📮', name: 'team-beschwerden', topic: 'Beschwerden über Teammitglieder. Nur Founder, Discord Manager und Management. Antworten gehen per DM.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'management'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
     { key: 'modLog', emoji: '🛡️', name: 'team-moderation', topic: 'AutoMod-Meldungen und Verwarnungen. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },

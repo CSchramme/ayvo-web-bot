@@ -6,13 +6,13 @@ import { card, em, state } from './ui.js';
 
 const isOwner = (m) => m.id === m.guild.ownerId || m.permissions.has(P.Administrator);
 const roleOf = (guild, key) => guild.roles.cache.get(state.roles[key]);
-/** Team-Rollen (ohne Owner) eines Mitglieds, höchste zuerst. */
+/** Team-Rollen (ohne Founder) eines Mitglieds, höchste zuerst. */
 export const teamRolesOf = (member) => STAFF.filter((k) => member.roles.cache.has(state.roles[k]));
 const outranked = (actor, member) => !isOwner(actor) && member.id !== actor.id && member.roles.highest.position >= actor.roles.highest.position;
 
 /**
  * Rollen-Keys, die `actor` vergeben und entziehen darf:
- * - mit "Rollen verwalten" (Owner, Discord Manager, Management) alles unterhalb der eigenen höchsten Rolle,
+ * - mit "Rollen verwalten" (Founder, Discord Manager, Management) alles unterhalb der eigenen höchsten Rolle,
  * - als Team-Leitung die Rollen des eigenen Teams.
  * Nie Rollen, die über der Bot-Rolle stehen.
  */

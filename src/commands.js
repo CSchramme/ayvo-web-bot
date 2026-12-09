@@ -9,7 +9,7 @@ export const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
     .addBooleanOption((o) => o.setName('alles_loeschen').setRequired(true)
       .setDescription('True: vorher ALLE Kanäle, Rollen und Emojis löschen. False: nur aktualisieren.')),
-  // Sichtbar für alle mit "@everyone erwähnen" (Owner, Discord Manager, Management, Developer).
+  // Sichtbar für alle mit "@everyone erwähnen" (Founder, Discord Manager, Management, Developer).
   pingOption(new SlashCommandBuilder().setName('ankuendigung').setDescription('Ankündigung im Ayvo-Design veröffentlichen')
     .setDefaultMemberPermissions(PermissionFlagsBits.MentionEveryone).setContexts(InteractionContextType.Guild)),
   pingOption(new SlashCommandBuilder().setName('changelog').setDescription('Changelog im Ayvo-Design veröffentlichen')
@@ -18,7 +18,7 @@ export const COMMANDS = [
   new SlashCommandBuilder().setName('server').setDescription('Server verwalten')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
     .addSubcommand((s) => s.setName('update').setDescription('Neue Kanäle, Rollen und Panels übernehmen, ohne etwas zu löschen')),
-  // Sichtbar für alle mit "Rollen verwalten" (Owner, Discord Manager, Management). Team-Leitungen nutzen das Team-Panel.
+  // Sichtbar für alle mit "Rollen verwalten" (Founder, Discord Manager, Management). Team-Leitungen nutzen das Team-Panel.
   new SlashCommandBuilder().setName('teamupdate').setDescription('Team-Rollen ändern und in #team-updates verkünden')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
     .addSubcommand((s) => s.setName('vergeben').setDescription('Rolle vergeben: neu im Team oder aufgestiegen (wird verkündet)')
@@ -49,6 +49,10 @@ export const COMMANDS = [
   // Nur in Ticket-Threads und nur fürs Support-Team (prüft der Bot selbst, weil Support die Rechte nur in #support hat).
   ...[['claim', 'Ticket übernehmen'], ['unclaim', 'Ticket wieder freigeben']]
     .map(([name, text]) => new SlashCommandBuilder().setName(name).setDescription(text).setContexts(InteractionContextType.Guild)),
+  new SlashCommandBuilder().setName('close').setDescription('Ticket schließen, mit Transkript für alle').setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('grund').setDescription('Optional, steht in der Abschlussnachricht und der DM').setMaxLength(300)),
+  new SlashCommandBuilder().setName('close-request').setDescription('Die Person fragen, ob das Ticket geschlossen werden kann').setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('grund').setDescription('Optional, z.B. "Problem ist mit Version 1.4 behoben"').setMaxLength(300)),
   new SlashCommandBuilder().setName('call').setDescription('Jemanden aus Leitung oder Management ins Ticket rufen').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('rolle').setDescription('Wen brauchst du? Dahinter steht, wofür').setRequired(true)
       .addChoices(...CALLS.map(([value, name]) => ({ name, value })))),
@@ -59,20 +63,22 @@ export const HELP = [
   ['Tickets', 'Support-Team, Moderation, Leitungen', 'Nur im Ticket-Thread', {
     claim: 'Du übernimmst das Ticket. Die Person sieht, wer sich kümmert, das Team sieht im Panel, dass es vergeben ist.',
     unclaim: 'Gibt das Ticket wieder frei, zum Beispiel wenn du Schluss machst oder jemand anderes besser passt.',
+    close: 'Schließt das Ticket sofort. Die Person bekommt das Transkript per DM, das Team im Ticket-Log. Auch die Person selbst kann /close nutzen.',
+    'close-request': 'Fragt die Person mit Erwähnung, ob ihr Anliegen erledigt ist. Sie klickt „Ja, schließen“ oder „Nein, offen lassen“.',
     call: 'Holt Leitung oder Management dazu: Alle mit der gewählten Rolle kommen in den privaten Thread und werden erwähnt. Je Rolle höchstens alle 10 Minuten.',
   }],
   ['Moderation', 'Moderation, Leitungen, Management (Recht „Mitglieder moderieren“)', 'In jedem Kanal, die Antwort siehst nur du', {
     verwarnung: 'Die Person bekommt eine DM mit dem Grund, #team-moderation ein Protokoll. AutoMod verwarnt automatisch. Verwarnungen gelten 30 Tage, ab 3 aktiven gibt es automatisch einen Timeout (1 Stunde, ab 5 ein Tag, ab 7 eine Woche).',
   }],
-  ['Beiträge', 'Owner, Discord Manager, Management, Developer (Recht „@everyone erwähnen“)', 'In jedem Kanal, es öffnet sich ein Formular', {
+  ['Beiträge', 'Founder, Discord Manager, Management, Developer (Recht „@everyone erwähnen“)', 'In jedem Kanal, es öffnet sich ein Formular', {
     ankuendigung: 'Erscheint im Ayvo-Design in #ankündigungen. Mit ping:True wird die Rolle Ankündigungen erwähnt.',
     changelog: 'Erscheint in #changelog, gegliedert in Neu, Verbessert, Behoben und Entfernt. Mit ping:True wird die Rolle Updates erwähnt. Geht auch im Team-Panel unter Updates, mit Vorschau und Emojis.',
   }],
-  ['Team', 'Owner, Discord Manager, Management (Recht „Rollen verwalten“)', 'In jedem Kanal', {
+  ['Team', 'Founder, Discord Manager, Management (Recht „Rollen verwalten“)', 'In jedem Kanal', {
     teamupdate: 'Ändert Team-Rollen und verkündet es in #team-updates. Team-Leitungen vergeben ihre Rollen im Team-Panel.',
     teamdaten: 'anfrage bittet alle im Team, ihre Daten auf der Website zu prüfen. liste zeigt die Daten, nur für dich sichtbar.',
   }],
-  ['Server', 'Owner und Discord Manager', 'In jedem Kanal', {
+  ['Server', 'Founder und Discord Manager', 'In jedem Kanal', {
     server: 'Übernimmt neue Kanäle, Rollen, AutoMod-Regeln und Panels aus der Konfiguration. Löscht nichts.',
     setup: 'Ersteinrichtung, nur Discord Manager. alles_loeschen:True löscht vorher alle Kanäle, Rollen und Emojis.',
   }],

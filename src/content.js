@@ -1,6 +1,6 @@
 // Alle Texte der Panels. Nach Änderungen /setup erneut ausführen: die Panels werden aktualisiert.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { GUILD_ID, LINKS, ROLES, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
+import { CONTACTS, DUTIES, GUILD_ID, LINKS, ROLES, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
 import { minutes } from './automod.js';
 import { button, card, em, state, webUrl } from './ui.js';
 
@@ -72,7 +72,7 @@ export const supportPanel = () => card({
     `Lieber persönlich sprechen? Komm in den ${ch('waitingRoom')}. Ein Teammitglied holt dich dort ab und spricht mit dir in einem privaten Raum.`,
     `### ${em('warnung')} Teambeschwerde\n` +
     'Ärger mit einem Teammitglied? Über **Teambeschwerde** unten meldest du es vertraulich. ' +
-    'Nur Owner, Discord Manager und Management lesen mit, nicht das betroffene Teammitglied. Die Antwort kommt per DM.',
+    'Nur Founder, Discord Manager und Management lesen mit, nicht das betroffene Teammitglied. Die Antwort kommt per DM.',
   ],
   footer: 'Bitte teile niemals Passwörter oder Zugangsdaten, auch nicht im Ticket.',
   // Zweite Zeile: höchstens 5 Buttons pro Zeile
@@ -83,7 +83,21 @@ export const supportPanel = () => card({
     row(button('complaint:open', 'Teambeschwerde', 'warnung'))],
 });
 
-// Steht oben in #team-news: alles, was nur das Team wissen muss.
+// Steht in #team-info: wie im Team alles läuft.
+// Oben in #team-info: wer wofür zuständig ist (gleiche Texte wie auf der Website unter /befehle).
+export function dutiesPanel() {
+  const page = webUrl('/befehle');
+  return card({
+    sections: [
+      `## ${em('community')} Wer ist wofür zuständig?\n` +
+      'Weißt du nicht weiter, frag die zuständige Rolle. Im Ticket holst du sie mit `/call` dazu.',
+      ...DUTIES.map(([area, list]) => `### ${area}\n${list.map(([k, text]) => `<@&${state.roles[k]}> ${text}`).join('\n')}`),
+      `### ${em('info')} Mitglieder fragen dich, an wen sie sich wenden?\n${CONTACTS.map(([q, a]) => `- **${q}:** ${a}`).join('\n')}`,
+    ],
+    footer: page ? `Alles auch auf der Website, mit allen Bot-Befehlen: ${page}` : undefined,
+  });
+}
+
 export function teamInfoPanel() {
   const panel = webUrl('/panel');
   const apply = webUrl('/bewerben');
@@ -110,11 +124,11 @@ export function teamInfoPanel() {
       'Mit **Annehmen** bekommt sie ihre Rolle samt Ankündigung, mit **Ablehnen** eine freundliche Absage im Ticket. Pro Person geht eine Bewerbung alle 7 Tage.',
       `### ${em('regeln')} Teamdaten\n` +
       (data ? `Bitte halte deine Angaben aktuell: ${data}\n` : '') +
-      'Vorname, Alter und Verfügbarkeit sehen nur Owner, Discord Manager und Management (`/teamdaten liste`). Wer das Team verlässt, dessen Daten werden gelöscht.',
+      'Vorname, Alter und Verfügbarkeit sehen nur Founder, Discord Manager und Management (`/teamdaten liste`). Wer das Team verlässt, dessen Daten werden gelöscht.',
       `### ${em('verbessert')} Rollen und Posts\n` +
       `- \`/teamupdate vergeben\`, \`entziehen\` und \`verlassen\` ändern Team-Rollen und verkünden Neuzugänge und Abschiede in ${ch('teamUpdates')}. Leitungen vergeben die Rollen ihres Teams im Team-Panel.\n` +
       '- Die Rolle Ayvo Team kommt automatisch mit jeder Team-Rolle.\n' +
-      `- \`/ankuendigung\` und \`/changelog\` posten im Ayvo-Design in ${ch('news')} und ${ch('changelog')}. Updates schreiben Owner, Discord Manager und Management auch im Team-Panel unter Updates.`,
+      `- \`/ankuendigung\` und \`/changelog\` posten im Ayvo-Design in ${ch('news')} und ${ch('changelog')}. Updates schreiben Founder, Discord Manager und Management auch im Team-Panel unter Updates.`,
       `### ${em('schloss')} Vertraulich\n` +
       'Tickets, Bewerbungen und alles aus dem Team-Bereich bleiben im Team. Frag nie nach Passwörtern oder Zugangsdaten und gib keine persönlichen Daten weiter.',
     ],

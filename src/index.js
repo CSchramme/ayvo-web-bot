@@ -9,7 +9,7 @@ import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
 import { onSuggestion, voteSuggestion } from './suggestions.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
-import { claimTicket, closeTicket, createTicket, openTicket, ticketCommand } from './tickets.js';
+import { claimTicket, closeCommand, closeTicket, createTicket, keepTicket, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
@@ -190,7 +190,7 @@ async function toggleRole(i, key) {
 
 // ---------- Setup ----------
 async function serverUpdate(i) {
-  if (![MANAGER_ID, OWNER_ID].includes(i.user.id)) return i.reply(ephemeral('Dieser Befehl ist nur für Owner und Discord Manager.'));
+  if (![MANAGER_ID, OWNER_ID].includes(i.user.id)) return i.reply(ephemeral('Dieser Befehl ist nur für Founder und Discord Manager.'));
   await syncEmojis(i.guild);
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   return finishSetup(i, false);
@@ -208,7 +208,7 @@ async function setupCommand(i) {
   await i.reply({
     ...ephemeral(`${em('warnung')} **Achtung:** Alle ${count} Kanäle und Kategorien dieses Servers werden **unwiderruflich gelöscht**, ` +
       'inklusive Nachrichtenverlauf und Tickets. Außerdem werden **alle Rollen und Emojis gelöscht**: Alle Mitglieder verlieren ihre Rollen ' +
-      'und müssen die Regeln neu bestätigen. Danach baut der Bot den Server neu auf und vergibt Owner und Discord Manager wieder.'),
+      'und müssen die Regeln neu bestätigen. Danach baut der Bot den Server neu auf und vergibt Founder und Discord Manager wieder.'),
     components: [new ActionRowBuilder().addComponents(
       button('setup:wipe', 'Alles löschen und neu aufsetzen', 'warnung', ButtonStyle.Danger),
       button('setup:cancel', 'Abbrechen', 'fehler'),
@@ -254,6 +254,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'teamdaten') return await teamDataCommand(i);
       if (i.commandName === 'verwarnung') return await warnCommand(i);
       if (['claim', 'unclaim', 'call'].includes(i.commandName)) return await ticketCommand(i);
+      if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;
       if (i.commandName === 'ankuendigung') return await i.showModal(announceModal(ping));
       if (i.commandName === 'changelog') return await i.showModal(changelogModal(ping));
@@ -267,6 +268,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'ticket' && action === 'open') return await openTicket(i, arg);
       if (scope === 'ticket' && action === 'claim') return await claimTicket(i);
       if (scope === 'ticket' && action === 'close') return await closeTicket(i);
+      if (scope === 'ticket' && action === 'keep') return await keepTicket(i);
       if (scope === 'voice' && action === 'accept') return await acceptCall(i, arg);
       if (scope === 'apply') return await decideApplication(i, action === 'accept', arg);
       if (scope === 'idea') return await voteSuggestion(i, action);

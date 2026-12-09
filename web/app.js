@@ -414,7 +414,7 @@ async function act(id, action, button) {
   }
 }
 
-// ---------- Team-Verwaltung (Owner, Discord Manager, Management, Team-Leitungen) ----------
+// ---------- Team-Verwaltung (Founder, Discord Manager, Management, Team-Leitungen) ----------
 const T = { data: null, query: '' };
 const role = (k) => T.data.roles.find((r) => r.key === k);
 const label = (p) => `${p.name} (@${p.tag})`;
@@ -571,7 +571,7 @@ async function serverUpdate(e) {
 
 boot();
 
-// ---------- Teamdaten (nur mit "Rollen verwalten": Owner, Discord Manager, Management) ----------
+// ---------- Teamdaten (nur mit "Rollen verwalten": Founder, Discord Manager, Management) ----------
 const DSTATUS = { checked: 'Geprüft', unchecked: 'Nicht bestätigt', missing: 'Fehlt' };
 const DFILTERS = [['all', 'Alle'], ['checked', 'Geprüft'], ['unchecked', 'Nicht bestätigt'], ['missing', 'Fehlt']];
 const LAST = '￿'; // leere Angaben beim Sortieren ans Ende

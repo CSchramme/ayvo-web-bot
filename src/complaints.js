@@ -1,4 +1,4 @@
-// Teambeschwerde: Mitglieder beschweren sich über ein Teammitglied. Nur Owner, Discord Manager und Management sehen sie
+// Teambeschwerde: Mitglieder beschweren sich über ein Teammitglied. Nur Founder, Discord Manager und Management sehen sie
 // (#team-beschwerden), nicht das betroffene Teammitglied. Antworten gehen per DM an die Person, die sich beschwert hat.
 import {
   ActionRowBuilder, ButtonStyle, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputStyle,
@@ -8,7 +8,7 @@ import { button, card, em, ephemeral, save, state } from './ui.js';
 
 state.complaints ??= {}; // Nummer -> { user, accused, text, proof, at, doneBy, doneAt }
 state.complaintCount ??= 0;
-const canHandle = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles); // Owner, Discord Manager, Management
+const canHandle = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles); // Founder, Discord Manager, Management
 
 export const complaintModal = () => new ModalBuilder().setCustomId('complaint:submit').setTitle('Teambeschwerde').addLabelComponents(
   (l) => l.setLabel('Über wen?').setDescription('Das Teammitglied, um das es geht')
@@ -53,15 +53,15 @@ export async function submitComplaint(i) {
   save();
   await channel.send(complaintCard(n));
   const dm = await i.user.send(card({
-    sections: [`### ${em('erfolg')} Deine Teambeschwerde #${n} ist angekommen\nNur Owner, Discord Manager und Management sehen sie, nicht das betroffene Teammitglied. Die Antwort bekommst du hier per DM.`],
+    sections: [`### ${em('erfolg')} Deine Teambeschwerde #${n} ist angekommen\nNur Founder, Discord Manager und Management sehen sie, nicht das betroffene Teammitglied. Die Antwort bekommst du hier per DM.`],
   })).then(() => true, () => false);
-  return i.editReply(`${em('erfolg')} Danke, deine Beschwerde #${n} ist eingegangen. Nur Owner, Discord Manager und Management sehen sie.` +
+  return i.editReply(`${em('erfolg')} Danke, deine Beschwerde #${n} ist eingegangen. Nur Founder, Discord Manager und Management sehen sie.` +
     (dm ? ' Die Antwort kommt per DM.' : ' Bitte erlaube DMs von Servermitgliedern, sonst erreicht dich unsere Antwort nicht.'));
 }
 
 /** Buttons in #team-beschwerden: Antworten (Formular) und Erledigt. */
 export async function complaintButton(i, action, n) {
-  if (!canHandle(i.member)) return i.reply(ephemeral(`${em('schloss')} Nur Owner, Discord Manager und Management.`));
+  if (!canHandle(i.member)) return i.reply(ephemeral(`${em('schloss')} Nur Founder, Discord Manager und Management.`));
   if (!state.complaints[n]) return i.reply(ephemeral('Diese Beschwerde gibt es nicht mehr.'));
   if (action === 'answer') {
     return i.showModal(new ModalBuilder().setCustomId(`complaint:reply:${n}`).setTitle(`Antwort auf Beschwerde #${n}`).addLabelComponents(
@@ -76,7 +76,7 @@ export async function complaintButton(i, action, n) {
 
 export async function replyComplaint(i, n) {
   const c = state.complaints[n];
-  if (!c || !canHandle(i.member)) return i.reply(ephemeral(`${em('schloss')} Nur Owner, Discord Manager und Management.`));
+  if (!c || !canHandle(i.member)) return i.reply(ephemeral(`${em('schloss')} Nur Founder, Discord Manager und Management.`));
   const text = i.fields.getTextInputValue('text').trim();
   const user = await i.client.users.fetch(c.user).catch(() => null);
   const sent = user && await user.send(card({
