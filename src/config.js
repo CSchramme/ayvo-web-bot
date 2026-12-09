@@ -76,6 +76,39 @@ export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
 // Verwarnungen (AutoMod und /verwarnung) gelten so viele Tage. Ab [Anzahl] aktiven Verwarnungen: Timeout in Minuten.
 export const WARN_DAYS = 30;
 export const WARN_STEPS = [[3, 60], [5, 24 * 60], [7, 7 * 24 * 60]];
+// Wer ist wofür zuständig: steht so auf der Website unter /befehle. Neue Team-Rolle: hier eintragen.
+export const DUTIES = [
+  ['Leitung', [
+    ['founder', 'Gründer von Ayvo. Geschäftliches, Partnerschaften und die letzte Entscheidung.'],
+    ['manager', 'Server, Rollen, Kanäle und Bot. Ansprechpartner, wenn am Discord etwas nicht stimmt.'],
+    ['management', 'Organisiert das Team, bearbeitet Teambeschwerden, stimmt die Bereiche untereinander ab.'],
+    ['social', 'TikTok, Instagram, Kooperationen mit Creatorn und Inhalte für Ankündigungen.'],
+  ]],
+  ['Entwicklung', [
+    ['devLead', 'Leitet die Entwicklung, entscheidet technische Fragen, nimmt Developer ins Team.'],
+    ['developer', 'Entwickelt Ayvo, bearbeitet Fehler- und Technik-Tickets, schreibt Changelogs.'],
+    ['devTrial', 'Neu im Entwickler-Team, hilft bei Fehler- und Technik-Tickets.'],
+  ]],
+  ['Moderation', [
+    ['modLead', 'Leitet die Moderation, entscheidet über Sperren und Banns, nimmt Moderatoren ins Team.'],
+    ['moderator', 'Achtet auf die Regeln, verwarnt, schlichtet Streit, gibt Timeouts.'],
+  ]],
+  ['Support', [
+    ['supportLead', 'Leitet den Support, übernimmt schwierige Fälle, arbeitet Trainees ein.'],
+    ['support', 'Beantwortet Tickets und hilft im Sprach-Support.'],
+    ['supportTrial', 'Neu im Support, beantwortet Tickets mit Unterstützung.'],
+  ]],
+];
+// An wen wende ich mich bei ...? [Anliegen, Weg]
+export const CONTACTS = [
+  ['Frage zu Ayvo oder Hilfe bei der Einrichtung', 'Ticket „Allgemeine Frage“ oder „Technischer Support“ in #support, oder Sprach-Support im Warteraum'],
+  ['Fehler in Ayvo gefunden', 'Ticket „Fehler melden“ in #support. Das landet direkt bei der Entwicklung'],
+  ['Jemand hält sich nicht an die Regeln', 'Moderation ansprechen oder ein Ticket öffnen'],
+  ['Ärger mit einem Teammitglied', 'Button „Teambeschwerde“ in #support. Nur Owner, Discord Manager und Management lesen mit'],
+  ['Partnerschaft, Presse, Kooperation', 'Ticket „Partnerschaft & Presse“ in #support'],
+  ['Ins Team kommen', 'Bewerbung über /bewerben auf dieser Website'],
+  ['Problem mit dem Discord-Server oder dem Bot', 'Ticket in #support, das Team holt den Discord Manager mit /call dazu'],
+];
 // /call im Ticket: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
 export const CALLS = [
   ['manager', 'Discord Manager: Server, Rollen, Bot und Discord-Probleme'],

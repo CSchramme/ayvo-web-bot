@@ -27,7 +27,7 @@ export async function allMessages(thread, max = 5000) {
   return out.reverse().filter((m) => !m.system);
 }
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const when = (ms) => (ms ? new Date(ms).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }) : '–');
 const safeUrl = (u) => (/^https:\/\//.test(u) ? u : '#');
 // Läuft auf bereits escaptem Text: &lt;:name:id&gt; -> Bild vom Discord-CDN

@@ -156,6 +156,16 @@ Unter dem Support-Panel gibt es den Button **Teambeschwerde**. Im Formular wähl
 
 In #team-beschwerden: **Antworten** schickt eine Antwort per DM an die Person (steht auch im Kanal), **Erledigt** schließt die Beschwerde. Pro Person höchstens eine Beschwerde alle 10 Minuten.
 
+## Wer macht was und Bot-Befehle (Website)
+
+`/befehle` auf der Website (verlinkt auf der Startseite und im Team-Info-Panel) zeigt:
+
+- **Wer ist wofür zuständig**: jede Team-Rolle mit ihren Aufgaben, nach Bereichen (`DUTIES` in `src/config.js`)
+- **An wen wende ich mich bei …**: typische Anliegen und der Weg dorthin (`CONTACTS` in `src/config.js`)
+- **Bot-Befehle**: jeder Slash-Befehl mit Unterbefehlen, Optionen, wer ihn nutzt und wo. Die Liste kommt aus `src/commands.js`, also derselben, die der Bot registriert; die Erklärungen stehen dort in `HELP`.
+
+`npm run check` meldet einen Befehl ohne Erklärung oder eine Team-Rolle ohne Zuständigkeit.
+
 ## Team-Panel (Webseite)
 
 Läuft im selben Prozess wie der Bot unter `https://deine-adresse/panel` (Button *Team-Login* auf der Startseite). Das Team meldet sich mit Discord an. Zugang hat, wer im Server Tickets verwalten darf (Support, Moderator, Developer, Management, Discord Manager, Owner). Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.

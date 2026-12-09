@@ -1,0 +1,79 @@
+// Slash-Commands (nur auf dem Ayvo-Server). Der Bot registriert sie, die Website zeigt sie unter /befehle.
+import { InteractionContextType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { CALLS } from './config.js';
+
+const pingOption = (c) => c.addBooleanOption((o) => o.setName('ping').setDescription('Abonnenten der Rolle benachrichtigen'));
+export const COMMANDS = [
+  // Nur für Leute mit "Server verwalten" sichtbar; ausführen darf ihn zusätzlich nur MANAGER_ID.
+  new SlashCommandBuilder().setName('setup').setDescription('Server einrichten (nur Inhaber)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
+    .addBooleanOption((o) => o.setName('alles_loeschen').setRequired(true)
+      .setDescription('True: vorher ALLE Kanäle, Rollen und Emojis löschen. False: nur aktualisieren.')),
+  // Sichtbar für alle mit "@everyone erwähnen" (Owner, Discord Manager, Management, Developer).
+  pingOption(new SlashCommandBuilder().setName('ankuendigung').setDescription('Ankündigung im Ayvo-Design veröffentlichen')
+    .setDefaultMemberPermissions(PermissionFlagsBits.MentionEveryone).setContexts(InteractionContextType.Guild)),
+  pingOption(new SlashCommandBuilder().setName('changelog').setDescription('Changelog im Ayvo-Design veröffentlichen')
+    .setDefaultMemberPermissions(PermissionFlagsBits.MentionEveryone).setContexts(InteractionContextType.Guild)),
+  // Wie /setup alles_loeschen:False: legt neue Kanäle/Rollen aus config.js an, löscht nichts.
+  new SlashCommandBuilder().setName('server').setDescription('Server verwalten')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('update').setDescription('Neue Kanäle, Rollen und Panels übernehmen, ohne etwas zu löschen')),
+  // Sichtbar für alle mit "Rollen verwalten" (Owner, Discord Manager, Management). Team-Leitungen nutzen das Team-Panel.
+  new SlashCommandBuilder().setName('teamupdate').setDescription('Team-Rollen ändern und in #team-updates verkünden')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('vergeben').setDescription('Rolle vergeben: neu im Team oder aufgestiegen (wird verkündet)')
+      .addUserOption((o) => o.setName('user').setDescription('Wer kommt ins Team oder steigt auf?').setRequired(true))
+      .addRoleOption((o) => o.setName('role').setDescription('Die neue Rolle').setRequired(true)))
+    .addSubcommand((s) => s.setName('entziehen').setDescription('Eine Rolle entziehen (verkündet nur, wenn danach keine Team-Rolle bleibt)')
+      .addUserOption((o) => o.setName('user').setDescription('Wem?').setRequired(true))
+      .addRoleOption((o) => o.setName('role').setDescription('Welche Rolle?').setRequired(true)))
+    .addSubcommand((s) => s.setName('verlassen').setDescription('Jemand verlässt das Team: alle Team-Rollen weg, Abschied wird verkündet')
+      .addUserOption((o) => o.setName('user').setDescription('Wer verlässt das Team?').setRequired(true))
+      .addStringOption((o) => o.setName('grund').setDescription('Optional, steht im Abschied (z.B. "Mehr Zeit für das Studium")').setMaxLength(300))),
+  // Stammdaten des Teams: Anfrage an alle in #team-news bzw. Übersicht (nur für Rollen verwalten).
+  new SlashCommandBuilder().setName('teamdaten').setDescription('Teamdaten der Teammitglieder')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('anfrage').setDescription('Alle im Team bitten, ihre Daten auf der Website zu prüfen'))
+    .addSubcommand((s) => s.setName('liste').setDescription('Teamdaten anzeigen (nur für dich sichtbar)')),
+  // Sichtbar für alle mit "Mitglieder moderieren" (Moderation, Leitungen, Management).
+  new SlashCommandBuilder().setName('verwarnung').setDescription('Verwarnungen geben, ansehen und entfernen')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers).setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('geben').setDescription('Jemanden verwarnen (per DM mitgeteilt, ab 3 aktiven gibt es einen Timeout)')
+      .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true))
+      .addStringOption((o) => o.setName('grund').setDescription('Steht in der DM und im Protokoll').setRequired(true).setMaxLength(300)))
+    .addSubcommand((s) => s.setName('liste').setDescription('Verwarnungen einer Person ansehen (nur für dich sichtbar)')
+      .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true)))
+    .addSubcommand((s) => s.setName('entfernen').setDescription('Eine oder alle Verwarnungen einer Person entfernen')
+      .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true))
+      .addIntegerOption((o) => o.setName('nummer').setDescription('Nummer aus /verwarnung liste. Leer: alle').setMinValue(1))),
+  // Nur in Ticket-Threads und nur fürs Support-Team (prüft der Bot selbst, weil Support die Rechte nur in #support hat).
+  ...[['claim', 'Ticket übernehmen'], ['unclaim', 'Ticket wieder freigeben']]
+    .map(([name, text]) => new SlashCommandBuilder().setName(name).setDescription(text).setContexts(InteractionContextType.Guild)),
+  new SlashCommandBuilder().setName('call').setDescription('Jemanden aus Leitung oder Management ins Ticket rufen').setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('rolle').setDescription('Wen brauchst du? Dahinter steht, wofür').setRequired(true)
+      .addChoices(...CALLS.map(([value, name]) => ({ name, value })))),
+];
+
+// Für die Seite /befehle: wer den Befehl nutzt, wo und was er genau macht. Reihenfolge = Reihenfolge auf der Seite.
+export const HELP = [
+  ['Tickets', 'Support-Team, Moderation, Leitungen', 'Nur im Ticket-Thread', {
+    claim: 'Du übernimmst das Ticket. Die Person sieht, wer sich kümmert, das Team sieht im Panel, dass es vergeben ist.',
+    unclaim: 'Gibt das Ticket wieder frei, zum Beispiel wenn du Schluss machst oder jemand anderes besser passt.',
+    call: 'Holt Leitung oder Management dazu: Alle mit der gewählten Rolle kommen in den privaten Thread und werden erwähnt. Je Rolle höchstens alle 10 Minuten.',
+  }],
+  ['Moderation', 'Moderation, Leitungen, Management (Recht „Mitglieder moderieren“)', 'In jedem Kanal, die Antwort siehst nur du', {
+    verwarnung: 'Die Person bekommt eine DM mit dem Grund, #team-moderation ein Protokoll. AutoMod verwarnt automatisch. Verwarnungen gelten 30 Tage, ab 3 aktiven gibt es automatisch einen Timeout (1 Stunde, ab 5 ein Tag, ab 7 eine Woche).',
+  }],
+  ['Beiträge', 'Owner, Discord Manager, Management, Developer (Recht „@everyone erwähnen“)', 'In jedem Kanal, es öffnet sich ein Formular', {
+    ankuendigung: 'Erscheint im Ayvo-Design in #ankündigungen. Mit ping:True wird die Rolle Ankündigungen erwähnt.',
+    changelog: 'Erscheint in #changelog, gegliedert in Neu, Verbessert, Behoben und Entfernt. Mit ping:True wird die Rolle Updates erwähnt. Geht auch im Team-Panel unter Updates, mit Vorschau und Emojis.',
+  }],
+  ['Team', 'Owner, Discord Manager, Management (Recht „Rollen verwalten“)', 'In jedem Kanal', {
+    teamupdate: 'Ändert Team-Rollen und verkündet es in #team-updates. Team-Leitungen vergeben ihre Rollen im Team-Panel.',
+    teamdaten: 'anfrage bittet alle im Team, ihre Daten auf der Website zu prüfen. liste zeigt die Daten, nur für dich sichtbar.',
+  }],
+  ['Server', 'Owner und Discord Manager', 'In jedem Kanal', {
+    server: 'Übernimmt neue Kanäle, Rollen, AutoMod-Regeln und Panels aus der Konfiguration. Löscht nichts.',
+    setup: 'Ersteinrichtung, nur Discord Manager. alles_loeschen:True löscht vorher alle Kanäle, Rollen und Emojis.',
+  }],
+];

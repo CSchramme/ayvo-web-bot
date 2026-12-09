@@ -132,3 +132,34 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   .pulse { animation: none; }
   .feature, .feature:hover { transition: none; transform: none; }
 }
+
+/* ---------- /befehle ---------- */
+.cmd-page { width: min(860px, 100% - 48px); margin: 0 auto; padding: 72px 0 24px; }
+.cmd-page h1 { margin: 0; font-size: clamp(34px, 4.4vw, 52px); font-weight: 650; line-height: 1.05; }
+.cmd-page .section-lead { max-width: none; }
+.cmd-page code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.92em; padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); }
+.cmd-group { padding: 40px 0 8px; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+.cmd-group h2 { margin: 0 0 10px; font-size: 26px; font-weight: 650; }
+.cmd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 22px; color: var(--muted); font-size: 14px; }
+.cmd-meta .icon { width: 16px; height: 16px; }
+.cmd-meta .sep { width: 1px; height: 14px; margin: 0 6px; background: var(--line-strong); }
+.cmd { margin: 0 0 16px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, 0.02); scroll-margin-top: 80px; }
+.cmd h3 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
+.cmd h3 code { font-size: 1em; }
+.cmd p { margin: 6px 0 0; color: var(--text-2); line-height: 1.6; }
+.cmd .cmd-desc { color: var(--muted); }
+.cmd-sub { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.cmd-sub h4 { margin: 0; font-size: 15px; font-weight: 600; }
+.cmd-opts { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.cmd-opts > li { padding-left: 14px; border-left: 2px solid var(--line-strong); }
+.cmd-opts > li > .muted { margin-left: 8px; font-size: 13px; }
+.cmd-opts p { margin: 2px 0 0; font-size: 14px; }
+.cmd-choices { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 14px; line-height: 1.6; }
+@media (max-width: 960px) { .cmd-page .nav { display: none; } }
+.cmd-title { margin: 56px 0 0; font-size: clamp(28px, 3.4vw, 40px); font-weight: 650; }
+.duty-area { margin: 22px 0 10px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; }
+.duties { margin: 0 0 8px; display: grid; gap: 1px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--line); }
+.duties > div { display: grid; grid-template-columns: minmax(160px, 34%) 1fr; gap: 16px; padding: 14px 20px; background: #0d0e11; }
+.duties dt { font-weight: 600; }
+.duties dd { margin: 0; color: var(--text-2); line-height: 1.55; }
+@media (max-width: 640px) { .duties > div { grid-template-columns: 1fr; gap: 4px; } }

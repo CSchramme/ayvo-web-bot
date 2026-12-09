@@ -6,13 +6,14 @@ import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PermissionFlagsBits } from 'discord.js';
 import { nextApplyAt, submitApplication } from './apply.js';
-import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TEAM_KEYS as TEAM, TICKET_TYPES } from './config.js';
+import { APPLY_POSITIONS, ASSIGNABLE, DEV_ROLES, DEV_TICKET_TYPES, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, STAFF, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
 import { requestTeamData, saveTeamData, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { claim, close, isStaff, reply, unclaim } from './tickets.js';
-import { allMessages, plain, transcriptHtml, transcriptName } from './transcript.js';
+import { COMMANDS, HELP } from './commands.js';
+import { allMessages, esc, plain, transcriptHtml, transcriptName } from './transcript.js';
 import { save, state } from './ui.js';
 import { voiceStatus } from './voice.js';
 
@@ -256,6 +257,52 @@ async function transcriptPage(req, res, url, client, guild, id) {
   res.end(transcriptHtml(t, thread ? await allMessages(thread) : []));
 }
 
+// ---------- /befehle: alle Slash-Befehle mit Erklärung, aus derselben Liste, die der Bot registriert ----------
+const OPTION = { 1: 'Unterbefehl', 3: 'Text', 4: 'Zahl', 5: 'Ja/Nein', 6: 'Person', 8: 'Rolle' };
+function optionList(options = []) {
+  const args = options.filter((o) => o.type !== 1);
+  if (!args.length) return '';
+  return `<ul class="cmd-opts">${args.map((o) => `<li><code>${esc(o.name)}</code><span class="muted">${OPTION[o.type] ?? ''}${o.required ? '' : ', optional'}</span>` +
+    `<p>${esc(o.description)}</p>${o.choices ? `<ul class="cmd-choices">${o.choices.map((c) => `<li>${esc(c.name)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`;
+}
+export function commandsHtml() {
+  const byName = Object.fromEntries(COMMANDS.map((c) => [c.name, c.toJSON()]));
+  const groups = HELP.map(([title, who, where, texts]) => `<section class="cmd-group" id="${esc(title.toLowerCase())}"><h2>${esc(title)}</h2>` +
+    `<p class="cmd-meta"><span data-icon="user"></span>${esc(who)}<span class="sep"></span><span data-icon="pin"></span>${esc(where)}</p>` +
+    Object.entries(texts).map(([name, text]) => {
+      const c = byName[name];
+      const subs = (c.options ?? []).filter((o) => o.type === 1);
+      return `<article class="cmd" id="${name}"><h3><code>/${name}</code></h3><p class="cmd-desc">${esc(c.description)}</p><p>${esc(text)}</p>` +
+        (subs.length ? subs.map((o) => `<div class="cmd-sub"><h4><code>/${name} ${esc(o.name)}</code></h4><p>${esc(o.description)}</p>${optionList(o.options)}</div>`).join('') : optionList(c.options)) +
+        '</article>';
+    }).join('') + '</section>').join('');
+  const roleName = (k) => ROLES.find((r) => r.key === k)?.name ?? k;
+  const duties = `<section class="cmd-group" id="zustaendig"><h2>Wer ist wofür zuständig?</h2>` +
+    DUTIES.map(([area, list]) => `<h3 class="duty-area">${esc(area)}</h3><dl class="duties">` +
+      list.map(([k, text]) => `<div><dt>${esc(roleName(k))}</dt><dd>${esc(text)}</dd></div>`).join('') + '</dl>').join('') + '</section>' +
+    `<section class="cmd-group" id="kontakt"><h2>An wen wende ich mich bei …</h2><dl class="duties">` +
+    CONTACTS.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join('') + '</dl></section>';
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ayvo · Wer macht was und Bot-Befehle</title><meta name="description" content="Wer im Ayvo-Team wofür zuständig ist und alle Befehle des Ayvo-Bots.">
+<link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/landing.css"><script src="/landing.js" defer></script></head>
+<body class="landing"><header class="topbar"><a class="brand" href="/" aria-label="Ayvo Startseite"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
+<nav class="nav" aria-label="Bereiche"><a href="#zustaendig">Zuständig</a>${HELP.map(([t]) => `<a href="#${esc(t.toLowerCase())}">${esc(t)}</a>`).join('')}</nav>
+<a class="btn" href="/panel"><span data-icon="login"></span>Team-Login</a></header>
+<main class="cmd-page"><p class="eyebrow">Team und FAQ</p><h1>Wer macht was</h1>
+<p class="section-lead">Wer im Ayvo-Team wofür zuständig ist, an wen du dich mit deinem Anliegen wendest und welche Bot-Befehle es gibt.</p>
+${duties}
+<h2 class="cmd-title" id="befehle">Bot-Befehle</h2>
+<p class="section-lead">Tippe im Discord <code>/</code> und den Namen. Discord zeigt dir nur die Befehle, die du nutzen darfst. Mitglieder brauchen keine Befehle: Regeln, Rollen, Support und Teambeschwerde laufen über Buttons in den Kanälen.</p>
+${groups}
+<section class="cmd-group" id="fragen"><h2>Häufige Fragen</h2>
+<article class="cmd"><h3>Ich sehe einen Befehl nicht.</h3><p>Dann fehlt dir das Recht dafür. Ticket-Befehle erscheinen überall, funktionieren aber nur im Ticket-Thread und nur fürs Team.</p></article>
+<article class="cmd"><h3>Der Befehl antwortet „nicht verfügbar“.</h3><p>Manche Befehle prüft der Bot zusätzlich, etwa /setup und /server. Melde dich beim Discord Manager.</p></article>
+<article class="cmd"><h3>Wo geht das ohne Discord?</h3><p>Tickets, Team-Rollen, Teamdaten und Updates gibt es auch im <a href="/panel">Team-Panel</a>.</p></article>
+</section></main>
+<footer class="footer"><div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>
+<nav class="footer-links" aria-label="Weitere Seiten"><a href="/">Startseite</a><a href="/bewerben">Bewerben</a><a href="/panel">Team-Panel</a></nav></footer></body></html>`;
+}
+
 // ---------- Routen ----------
 async function handle(req, res, client, guild) {
   const url = new URL(req.url, PUBLIC_URL);
@@ -272,6 +319,10 @@ async function handle(req, res, client, guild) {
   }
 
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
+  if (req.method === 'GET' && path === '/befehle') {
+    res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(commandsHtml());
+  }
 
   if (req.method === 'GET' && path === '/auth/login') {
     // Erstes Zeichen merkt sich das Ziel: a = Bewerbungsformular, d = Teamdaten, p = Team-Panel

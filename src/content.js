@@ -102,7 +102,8 @@ export function teamInfoPanel() {
       `Wer in ${ch('waitingRoom')} wartet, erscheint mit Ping in ${ch('ticketLog')}. Mit **Annehmen** öffnet der Bot einen privaten Raum für euch beide.`,
       `### ${em('status')} Team-Panel\n` +
       (panel ? `Unter ${panel} meldest du dich mit Discord an. ` : '') +
-      'Dort liest und beantwortest du Tickets im Browser, siehst den Sprach-Support live und Leitungen verwalten ihr Team.',
+      'Dort liest und beantwortest du Tickets im Browser, siehst den Sprach-Support live und Leitungen verwalten ihr Team.' +
+      (webUrl('/befehle') ? `\nWer wofür zuständig ist und alle Bot-Befehle erklärt: ${webUrl('/befehle')}` : ''),
       `### ${em('community')} Bewerbungen\n` +
       (apply ? `Interessierte bewerben sich über das Formular: ${apply}\n` : 'Bewerbungen kommen als Ticket in der Kategorie Bewerbung.\n') +
       `Jede Bewerbung landet als PDF in ${ch('applications')} (nur Leitungen und Management) und öffnet ein Ticket mit der Person. ` +
