@@ -1,4 +1,4 @@
-﻿# Ayvo Discord-Bot
+# Ayvo Discord-Bot
 
 Node.js-Bot (discord.js). Baut den Ayvo-Server per Befehl komplett auf und betreibt ihn danach: Rollen-Hierarchie mit Rechten, Kanäle, Regeln mit Freischaltung, Benachrichtigungs-Rollen, Ticket-System über private Threads, Sprach-Support mit Warteraum und Ansage, Ankündigungen und Changelogs im Ayvo-Design sowie ein Team-Panel im Browser.
 
