@@ -21,7 +21,7 @@ import { woranCommand } from './devboard.js';
 import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
 import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
-import { devTaskButton, submitDevTask } from './devtask.js';
+import { devTaskButton, devTaskCommand, submitDevTask } from './devtask.js';
 import { CL, changelogCard, footer, postChangelog, publish, withEmojis } from './posts.js';
 
 if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt. Lege eine .env nach Vorlage .env.example an.');
@@ -275,6 +275,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'verwarnung') return await warnCommand(i);
       if (['level', 'rangliste'].includes(i.commandName)) return await levelCommand(i);
       if (i.commandName === 'woran') return await woranCommand(i);
+      if (i.commandName === 'testaufgabe') return await devTaskCommand(i);
       if (['claim', 'unclaim', 'call', 'zuweisen'].includes(i.commandName)) return await ticketCommand(i);
       if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;

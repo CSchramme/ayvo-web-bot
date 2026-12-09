@@ -6,6 +6,7 @@ import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PermissionFlagsBits } from 'discord.js';
 import { applicationDocs, nextApplyAt, submitApplication } from './apply.js';
+import { devTaskOf } from './devtask.js';
 import { applicationPdf } from './pdf.js';
 import { APPLY_POSITIONS, APPLY_VIBE, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, changelogCard, postChangelog } from './posts.js';
@@ -143,7 +144,7 @@ function ticketApplication(id, me) {
   const a = Object.values(applicationDocs()).find((x) => x.thread === id);
   if (!a) return null;
   const { num, name, age, position, hours, github, vibe, about, experience, motivation, status } = a;
-  return { num, name, age, position, hours, github: github || null, vibe: vibe || null, about, experience, motivation, status, task: a.task ?? null };
+  return { num, name, age, position, hours, github: github || null, vibe: vibe || null, about, experience, motivation, status, task: devTaskOf(a.thread) };
 }
 
 async function ticketDetail(client, id, me) {
@@ -294,7 +295,7 @@ function applicationListHtml(list) {
 
 function applicationHtml(a) {
   const facts = [['Name', a.name], ['Alter', `${a.age} Jahre`], ['Position', a.position], ['Verfügbarkeit', a.hours],
-    ...(a.github ? [['GitHub', a.github], ['Vibe Coding', a.vibe], ['Testaufgabe', a.task ? a.task.url : 'noch nicht abgegeben']] : []), ['Discord', `@${a.tag}`],
+    ...(a.github ? [['GitHub', a.github], ['Vibe Coding', a.vibe], ['Testaufgabe', devTaskOf(a.thread)?.url ?? 'noch nicht abgegeben']] : []), ['Discord', `@${a.tag}`],
     ['Eingegangen', deDate(a.at)], ['Status', `${STATUS_TEXT[a.status]}${a.decidedAt ? ` von ${a.decidedByName}, ${deDate(a.decidedAt)}` : ''}`]];
   const block = (title, text) => (text ? `<section class="cmd-group"><h2>${title}</h2><p class="longtext">${esc(text)}</p></section>` : '');
   return teamShell(`Bewerbung #${a.num}`, `<p class="eyebrow"><a href="/bewerbungen">Alle Bewerbungen</a></p><h1>Bewerbung #${a.num}: ${esc(a.name)}</h1>

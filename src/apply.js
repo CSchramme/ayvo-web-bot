@@ -94,7 +94,7 @@ export async function submitApplication(guild, member, body) {
     const thread = await applicationTicket(guild, member, a).catch((err) => { console.error(err); return null; });
     state.applications[member.id].thread = state.applicationDocs[a.num].thread = thread?.id;
     save();
-    if (a.position === 'Developer' && thread) await postDevTask(thread, a).catch(console.error);
+    if (a.position === 'Developer' && thread) await postDevTask(thread, member.id, a.at).catch(console.error);
     const online = webUrl(`/bewerbung/${a.num}`);
     await channel.send(card({
       sections: [`### ${em('community')} Bewerbung #${a.num}: ${e(a.position)}\n` +
