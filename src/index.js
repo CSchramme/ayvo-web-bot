@@ -48,6 +48,7 @@ client.rest.on('rateLimited', (d) => console.log(`[discord] Rate-Limit ${d.metho
 
 client.once(Events.ClientReady, async () => {
   console.log(`Online als ${client.user.tag}`);
+  console.log(process.env.SANDAI_API_KEY?.trim() ? "KI-Vorprüfung der Tickets: an (SandAI)" : "KI-Vorprüfung der Tickets: aus, SANDAI_API_KEY fehlt in der .env");
   const guild = await client.guilds.fetch(GUILD_ID).catch(() => null);
   if (!guild) {
     console.error(`Bot ist nicht auf dem Server ${GUILD_ID}. Einladen mit:\n` +

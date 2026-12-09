@@ -541,3 +541,10 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 .app-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .app-row-main { display: grid; gap: 4px; }
 .app-row .app-actions { display: flex; gap: 8px; }
+
+/* Personen markieren im Antwortfeld */
+.mention-pop { display: flex; flex-direction: column; gap: 2px; width: 240px; grid-template-columns: none; }
+.mention-pop[hidden] { display: none; }
+.mention-head { margin: 6px 8px 2px; font-size: 12px; color: var(--muted, #8b8f98); text-transform: uppercase; letter-spacing: 0.04em; }
+.mention-pick { text-align: left; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.mention-pick:hover, .mention-pick:focus-visible { background: rgba(255, 255, 255, 0.08); outline: 0; }

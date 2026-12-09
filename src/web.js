@@ -152,6 +152,14 @@ function ticketApplication(id, me) {
   return { num, name, age, position, hours, github: github || null, vibe: vibe || null, about, experience, motivation, status, task: devTaskOf(a.thread) };
 }
 
+/** Wen man in einer Panel-Antwort markieren kann: zuerst wer im Ticket ist (Ersteller zuerst), dann das übrige Team. */
+async function mentionable(guild, thread, t) {
+  const inThread = thread ? [...(await thread.members.fetch().catch(() => new Map())).keys()] : [];
+  const ids = [...new Set([t.user, ...inThread, ...guild.members.cache.filter((m) => isStaff(m)).keys()])];
+  return ids.map((uid) => guild.members.cache.get(uid)).filter((m) => m && !m.user.bot)
+    .map((m) => ({ id: m.id, name: m.displayName, inTicket: m.id === t.user || inThread.includes(m.id) }));
+}
+
 async function ticketDetail(client, id, me) {
   const thread = await client.channels.fetch(id).catch(() => null);
   const msgs = thread ? await allMessages(thread) : [];
@@ -161,6 +169,7 @@ async function ticketDetail(client, id, me) {
     application: ticketApplication(id, me),
     // Zuweisen geht nur an Teammitglieder, die in den letzten 30 Minuten geschrieben haben
     active: (await activeTeam(client.guilds.cache.get(GUILD_ID), state.tickets[id])).map((m) => ({ id: m.id, name: m.displayName })),
+    people: await mentionable(client.guilds.cache.get(GUILD_ID), thread, state.tickets[id]),
     url: `https://discord.com/channels/${GUILD_ID}/${id}`,
     messages: msgs.map((m) => ({
       id: m.id,

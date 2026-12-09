@@ -27,6 +27,7 @@ async function purge(guild, keep = new Set()) {
 export async function runSetup(guild, { wipe = false } = {}) {
   const notes = [];
   if (process.env.PUBLIC_URL_ERROR) notes.push(`PUBLIC_URL „${process.env.PUBLIC_URL_ERROR}“ ist keine gültige Adresse, darum fehlen die Website-Buttons. In .env z.B. PUBLIC_URL=https://team.ayvo-home.eu eintragen und den Bot neu starten.`);
+  if (!process.env.SANDAI_API_KEY?.trim()) notes.push('KI-Vorprüfung der Tickets ist aus: SANDAI_API_KEY fehlt in der .env (im Bot-Ordner, eine Zeile SANDAI_API_KEY=dein-schlüssel). Danach den Bot neu starten.');
   const step = (s) => console.log(`[setup] ${s}`);
 
   // 0. Optional: kompletter Reset. Kanäle, Rollen und Emojis löschen.

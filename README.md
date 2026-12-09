@@ -98,6 +98,10 @@ In #wichtige-links postet der Bot eine Karte mit Buttons: *Ticket eröffnen*, *R
 
 **KI-Vorprüfung (SandAI, optional):** Mit `SANDAI_API_KEY` in der `.env` schickt der Bot Kategorie, Betreff und Text jedes neuen Tickets (nicht Bewerbungen) an SandAI. Die KI stuft es als *dringend*, *normal* oder *niedrig* ein und schreibt eine Zusammenfassung in zwei Sätzen. Das Ergebnis erscheint in #team-ticket-log, bei *dringend* mit Ping an die Support-Leitung. Das Ticket selbst wartet nicht darauf: Ist SandAI langsam oder nicht erreichbar, läuft alles normal weiter. Die Einschätzung ist nur ein Hinweis für das Team. Weil Ticket-Texte an einen externen Dienst gehen, gehört das in die Datenschutzerklärung.
 
+Ist die KI-Vorprüfung aus, steht das beim Start im Log und bei `/server update`. Scheitert sie bei einem Ticket (falscher Schlüssel, SandAI nicht erreichbar), steht ein kurzer Hinweis mit dem Grund in #team-ticket-log.
+
+**Antworten aus dem Team-Panel** erscheinen im Ticket als Karte mit dem Namen der Person. Über den @-Knopf neben dem Emoji-Knopf markierst du jemanden: zuerst die Leute im Ticket, darunter das Team. Beim Senden wird daraus eine echte Erwähnung. Rollen und @everyone pingt das Panel nie.
+
 Befehle im Ticket-Thread (nur Support-Team):
 
 - `/claim`: Ticket übernehmen (wie der Button)

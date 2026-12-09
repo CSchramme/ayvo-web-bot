@@ -34,6 +34,7 @@ const ICONS = {
   trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   minus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+  at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/>',
   smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
 };
 const STATUS = { open: 'Offen', claimed: 'In Bearbeitung', closed: 'Geschlossen' };
@@ -276,7 +277,7 @@ function renderDetail(d) {
     h('div', { class: 'd-body', id: 'messages' }),
     d.status === 'closed'
       ? h('div', { class: 'd-closed' }, icon('lock'), `Geschlossen ${rel(d.closedAt)} von ${d.closedByName ?? 'Unbekannt'}. Der Verlauf bleibt lesbar.`)
-      : composer(d.id),
+      : composer(d.id, d.people),
   );
 }
 
@@ -383,7 +384,25 @@ function message(m) {
         : h('a', { class: 'file', href: a.url, target: '_blank', rel: 'noopener noreferrer' }, icon('clip'), a.name))))));
 }
 
-function composer(id) {
+/** Knopf mit Personenliste: fügt @Name ein, beim Senden wird daraus eine echte Erwähnung. */
+function mentionPicker(target, people) {
+  if (!people?.length) return null;
+  const pick = (p) => h('button', { type: 'button', class: 'mention-pick', onclick: () => { insertText(target(), `@${p.name} `); toggle(false); } }, p.name);
+  const inT = people.filter((p) => p.inTicket);
+  const rest = people.filter((p) => !p.inTicket);
+  const pop = h('div', { class: 'emoji-pop mention-pop', role: 'group', 'aria-label': 'Person markieren', hidden: true },
+    ...(inT.length ? [h('p', { class: 'mention-head' }, 'Im Ticket'), ...inT.map(pick)] : []),
+    ...(rest.length ? [h('p', { class: 'mention-head' }, 'Team'), ...rest.map(pick)] : []));
+  const btn = h('button', { type: 'button', class: 'btn btn-icon', title: 'Person markieren', 'aria-label': 'Person markieren', 'aria-expanded': 'false',
+    onclick: () => toggle(pop.hidden) }, icon('at'));
+  const toggle = (open) => { pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+  return h('div', { class: 'emoji-wrap' }, btn, pop);
+}
+/** @Name -> <@id>, längste Namen zuerst (damit "@Max Muster" nicht als "@Max" endet). */
+const withMentions = (text, people = []) => [...people].sort((a, b) => b.name.length - a.name.length)
+  .reduce((s, p) => s.replace(new RegExp(`(^|[^\\w<])@${p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w)`, 'g'), `$1<@${p.id}>`), text);
+
+function composer(id, people) {
   const ta = h('textarea', { rows: '1', maxlength: '1800', placeholder: 'Antwort an den Nutzer schreiben …', 'aria-label': 'Antwort' });
   const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('send'), 'Senden');
   const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 200)}px`; };
@@ -399,7 +418,7 @@ function composer(id) {
       if (!text) return;
       btn.disabled = true;
       try {
-        await api(`/api/tickets/${id}/reply`, { text });
+        await api(`/api/tickets/${id}/reply`, { text: withMentions(text, people) });
         ta.value = '';
         grow();
         await loadDetail(id);
@@ -410,7 +429,7 @@ function composer(id) {
         ta.focus();
       }
     },
-  }, h('div', { class: 'composer-box' }, ta, emojiPicker(() => ta), btn),
+  }, h('div', { class: 'composer-box' }, ta, mentionPicker(() => ta, people), emojiPicker(() => ta), btn),
   h('p', { class: 'hint' }, 'Strg + Enter zum Senden. Der Bot postet die Antwort mit deinem Namen im Ticket-Thread.'));
   return form;
 }

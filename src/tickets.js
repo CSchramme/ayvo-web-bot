@@ -277,8 +277,10 @@ export async function reply(client, id, member, text) {
   if (!t || t.closedAt) return 'Dieses Ticket ist geschlossen.';
   const thread = await threadOf(client, id);
   if (!thread) return 'Der Ticket-Thread existiert nicht mehr.';
-  await thread.send({ content: `**${member.displayName}** · Ayvo Support
-${withEmojis(text)}`, allowedMentions: { parse: [] } });
+  // Als Karte wie die übrigen Bot-Nachrichten. Erwähnt wird nur, wer im Text als <@id> steht (nie @everyone oder Rollen).
+  const users = [...new Set([...text.matchAll(/<@!?(\d{17,20})>/g)].map((x) => x[1]))].slice(0, 20);
+  await thread.send(card({ sections: [`**${member.displayName}** · Ayvo Support
+${withEmojis(text)}`], mentions: { users } }));
   return null;
 }
 
