@@ -323,11 +323,26 @@ export async function claimTicket(i) {
 }
 
 // ---------- Slash-Befehle im Ticket-Thread: /claim, /unclaim, /call ----------
+/** /add: jemanden zusätzlich in den privaten Ticket-Thread holen, z.B. einen Freund des Erstellers oder jemanden aus dem Team. */
+export async function addUser(client, id, actor, targetId) {
+  const t = state.tickets[id];
+  if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
+  const member = await actor.guild.members.fetch(targetId).catch(() => null);
+  if (!member) return 'Diese Person ist nicht auf dem Server.';
+  if (member.user.bot) return 'Bots kann man nicht hinzufügen.';
+  const thread = await client.channels.fetch(id);
+  if (thread.members.cache.has(member.id)) return `${member.displayName} ist schon im Ticket.`;
+  await thread.members.add(member.id);
+  await thread.send(card({ sections: [`${em('community')} <@${member.id}> wurde von <@${actor.id}> zum Ticket hinzugefügt.`], mentions: { users: [member.id] } }));
+  return null;
+}
+
 const TICKET_COMMANDS = {
   claim: [claim, 'Du hast das Ticket übernommen.'],
   unclaim: [unclaim, 'Das Ticket ist wieder frei.'],
   call: [callRole, 'Gerufen. Die Personen sind jetzt im Ticket.'],
   zuweisen: [assign, 'Zugewiesen.'],
+  add: [addUser, 'Hinzugefügt.'],
 };
 export async function ticketCommand(i) {
   if (!state.tickets[i.channelId]) return i.reply(ephemeral(`${em('info')} Diesen Befehl kannst du nur in einem Ticket-Thread nutzen.`));

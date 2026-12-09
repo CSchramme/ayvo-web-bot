@@ -100,6 +100,7 @@ Befehle im Ticket-Thread (nur Support-Team):
 
 - `/claim`: Ticket übernehmen (wie der Button)
 - `/unclaim`: Übernahme zurückgeben. Darf, wer das Ticket hat, oder das Management.
+- `/add user`: holt jemanden zusätzlich ins Ticket (z.B. einen Freund der Person oder jemanden aus dem Team), mit Erwähnung im Thread. Nicht für Bots und nur in offenen Tickets.
 - `/zuweisen user`: gibt das Ticket an ein Teammitglied (Erwähnung, wird dem Thread hinzugefügt). Erlaubt sind nur Teammitglieder, die in den letzten 30 Minuten etwas geschrieben haben, in Discord oder als Antwort im Team-Panel. Weitergeben darf, wer das Ticket hat, oder das Management. Im Team-Panel geht das über die Auswahl *Zuweisen* im Ticket
 - **Automatisch:** Neue Tickets (außer Bewerbungen) weist der Bot selbst zu: an die aktive Person mit den wenigsten offenen Tickets, die die Kategorie sehen darf. Dann wird nur sie erwähnt statt der ganzen Support-Rolle. Ist niemand aktiv, pingt der Bot wie bisher die Rollen
 - `/close [grund]`: schließt das Ticket sofort, Transkript per DM und ins Ticket-Log. Der Grund steht in Abschlussnachricht, Log und DM. Auch die Person, die das Ticket eröffnet hat, darf es

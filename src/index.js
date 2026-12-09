@@ -276,7 +276,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (['level', 'rangliste'].includes(i.commandName)) return await levelCommand(i);
       if (i.commandName === 'woran') return await woranCommand(i);
       if (i.commandName === 'testaufgabe') return await devTaskCommand(i);
-      if (['claim', 'unclaim', 'call', 'zuweisen'].includes(i.commandName)) return await ticketCommand(i);
+      if (['claim', 'unclaim', 'call', 'zuweisen', 'add'].includes(i.commandName)) return await ticketCommand(i);
       if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;
       if (i.commandName === 'ankuendigung') return await i.showModal(announceModal(ping));

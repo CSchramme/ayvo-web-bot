@@ -57,6 +57,8 @@ export const COMMANDS = [
     .addStringOption((o) => o.setName('grund').setDescription('Optional, steht in der Abschlussnachricht und der DM').setMaxLength(300)),
   new SlashCommandBuilder().setName('close-request').setDescription('Die Person fragen, ob das Ticket geschlossen werden kann').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('grund').setDescription('Optional, z.B. "Problem ist mit Version 1.4 behoben"').setMaxLength(300)),
+  new SlashCommandBuilder().setName('add').setDescription('Jemanden zu diesem Ticket hinzufügen').setContexts(InteractionContextType.Guild)
+    .addUserOption((o) => o.setName('user').setDescription('Wer soll das Ticket sehen und mitschreiben?').setRequired(true)),
   new SlashCommandBuilder().setName('zuweisen').setDescription('Ticket an jemanden aus dem Team geben, der gerade aktiv ist').setContexts(InteractionContextType.Guild)
     .addUserOption((o) => o.setName('user').setDescription('Nur wer in den letzten 30 Minuten etwas geschrieben hat').setRequired(true)),
   new SlashCommandBuilder().setName('woran').setDescription('Eintragen, woran du gerade arbeitest, oder sehen, wer woran arbeitet').setContexts(InteractionContextType.Guild)
@@ -79,6 +81,7 @@ export const HELP = [
     close: 'Schließt das Ticket sofort. Die Person bekommt das Transkript per DM, das Team im Ticket-Log. Auch die Person selbst kann /close nutzen.',
     'close-request': 'Fragt die Person mit Erwähnung, ob ihr Anliegen erledigt ist. Sie klickt „Ja, schließen“ oder „Nein, offen lassen“.',
     zuweisen: 'Gibt das Ticket an ein Teammitglied, das in den letzten 30 Minuten etwas geschrieben hat (Discord oder Team-Panel). Die Person wird erwähnt und dem Thread hinzugefügt. Neue Tickets weist der Bot selbst zu: an die aktive Person mit den wenigsten offenen Tickets.',
+    add: 'Holt jemanden zusätzlich ins Ticket, zum Beispiel einen Freund der Person oder jemanden aus dem Team. Die Person wird erwähnt und kann ab dann mitlesen und mitschreiben.',
     call: 'Holt Leitung oder Management dazu: Alle mit der gewählten Rolle kommen in den privaten Thread und werden erwähnt. Je Rolle höchstens alle 10 Minuten.',
   }],
   ['Moderation', 'Moderation, Leitungen, Management (Recht „Mitglieder moderieren“)', 'In jedem Kanal, die Antwort siehst nur du', {
