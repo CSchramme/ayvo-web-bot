@@ -535,3 +535,9 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 @media (max-width: 640px) { .dev-board { grid-template-columns: 1fr; } }
 .d-actions select.assign { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.04); color: var(--text); font: inherit; font-size: 13px; }
 .d-actions select.assign:disabled { color: var(--dim); }
+
+/* Reiter Bewerbungen */
+.apps-list { display: grid; gap: 10px; }
+.app-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.app-row-main { display: grid; gap: 4px; }
+.app-row .app-actions { display: flex; gap: 8px; }

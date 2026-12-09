@@ -134,7 +134,8 @@ async function boot() {
   $('#me-name').textContent = me.name;
   $('#me-role').textContent = me.role;
   EMOJIS = (me.emojis ?? []).sort((a, b) => (a.name === 'ayvo' ? -1 : b.name === 'ayvo' ? 1 : a.name.localeCompare(b.name)));
-  if (me.canTeam || me.canTeamData || me.canUpdates || me.canDev) setupViews(me);
+  HOME = me.canSupport ? 'support' : 'apps';
+  if (me.canTeam || me.canTeamData || me.canUpdates || me.canDev || me.canApps) setupViews(me);
   if (me.canTeam) setupTeam();
   if (me.canTeamData) setupData();
   if (me.canUpdates) setupUpdates();
@@ -147,6 +148,7 @@ async function boot() {
     await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     showLogin();
   });
+  if (!me.canSupport) return showView(start ?? 'apps', 'replace'); // nur Bewerbungen freigegeben: kein Support-Bereich
   $('#search').addEventListener('input', (e) => { S.query = e.target.value.trim().toLowerCase(); renderList(); });
   $('#tabs').append(...FILTERS.map(([key, label]) => h('button', {
     class: 'tab', role: 'tab', type: 'button', 'data-filter': key, 'aria-selected': String(S.filter === key),
@@ -474,9 +476,12 @@ function setupViews(me) {
   $('#views [data-view="data"]').hidden = !me.canTeamData;
   $('#views [data-view="updates"]').hidden = !me.canUpdates;
   $('#views [data-view="dev"]').hidden = !me.canDev;
+  $('#views [data-view="apps"]').hidden = !me.canApps;
+  $('#views [data-view="support"]').hidden = !me.canSupport;
   document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
 }
-const VIEW_PATHS = { support: '/panel', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung' };
+const VIEW_PATHS = { support: '/panel', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen' };
+let HOME = 'support'; // Start-Reiter: Support, oder Bewerbungen für Personen ohne Team-Rolle
 
 function setupTeam() {
   $('#team-search').addEventListener('input', (e) => { T.query = e.target.value.trim().toLowerCase(); renderTeam(); });
@@ -488,7 +493,7 @@ function setupTeam() {
 /** history: 'push' (Klick auf Reiter), 'replace' (Start) oder 'none' (Zurück im Browser). */
 function showView(view, history = 'push') {
   const tab = $(`#views [data-view="${view}"]`);
-  if (!tab || tab.hidden || $('#views').hidden) view = 'support'; // Reiter ohne Berechtigung: Support zeigen
+  if (!tab || tab.hidden || $('#views').hidden) view = HOME; // Reiter ohne Berechtigung: Startseite zeigen
   if (history !== 'none' && location.pathname !== VIEW_PATHS[view]) window.history[`${history}State`](null, '', VIEW_PATHS[view]);
   document.querySelectorAll('#views .tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
   $('#view-support').hidden = view !== 'support';
@@ -496,12 +501,28 @@ function showView(view, history = 'push') {
   $('#view-data').hidden = view !== 'data';
   $('#view-updates').hidden = view !== 'updates';
   $('#view-dev').hidden = view !== 'dev';
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung' }[view];
+  $('#view-apps').hidden = view !== 'apps';
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
   if (view === 'updates') loadUpdates();
   if (view === 'dev') loadDev();
+  if (view === 'apps') loadApps();
+}
+
+const APP_STATUS = { offen: 'Offen', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' };
+async function loadApps() {
+  let list;
+  try { list = await api('/api/applications'); } catch (e) { return toast(e.message); }
+  $('#apps-list').replaceChildren(...(list.length ? list.map((a) => h('div', { class: 'card app-row' },
+    h('div', { class: 'app-row-main' },
+      h('strong', {}, `#${a.num} ${a.name}`),
+      h('span', { class: 'muted' }, `${a.position} · ${a.age} Jahre · ${new Date(a.at).toLocaleDateString('de-DE')} · ${APP_STATUS[a.status] ?? a.status}`)),
+    h('div', { class: 'app-actions' },
+      h('a', { class: 'btn', href: `/bewerbung/${a.num}`, target: '_blank', rel: 'noopener' }, icon('external'), 'Online ansehen'),
+      h('a', { class: 'btn', href: `/bewerbung/${a.num}?pdf` }, icon('download'), 'PDF'))))
+    : [h('p', { class: 'muted' }, 'Gerade sind keine Bewerbungen online. Ältere PDFs liegen in #team-bewerbungen.')]));
 }
 
 async function loadTeam() {

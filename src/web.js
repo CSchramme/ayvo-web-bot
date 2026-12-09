@@ -8,7 +8,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { applicationDocs, nextApplyAt, submitApplication } from './apply.js';
 import { devTaskOf } from './devtask.js';
 import { applicationPdf } from './pdf.js';
-import { APPLY_POSITIONS, APPLY_VIBE, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
+import { APPLY_POSITIONS, APPLY_VIBE, APPLY_VIEWERS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
 import { requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
@@ -74,7 +74,7 @@ function redirect(res, location) {
 const FILES = {
   '/': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
-  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', // eigene Links je Reiter
+  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png',
@@ -138,9 +138,14 @@ const ticketView = (id, t) => ({
 });
 
 /** Die Bewerbung zu einem Bewerbungs-Ticket, nur für alle, die #team-bewerbungen sehen. */
+/** Darf Bewerbungen sehen: wer #team-bewerbungen sieht, oder steht in APPLY_VIEWERS (gilt auch vor /server update). */
+const canApps = (m) => {
+  const channel = m.guild.channels.cache.get(state.channels.applications);
+  return APPLY_VIEWERS.includes(m.id) || (!!channel && m.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel));
+};
+
 function ticketApplication(id, me) {
-  const channel = me.guild.channels.cache.get(state.channels.applications);
-  if (!channel || !me.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel)) return null;
+  if (!canApps(me)) return null;
   const a = Object.values(applicationDocs()).find((x) => x.thread === id);
   if (!a) return null;
   const { num, name, age, position, hours, github, vibe, about, experience, motivation, status } = a;
@@ -312,7 +317,7 @@ async function applicationsPage(req, res, url, guild, num) {
   let allowed = false;
   for (const uid of ids) {
     const m = await guild.members.fetch(uid).catch(() => null);
-    if (m && channel && m.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel)) { allowed = true; break; }
+    if (m && canApps(m)) { allowed = true; break; }
   }
   if (!allowed) {
     if (url.searchParams.has('fehler')) return plainPage(res, 403, 'Die Anmeldung hat nicht geklappt. Bitte den Link noch einmal öffnen.');
@@ -440,7 +445,7 @@ async function handle(req, res, client, guild) {
       res.setHeader('Set-Cookie', [cookie(C.apply, newSession(`apply:${member.id}`), 86_400), cookie(C.oauth, '', 0)]);
       return redirect(res, home);
     }
-    if (!member || !isStaff(member)) return redirect(res, '/panel?fehler=team');
+    if (!member || !(isStaff(member) || canApps(member))) return redirect(res, '/panel?fehler=team');
     res.setHeader('Set-Cookie', [cookie(C.session, newSession(member.id), 7 * 86_400), cookie(C.oauth, '', 0)]);
     return redirect(res, '/panel');
   }
@@ -460,17 +465,24 @@ async function handle(req, res, client, guild) {
   // Ab hier nur fürs Team. Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
   const session = readSession(cookies(req)[C.session]);
   const me = session && (await guild.members.fetch(session.id).catch(() => null));
-  if (!me || !isStaff(me)) return send(res, 401, { error: 'Nicht angemeldet' });
+  if (!me || !(isStaff(me) || canApps(me))) return send(res, 401, { error: 'Nicht angemeldet' });
   // CSRF-Schutz zusätzlich zu SameSite: fremde Seiten können kein JSON ohne Preflight senden.
   if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
 
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canTeamData(me), canDev: canDev(me),
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: isStaff(me), canApps: canApps(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canTeamData(me), canDev: canDev(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
       emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }
+  if (req.method === 'GET' && path === '/api/applications') {
+    if (!canApps(me)) return send(res, 403, { error: 'Bewerbungen sehen nur Founder, Discord Manager, Management, Team-Leitungen und freigegebene Personen.' });
+    return send(res, 200, Object.values(applicationDocs()).sort((a, b) => b.at - a.at)
+      .map(({ num, name, position, age, status, at }) => ({ num, name, position, age, status, at })));
+  }
+  // Wer nur Bewerbungen sehen darf (APPLY_VIEWERS ohne Team-Rolle), kommt hier nicht weiter
+  if (!isStaff(me)) return send(res, 403, { error: 'Das sieht nur das Team.' });
   if (req.method === 'GET' && path === '/api/overview') return send(res, 200, overview(guild, ticketScope(me)));
 
   // Teamdaten (Vorname, Alter ...): nur mit "Rollen verwalten", wie /teamdaten liste
