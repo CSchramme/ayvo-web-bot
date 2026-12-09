@@ -76,7 +76,7 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-info (Zuständigkeiten und Abläufe, nur der Bot), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-beschwerden (nur Founder, Discord Manager, Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+| Team | #team-info (Zuständigkeiten und Abläufe, nur der Bot), #leitung (Chat der Leitung, Meldungen zur Testphase), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-beschwerden (nur Founder, Discord Manager, Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
 | Büro (nur Team, ganz unten) | #rezeption (Auswahl, zu wem man möchte), Büro-Warteraum (Voice), #büro-anfragen (nur Founder, Discord Manager, Social Media Leitung, Lead Developer) |
 
 ### Team-Infos
@@ -233,16 +233,20 @@ Für Founder, Discord Manager, Management und Developer (alle mit dem Recht *@ev
 
 Beide Posts haben Header-Grafik und Ayvo-Design und werden in Ankündigungskanälen automatisch veröffentlicht. `ping` erwähnt die Abonnenten aus #rollen. Emojis im Formulartext einfach als `:ayvo_neu:` schreiben.
 
+## Testphase (Trainees)
+
+Wer **Dev Trainee** oder **Support Trainee** wird, hat eine Testphase von 14 Tagen (`TRIAL_DAYS`, `TRIALS` in `src/config.js`). Danach postet der Bot in **#leitung** eine Meldung mit Ping an Discord Manager und die zuständige Leitung (Lead Developer bzw. Support-Leitung): seit wann die Person Trainee ist und dass entschieden werden muss (mit `/teamupdate` übernehmen, verlängern oder beenden). Die Meldung kommt einmal pro Testphase. Verliert die Person die Trainee-Rolle, ist die Testphase erledigt. Wer beim ersten Start schon Trainee ist, wird ab dann gezählt.
+
 ## Bewerbungen
 
 Mit eingeschaltetem Team-Panel führt der Button *Bewerbung* in #support zum Formular unter `https://deine-adresse/bewerben` (ohne Panel öffnet er ein Ticket).
 
 1. Bewerber melden sich mit Discord an. Sie müssen auf dem Server sein, Zugriff aufs Team-Panel bekommen sie dadurch nicht.
-2. Formular: Name, Alter, Position (Support, Moderation, Developer, Sonstiges), Zeit, Über dich, Erfahrung, Motivation, Einwilligung.
+2. Formular: Name, Alter, Position (Support, Moderation, Developer, Sonstiges), Zeit, Über dich, Erfahrung, Motivation, Einwilligung. Bei **Developer** zusätzlich Pflicht: **GitHub-Profil** (Link oder Benutzername, wird zu `https://github.com/name`) und **Vibe Coding** (Programmierst du mit KI? Ja, vor allem / Teilweise / Nein, `APPLY_VIBE`). Beides steht im Post, online und im PDF.
 3. Der Bot erzeugt daraus ein PDF im Ayvo-Design („Bewerbung von …“ mit Header-Grafik) und postet es mit einer Kurzübersicht und den Buttons **Annehmen** und **Ablehnen** in #team-bewerbungen.
 4. Gleichzeitig öffnet er ein Ticket (Kategorie Bewerbung) mit der Person und pingt Management und Team-Leitungen. Dort klärt das Team Rückfragen. Hat die Person schon ein offenes Ticket, kommt die Bewerbung dort hinein.
 5. Entscheiden dürfen alle mit *Rollen verwalten* und die Team-Leitungen:
-   - **Annehmen**: Die Person bekommt die passende Rolle (Support → Support Trainee, Moderation → Moderator, Developer → Developer, bei *Sonstiges* von Hand per `/teamupdate vergeben`), die Begrüßung in #team-updates und die Rolle Ayvo Team. Name, Alter und Zeit wandern in die Teamdaten, im Ticket steht der Glückwunsch mit Link zum Teamdaten-Formular.
+   - **Annehmen**: Die Person bekommt die passende Rolle (Support → Support Trainee, Moderation → Moderator, Developer → Dev Trainee, bei *Sonstiges* von Hand per `/teamupdate vergeben`), die Begrüßung in #team-updates und die Rolle Ayvo Team. Name, Alter und Zeit wandern in die Teamdaten, im Ticket steht der Glückwunsch mit Link zum Teamdaten-Formular.
    - **Ablehnen**: freundliche Absage im Ticket.
    - Die Buttons an der Bewerbung werden durch das Ergebnis ersetzt, der Link *Im Browser ansehen* bleibt.
 6. Pro Person eine Bewerbung alle 7 Tage (`APPLY_COOLDOWN_DAYS`).
@@ -256,7 +260,7 @@ Stammdaten aller Teammitglieder, damit die Teamliste aktuell ist.
 
 - **Formular** unter `https://deine-adresse/teamdaten`: Anmeldung mit Discord, nur für Mitglieder mit einer Team-Rolle. Discord-Name und Team-Rolle trägt der Bot ein, das Mitglied prüft Vorname, Nachname (optional), Alter, Verfügbarkeit und Sprachen (optional) und bestätigt die Einwilligung.
 - Nach einer angenommenen Bewerbung sind die Angaben schon vorausgefüllt und gelten als *noch nicht bestätigt*, bis die Person sie speichert.
-- **Vorname als Nickname:** Sobald jemand seine Angaben bestätigt hat, setzt der Bot den Vornamen als Server-Nickname und stellt ihn wieder her, wenn er geändert wird. Beim Start gleicht er alle ab. Wer das Team verlässt, bekommt seinen alten Discord-Namen zurück. Den Server-Owner und Rollen über der Bot-Rolle kann Discord nicht umbenennen. Den eigenen Nickname ändern kann niemand mehr (Mitgliedsrechte ohne *Nickname ändern*), nur Moderation und Leitung über *Nicknames verwalten*.
+- **Vorname als Nickname:** Jedes Teammitglied mit Teamdaten heißt auf dem Server mit Vornamen, auch vor der Bestätigung (dann aus der Bewerbung). Der Bot setzt ihn beim Speichern, bei Rollenänderungen und alle 10 Minuten, ein geänderter Nickname wird also zurückgesetzt. Wer das Team verlässt, bekommt seinen alten Discord-Namen zurück. Den Server-Owner und Rollen über der Bot-Rolle kann Discord nicht umbenennen. Den eigenen Nickname ändern kann niemand (Mitgliedsrechte ohne *Nickname ändern*), nur Moderation und Leitung über *Nicknames verwalten*.
 - `/teamdaten anfrage`: postet in #team-news eine Bitte mit Ping an Ayvo Team und Button zum Formular, die Antwort zeigt, wie viele noch fehlen.
 - `/teamdaten liste`: alle Teammitglieder mit ihren Angaben, Stand und Status (geprüft, noch nicht bestätigt, fehlt). Nur für dich sichtbar.
 - **Team-Panel, Reiter *Teamdaten***: dieselbe Liste als Tabelle. Kennzahlen (im Team, geprüft, nicht bestätigt, fehlt), Filter nach Status und Rolle, Suche über Name, Benutzername, Rolle, Alter, Verfügbarkeit und Sprachen, Sortieren per Klick auf die Spaltenüberschrift. *CSV* lädt alles für Excel herunter, *Erinnern* postet dasselbe wie `/teamdaten anfrage` (zweiter Klick bestätigt, weil es @Ayvo Team pingt).

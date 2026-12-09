@@ -188,6 +188,9 @@ export const CATEGORIES = [
     { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Neuigkeiten und neue Aufgaben fürs Team, z.B. für die Entwicklung. Founder, Leitungen und Management schreiben hier.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
     { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
+    // Chat der Leitung (Founder, Discord Manager, Management und alle Leitungen). Hier meldet der Bot das Ende der Testphase.
+    { key: 'leadChat', emoji: '🗝️', name: 'leitung', topic: 'Austausch der Leitung. Der Bot meldet hier, wenn die Testphase eines Trainees vorbei ist.',
+      perms: Object.fromEntries(['developer', 'devTrial', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) },
     // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Founder.
     { key: 'applications', emoji: '📄', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['social', 'developer', 'devTrial', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
@@ -226,6 +229,9 @@ export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Sonstiges
 export const APPLY_VIBE = ['Ja, vor allem mit KI', 'Teilweise, KI als Hilfe', 'Nein, ich schreibe selbst'];
 export const APPLY_COOLDOWN_DAYS = 7; // so oft darf sich dieselbe Person bewerben
 // Rolle, die eine angenommene Bewerbung automatisch bekommt (Sonstiges: Rolle von Hand per /teamupdate).
+// Testphase: Trainee-Rolle -> [volle Rolle, zuständige Leitung]. Nach TRIAL_DAYS Tagen meldet der Bot in #leitung.
+export const TRIALS = { devTrial: ['developer', 'devLead'], supportTrial: ['support', 'supportLead'] };
+export const TRIAL_DAYS = 14;
 export const APPLY_ROLES = { Support: 'supportTrial', Moderation: 'moderator', Developer: 'devTrial' };
 // Wer über Bewerbungen entscheidet: alle mit "Rollen verwalten" und die Team-Leitungen. Sie werden im Bewerbungs-Ticket gepingt.
 export const APPLY_PING = ['management', 'devLead', 'modLead', 'supportLead'];

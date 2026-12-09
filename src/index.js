@@ -16,6 +16,7 @@ import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
 import { onAutoMod, onTeamPing, warnCommand } from './automod.js';
+import { checkTrainees } from './trainees.js';
 import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
 import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
@@ -58,7 +59,10 @@ client.once(Events.ClientReady, async () => {
   ogBackfill(guild).catch(console.error);
   syncTeam(guild).catch(console.error);
   // Ohne Server-Members-Events: Rollen, die in Discord von Hand geändert werden, alle 10 Minuten abgleichen.
-  setInterval(() => syncTeam(guild).catch(console.error), 10 * 60_000);
+  setInterval(() => {
+    syncTeam(guild).catch(console.error);
+    checkTrainees(guild).catch(console.error); // Testphase der Trainees (14 Tage)
+  }, 10 * 60_000);
   startWeb(client);
 });
 

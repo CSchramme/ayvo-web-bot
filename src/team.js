@@ -2,6 +2,7 @@
 import { ChannelType, escapeMarkdown, PermissionFlagsBits as P } from 'discord.js';
 import { ASSIGNABLE, STAFF, TEAMS, TEAM_KEYS } from './config.js';
 import { dropTeamData, syncNick } from './teamdata.js';
+import { noteTrainee } from './trainees.js';
 import { card, em, state } from './ui.js';
 
 const isOwner = (m) => m.id === m.guild.ownerId || m.permissions.has(P.Administrator);
@@ -66,6 +67,7 @@ export async function leaveTeam(actor, member) {
 export async function syncTeamRole(member) {
   const id = state.roles.team;
   if (!id || member.user.bot) return;
+  noteTrainee(member);
   const should = TEAM_KEYS.some((k) => member.roles.cache.has(state.roles[k]));
   const first = state.teamData[member.id]?.firstName;
   if (!should) { // Teamdaten (und den Vornamen als Nickname) nur, solange jemand im Team ist
