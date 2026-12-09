@@ -105,4 +105,30 @@ assert.equal(typeof validateTeamData({ ...td, age: 12.5 }), 'string');
 assert.equal(typeof validateTeamData({ ...td, consent: false }), 'string');
 assert.equal(typeof validateTeamData({ ...td, lastName: 'x'.repeat(61) }), 'string');
 
+// Schreibrechte wie Discord rechnen (Rollenrechte, dann @everyone-Overwrite, dann Rollen-Overwrites): Support, Trainees und
+// Moderation schreiben nur in der Community, in #beta-feedback und in #team-chat, nie in #team-info, Logs oder Info-Kanälen.
+const merged = (...sets) => {
+  const m = {};
+  for (const s of sets) for (const [k, v] of Object.entries(s ?? {})) {
+    const allow = v.allow ?? [], deny = v.deny ?? [];
+    m[k] = { allow: [...(m[k]?.allow ?? []).filter((x) => !deny.includes(x)), ...allow], deny: [...(m[k]?.deny ?? []).filter((x) => !allow.includes(x)), ...deny] };
+  }
+  return m;
+};
+const can = (keys, ow, perm) => {
+  let has = keys.some((k) => ROLES.find((r) => r.key === k).perms.includes(perm));
+  if (ow.everyone?.deny?.includes(perm)) has = false;
+  if (ow.everyone?.allow?.includes(perm)) has = true;
+  const own = keys.map((k) => ow[k]).filter(Boolean);
+  if (own.some((o) => o.deny?.includes(perm))) has = false;
+  if (own.some((o) => o.allow?.includes(perm))) has = true;
+  return has;
+};
+const writable = (role) => CATEGORIES.flatMap((cat) => cat.channels.filter((c) => !c.voice && !c.stage)
+  .filter((c) => { const ow = merged(cat.perms, c.perms); const keys = [role, 'member', 'team']; return can(keys, ow, P.ViewChannel) && can(keys, ow, P.SendMessages); })
+  .map((c) => c.key));
+for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
+  assert.deepEqual(writable(role), ['general', 'setups', 'ideas', 'offtopic', 'betaFeedback', 'teamChat'], `${role} schreibt zu viel`);
+}
+
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

@@ -43,9 +43,9 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Discord Manager** | Verwaltung des Discord-Servers, darf `/setup` | wie Management |
 | **Bot & Website Lead** | leitet Discord-Bot und Team-Website (bekommt der Discord Manager automatisch) | wie Developer, über `/call` im Ticket rufbar |
 | **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
-| **Social Media Leitung** | Social Media und Außenauftritt | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates, #team-updates und #beta-infos posten, gehört zum Team (sieht den Team-Bereich, bekommt Ayvo Team) |
+| **Social Media Leitung** | Social Media und Außenauftritt | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates und #beta-infos posten, gehört zum Team (sieht den Team-Bereich, bekommt Ayvo Team) |
 | **Lead Developer** | Leitung Entwicklung | wie Developer, vergibt im Team-Panel Developer und Dev Trainee |
-| **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates und #beta-infos posten, sieht im Panel nur Fehler- und Technik-Tickets |
+| **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #updates und #beta-infos posten (#ankündigungen über `/ankuendigung`), sieht im Panel nur Fehler- und Technik-Tickets |
 | **Dev Trainee** | neue Entwickler in der Einarbeitung (bestehende Rolle, per ID in `config.js` übernommen) | Mitgliedsrechte, sieht im Panel nur Fehler- und Technik-Tickets, keine Posts in Ankündigungskanälen, keine Bewerbungen. Angenommene Developer-Bewerbungen bekommen diese Rolle |
 | **Moderations-Leitung** | Leitung Moderation | wie Moderator, vergibt im Team-Panel die Rolle Moderator |
 | **Moderator** | Moderation | Kicken, Bannen, Timeout, Nachrichten, Threads und Nicknames verwalten, Audit-Log, Voice-Moderation |
@@ -77,6 +77,8 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
 | Team | #team-info (Zuständigkeiten und Abläufe, nur der Bot), #leitung (Chat der Leitung, Meldungen zur Testphase), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-beschwerden (nur Founder, Discord Manager, Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+
+**Wer wo schreibt:** Support, Trainees und Moderation schreiben nur in der Community (#allgemein, #setups, #vorschläge, #off-topic), in #beta-feedback und in #team-chat. #team-info, #team-news, die Logs, #team-hinweise, die Info-Kanäle und das Büro (außer dem Warteraum) sind für sie nur zum Lesen. In #team-updates schreiben nur Discord Manager und Management selbst, Beförderungen postet sonst der Bot. `npm run check` prüft das bei jeder Änderung.
 | Büro (nur Team, ganz unten) | #rezeption (Auswahl, zu wem man möchte), Büro-Warteraum (Voice), #büro-anfragen (nur Founder, Discord Manager, Social Media Leitung, Lead Developer) |
 
 ### Team-Infos

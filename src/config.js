@@ -138,7 +138,9 @@ export const CALLS = [
 // perms: { everyone | <rollen-key>: { allow: [...], deny: [...] } }. Kanal-Rechte ergänzen die der Kategorie.
 // @everyone (nicht freigeschaltet) sieht nur #willkommen und #regeln. Alles andere kommt über "Mitglied".
 const staffSee = Object.fromEntries(STAFF.map((k) => [k, { allow: [P.ViewChannel] }]));
-const posters = Object.fromEntries(['manager', 'management', 'social', 'devLead', 'developer'].map((k) => [k, { allow: [P.SendMessages] }]));
+// Wer in den Info-Kanälen selbst schreiben darf (Bot-Befehle wie /ankuendigung posten unabhängig davon über den Bot).
+const writers = (...keys) => Object.fromEntries(keys.map((k) => [k, { allow: [P.SendMessages] }]));
+const posters = writers('manager', 'management', 'social', 'devLead', 'developer');
 // Bühnen-Moderation (Discord: Kanäle verwalten + Stummschalten + Verschieben): darf Leute auf die Bühne holen und runternehmen.
 const stageMods = Object.fromEntries(['manager', 'management', 'social', 'devLead', 'developer', 'modLead', 'moderator']
   .map((k) => [k, { allow: [P.ManageChannels, P.MuteMembers, P.MoveMembers] }]));
@@ -152,9 +154,9 @@ export const CATEGORIES = [
     { key: 'joins', emoji: '🚪', name: 'kommen-und-gehen', topic: 'Wer neu dazukommt und wer uns verlässt. Nur der Bot schreibt hier.' },
     { key: 'rules', emoji: '📜', name: 'regeln', topic: 'Die Regeln des Servers. Einmal bestätigen, dann ist alles freigeschaltet.', perms: { everyone: { allow: READ } } },
     { key: 'links', emoji: '🔗', name: 'wichtige-links', topic: 'Alle wichtigen Links rund um Ayvo. Nur das Team schreibt hier.' },
-    { key: 'news', emoji: '📢', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: posters },
+    { key: 'news', emoji: '📢', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: writers('manager', 'management', 'social') },
     { key: 'changelog', emoji: '🔄', name: 'updates', announcement: true, topic: 'Neue Ayvo-Versionen und Änderungen. Nur das Team schreibt hier.', perms: posters },
-    { key: 'teamUpdates', emoji: '🎉', name: 'team-updates', announcement: true, topic: 'Neu im Team und Beförderungen. Nur das Team schreibt hier.', perms: posters },
+    { key: 'teamUpdates', emoji: '🎉', name: 'team-updates', announcement: true, topic: 'Neu im Team und Beförderungen. Nur das Team schreibt hier.', perms: writers('manager', 'management') },
     { key: 'roles', emoji: '🔔', name: 'rollen', topic: 'Benachrichtigungen auswählen. Einfach per Button an- und abmelden.' },
   ] },
   { key: 'catCommunity', name: 'Community', channels: [
@@ -199,7 +201,7 @@ export const CATEGORIES = [
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'management'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
     { key: 'modLog', emoji: '🛡️', name: 'team-moderation', topic: 'AutoMod-Meldungen und Verwarnungen. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
-    { key: 'updates', emoji: '📡', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.' },
+    { key: 'updates', emoji: '📡', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'teamVoice', emoji: '🎧', name: 'Team-Besprechung', voice: true },
   ] },
   // Büro (nur fürs Team, ganz unten): Termin bei den hochrangigen Rollen (OFFICE). In den Büro-Warteraum, in #rezeption
