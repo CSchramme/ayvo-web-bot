@@ -73,6 +73,9 @@ export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, b
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
 export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
+// Verwarnungen (AutoMod und /verwarnung) gelten so viele Tage. Ab [Anzahl] aktiven Verwarnungen: Timeout in Minuten.
+export const WARN_DAYS = 30;
+export const WARN_STEPS = [[3, 60], [5, 24 * 60], [7, 7 * 24 * 60]];
 // /call im Ticket: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
 export const CALLS = [
   ['manager', 'Discord Manager: Server, Rollen, Bot und Discord-Probleme'],
@@ -139,6 +142,7 @@ export const CATEGORIES = [
     // Bewerbungen sehen nur Leitungen, Management, Discord Manager und Owner.
     { key: 'applications', emoji: '📄', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['social', 'developer', 'devTrial', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
+    { key: 'modLog', emoji: '🛡️', name: 'team-moderation', topic: 'AutoMod-Meldungen und Verwarnungen. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'updates', emoji: '📡', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.' },
     { key: 'teamVoice', emoji: '🎧', name: 'Team-Besprechung', voice: true },

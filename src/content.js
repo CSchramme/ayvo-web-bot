@@ -1,6 +1,7 @@
 // Alle Texte der Panels. Nach Änderungen /setup erneut ausführen: die Panels werden aktualisiert.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { GUILD_ID, LINKS, ROLES, TICKET_TYPES } from './config.js';
+import { GUILD_ID, LINKS, ROLES, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
+import { minutes } from './automod.js';
 import { button, card, em, state, webUrl } from './ui.js';
 
 const ch = (k) => `<#${state.channels[k]}>`;
@@ -38,7 +39,9 @@ export const rulesPanel = () => card({
   sections: [
     `## ${em('regeln')} Server-Regeln\nMit dem Beitritt akzeptierst du diese Regeln. Sie gelten in allen Kanälen, Threads und Sprachkanälen.`,
     RULES.map(([t, d], i) => `**${i + 1}. ${t}**\n${d}`).join('\n\n'),
-    `${em('warnung')} Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.`,
+    `${em('warnung')} Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.\n` +
+    'AutoMod blockt Beleidigungen, Werbung für andere Server, Massen-Erwähnungen und Spam, jeder Block ist eine Verwarnung. ' +
+    `Verwarnungen gelten ${WARN_DAYS} Tage: ${WARN_STEPS.map(([n, m]) => `ab ${n} gibt es ${minutes(m)} Timeout`).join(', ')}.`,
   ],
   footer: 'Bestätige die Regeln, um alle Kanäle freizuschalten.',
   rows: [row(button('rules:accept', 'Regeln akzeptieren', 'erfolg', ButtonStyle.Primary))],

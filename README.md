@@ -43,8 +43,9 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Discord Manager** | Verwaltung des Discord-Servers, darf `/setup` | wie Management |
 | **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
 | **Social Media Manager** | Social Media und Außenauftritt | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates, #team-updates und #beta-infos posten, gehört zum Team (sieht den Team-Bereich, bekommt Ayvo Team) |
-| **Lead Developer** | Leitung Entwicklung | wie Developer, vergibt im Team-Panel die Rolle Developer |
+| **Lead Developer** | Leitung Entwicklung | wie Developer, vergibt im Team-Panel Developer und Dev Trainee |
 | **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates und #beta-infos posten, sieht im Panel nur Fehler- und Technik-Tickets |
+| **Dev Trainee** | neue Entwickler in der Einarbeitung (bestehende Rolle, per ID in `config.js` übernommen) | Mitgliedsrechte, sieht im Panel nur Fehler- und Technik-Tickets, keine Posts in Ankündigungskanälen, keine Bewerbungen. Angenommene Developer-Bewerbungen bekommen diese Rolle |
 | **Moderations-Leitung** | Leitung Moderation | wie Moderator, vergibt im Team-Panel die Rolle Moderator |
 | **Moderator** | Moderation | Kicken, Bannen, Timeout, Nachrichten, Threads und Nicknames verwalten, Audit-Log, Voice-Moderation |
 | **Support-Leitung** | Leitung Support | wie Support plus Voice verschieben und stummschalten, vergibt im Team-Panel Support und Support Trainee |
@@ -73,7 +74,7 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+| Team | #team-news (nur Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
 
 ### Team-Infos
 
@@ -136,6 +137,18 @@ ffmpeg -i aufnahme.mp3 -ar 48000 -ac 2 -c:a libopus -b:a 96k assets/voice/warter
 Alle sind danach einmal abgemeldet, weil Login-Cookies an der Adresse hängen.
 
 Den Einladungslink legt der Bot beim ersten Aufruf der Startseite selbst an (dauerhaft, auf #willkommen) und merkt ihn sich. Hat der Server eine Vanity-URL, wird die genommen. Alte Ticket-Links auf `/#ticket=…` leiten aufs Panel weiter. Texte der Startseite stehen in `web/landing.html`.
+
+## AutoMod und Verwarnungen
+
+`/server update` legt in Discords eigenem AutoMod vier Regeln an (Name beginnt mit „Ayvo:“, andere Regeln bleiben unberührt): Beleidigungen und anstößige Wörter (Discord-Listen), Einladungen zu anderen Servern, Massen-Erwähnungen (ab 5) und Spam. Treffer werden blockiert und in #team-moderation gemeldet. Team-Rollen sind ausgenommen.
+
+Jeder Block ist eine **Verwarnung**: Die Person bekommt eine DM mit Grund und Anzahl, #team-moderation ein Protokoll. Verwarnungen gelten 30 Tage. Ab 3 aktiven gibt es automatisch 1 Stunde Timeout, ab 5 einen Tag, ab 7 eine Woche (`WARN_DAYS`, `WARN_STEPS` in `src/config.js`). Die Regeln in #regeln erklären das.
+
+- `/verwarnung geben user grund`: von Hand verwarnen, gleiche Folgen (nur Personen unter der eigenen Rolle)
+- `/verwarnung liste user`: alle Verwarnungen einer Person, nur für dich sichtbar
+- `/verwarnung entfernen user [nummer]`: eine oder alle entfernen
+
+Sichtbar für alle mit *Mitglieder moderieren* (Moderation, Leitungen, Management). Für den Grund eines AutoMod-Treffers im Protokoll braucht der Bot den *Message Content Intent*.
 
 ## Team-Panel (Webseite)
 

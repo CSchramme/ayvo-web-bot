@@ -6,6 +6,7 @@ import {
 } from 'discord.js';
 import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
 import { linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from './content.js';
+import { ensureAutoMod } from './automod.js';
 import { asset, ours, save, state, upsert } from './ui.js';
 
 const REASON = 'Ayvo Server-Setup';
@@ -172,6 +173,9 @@ export async function runSetup(guild, { wipe = false } = {}) {
     ...CATEGORIES.flatMap((cat) => cat.channels.map((c, position) => ({ channel: state.channels[c.key], position }))).filter((x) => x.channel),
   ]);
   const get = (k) => guild.channels.cache.get(state.channels[k]);
+
+  step('AutoMod');
+  await ensureAutoMod(guild, notes);
 
   // 4. Server-Einstellungen und Community (für Ankündigungskanäle)
   step('Server-Einstellungen');

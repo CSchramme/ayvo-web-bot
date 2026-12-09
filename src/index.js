@@ -14,6 +14,7 @@ import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
+import { onAutoMod, warnCommand } from './automod.js';
 import { CL, changelogCard, footer, postChangelog, publish, withEmojis } from './posts.js';
 
 if (!process.env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt. Lege eine .env nach Vorlage .env.example an.');
@@ -31,7 +32,7 @@ for (const r of ROLES) if (r.id) state.roles[r.key] ??= r.id;
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages,
-    ...(MEMBERS ? [GatewayIntentBits.GuildMembers] : []), ...(CONTENT ? [GatewayIntentBits.MessageContent] : [])],
+    GatewayIntentBits.AutoModerationExecution, ...(MEMBERS ? [GatewayIntentBits.GuildMembers] : []), ...(CONTENT ? [GatewayIntentBits.MessageContent] : [])],
   partials: [Partials.GuildMember], // Abschied auch für Mitglieder, die der Bot seit dem Start nicht gesehen hat
   // Emoji-Uploads hat Discord stark limitiert (teils eine Stunde Sperre): lieber abbrechen als still warten.
   rest: { rejectOnRateLimit: (d) => d.route.includes('/emojis') && Math.max(d.retryAfter, d.sublimitTimeout ?? 0) > 30_000 },
@@ -72,6 +73,17 @@ const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
     .addSubcommand((s) => s.setName('anfrage').setDescription('Alle im Team bitten, ihre Daten auf der Website zu prüfen'))
     .addSubcommand((s) => s.setName('liste').setDescription('Teamdaten anzeigen (nur für dich sichtbar)')),
+  // Sichtbar für alle mit "Mitglieder moderieren" (Moderation, Leitungen, Management).
+  new SlashCommandBuilder().setName('verwarnung').setDescription('Verwarnungen geben, ansehen und entfernen')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers).setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('geben').setDescription('Jemanden verwarnen (per DM mitgeteilt, ab 3 aktiven gibt es einen Timeout)')
+      .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true))
+      .addStringOption((o) => o.setName('grund').setDescription('Steht in der DM und im Protokoll').setRequired(true).setMaxLength(300)))
+    .addSubcommand((s) => s.setName('liste').setDescription('Verwarnungen einer Person ansehen (nur für dich sichtbar)')
+      .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true)))
+    .addSubcommand((s) => s.setName('entfernen').setDescription('Eine oder alle Verwarnungen einer Person entfernen')
+      .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true))
+      .addIntegerOption((o) => o.setName('nummer').setDescription('Nummer aus /verwarnung liste. Leer: alle').setMinValue(1))),
   // Nur in Ticket-Threads und nur fürs Support-Team (prüft der Bot selbst, weil Support die Rechte nur in #support hat).
   ...[['claim', 'Ticket übernehmen'], ['unclaim', 'Ticket wieder freigeben']]
     .map(([name, text]) => new SlashCommandBuilder().setName(name).setDescription(text).setContexts(InteractionContextType.Guild)),
@@ -99,6 +111,7 @@ client.once(Events.ClientReady, async () => {
   startWeb(client);
 });
 
+client.on(Events.AutoModerationActionExecution, (x) => { if (x.guild.id === GUILD_ID) onAutoMod(x).catch(console.error); });
 client.on(Events.VoiceStateUpdate, (oldS, newS) => {
   if (newS.guild.id === GUILD_ID) onVoiceState(oldS, newS).catch(console.error);
 });
@@ -290,6 +303,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'server') return await serverUpdate(i);
       if (i.commandName === 'teamupdate') return await postTeamNews(i);
       if (i.commandName === 'teamdaten') return await teamDataCommand(i);
+      if (i.commandName === 'verwarnung') return await warnCommand(i);
       if (['claim', 'unclaim', 'call'].includes(i.commandName)) return await ticketCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;
       if (i.commandName === 'ankuendigung') return await i.showModal(announceModal(ping));
