@@ -18,6 +18,7 @@ import { dropTeamData, teamDataCommand } from './teamdata.js';
 import { onAutoMod, onTeamPing, warnCommand } from './automod.js';
 import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
+import { backfillApplications } from './triage.js';
 import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
 import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
@@ -61,6 +62,7 @@ client.once(Events.ClientReady, async () => {
   await resumeVoice(guild);
   ogBackfill(guild).catch(console.error);
   syncTeam(guild).catch(console.error);
+  backfillApplications(guild).catch(console.error); // laufende Bewerbungen ohne KI-Zusammenfassung nachholen
   refreshPeoplePanels(guild); // feste Büros, Rezeption und Zuständigkeiten nach dem Start abgleichen
   // Ohne Server-Members-Events: Rollen, die in Discord von Hand geändert werden, alle 10 Minuten abgleichen.
   setInterval(() => {

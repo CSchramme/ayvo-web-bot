@@ -133,7 +133,7 @@ export async function openThread(guild, member, type, subject, details) {
     rows: panel ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link)
       .setLabel('Im Team-Panel öffnen').setURL(`${panel.replace(/\/$/, '')}/panel#ticket=${thread.id}`))] : [],
   }));
-  triageTicket(guild, thread.id).catch(console.error); // KI-Einschätzung läuft nebenher, das Ticket wartet nicht darauf
+  if (type !== 'apply') triageTicket(guild, thread.id).catch(console.error); // KI-Einschätzung nebenher; Bewerbungen startet apply.js, wenn die Bewerbung verknüpft ist
   return thread;
 }
 

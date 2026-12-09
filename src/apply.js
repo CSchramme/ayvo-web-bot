@@ -3,6 +3,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
 import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS, APPLY_ROLES, APPLY_VIBE, TEAMS } from './config.js';
 import { postDevTask } from './devtask.js';
+import { triageTicket } from './triage.js';
 import { applicationPdf } from './pdf.js';
 import { announceTeam, setTeamRole } from './team.js';
 import { seedTeamData } from './teamdata.js';
@@ -95,6 +96,7 @@ export async function submitApplication(guild, member, body) {
     state.applications[member.id].thread = state.applicationDocs[a.num].thread = thread?.id;
     save();
     if (a.position === 'Developer' && thread) await postDevTask(thread, member.id, a.at).catch(console.error);
+    if (thread) triageTicket(guild, thread.id).catch(console.error); // KI-Zusammenfassung ins Ticket-Log, läuft nebenher
     const online = webUrl(`/bewerbung/${a.num}`);
     await channel.send(card({
       sections: [`### ${em('community')} Bewerbung #${a.num}: ${e(a.position)}\n` +
