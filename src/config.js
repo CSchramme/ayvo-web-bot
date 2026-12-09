@@ -73,6 +73,16 @@ export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, b
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
 export const TICKET_PING = ['support', 'supportTrial', 'moderator'];
+// /call im Ticket: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
+export const CALLS = [
+  ['manager', 'Discord Manager: Server, Rollen, Bot und Discord-Probleme'],
+  ['founder', 'Owner: Geschäftliches, Partnerschaften, letzte Entscheidung'],
+  ['management', 'Management: Beschwerden, Organisation, Absprachen'],
+  ['social', 'Social Media: TikTok, Instagram, Kooperationen, Content'],
+  ['devLead', 'Lead Developer: Fehler und Technik, die der Support nicht lösen kann'],
+  ['modLead', 'Moderations-Leitung: Regelverstöße, Sperren, Streit'],
+  ['supportLead', 'Support-Leitung: schwierige Support-Fälle, Eskalation'],
+];
 
 // ---------- Kategorien und Kanäle ----------
 // perms: { everyone | <rollen-key>: { allow: [...], deny: [...] } }. Kanal-Rechte ergänzen die der Kategorie.

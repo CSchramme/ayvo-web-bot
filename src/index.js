@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonStyle, Client, Events, GatewayIntentBits, InteractionContextType,
   MessageFlags, ModalBuilder, Partials, PermissionFlagsBits, SlashCommandBuilder, TextInputStyle,
 } from 'discord.js';
-import { GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, isOgWeek } from './config.js';
+import { CALLS, GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, isOgWeek } from './config.js';
 import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
 import { onSuggestion, voteSuggestion } from './suggestions.js';
@@ -70,8 +70,11 @@ const COMMANDS = [
     .addSubcommand((s) => s.setName('anfrage').setDescription('Alle im Team bitten, ihre Daten auf der Website zu prüfen'))
     .addSubcommand((s) => s.setName('liste').setDescription('Teamdaten anzeigen (nur für dich sichtbar)')),
   // Nur in Ticket-Threads und nur fürs Support-Team (prüft der Bot selbst, weil Support die Rechte nur in #support hat).
-  ...[['claim', 'Ticket übernehmen'], ['unclaim', 'Ticket wieder freigeben'], ['callmanager', 'Den Discord Manager ins Ticket rufen']]
+  ...[['claim', 'Ticket übernehmen'], ['unclaim', 'Ticket wieder freigeben']]
     .map(([name, text]) => new SlashCommandBuilder().setName(name).setDescription(text).setContexts(InteractionContextType.Guild)),
+  new SlashCommandBuilder().setName('call').setDescription('Jemanden aus Leitung oder Management ins Ticket rufen').setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('rolle').setDescription('Wen brauchst du? Dahinter steht, wofür').setRequired(true)
+      .addChoices(...CALLS.map(([value, name]) => ({ name, value })))),
 ];
 
 client.once(Events.ClientReady, async () => {
@@ -284,7 +287,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'server') return await serverUpdate(i);
       if (i.commandName === 'teamupdate') return await postTeamNews(i);
       if (i.commandName === 'teamdaten') return await teamDataCommand(i);
-      if (['claim', 'unclaim', 'callmanager'].includes(i.commandName)) return await ticketCommand(i);
+      if (['claim', 'unclaim', 'call'].includes(i.commandName)) return await ticketCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;
       if (i.commandName === 'ankuendigung') return await i.showModal(announceModal(ping));
       if (i.commandName === 'changelog') return await i.showModal(changelogModal(ping));

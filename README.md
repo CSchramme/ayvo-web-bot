@@ -77,7 +77,7 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 
 ### Team-Infos
 
-In #team-news steht oben eine Karte mit allem, was nur das Team wissen muss: Tickets und `/claim`, `/unclaim`, `/callmanager`, Sprach-Support, Team-Panel, Bewerbungsformular, Rollen und Vertraulichkeit. Sie wird bei jedem `/server update` aktualisiert.
+In #team-news steht oben eine Karte mit allem, was nur das Team wissen muss: Tickets und `/claim`, `/unclaim`, `/call`, Sprach-Support, Team-Panel, Bewerbungsformular, Rollen und Vertraulichkeit. Sie wird bei jedem `/server update` aktualisiert.
 
 ### Wichtige Links
 
@@ -94,7 +94,7 @@ Befehle im Ticket-Thread (nur Support-Team):
 
 - `/claim`: Ticket übernehmen (wie der Button)
 - `/unclaim`: Übernahme zurückgeben. Darf, wer das Ticket hat, oder das Management.
-- `/callmanager`: ruft den Discord Manager ins Ticket (fügt ihn dem Thread hinzu und pingt ihn), höchstens alle 10 Minuten
+- `/call rolle:…`: ruft Discord Manager, Owner, Management, Social Media, Lead Developer, Moderations- oder Support-Leitung ins Ticket (fügt alle mit der Rolle dem Thread hinzu und pingt sie, höchstens 10 Personen). In der Auswahl steht, wer wofür da ist. Je Rolle höchstens alle 10 Minuten. Liste und Texte: `CALLS` in `src/config.js`
 
 Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen, Freigeben, Manager-Ruf und Schließen werden in #team-ticket-log protokolliert.
 

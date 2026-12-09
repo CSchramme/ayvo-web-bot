@@ -89,7 +89,7 @@ export function teamInfoPanel() {
       `### ${em('ticket')} Tickets\n` +
       `- Tickets entstehen in ${ch('support')} als private Threads. Neue Tickets pingen Support und Moderation.\n` +
       '- `/claim` übernimmt ein Ticket, `/unclaim` gibt es wieder frei. Freigeben kann nur, wer es hat, oder das Management.\n' +
-      '- `/callmanager` holt den Discord Manager ins Ticket, wenn du nicht weiterkommst (höchstens alle 10 Minuten).\n' +
+      '- `/call` holt Leitung oder Management ins Ticket, wenn du nicht weiterkommst. In der Auswahl steht, wer wofür da ist (je Rolle höchstens alle 10 Minuten).\n' +
       `- Alles wird in ${ch('ticketLog')} protokolliert. Developer bekommen vor allem Fehler- und Technik-Tickets.`,
       `### ${em('mikrofon')} Sprach-Support\n` +
       `Wer in ${ch('waitingRoom')} wartet, erscheint mit Ping in ${ch('ticketLog')}. Mit **Annehmen** öffnet der Bot einen privaten Raum für euch beide.`,

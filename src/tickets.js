@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, PermissionFlagsBits,
   TextInputStyle, ThreadAutoArchiveDuration,
 } from 'discord.js';
-import { APPLY_PING, MANAGER_ID, TICKET_PING, TICKET_TYPES } from './config.js';
+import { APPLY_PING, CALLS, TICKET_PING, TICKET_TYPES } from './config.js';
 import { withEmojis } from './posts.js';
 import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
 import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
@@ -141,22 +141,28 @@ export async function unclaim(client, id, member) {
   return null;
 }
 
-/** Ruft den Discord Manager ins Ticket: fügt ihn dem Thread hinzu und pingt ihn. Höchstens alle 10 Minuten. */
-export async function callManager(client, id, member) {
+/** /call: holt alle mit der Rolle `key` (siehe CALLS) in den Thread und pingt sie. Je Rolle höchstens alle 10 Minuten. */
+export async function callRole(client, id, member, key) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
-  if (member.id === MANAGER_ID) return 'Du bist selbst der Discord Manager.';
-  if (Date.now() - (t.managerCalledAt ?? 0) < 10 * 60_000) return 'Der Discord Manager wurde gerade erst gerufen. Bitte warte ein paar Minuten.';
+  const role = member.guild.roles.cache.get(state.roles[key]);
+  if (!CALLS.some(([k]) => k === key) || !role) return 'Diese Rolle gibt es nicht.';
+  t.called ??= {};
+  if (Date.now() - (t.called[key] ?? 0) < 10 * 60_000) return `${role.name} wurde gerade erst gerufen. Bitte warte ein paar Minuten.`;
   const thread = await threadOf(client, id);
   if (!thread) return 'Der Ticket-Thread existiert nicht mehr.';
-  t.managerCalledAt = Date.now();
+  // Braucht den "Server Members Intent" für alle Mitglieder, sonst nur die, die der Bot kennt.
+  const all = await member.guild.members.list({ limit: 1000 }).catch(() => member.guild.members.cache);
+  const ids = [...all.values()].filter((m) => !m.user.bot && m.id !== member.id && m.roles.cache.has(role.id)).slice(0, 10).map((m) => m.id);
+  if (!ids.length) return `Außer dir hat niemand die Rolle ${role.name}.`;
+  t.called[key] = Date.now();
   save();
-  await thread.members.add(MANAGER_ID).catch(() => {}); // privater Thread: sonst sieht er ihn nicht in seiner Liste
+  for (const uid of ids) await thread.members.add(uid).catch(() => {}); // privater Thread: sonst sehen sie ihn nicht in ihrer Liste
   await thread.send({
-    content: `${em('warnung')} <@${MANAGER_ID}>, du wirst in diesem Ticket gebraucht. Gerufen von **${member.displayName}**.`,
-    allowedMentions: { users: [MANAGER_ID] },
+    content: `${em('warnung')} ${ids.map((uid) => `<@${uid}>`).join(' ')}, ihr werdet als **${role.name}** in diesem Ticket gebraucht. Gerufen von **${member.displayName}**.`,
+    allowedMentions: { users: ids },
   });
-  log(member.guild, card({ sections: [`### ${em('warnung')} Discord Manager gerufen\nTicket #${t.num} · von <@${member.id}> · <#${id}>`] }));
+  log(member.guild, card({ sections: [`### ${em('warnung')} ${role.name} gerufen\nTicket #${t.num} · von <@${member.id}> · <#${id}>`] }));
   return null;
 }
 
@@ -214,18 +220,18 @@ export async function claimTicket(i) {
   if (err) await i.followUp(ephemeral(`${em('info')} ${err}`));
 }
 
-// ---------- Slash-Befehle im Ticket-Thread: /claim, /unclaim, /callmanager ----------
+// ---------- Slash-Befehle im Ticket-Thread: /claim, /unclaim, /call ----------
 const TICKET_COMMANDS = {
   claim: [claim, 'Du hast das Ticket übernommen.'],
   unclaim: [unclaim, 'Das Ticket ist wieder frei.'],
-  callmanager: [callManager, 'Der Discord Manager wurde gerufen.'],
+  call: [callRole, 'Gerufen. Die Personen sind jetzt im Ticket.'],
 };
 export async function ticketCommand(i) {
   if (!state.tickets[i.channelId]) return i.reply(ephemeral(`${em('info')} Diesen Befehl kannst du nur in einem Ticket-Thread nutzen.`));
   if (!isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Das kann nur das Support-Team.`));
   const [fn, done] = TICKET_COMMANDS[i.commandName];
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const err = await fn(i.client, i.channelId, i.member);
+  const err = await fn(i.client, i.channelId, i.member, i.options.getString('rolle'));
   return i.editReply(err ? `${em('info')} ${err}` : `${em('erfolg')} ${done}`);
 }
 
