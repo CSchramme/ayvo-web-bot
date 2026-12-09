@@ -4,6 +4,7 @@
 // (Panel oder /woran), übernehmen Aufgaben und setzen den Status ihrer Aufgaben.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } from 'discord.js';
 import { card, em, ephemeral, save, state, webUrl } from './ui.js';
+import { granted } from './access.js';
 
 state.tasks ??= {}; // Nummer -> { title, text, status, assignees: [id], by, byName, createdAt, updatedAt }
 state.taskCount ??= 0;
@@ -11,7 +12,7 @@ export const TASK_STATUS = ['open', 'doing', 'review', 'done'];
 const DEV = ['devLead', 'developer', 'devTrial'];
 const has = (m, k) => !!state.roles[k] && m.roles.cache.has(state.roles[k]);
 export const isDevLead = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles) || has(m, 'devLead');
-export const canDev = (m) => isDevLead(m) || DEV.some((k) => has(m, k));
+export const canDev = (m) => isDevLead(m) || DEV.some((k) => has(m, k)) || granted(m, 'dev');
 
 async function developers(guild) {
   const all = await guild.members.list({ limit: 1000 }).catch(() => guild.members.cache);

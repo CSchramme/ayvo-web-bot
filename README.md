@@ -408,3 +408,11 @@ Rechte: Ansehen und Verwarnungen entfernen mit „Mitglieder moderieren“, Rege
 ## Anti-Raid
 
 Im Panel unter *AutoMod → Anti-Raid*: Kommen mehr als *Beitritte* in *Sekunden* (Standard 10 in 60), schaltet der Bot den Raid-Modus an. Dann meldet er sich in #team-moderation (Ping Moderations-Leitung und Discord Manager), kickt neue Konten unter *Tagen* (Standard 7) mit kurzer DM und pausiert auf Wunsch die Einladungen. Nach 30 Minuten oder per Knopf *Beenden* ist er wieder aus. Braucht den Server Members Intent.
+
+## Rechte im Team-Panel
+
+Unter *Team → Rechte* (`/panel/rechte`, nur Founder und Discord Manager) bekommen einzelne Personen zusätzlich Bereiche frei: Tickets, Bewerbungen (mit Bewerbungs-Tickets und PDFs), Giveaways, AutoMod (ansehen, Verwarnungen entfernen), Updates, Entwicklung. Das ergänzt die Rechte aus Discord-Rollen und nimmt nichts weg. Alle Häkchen weg und speichern entfernt die Freigabe. Wer eine Freigabe hat, kann sich im Panel anmelden, auch ohne Team-Rolle.
+
+**Tickets und Bewerbungen getrennt:** Der Bereich Tickets zeigt nur Support-Tickets (die Zahlen oben auch). Bewerbungs-Tickets stehen unter *Bewerbungen*, darunter die Online-Bewerbungen mit PDF.
+
+Auf dem Handy öffnet der Knopf links oben (drei Striche) die Seitenleiste als Menü.

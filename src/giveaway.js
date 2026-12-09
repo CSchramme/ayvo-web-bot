@@ -4,13 +4,14 @@ import { randomInt } from 'node:crypto';
 import { ActionRowBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
 import { levelOf } from './levels.js';
 import { button, card, em, ephemeral, save, state } from './ui.js';
+import { granted } from './access.js';
 
 state.giveaways ??= {}; // eigene ID -> { channel, message, prize, text, winners, endsAt, by, entrants: [], won: [], ended }
 const MAX_DAYS = 30;
 const UNIT = { min: 60_000, m: 60_000, std: 3_600_000, h: 3_600_000, d: 86_400_000, t: 86_400_000 };
 
 /** Founder, Discord Manager, Management (Server verwalten) und Social Media Leitung. */
-export const canGiveaway = (m) => m.permissions.has(PermissionFlagsBits.ManageGuild) || ['manager', 'management', 'social'].some((k) => m.roles.cache.has(state.roles[k]));
+export const canGiveaway = (m) => m.permissions.has(PermissionFlagsBits.ManageGuild) || ['manager', 'management', 'social'].some((k) => m.roles.cache.has(state.roles[k])) || granted(m, 'giveaways');
 
 /** "30m", "2h", "1d12h", "3 tage" ... -> Millisekunden, oder null (unlesbar, unter 1 Minute, über 30 Tage). */
 export function parseDuration(v) {

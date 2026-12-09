@@ -38,6 +38,8 @@ const ICONS = {
   sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
 };
 const STATUS = { open: 'Offen', claimed: 'In Bearbeitung', closed: 'Geschlossen' };
@@ -48,7 +50,7 @@ const EMPTY = {
   closed: ['Noch keine geschlossenen Tickets', 'Der Verlauf geschlossener Tickets bleibt hier lesbar.'],
   all: ['Noch keine Tickets', 'Sobald jemand in #support ein Ticket eröffnet, erscheint es hier.'],
 };
-const S = { data: null, filter: 'open', query: '', selected: null, detail: null, timer: null };
+const S = { data: null, filter: 'open', query: '', selected: null, detail: null, timer: null, kind: 'ticket' }; // kind: ticket oder apply (Bereich Bewerbungen)
 
 // ---------- DOM-Helfer ----------
 const $ = (sel) => document.querySelector(sel);
@@ -155,15 +157,18 @@ async function boot() {
   if (me.canDev) setupDev();
   if (me.canGiveaway) setupGiveaways();
   if (me.canMod) setupAutomod();
+  if (me.canAccess) setupAccess();
+  APPS_ONLINE = me.canApps;
   const start = sessionStorage.getItem('ayvo-view');
   sessionStorage.removeItem('ayvo-view');
-  if (start) showView(start, 'replace');
+  TICKETS = me.canSupport || me.canApplyTickets;
+  if (start || !me.canSupport) showView(start ?? HOME, 'replace'); // ohne Support startet der Bereich Bewerbungen
   addEventListener('popstate', () => showView(Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === location.pathname) ?? 'support', 'none'));
   $('#logout').addEventListener('click', async () => {
     await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     showLogin();
   });
-  if (!me.canSupport) return showView(start ?? 'apps', 'replace'); // nur Bewerbungen freigegeben: kein Support-Bereich
+  if (!TICKETS) return; // nur Online-Bewerbungen: keine Ticket-Ansicht
   $('#search').addEventListener('input', (e) => { S.query = e.target.value.trim().toLowerCase(); renderList(); });
   $('#tabs').append(...FILTERS.map(([key, label]) => h('button', {
     class: 'tab', role: 'tab', type: 'button', 'data-filter': key, 'aria-selected': String(S.filter === key),
@@ -212,7 +217,7 @@ function renderVoice(voice) {
 }
 
 function renderList() {
-  const all = S.data?.tickets ?? [];
+  const all = (S.data?.tickets ?? []).filter((t) => t.kind === S.kind);
   const count = (f) => (f === 'all' ? all.length : all.filter((t) => t.status === f).length);
   for (const tab of $('#tabs').children) {
     tab.setAttribute('aria-selected', String(tab.dataset.filter === S.filter));
@@ -222,7 +227,7 @@ function renderList() {
     && (!S.query || [`#${t.num}`, t.subject, t.user.name, t.user.tag, t.type].join(' ').toLowerCase().includes(S.query)));
   const ul = $('#tickets');
   if (!list.length) {
-    const [title, text] = S.query ? ['Keine Treffer', 'Für diese Suche gibt es keine Tickets.'] : EMPTY[S.filter];
+    const [title, text] = S.query ? ['Keine Treffer', 'Für diese Suche gibt es nichts.'] : S.kind === 'apply' ? ['Keine Bewerbungs-Tickets', 'Hier erscheinen Tickets aus Bewerbungen, getrennt vom Support.'] : EMPTY[S.filter];
     return ul.replaceChildren(h('li', {}, empty('ticket', title, text)));
   }
   ul.replaceChildren(...list.map((t) => h('li', {}, h('button', {
@@ -509,15 +514,22 @@ function setupViews(me) {
   $('#views [data-view="data"]').hidden = !me.canTeamData;
   $('#views [data-view="updates"]').hidden = !me.canUpdates;
   $('#views [data-view="dev"]').hidden = !me.canDev;
-  $('#views [data-view="apps"]').hidden = !me.canApps;
+  $('#views [data-view="apps"]').hidden = !me.canApps && !me.canApplyTickets;
+  $('#views [data-view="access"]').hidden = !me.canAccess;
   $('#views [data-view="support"]').hidden = !me.canSupport;
   $('#views [data-view="giveaways"]').hidden = !me.canGiveaway;
   $('#views [data-view="automod"]').hidden = !me.canMod;
   // Gruppen ohne sichtbaren Eintrag (z.B. Team für Support) ganz ausblenden
   document.querySelectorAll('#views .nav-group').forEach((g) => { g.hidden = ![...g.querySelectorAll('.tab')].some((t) => !t.hidden); });
-  document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+  document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => { showView(b.dataset.view); navOpen(false); }));
+  // Handy: Seitenleiste als Menü hinter dem Hamburger-Knopf
+  $('#nav-toggle').addEventListener('click', () => navOpen($('#nav-toggle').getAttribute('aria-expanded') !== 'true'));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
+  $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
 }
-const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod' };
+const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte' };
+let TICKETS = false; // Ticket-Ansicht eingerichtet (Support oder Bewerbungs-Tickets)
+let APPS_ONLINE = false; // darf Online-Bewerbungen sehen
 let HOME = 'support'; // Start-Reiter: Support, oder Bewerbungen für Personen ohne Team-Rolle
 
 function setupTeam() {
@@ -528,6 +540,12 @@ function setupTeam() {
 }
 
 /** history: 'push' (Klick auf Reiter), 'replace' (Start) oder 'none' (Zurück im Browser). */
+function navOpen(open) {
+  $('.shell').classList.toggle('nav-open', open);
+  $('#nav-toggle').setAttribute('aria-expanded', String(open));
+  $('#nav-toggle').setAttribute('aria-label', open ? 'Menü schließen' : 'Menü öffnen');
+}
+
 function showView(view, history = 'push') {
   const tab = $(`#views [data-view="${view}"]`);
   if (!tab || tab.hidden || $('#views').hidden) view = HOME; // Reiter ohne Berechtigung: Startseite zeigen
@@ -541,15 +559,65 @@ function showView(view, history = 'push') {
   $('#view-apps').hidden = view !== 'apps';
   $('#view-giveaways').hidden = view !== 'giveaways';
   $('#view-automod').hidden = view !== 'automod';
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod' }[view];
+  $('#view-access').hidden = view !== 'access';
+  // Eine Ticket-Ansicht für beide Bereiche: im Support normale Tickets, unter Bewerbungen nur Bewerbungs-Tickets
+  if (TICKETS && (view === 'support' || view === 'apps')) {
+    const kind = view === 'apps' ? 'apply' : 'ticket';
+    (view === 'apps' ? $('#apps-slot') : $('#view-support')).append($('#workspace'));
+    if (S.kind !== kind) { S.kind = kind; if (S.selected) deselect(); else renderList(); }
+  }
+  $('#apps-online-head').hidden = !TICKETS || !APPS_ONLINE;
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
   if (view === 'updates') loadUpdates();
   if (view === 'dev') loadDev();
-  if (view === 'apps') loadApps();
+  if (view === 'apps' && APPS_ONLINE) loadApps();
+  if (view === 'access') loadAccess();
   if (view === 'giveaways') loadGiveaways();
   if (view === 'automod') loadAutomod();
+}
+
+// ---------- Rechte ----------
+const A = { data: null };
+function setupAccess() {
+  $('#acc-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = $('#acc-user').value.trim();
+    const plain = text.toLowerCase().replace(/^@/, '');
+    const p = A.data?.people.find((x) => label(x) === text) ?? A.data?.people.find((x) => x.name.toLowerCase() === plain || x.tag.toLowerCase() === plain);
+    if (!p) return toast('Person nicht gefunden. Bitte aus der Vorschlagsliste wählen.');
+    const areas = [...document.querySelectorAll('#acc-areas input:checked')].map((x) => x.value);
+    $('#acc-save').disabled = true;
+    try {
+      A.data = await api('/api/access', { userId: p.id, areas });
+      toast(areas.length ? `${p.name}: Freigaben gespeichert.` : `${p.name}: Freigaben entfernt.`);
+      renderAccess();
+    } catch (err) { toast(err.message); } finally { $('#acc-save').disabled = false; }
+  });
+}
+
+async function loadAccess() {
+  loading('#acc-list');
+  try { A.data = await api('/api/access'); } catch (e) { return toast(e.message); }
+  $('#acc-people').replaceChildren(...A.data.people.map((p) => h('option', { value: label(p) })));
+  if (!$('#acc-areas').children.length) {
+    $('#acc-areas').replaceChildren(...Object.entries(A.data.areas).map(([key, text]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: key }), text)));
+  }
+  renderAccess();
+}
+
+function renderAccess() {
+  const edit = (p) => {
+    $('#acc-user').value = p.tag ? label(p) : p.name;
+    for (const box of document.querySelectorAll('#acc-areas input')) box.checked = p.areas.includes(box.value);
+    $('#acc-user').focus();
+  };
+  $('#acc-list').replaceChildren(...(A.data.list.length ? A.data.list.map((p) => h('div', { class: 'gw-item' },
+    h('div', { class: 'gw-main' }, h('strong', {}, p.name), h('span', { class: 'muted small' }, p.areas.map((a) => A.data.areas[a] ?? a).join(' · '))),
+    h('button', { class: 'btn', type: 'button', onclick: () => edit(p) }, icon('pencil'), 'Ändern')))
+    : [h('p', { class: 'muted small' }, 'Noch keine zusätzlichen Freigaben.')]));
 }
 
 // ---------- AutoMod ----------

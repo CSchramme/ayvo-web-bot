@@ -9,6 +9,7 @@ import { applicationDocs, nextApplyAt, submitApplication } from './apply.js';
 import { devTaskOf } from './devtask.js';
 import { canGiveaway, giveawayApi } from './giveaway.js';
 import { automodApi, canMod } from './automod.js';
+import { AREAS, anyGrant, granted, setAccess } from './access.js';
 import { applicationPdf } from './pdf.js';
 import { APPLY_POSITIONS, APPLY_VIBE, APPLY_VIEWERS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, UPDATE_TARGETS, changelogCard, postChangelog } from './posts.js';
@@ -78,7 +79,7 @@ const FILES = {
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
   '/': 'web/index.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
-  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', // eigene Links je Reiter
+  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png',
@@ -136,7 +137,7 @@ const canTeamData = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles);
 let setupRunning = false;
 const status = (t) => (t.closedAt ? 'closed' : t.claimedBy ? 'claimed' : 'open');
 const ticketView = (id, t) => ({
-  id, num: t.num, type: TICKET_TYPES[t.type]?.label ?? t.type, subject: t.subject ?? '', status: status(t),
+  id, num: t.num, kind: t.type === 'apply' ? 'apply' : 'ticket', type: TICKET_TYPES[t.type]?.label ?? t.type, subject: t.subject ?? '', status: status(t),
   user: { name: t.userName ?? 'Unbekannt', tag: t.userTag ?? '', avatar: t.userAvatar ?? null },
   createdAt: t.createdAt ?? null, claimedByName: t.claimedByName ?? null, closedAt: t.closedAt ?? null, closedByName: t.closedByName ?? null,
 });
@@ -145,8 +146,14 @@ const ticketView = (id, t) => ({
 /** Darf Bewerbungen sehen: wer #team-bewerbungen sieht, oder steht in APPLY_VIEWERS (gilt auch vor /server update). */
 const canApps = (m) => {
   const channel = m.guild.channels.cache.get(state.channels.applications);
-  return APPLY_VIEWERS.includes(m.id) || (!!channel && m.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel));
+  return APPLY_VIEWERS.includes(m.id) || granted(m, 'apps') || (!!channel && m.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel));
 };
+const canSupport = (m) => isStaff(m) || granted(m, 'support');
+const canUpdates = (m) => canTeamData(m) || granted(m, 'updates');
+const canPanel = (m) => isStaff(m) || canApps(m) || anyGrant(m);
+// Bewerbungs-Tickets gehören in den Bereich Bewerbungen, alle anderen in Tickets
+const ticketOk = (m, t) => (t.type === 'apply' && canApps(m)) || (canSupport(m) && visible(ticketScope(m), t));
+const canApplyTickets = (m) => ticketOk(m, { type: 'apply' });
 
 function ticketApplication(id, me) {
   if (!canApps(me)) return null;
@@ -185,15 +192,16 @@ async function ticketDetail(client, id, me) {
   };
 }
 
-function overview(guild, scope) {
-  const all = Object.entries(state.tickets).filter(([, t]) => visible(scope, t)).map(([id, t]) => ticketView(id, t)).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+function overview(guild, me) {
+  const all = Object.entries(state.tickets).filter(([, t]) => ticketOk(me, t)).map(([id, t]) => ticketView(id, t)).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+  const tickets = all.filter((t) => t.kind === 'ticket'); // Zahlen oben nur für Tickets, Bewerbungen zählen nicht mit
   const today = new Date().setHours(0, 0, 0, 0);
   return {
     stats: {
-      open: all.filter((t) => t.status === 'open').length,
-      claimed: all.filter((t) => t.status === 'claimed').length,
-      closedToday: all.filter((t) => t.closedAt >= today).length,
-      total: all.length,
+      open: tickets.filter((t) => t.status === 'open').length,
+      claimed: tickets.filter((t) => t.status === 'claimed').length,
+      closedToday: tickets.filter((t) => t.closedAt >= today).length,
+      total: tickets.length,
     },
     tickets: all,
     voice: voiceStatus(guild),
@@ -275,7 +283,7 @@ async function transcriptPage(req, res, url, client, guild, id) {
   let allowed = ids.includes(t.user);
   for (const uid of ids) {
     const member = !allowed && (await guild.members.fetch(uid).catch(() => null));
-    if (member && isStaff(member) && visible(ticketScope(member), t)) allowed = true;
+    if (member && ticketOk(member, t)) allowed = true;
   }
   if (!allowed) {
     if (url.searchParams.has('fehler')) return plainPage(res, 403, 'Die Anmeldung hat nicht geklappt. Bitte den Link noch einmal öffnen.');
@@ -458,7 +466,7 @@ async function handle(req, res, client, guild) {
       res.setHeader('Set-Cookie', [cookie(C.apply, newSession(`apply:${member.id}`), 86_400), cookie(C.oauth, '', 0)]);
       return redirect(res, home);
     }
-    if (!member || !(isStaff(member) || canApps(member))) return redirect(res, '/?fehler=team');
+    if (!member || !canPanel(member)) return redirect(res, '/?fehler=team');
     res.setHeader('Set-Cookie', [cookie(C.session, newSession(member.id), 7 * 86_400), cookie(C.oauth, '', 0)]);
     return redirect(res, '/');
   }
@@ -478,14 +486,14 @@ async function handle(req, res, client, guild) {
   // Ab hier nur fürs Team. Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
   const session = readSession(cookies(req)[C.session]);
   const me = session && (await guild.members.fetch(session.id).catch(() => null));
-  if (!me || !(isStaff(me) || canApps(me))) return send(res, 401, { error: 'Nicht angemeldet' });
+  if (!me || !canPanel(me)) return send(res, 401, { error: 'Nicht angemeldet' });
   // CSRF-Schutz zusätzlich zu SameSite: fremde Seiten können kein JSON ohne Preflight senden.
   if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
 
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: isStaff(me), canApps: canApps(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canTeamData(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me),
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
       emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }
@@ -494,9 +502,33 @@ async function handle(req, res, client, guild) {
     return send(res, 200, Object.values(applicationDocs()).sort((a, b) => b.at - a.at)
       .map(({ num, name, position, age, status, at }) => ({ num, name, position, age, status, at })));
   }
-  // Wer nur Bewerbungen sehen darf (APPLY_VIEWERS ohne Team-Rolle), kommt hier nicht weiter
-  if (!isStaff(me)) return send(res, 403, { error: 'Das sieht nur das Team.' });
-  if (req.method === 'GET' && path === '/api/overview') return send(res, 200, overview(guild, ticketScope(me)));
+  // Ab hier prüft jede Route selbst, wer was darf (Discord-Rollen oder Rechte aus dem Bereich Rechte)
+  if (req.method === 'GET' && path === '/api/overview') {
+    if (!canSupport(me) && !canApplyTickets(me)) return send(res, 403, { error: 'Tickets sieht nur das Team.' });
+    return send(res, 200, overview(guild, me));
+  }
+
+  // Rechte: wer im Panel zusätzlich was darf (nur Founder und Discord Manager)
+  if (path === '/api/access') {
+    if (!canServer(me)) return send(res, 403, { error: 'Rechte vergeben nur Founder und Discord Manager.' });
+    if (req.method === 'POST') {
+      const { userId, areas } = await jsonBody(req);
+      if (!/^\d{17,20}$/.test(String(userId)) || !Array.isArray(areas)) return send(res, 400, { error: 'Ungültige Angaben.' });
+      if (!(await guild.members.fetch(String(userId)).catch(() => null))) return send(res, 404, { error: 'Diese Person ist nicht auf dem Server.' });
+      setAccess(String(userId), areas.map(String));
+    } else if (req.method !== 'GET') return send(res, 405, { error: 'Nicht erlaubt' });
+    const { list } = await allMembers(guild);
+    const people = (list ?? [...guild.members.cache.values()]).filter((m) => !m.user.bot);
+    const byId = new Map(people.map((m) => [m.id, m]));
+    return send(res, 200, {
+      areas: AREAS,
+      list: Object.entries(state.panelAccess).map(([id, areas]) => {
+        const m = byId.get(id) ?? guild.members.cache.get(id);
+        return { id, name: m?.displayName ?? `ID ${id}`, tag: m?.user.username ?? '', avatar: m?.displayAvatarURL({ size: 64 }) ?? null, areas };
+      }),
+      people: people.map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username })),
+    });
+  }
 
   // Teamdaten (Vorname, Alter ...): nur mit "Rollen verwalten", wie /teamdaten liste
   if (path.startsWith('/api/team/data')) {
@@ -537,7 +569,7 @@ async function handle(req, res, client, guild) {
   // Updates (Changelog in #updates): nur Founder, Discord Manager und Management
   // Update-Vorlagen: liegen im Repo unter vorlagen/updates.json (kommen per git auf den Server). Benutzte blendet das Panel aus.
   if (path === '/api/updates/templates' || path === '/api/updates/ai') {
-    if (!canTeamData(me)) return send(res, 403, { error: 'Updates schreiben nur Founder, Discord Manager und Management.' });
+    if (!canUpdates(me)) return send(res, 403, { error: 'Updates schreiben nur Founder, Discord Manager, Management und freigegebene Personen.' });
     if (path === '/api/updates/ai') {
       if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
       const { text } = await jsonBody(req, 20_000);
@@ -549,7 +581,7 @@ async function handle(req, res, client, guild) {
   }
 
   if (path === '/api/updates') {
-    if (!canTeamData(me)) return send(res, 403, { error: 'Updates schreiben nur Founder, Discord Manager und Management.' });
+    if (!canUpdates(me)) return send(res, 403, { error: 'Updates schreiben nur Founder, Discord Manager, Management und freigegebene Personen.' });
     const targets = UPDATE_TARGETS.filter(([k]) => guild.channels.cache.has(state.channels[k])).map(([key, name]) => ({ key, name }));
     if (req.method === 'GET') return send(res, 200, { list: state.changelogs, channel: !!state.channels.changelog, targets });
     if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
@@ -596,7 +628,7 @@ async function handle(req, res, client, guild) {
   }
 
   const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close|assign))?$/);
-  if (!m || !state.tickets[m[1]] || !visible(ticketScope(me), state.tickets[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' });
+  if (!m || !state.tickets[m[1]] || !ticketOk(me, state.tickets[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' });
   const [, id, action] = m;
   if (req.method === 'GET' && !action) return send(res, 200, await ticketDetail(client, id, me));
   if (req.method !== 'POST' || !action) return send(res, 405, { error: 'Nicht erlaubt' });

@@ -27,6 +27,7 @@
   <div id="app" hidden>
     <header class="topbar">
       <div class="brand">
+        <button id="nav-toggle" class="icon-btn nav-toggle" type="button" aria-label="Menü öffnen" aria-expanded="false" aria-controls="sidebar"><span data-icon="menu"></span></button>
         <img src="/logo.png" alt="">
         <span class="wordmark chrome">AYVO</span>
         <span class="brand-sep" aria-hidden="true"></span>
@@ -41,7 +42,7 @@
 
     <div class="shell">
     <!-- Seitenleiste: alle Bereiche, gruppiert. Gruppen ohne sichtbaren Eintrag blendet app.js aus. -->
-    <aside class="sidebar">
+    <aside id="sidebar" class="sidebar">
       <nav id="views" class="side-nav" aria-label="Bereiche">
         <div class="nav-group">
           <p class="nav-label">Support</p>
@@ -53,6 +54,7 @@
           <button class="tab" type="button" data-view="team" hidden><span data-icon="users"></span>Team</button>
           <button class="tab" type="button" data-view="data" hidden><span data-icon="idcard"></span>Teamdaten</button>
           <button class="tab" type="button" data-view="updates" hidden><span data-icon="megaphone"></span>Updates</button>
+          <button class="tab" type="button" data-view="access" hidden><span data-icon="lock"></span>Rechte</button>
         </div>
         <div class="nav-group">
           <p class="nav-label">Funktionen</p>
@@ -226,6 +228,22 @@
       </section>
 
       <!-- Entwicklung: Aufgaben und wer woran arbeitet (Entwicklung und Leitung) -->
+      <!-- Rechte: wer im Panel zusätzlich was darf (Founder und Discord Manager) -->
+      <section id="view-access" class="team-grid" hidden>
+        <div class="card form-card">
+          <h2><span data-icon="users"></span>Freigaben</h2>
+          <p class="hint">Rechte aus Discord-Rollen gelten weiter. Hier gibst du einzelnen Personen zusätzlich Bereiche im Panel frei.</p>
+          <div id="acc-list" class="gw-list"></div>
+        </div>
+        <form id="acc-form" class="card form-card" novalidate>
+          <h2><span data-icon="lock"></span>Zugriff vergeben</h2>
+          <label class="field"><span>Person</span><input id="acc-user" list="acc-people" placeholder="Name eingeben" autocomplete="off"><datalist id="acc-people"></datalist></label>
+          <div class="field"><span>Bereiche</span><div id="acc-areas" class="am-rules"></div></div>
+          <div class="update-actions"><button id="acc-save" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
+          <p class="hint">Alle Häkchen weg und speichern nimmt die Freigaben wieder weg.</p>
+        </form>
+      </section>
+
       <!-- Giveaways: starten, auslosen, stoppen, reroll (Founder, Discord Manager, Management, Social Media Leitung) -->
       <section id="view-giveaways" class="team-grid" hidden>
         <form id="gw-form" class="card form-card" novalidate>
@@ -284,6 +302,9 @@
       </section>
 
       <section id="view-apps" hidden>
+        <!-- Hierher schiebt app.js die Ticket-Ansicht, gefiltert auf Bewerbungs-Tickets -->
+        <div id="apps-slot"></div>
+        <h2 id="apps-online-head" class="section-head"><span data-icon="idcard"></span>Online-Bewerbungen</h2>
         <div id="apps-list" class="apps-list"></div>
       </section>
       <section id="view-dev" hidden>

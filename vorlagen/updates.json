@@ -7,5 +7,14 @@
     "improved": "Die KI kennt den Server und verlinkt passende Kanäle direkt\nAntworten aus dem Support kommen als übersichtliche Karte\nAutoMod blockt jetzt auch eigene gesperrte Wörter und erkennt Raids",
     "fixed": "Oben im Ticket stand manchmal „null“",
     "removed": ""
+  },
+  {
+    "id": "panel-2026-12-09-b",
+    "title": "Team-Panel, 09.12.2026 (Team intern)",
+    "version": "Team-Panel 09.12.2026",
+    "new": "**Rechte** im Panel: einzelnen Personen Bereiche wie Bewerbungen, Giveaways oder Updates freigeben\n**Hamburger-Menü** auf dem Handy\nBewerbungs-Tickets haben einen eigenen Bereich unter **Bewerbungen**",
+    "improved": "Tickets zeigen nur noch Support-Anfragen, die Zahlen oben zählen Bewerbungen nicht mehr mit\nteam.ayvo-home.eu öffnet direkt das Panel",
+    "fixed": "",
+    "removed": ""
   }
 ]

@@ -7,6 +7,7 @@ import {
 import { PING_TIMEOUT, STAFF, WARN_DAYS, WARN_STEPS } from './config.js';
 import { isTeam } from './teamdata.js';
 import { card, em, ephemeral, save, state } from './ui.js';
+import { granted } from './access.js';
 
 state.warnings ??= {}; // userId -> [{ reason, by, byName, at }]
 state.automodWords ??= []; // eigene gesperrte Wörter (Team-Panel)
@@ -110,7 +111,7 @@ export async function endRaid(guild, byName) {
 }
 
 // ---------- Team-Panel: AutoMod-Regeln, eigene Wörter, Verwarnungen ----------
-export const canMod = (m) => m.permissions.has(PermissionFlagsBits.ModerateMembers);
+export const canMod = (m) => m.permissions.has(PermissionFlagsBits.ModerateMembers) || granted(m, 'automod');
 const canEditMod = (m) => m.permissions.has(PermissionFlagsBits.ManageGuild);
 
 /** /api/automod: [Status, Antwort]. Ansehen und Verwarnungen entfernen: Moderation. Regeln und Wörter: Server verwalten. */
