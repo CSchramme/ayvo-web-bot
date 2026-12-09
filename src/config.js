@@ -120,6 +120,8 @@ export const CONTACTS = [
   ['Ins Team kommen', 'Bewerbung über /bewerben auf dieser Website'],
   ['Problem mit dem Discord-Server oder dem Bot', 'Ticket in #support, das Team holt den Discord Manager mit /call dazu'],
 ];
+// Büro (#rezeption): wer mindestens eine dieser Rollen hat, kann dort besucht werden.
+export const OFFICE = ['founder', 'manager', 'social', 'devLead'];
 // /call im Ticket: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
 export const CALLS = [
   ['manager', 'Discord Manager: Server, Rollen, Bot und Discord-Probleme'],
@@ -175,6 +177,16 @@ export const CATEGORIES = [
     // Wartende hören nur die Ansage. Das Team holt sie per "Annehmen" in einen privaten Raum.
     { key: 'waitingRoom', emoji: '📞', name: 'Warteraum', voice: true,
       perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
+  ] },
+  // Büro: Termin bei den hochrangigen Rollen (OFFICE). In den Büro-Warteraum, in #rezeption die Person auswählen,
+  // sie bekommt in #büro-anfragen einen Ping und holt einen per "Annehmen" in einen privaten Büro-Raum.
+  { key: 'catOffice', name: 'Büro', channels: [
+    { key: 'reception', emoji: '🛎️', name: 'rezeption', topic: 'Termin im Büro: erst in den Büro-Warteraum, dann hier auswählen, zu wem du möchtest.',
+      perms: { everyone: { deny: WRITE } } },
+    { key: 'officeWait', emoji: '🪑', name: 'Büro-Warteraum', voice: true,
+      perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
+    { key: 'officeRequests', emoji: '📨', name: 'büro-anfragen', topic: 'Anfragen aus der Rezeption. Annehmen holt die Person in einen privaten Büro-Raum.',
+      perms: { everyone: { deny: [P.ViewChannel] }, ...Object.fromEntries(OFFICE.map((k) => [k, { allow: [P.ViewChannel], deny: WRITE }])) } },
   ] },
   { key: 'catBeta', name: 'Beta', perms: { everyone: { deny: [P.ViewChannel] }, beta: { allow: [P.ViewChannel] }, ...staffSee }, channels: [
     { key: 'betaNews', emoji: '🧪', name: 'beta-infos', topic: 'Infos zu Beta-Versionen. Nur das Team schreibt hier.', perms: { everyone: { deny: WRITE }, ...posters } },

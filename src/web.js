@@ -329,7 +329,8 @@ function optionList(options = []) {
   return `<ul class="cmd-opts">${args.map((o) => `<li><code>${esc(o.name)}</code><span class="muted">${OPTION[o.type] ?? ''}${o.required ? '' : ', optional'}</span>` +
     `<p>${esc(o.description)}</p>${o.choices ? `<ul class="cmd-choices">${o.choices.map((c) => `<li>${esc(c.name)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`;
 }
-export function commandsHtml() {
+/** guild: zeigt bei den Zuständigkeiten auch, wer die Rolle hat (Anzeigenamen aus dem Mitglieder-Cache). */
+export function commandsHtml(guild) {
   const byName = Object.fromEntries(COMMANDS.map((c) => [c.name, c.toJSON()]));
   const groups = HELP.map(([title, who, where, texts]) => `<section class="cmd-group" id="${esc(title.toLowerCase())}"><h2>${esc(title)}</h2>` +
     `<p class="cmd-meta"><span data-icon="user"></span>${esc(who)}<span class="sep"></span><span data-icon="pin"></span>${esc(where)}</p>` +
@@ -341,9 +342,10 @@ export function commandsHtml() {
         '</article>';
     }).join('') + '</section>').join('');
   const roleName = (k) => ROLES.find((r) => r.key === k)?.name ?? k;
+  const people = (k) => [...(guild?.roles.cache.get(state.roles[k])?.members.values() ?? [])].map((m) => m.displayName).join(', ');
   const duties = `<section class="cmd-group" id="zustaendig"><h2>Wer ist wofür zuständig?</h2>` +
     DUTIES.map(([area, list]) => `<h3 class="duty-area">${esc(area)}</h3><dl class="duties">` +
-      list.map(([k, text]) => `<div><dt>${esc(roleName(k))}</dt><dd>${esc(text)}</dd></div>`).join('') + '</dl>').join('') + '</section>' +
+      list.map(([k, text]) => `<div><dt>${esc(roleName(k))}${people(k) ? `<span class="duty-who">${esc(people(k))}</span>` : ''}</dt><dd>${esc(text)}</dd></div>`).join('') + '</dl>').join('') + '</section>' +
     `<section class="cmd-group" id="kontakt"><h2>An wen wende ich mich bei …</h2><dl class="duties">` +
     CONTACTS.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join('') + '</dl></section>';
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -385,7 +387,7 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
   if (req.method === 'GET' && path === '/befehle') {
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-    return res.end(commandsHtml());
+    return res.end(commandsHtml(guild));
   }
 
   if (req.method === 'GET' && path === '/auth/login') {

@@ -75,12 +75,13 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Information | #willkommen, #kommen-und-gehen, #regeln, #wichtige-links, #ankündigungen, #updates, #team-updates, #rollen (nur lesen) |
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
+| Büro | #rezeption (Auswahl, zu wem man möchte), Büro-Warteraum (Voice), #büro-anfragen (nur Founder, Discord Manager, Social Media Manager, Lead Developer) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
 | Team | #team-info (Zuständigkeiten und Abläufe, nur der Bot), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-beschwerden (nur Founder, Discord Manager, Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
 
 ### Team-Infos
 
-In #team-info stehen zwei Karten: **Wer ist wofür zuständig** (jede Team-Rolle mit Aufgaben, dazu „An wen wende ich mich bei …“, gleiche Texte wie auf der Website unter `/befehle`) und eine Karte mit allem, was nur das Team wissen muss: Tickets und `/claim`, `/unclaim`, `/call`, `/close`, Sprach-Support, Team-Panel, Bewerbungsformular, Rollen und Vertraulichkeit. Sie wird bei jedem `/server update` aktualisiert.
+In #team-info stehen zwei Karten: **Wer ist wofür zuständig** (jede Team-Rolle mit den Personen, die sie haben, und ihren Aufgaben, dazu „An wen wende ich mich bei …“, gleiche Texte wie auf der Website unter `/befehle`) und eine Karte mit allem, was nur das Team wissen muss: Tickets und `/claim`, `/unclaim`, `/call`, `/close`, Sprach-Support, Team-Panel, Bewerbungsformular, Rollen und Vertraulichkeit. Sie wird bei jedem `/server update` aktualisiert.
 
 ### Wichtige Links
 
@@ -163,6 +164,17 @@ Sichtbar für alle mit *Mitglieder moderieren* (Moderation, Leitungen, Managemen
 Unter dem Support-Panel gibt es den Button **Teambeschwerde**. Im Formular wählt man das Teammitglied aus und beschreibt, was passiert ist (Belege optional). Die Beschwerde landet in #team-beschwerden, den nur Founder, Discord Manager und Management sehen, nie das betroffene Teammitglied. Die Person bekommt eine Bestätigung per DM.
 
 In #team-beschwerden: **Antworten** schickt eine Antwort per DM an die Person (steht auch im Kanal), **Erledigt** schließt die Beschwerde. Pro Person höchstens eine Beschwerde alle 10 Minuten.
+
+## Büro (Rezeption)
+
+Für Gespräche mit Founder, Discord Manager, Social Media Manager und Lead Developer (`OFFICE` in `src/config.js`):
+
+1. Man geht in den **Büro-Warteraum** und wählt in **#rezeption** aus, zu wem man möchte. Zur Auswahl stehen nur Personen, die eine dieser Rollen haben, jede einmal, auch mit mehreren Rollen (dahinter stehen ihre Rollen).
+2. Die gewählte Person bekommt in **#büro-anfragen** einen Ping mit **Annehmen** und **Ablehnen**. Nur sie kann entscheiden.
+3. **Annehmen** legt einen privaten Raum „Büro · Name“ an und holt den Besuch hinein, die Person selbst auch, wenn sie gerade in einem Sprachkanal ist. Der Raum verschwindet, sobald er leer ist. **Ablehnen** schickt dem Besuch eine DM.
+4. Wer den Warteraum vorher verlässt, bricht die Anfrage ab. Pro Person eine offene Anfrage.
+
+Die Auswahl in #rezeption und die Zuständigkeiten in #team-info (wer welche Rolle hat) aktualisiert der Bot von selbst, wenn sich Rollen ändern. Dafür braucht er den *Server Members Intent*.
 
 ## Level-System
 

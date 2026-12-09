@@ -86,13 +86,18 @@ export const supportPanel = () => card({
 
 // Steht in #team-info: wie im Team alles läuft.
 // Oben in #team-info: wer wofür zuständig ist (gleiche Texte wie auf der Website unter /befehle).
-export function dutiesPanel() {
+/** guild: zeigt zu jeder Rolle, wer sie hat (Mitglieder-Cache). Ohne guild nur die Rollen. */
+export function dutiesPanel(guild) {
+  const holders = (k) => {
+    const ids = [...(guild?.roles.cache.get(state.roles[k])?.members.keys() ?? [])];
+    return guild ? `: ${ids.length ? ids.map((id) => `<@${id}>`).join(', ') : 'noch niemand'}` : '';
+  };
   const page = webUrl('/befehle');
   return card({
     sections: [
       `## ${em('community')} Wer ist wofür zuständig?\n` +
       'Weißt du nicht weiter, frag die zuständige Rolle. Im Ticket holst du sie mit `/call` dazu.',
-      ...DUTIES.map(([area, list]) => `### ${area}\n${list.map(([k, text]) => `<@&${state.roles[k]}> ${text}`).join('\n')}`),
+      ...DUTIES.map(([area, list]) => `### ${area}\n${list.map(([k, text]) => `<@&${state.roles[k]}>${holders(k)}\n-# ${text}`).join('\n')}`),
       `### ${em('info')} Mitglieder fragen dich, an wen sie sich wenden?\n${CONTACTS.map(([q, a]) => `- **${q}:** ${a}`).join('\n')}`,
     ],
     footer: page ? `Alles auch auf der Website, mit allen Bot-Befehlen: ${page}` : undefined,

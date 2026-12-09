@@ -16,6 +16,7 @@ import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
 import { onAutoMod, onTeamPing, warnCommand } from './automod.js';
+import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
 import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
 import { CL, changelogCard, footer, postChangelog, publish, withEmojis } from './posts.js';
@@ -63,7 +64,9 @@ client.once(Events.ClientReady, async () => {
 
 client.on(Events.AutoModerationActionExecution, (x) => { if (x.guild.id === GUILD_ID) onAutoMod(x).catch(console.error); });
 client.on(Events.VoiceStateUpdate, (oldS, newS) => {
-  if (newS.guild.id === GUILD_ID) onVoiceState(oldS, newS).catch(console.error);
+  if (newS.guild.id !== GUILD_ID) return;
+  onVoiceState(oldS, newS).catch(console.error);
+  officeVoice(oldS, newS).catch(console.error);
 });
 
 // Begrüßung, Abschied und Team-Rolle sofort abgleichen (nur mit Server Members Intent)
@@ -75,7 +78,11 @@ client.on(Events.GuildMemberRemove, (m) => {
   // Rollen kennt der Bot nur, wenn das Mitglied im Cache war (Server Members Intent)
   if (!m.user.bot) announceLeave(m.guild, m, teamRolesOf(m).map((k) => m.guild.roles.cache.get(state.roles[k])?.name).filter(Boolean)).catch(console.error);
 });
-client.on(Events.GuildMemberUpdate, (_, m) => { if (m.guild.id === GUILD_ID) syncTeamRole(m).catch(console.error); });
+client.on(Events.GuildMemberUpdate, (old, m) => {
+  if (m.guild.id !== GUILD_ID) return;
+  syncTeamRole(m).catch(console.error);
+  if (old.roles?.cache.size !== undefined && !old.roles.cache.equals(m.roles.cache)) refreshPeoplePanels(m.guild); // Rezeption und Zuständigkeiten
+});
 
 // #vorschläge: Nachrichten werden zu Abstimmungskarten
 client.on(Events.MessageCreate, (msg) => {
@@ -282,6 +289,8 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'complaint' && action === 'open') return await i.showModal(complaintModal());
       if (scope === 'complaint') return await complaintButton(i, action, arg);
     }
+    if (i.isStringSelectMenu() && scope === 'office') return await officePick(i);
+    if (i.isButton() && scope === 'office') return await officeDecide(i, action === 'accept', arg);
     if (i.isModalSubmit()) {
       if (scope === 'ticket') return await createTicket(i, arg);
       if (scope === 'announce') return await postAnnouncement(i, action === '1');

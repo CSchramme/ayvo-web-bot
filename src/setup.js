@@ -7,6 +7,7 @@ import {
 import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
 import { dutiesPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from './content.js';
 import { ensureAutoMod } from './automod.js';
+import { receptionPanel } from './office.js';
 import { asset, ours, save, state, upsert } from './ui.js';
 
 const REASON = 'Ayvo Server-Setup';
@@ -219,12 +220,14 @@ export async function runSetup(guild, { wipe = false } = {}) {
   await upsert(get('links'), 'links', linksPanel());
   await upsert(get('roles'), 'roles', rolesPanel());
   await upsert(get('support'), 'support', supportPanel());
+  await guild.members.fetch().catch(() => {}); // für Rezeption und Zuständigkeiten (braucht den Server Members Intent)
+  await upsert(get('reception'), 'reception', receptionPanel(guild));
   // Team-Infos stehen jetzt in #team-info (früher oben in #team-news): alte Karte dort entfernen
   if (state.messages.teamNews) {
     await get('teamNews')?.messages.delete(state.messages.teamNews).catch(() => {});
     delete state.messages.teamNews;
   }
-  await upsert(get('teamInfo'), 'duties', dutiesPanel());
+  await upsert(get('teamInfo'), 'duties', dutiesPanel(guild));
   await upsert(get('teamInfo'), 'teamInfo', teamInfoPanel());
   save();
 
