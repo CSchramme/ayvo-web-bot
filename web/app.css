@@ -1,5 +1,6 @@
 /* Ayvo Team-Panel: Schwarz, Chrom-Silber, ruhige Flächen wie im Logo. */
 :root {
+  color-scheme: dark; /* Auswahllisten, Scrollbalken und Datumsfelder im Browser dunkel */
   --bg: #050506;
   --panel: rgba(15, 16, 19, 0.78);
   --raise: #15171a;
@@ -355,7 +356,8 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
   background: var(--raise); border: 1px solid var(--line); color: var(--text); font-size: 14px; font-weight: 400;
 }
 .field input:focus, .field select:focus { border-color: var(--line-strong); }
-.field option { background: var(--raise); }
+/* Aufgeklappte Auswahllisten dunkel (sonst helle Schrift auf hellem Windows-Hintergrund) */
+select option { background: var(--raise); color: var(--text); }
 .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
 .check input {
   appearance: none; width: 17px; height: 17px; margin: 0; flex: none; border-radius: 5px; cursor: pointer;
