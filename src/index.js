@@ -19,6 +19,7 @@ import { onAutoMod, onTeamPing, warnCommand } from './automod.js';
 import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
 import { backfillApplications } from './triage.js';
+import { finishDue, giveawayAutocomplete, giveawayCommand, giveawayJoin } from './giveaway.js';
 import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
 import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
@@ -69,6 +70,8 @@ client.once(Events.ClientReady, async () => {
     syncTeam(guild).catch(console.error);
     checkTrainees(guild).catch(console.error); // Testphase der Trainees (14 Tage)
   }, 10 * 60_000);
+  finishDue(client).catch(console.error); // Giveaways, die während eines Neustarts abgelaufen sind
+  setInterval(() => finishDue(client).catch(console.error), 30_000);
   startWeb(client);
 });
 
@@ -270,6 +273,7 @@ async function finishSetup(i, wipe) {
 client.on(Events.InteractionCreate, async (i) => {
   if (i.guildId !== GUILD_ID) return;
   try {
+    if (i.isAutocomplete()) return i.commandName === 'giveaway' ? await giveawayAutocomplete(i) : await i.respond([]);
     if (i.isChatInputCommand()) {
       if (i.commandName === 'setup') return await setupCommand(i);
       if (i.commandName === 'server') return await serverUpdate(i);
@@ -279,6 +283,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (['level', 'rangliste'].includes(i.commandName)) return await levelCommand(i);
       if (i.commandName === 'woran') return await woranCommand(i);
       if (i.commandName === 'testaufgabe') return await devTaskCommand(i);
+      if (i.commandName === 'giveaway') return await giveawayCommand(i);
       if (['claim', 'unclaim', 'call', 'zuweisen', 'add'].includes(i.commandName)) return await ticketCommand(i);
       if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;
@@ -301,6 +306,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'complaint' && action === 'open') return await i.showModal(complaintModal());
       if (scope === 'complaint') return await complaintButton(i, action, arg);
       if (scope === 'devtask') return await devTaskButton(i, arg);
+      if (scope === 'giveaway') return await giveawayJoin(i, arg);
     }
     if (i.isStringSelectMenu() && scope === 'office') return await officePick(i);
     if (i.isButton() && scope === 'office') return await officeDecide(i, action === 'accept', arg);

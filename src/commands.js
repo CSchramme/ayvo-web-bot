@@ -63,6 +63,17 @@ export const COMMANDS = [
     .addUserOption((o) => o.setName('user').setDescription('Nur wer in den letzten 30 Minuten etwas geschrieben hat').setRequired(true)),
   new SlashCommandBuilder().setName('woran').setDescription('Eintragen, woran du gerade arbeitest, oder sehen, wer woran arbeitet').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('was').setDescription('Leer lassen für die Übersicht').setMaxLength(100)),
+  new SlashCommandBuilder().setName('giveaway').setDescription('Giveaways in #giveaways').setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('start').setDescription('Neues Giveaway in #giveaways starten')
+      .addStringOption((o) => o.setName('preis').setDescription('Was gibt es zu gewinnen?').setRequired(true).setMaxLength(100))
+      .addStringOption((o) => o.setName('dauer').setDescription('Wie lange, z.B. 30m, 2h, 1d oder 1d12h (höchstens 30 Tage)').setRequired(true).setMaxLength(20))
+      .addIntegerOption((o) => o.setName('gewinner').setDescription('Wie viele gewinnen (Standard 1)').setMinValue(1).setMaxValue(20))
+      .addStringOption((o) => o.setName('beschreibung').setDescription('Optional: Details oder Bedingungen').setMaxLength(500)))
+    .addSubcommand((s) => s.setName('beenden').setDescription('Ein laufendes Giveaway jetzt auslosen')
+      .addStringOption((o) => o.setName('giveaway').setDescription('Welches Giveaway?').setRequired(true).setAutocomplete(true)))
+    .addSubcommand((s) => s.setName('neu-ziehen').setDescription('Ersatzgewinner ziehen, z.B. wenn sich jemand nicht meldet')
+      .addStringOption((o) => o.setName('giveaway').setDescription('Welches Giveaway?').setRequired(true).setAutocomplete(true))
+      .addIntegerOption((o) => o.setName('anzahl').setDescription('Wie viele neu ziehen (Standard 1)').setMinValue(1).setMaxValue(20))),
   new SlashCommandBuilder().setName('testaufgabe').setDescription('Der Person in diesem Ticket die Developer-Testaufgabe geben').setContexts(InteractionContextType.Guild),
   new SlashCommandBuilder().setName('call').setDescription('Jemanden aus Leitung oder Management ins Ticket rufen').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('rolle').setDescription('Wen brauchst du? Dahinter steht, wofür').setRequired(true)
@@ -98,6 +109,9 @@ export const HELP = [
   ['Team', 'Founder, Discord Manager, Management (Recht „Rollen verwalten“)', 'In jedem Kanal', {
     teamupdate: 'Ändert Team-Rollen und verkündet es in #team-updates. Team-Leitungen vergeben ihre Rollen im Team-Panel.',
     teamdaten: 'anfrage bittet alle im Team, ihre Daten auf der Website zu prüfen. liste zeigt die Daten, nur für dich sichtbar.',
+  }],
+  ['Giveaways', 'Founder, Discord Manager, Management, Social Media Leitung', 'In jedem Kanal, das Giveaway erscheint in #giveaways', {
+    giveaway: 'start: Preis, Dauer (z.B. 30m, 2h, 1d12h, höchstens 30 Tage), Anzahl Gewinner und optional eine Beschreibung. Mitglieder machen per Button mit, der Bot lost am Ende selbst aus und gratuliert. beenden: jetzt auslosen. neu-ziehen: Ersatzgewinner ziehen, wer schon gewonnen hat, wird nicht nochmal gezogen.',
   }],
   ['Server', 'Founder und Discord Manager', 'In jedem Kanal', {
     server: 'Übernimmt neue Kanäle, Rollen, AutoMod-Regeln und Panels aus der Konfiguration. Löscht nichts.',

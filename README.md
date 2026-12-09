@@ -104,6 +104,8 @@ In #wichtige-links postet der Bot eine Karte mit Buttons: *Ticket eröffnen*, *R
 
 **Antworten aus dem Team-Panel** erscheinen im Ticket als Karte mit dem Namen der Person. Über den @-Knopf neben dem Emoji-Knopf markierst du jemanden: zuerst die Leute im Ticket, darunter das Team. Beim Senden wird daraus eine echte Erwähnung. Rollen und @everyone pingt das Panel nie.
 
+**Wo die KI schreibt:** nur in #team-ticket-log (sieht nur das Team), nicht im Ticket selbst. Die Person, die das Ticket eröffnet, bekommt davon nichts mit.
+
 Befehle im Ticket-Thread (nur Support-Team):
 
 - `/claim`: Ticket übernehmen (wie der Button)
@@ -357,3 +359,12 @@ Den Bot nie gleichzeitig lokal und auf dem Server laufen lassen. Lief `/setup` s
   - *Message Content Intent*: Vorschlags-Abstimmungen und Ticket-Verlauf im Panel. ffmpeg braucht er im Betrieb nicht. Im Dauerbetrieb läuft er z.B. mit `pm2` oder als Dienst.
 
 Die Icons basieren auf [Lucide](https://lucide.dev) (ISC-Lizenz).
+
+## Giveaways
+
+Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, Discord Manager, Management und Social Media Leitung:
+
+- `/giveaway start preis dauer [gewinner] [beschreibung]`: Dauer z.B. `30m`, `2h`, `1d`, `1d12h`, `3 tage` (1 Minute bis 30 Tage). Postet eine Karte mit *Teilnehmen*-Button, Teilnehmerzahl und Endzeit. Nochmal drücken heißt aussteigen.
+- Am Ende lost der Bot selbst aus, auch wenn er zwischendurch neu gestartet wurde. Gezogen wird nur, wer noch auf dem Server ist. Die Karte zeigt danach die Gewinner, darunter kommt eine Gratulation mit Erwähnung.
+- `/giveaway beenden giveaway`: jetzt auslosen (Auswahlliste der laufenden Giveaways).
+- `/giveaway neu-ziehen giveaway [anzahl]`: Ersatzgewinner, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen.

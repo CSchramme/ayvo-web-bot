@@ -159,6 +159,7 @@ export const CATEGORIES = [
     { key: 'news', emoji: '📢', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: writers('manager', 'management', 'social') },
     { key: 'changelog', emoji: '🔄', name: 'updates', announcement: true, topic: 'Neue Ayvo-Versionen und Änderungen. Nur das Team schreibt hier.', perms: posters },
     { key: 'teamUpdates', emoji: '🎉', name: 'team-updates', announcement: true, topic: 'Neu im Team und Beförderungen. Nur das Team schreibt hier.', perms: writers('manager', 'management') },
+    { key: 'giveaways', emoji: '🎁', name: 'giveaways', topic: 'Gewinnspiele: per Button mitmachen, der Bot lost aus. Nur das Team startet Giveaways.', perms: writers('manager', 'management', 'social') },
     { key: 'roles', emoji: '🔔', name: 'rollen', topic: 'Benachrichtigungen auswählen. Einfach per Button an- und abmelden.' },
   ] },
   { key: 'catCommunity', name: 'Community', channels: [
