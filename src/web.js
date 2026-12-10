@@ -36,6 +36,9 @@ const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.
 const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean), ...Object.values(SUB)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
+// Die Hauptdomain ohne team. (z.B. ayvo-home.eu) zeigt die öffentliche Seite, bis es dort eine eigene Produktseite gibt
+const APEX = /^team\./.test(new URL(PUBLIC_URL).hostname) ? new URL(PUBLIC_URL).hostname.slice(5) : null;
+const APEX_FILES = ['/app.css', '/landing.css', '/landing.js', '/logo.png', '/favicon.png', '/api/public'];
 // Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.
 const KEY = process.env.SESSION_SECRET || randomBytes(32).toString('hex');
 const DAY = 86_400_000;
@@ -424,7 +427,11 @@ async function handle(req, res, client, guild) {
   // X-Forwarded-Host zuerst: Ein Proxy, der Host umschreibt, löst so keine Endlos-Weiterleitung aus.
   const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim().replace(/:\d+$/, '').toLowerCase();
   const REDIRECT = `${HOSTS.get(host) ?? PUBLIC_URL}/auth/callback`;
-  if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
+  // Hauptdomain (team.ayvo-home.eu -> ayvo-home.eu, auch www.): zeigt die öffentliche Ayvo-Seite, alles andere geht zum Team
+  if (SECURE && APEX && (host === APEX || host === `www.${APEX}`)) {
+    if (req.method === 'GET' && path === '/') return file(res, 'web/landing.html');
+    if (!(req.method === 'GET' && APEX_FILES.includes(path))) return redirect(res, `${PUBLIC_URL}${path}${url.search}`);
+  } else if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
     // 302 statt 301: Browser merken sich die Weiterleitung nicht, falls die Domain später eine eigene Seite bekommt
     res.writeHead(302, { ...HEADERS, Location: `${PUBLIC_URL}${path}${url.search}` });
     return res.end();

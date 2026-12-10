@@ -146,7 +146,7 @@ ffmpeg -i aufnahme.mp3 -ar 48000 -ac 2 -c:a libopus -b:a 96k assets/voice/warter
 | `/bewerben` | Bewerbungsformular |
 | `/teamdaten` | Teamdaten-Formular |
 
-`PUBLIC_URL` ist die Hauptadresse, aktuell `https://team.ayvo-home.eu`. Links in Discord zeigen dorthin. Daneben läuft die Seite unter allen Adressen aus `WEB_URLS` (ohne Eintrag: `team.ayvo-home.eu` und `ayvoteam.spawnport.eu`), jede mit eigenem Login. Dafür muss jede Adresse im Developer Portal unter *OAuth2 > Redirects* stehen, z.B. `https://ayvoteam.spawnport.eu/auth/callback`. Jede andere Domain, die auf den Server zeigt (z.B. `ayvo-home.eu`), leitet der Bot vorübergehend (302) auf `PUBLIC_URL` um. Aufrufe per IP und ohne https werden nicht umgeleitet.
+`PUBLIC_URL` ist die Hauptadresse, aktuell `https://team.ayvo-home.eu`. Links in Discord zeigen dorthin. Daneben läuft die Seite unter allen Adressen aus `WEB_URLS` (ohne Eintrag: `team.ayvo-home.eu` und `ayvoteam.spawnport.eu`), jede mit eigenem Login. Dafür muss jede Adresse im Developer Portal unter *OAuth2 > Redirects* stehen, z.B. `https://ayvoteam.spawnport.eu/auth/callback`. Die Hauptdomain ohne `team.` (also `ayvo-home.eu` und `www.ayvo-home.eu`) zeigt die öffentliche Ayvo-Seite, alle anderen Pfade dort gehen zu `team.`. Jede andere Domain, die auf den Server zeigt, leitet der Bot vorübergehend (302) auf `PUBLIC_URL` um. Aufrufe per IP und ohne https werden nicht umgeleitet.
 
 **Domain wechseln:**
 1. Die neue Domain auf den Server zeigen lassen, mit HTTPS (beim Hoster als eigene Domain eintragen oder per Reverse Proxy). Erst weiter, wenn `https://neue-adresse/` die Startseite zeigt.
