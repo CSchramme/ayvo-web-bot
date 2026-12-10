@@ -12,6 +12,7 @@ const ICONS = {
   tag: '<path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.4 2.4 0 0 0 3.42 0l6.58-6.58a2.4 2.4 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
   external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
 };
 const $ = (s) => document.querySelector(s);
@@ -44,7 +45,8 @@ async function load() {
   D = await res.json();
   if (!res.ok) {
     $('#pane-report').hidden = true;
-    $('.beta-nav').hidden = true;
+    $('#sidebar').hidden = true;
+    $('.page-head').hidden = true;
     $('#denied').hidden = false;
     $('#denied').replaceChildren(empty('lock', 'Nur für Beta-Tester', D.error));
     return true;
@@ -90,8 +92,17 @@ function render() {
   $('#pane-versions').replaceChildren(...(D.versions.length ? D.versions.map(versionCard) : [empty('tag', 'Noch keine Versionen', 'Beta-Updates aus #beta-infos erscheinen hier.')]));
 }
 
+const PANES = { report: ['Melden', 'Fehler oder Idee an die Entwicklung schicken'], mine: ['Meine Meldungen', 'Was du gemeldet hast und wie weit es ist'],
+  known: ['Bekannte Fehler', 'Das kennt die Entwicklung schon'], versions: ['Versionen', 'Was in den Beta-Versionen neu ist'] };
+function navOpen(open) {
+  $('.shell').classList.toggle('nav-open', open);
+  $('#nav-toggle').setAttribute('aria-expanded', String(open));
+  $('#nav-toggle').setAttribute('aria-label', open ? 'Menü schließen' : 'Menü öffnen');
+}
 function pane(name) {
   for (const b of document.querySelectorAll('.beta-nav .tab')) b.toggleAttribute('aria-current', b.dataset.pane === name);
+  [$('#page-title').textContent, $('#page-sub').textContent] = PANES[name];
+  navOpen(false);
   for (const p of ['report', 'mine', 'known', 'versions']) $(`#pane-${p}`).hidden = p !== name;
   history.replaceState(null, '', name === 'report' ? location.pathname : `#${name}`);
 }
@@ -126,6 +137,10 @@ async function boot() {
   }
   $('#app').hidden = false;
   for (const b of document.querySelectorAll('.beta-nav .tab')) b.addEventListener('click', () => pane(b.dataset.pane));
+  // Handy: Seitenleiste als Menü hinter dem Hamburger-Knopf, wie im Team-Panel
+  $('#nav-toggle').addEventListener('click', () => navOpen($('#nav-toggle').getAttribute('aria-expanded') !== 'true'));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
+  $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
   $('#report').addEventListener('submit', send);
   $('#logout').addEventListener('click', async () => { await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } }); location.reload(); });
   const start = location.hash.slice(1);

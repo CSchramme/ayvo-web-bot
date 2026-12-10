@@ -27,17 +27,12 @@
   <div id="app" class="beta" hidden>
     <header class="topbar">
       <div class="brand">
+        <button id="nav-toggle" class="icon-btn nav-toggle" type="button" aria-label="Menü öffnen" aria-expanded="false" aria-controls="sidebar"><span data-icon="menu"></span></button>
         <img src="/logo.png" alt="">
         <span class="wordmark chrome">AYVO</span>
         <span class="brand-sep" aria-hidden="true"></span>
         <span class="brand-label">Beta</span>
       </div>
-      <nav class="beta-nav" aria-label="Beta-Portal">
-        <button class="tab" type="button" data-pane="report" aria-current="page"><span data-icon="send"></span>Melden</button>
-        <button class="tab" type="button" data-pane="mine"><span data-icon="list"></span>Meine Meldungen<span id="mine-count" class="tab-count"></span></button>
-        <button class="tab" type="button" data-pane="known"><span data-icon="bug"></span>Bekannte Fehler<span id="known-count" class="tab-count"></span></button>
-        <button class="tab" type="button" data-pane="versions"><span data-icon="tag"></span>Versionen</button>
-      </nav>
       <div class="me">
         <img id="me-avatar" class="avatar" alt="">
         <div class="me-text"><strong id="me-name"></strong><span id="me-role">Beta-Tester</span></div>
@@ -45,12 +40,25 @@
       </div>
     </header>
 
-    <main class="beta-wrap">
+    <div class="shell">
+    <!-- Seitenleiste: nur das Beta-Portal -->
+    <aside id="sidebar" class="sidebar">
+      <nav class="side-nav beta-nav" aria-label="Beta-Portal">
+        <div class="nav-group">
+          <p class="nav-label">Beta</p>
+          <button class="tab" type="button" data-pane="report" aria-current="page"><span data-icon="send"></span>Melden</button>
+          <button class="tab" type="button" data-pane="mine"><span data-icon="list"></span>Meine Meldungen<span id="mine-count" class="tab-count"></span></button>
+          <button class="tab" type="button" data-pane="known"><span data-icon="bug"></span>Bekannte Fehler<span id="known-count" class="tab-count"></span></button>
+          <button class="tab" type="button" data-pane="versions"><span data-icon="tag"></span>Versionen</button>
+        </div>
+      </nav>
+    </aside>
+    <main class="content beta-wrap">
+      <div class="page-head"><div><h1 id="page-title">Melden</h1><p id="page-sub" class="muted">Fehler oder Idee an die Entwicklung schicken</p></div></div>
       <section id="denied" class="card beta-card" hidden></section>
 
       <section id="pane-report" class="beta-grid">
         <form id="report" class="card form-card beta-card" novalidate>
-          <h2>Etwas melden</h2>
           <div class="beta-kind" role="radiogroup" aria-label="Art der Meldung">
             <label><input type="radio" name="kind" value="bug" checked><span data-icon="bug"></span>Fehler</label>
             <label><input type="radio" name="kind" value="idea"><span data-icon="idea"></span>Idee</label>
@@ -81,6 +89,7 @@
       <section id="pane-known" class="beta-list" hidden></section>
       <section id="pane-versions" class="beta-list" hidden></section>
     </main>
+    </div>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
