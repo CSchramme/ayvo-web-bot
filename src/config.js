@@ -45,6 +45,8 @@ export const ROLES = [
   { key: 'developer',    name: 'Developer',          color: 0x2DD4BF, color2: 0x0F766E, hoist: true, icon: 'chip', perms: DEV },
   // id: von Hand angelegte Rolle übernehmen statt eine neue anzulegen
   { key: 'devTrial',     id: '1580214553315123340', name: 'Dev Trainee', color: 0x8ECFC6, color2: 0x4B9C91, hoist: true, icon: 'chip', perms: BASE },
+  { key: 'robotLead',    name: 'Robotik-Leader',     color: 0xFDE68A, color2: 0xCA8A04, hoist: true, icon: 'automation', perms: DEV },
+  { key: 'robotTeam',    name: 'Robotik-Team',       color: 0xFEF3C7, color2: 0xA16207, hoist: true, icon: 'automation', perms: BASE },
   { key: 'modLead',      name: 'Moderations-Leitung', color: 0xFB7185, color2: 0xE11D48, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'moderator',    name: 'Moderator',          color: 0xF43F5E, color2: 0xBE123C, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'supportLead',  name: 'Support-Leitung',    color: 0x86EFAC, color2: 0x16A34A, hoist: true, icon: 'support', perms: [...BASE, P.MoveMembers, P.MuteMembers] },
@@ -70,6 +72,7 @@ export const ROLES = [
 // Wer die Leitung bekommt, erhält die erste Team-Rolle automatisch mit (Ticket-Pings, Gruppierung).
 export const TEAMS = [
   { lead: 'devLead', roles: ['developer', 'devTrial'] },
+  { lead: 'robotLead', roles: ['robotTeam'] },
   { lead: 'modLead', roles: ['moderator'] },
   { lead: 'supportLead', roles: ['support', 'supportTrial'] },
 ];
@@ -78,7 +81,7 @@ export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && r.key !== 'm
 // Wer in diesem Zeitraum (deutsche Zeit) etwas schreibt, bekommt automatisch die Rolle OG. Ende ist exklusiv.
 export const OG_WEEK = { from: new Date('2026-12-07T00:00:00+01:00'), until: new Date('2026-12-15T00:00:00+01:00') };
 export const isOgWeek = (now = new Date()) => now >= OG_WEEK.from && now < OG_WEEK.until;
-export const STAFF = ['manager', 'botWeb', 'management', 'social', 'devLead', 'developer', 'devTrial', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
+export const STAFF = ['manager', 'botWeb', 'management', 'social', 'devLead', 'developer', 'devTrial', 'robotLead', 'robotTeam', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
 export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
@@ -104,6 +107,10 @@ export const DUTIES = [
     ['developer', 'Entwickelt Ayvo, bearbeitet Fehler- und Technik-Tickets, schreibt Changelogs.'],
     ['devTrial', 'Neu im Entwickler-Team, hilft bei Fehler- und Technik-Tickets.'],
   ]],
+  ['Robotik', [
+    ['robotLead', 'Leitet das Robotik-Team und die Roboterentwicklung, nimmt neue Mitglieder ins Robotik-Team auf.'],
+    ['robotTeam', 'Entwickelt Roboter im Robotik-Team.'],
+  ]],
   ['Moderation', [
     ['modLead', 'Leitet die Moderation, entscheidet über Sperren und Banns, nimmt Moderatoren ins Team.'],
     ['moderator', 'Achtet auf die Regeln, verwarnt, schlichtet Streit, gibt Timeouts.'],
@@ -128,6 +135,8 @@ export const CONTACTS = [
 export const APPLY_VIEWERS = ['1544071645608804443', '1554257051369214076'];
 // Büro (#rezeption): wer mindestens eine dieser Rollen hat, kann dort besucht werden.
 export const OFFICE = ['founder', 'manager', 'social', 'devLead'];
+// Kategorie Robotik: wer sie sieht
+export const ROBOT_SEE = ['founder', 'manager', 'management', 'robotLead', 'robotTeam'];
 // Kategorie Leitung: wer sie sieht
 export const LEADERSHIP = ['founder', 'manager', 'management', 'botWeb', 'social', 'devLead', 'modLead', 'supportLead'];
 // /call im Ticket: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
@@ -214,6 +223,16 @@ export const CATEGORIES = [
     { key: 'teamVoice', emoji: '🎧', name: 'Team-Besprechung', voice: true },
   ] },
   // Leitung: nur Founder, Discord Manager, Management und die Leitungen (Bot & Website, Social Media, Entwicklung, Moderation, Support)
+  // Robotik: nur das Robotik-Team und Founder, Discord Manager, Management. Bewerbungen dafür sieht im Team nur der Robotik-Leader.
+  { key: 'catRobot', name: 'Robotik', perms: { everyone: { deny: [P.ViewChannel] }, ...Object.fromEntries(ROBOT_SEE.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
+    { key: 'robotInfo', emoji: '📌', name: 'robotik-infos', topic: 'Wichtiges, Ziele und Absprachen des Robotik-Teams. Nur der Robotik-Leader schreibt hier.', perms: { everyone: { deny: WRITE }, ...writers('robotLead', 'manager', 'management') } },
+    { key: 'robotChat', emoji: '🤖', name: 'robotik-chat', topic: 'Austausch im Robotik-Team. Alle im Robotik-Team schreiben hier.' },
+    { key: 'robotDev', emoji: '🛠️', name: 'robotik-entwicklung', topic: 'Fortschritt, Bauteile, Code und Probleme der Roboterentwicklung. Alle im Robotik-Team schreiben hier.' },
+    { key: 'robotApps', emoji: '📄', name: 'robotik-bewerbungen', topic: 'Bewerbungen fürs Robotik-Team als PDF. Nur Robotik-Leader, Founder, Discord Manager und Management.',
+      perms: { everyone: { deny: WRITE }, robotTeam: { deny: [P.ViewChannel] } } },
+    { key: 'robotVoice', emoji: '🔊', name: 'Robotik-Besprechung', voice: true },
+    { key: 'robotLab', emoji: '🔧', name: 'Robotik-Werkstatt', voice: true },
+  ] },
   { key: 'catLead', name: 'Leitung', perms: { everyone: { deny: [P.ViewChannel] }, ...Object.fromEntries(LEADERSHIP.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
     // Chat der Leitung. Hier meldet der Bot das Ende der Testphase.
     { key: 'leadChat', emoji: '🗝️', name: 'leitung', topic: 'Austausch der Leitung. Der Bot meldet hier, wenn die Testphase eines Trainees vorbei ist.',
@@ -232,6 +251,9 @@ export const CATEGORIES = [
   // Protokolle: was der Bot und Discord melden. Das ganze Team sieht sie, schreiben tut nur der Bot.
   { key: 'catLogs', name: 'Protokolle', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
     { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
+    // Webhooks der Ayvo-App (Webhook in den Kanal-Einstellungen unter Integrationen anlegen). Nur Entwicklung und Leitung sehen ihn.
+    { key: 'appHooks', emoji: '📲', name: 'team-app-webhooks', topic: 'Automatische Meldungen der Ayvo-App per Webhook. Nur die App schreibt hier. Sichtbar für Entwicklung und Leitung.',
+      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'botWeb', 'management', 'devLead', 'developer', 'devTrial'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
     { key: 'modLog', emoji: '🛡️', name: 'team-moderation', topic: 'AutoMod-Meldungen und Verwarnungen. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'updates', emoji: '📡', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.', perms: { everyone: { deny: WRITE } } },
   ] },
@@ -257,7 +279,7 @@ export const REMOVED_CHANNELS = ['teamHelp'];
 export const LINKS = [];
 
 // ---------- Bewerbungen über die Website (/bewerben) ----------
-export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Sonstiges'];
+export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Robotik', 'Sonstiges'];
 // Für #faq: ab welchem Alter und mit welchen Voraussetzungen man sich auf welche Stelle bewerben kann. Ändern, dann /server update.
 export const APPLY_REQUIREMENTS = [
   { position: 'Support', minAge: 14, needs: ['Grundwissen zu Smart Home, am besten mit Home Assistant', 'Freundlich und geduldig, auch bei Anfängerfragen', 'Regelmäßig Zeit für Tickets'] },
@@ -326,7 +348,9 @@ export const APPLY_COOLDOWN_DAYS = 7; // so oft darf sich dieselbe Person bewerb
 // Testphase: Trainee-Rolle -> [volle Rolle, zuständige Leitung]. Nach TRIAL_DAYS Tagen meldet der Bot in #leitung.
 export const TRIALS = { devTrial: ['developer', 'devLead'], supportTrial: ['support', 'supportLead'] };
 export const TRIAL_DAYS = 14;
-export const APPLY_ROLES = { Support: 'supportTrial', Moderation: 'moderator', Developer: 'devTrial' };
+export const APPLY_ROLES = { Support: 'supportTrial', Moderation: 'moderator', Developer: 'devTrial', Robotik: 'robotTeam' };
+// Stellen mit eigenem Bewerbungskanal und eigenen Zuständigen (statt #team-bewerbungen und APPLY_PING)
+export const APPLY_ROUTES = { Robotik: { channel: 'robotApps', ping: ['robotLead', 'management'] } };
 // Wer über Bewerbungen entscheidet: alle mit "Rollen verwalten" und die Team-Leitungen. Sie werden im Bewerbungs-Ticket gepingt.
 export const APPLY_PING = ['management', 'devLead', 'modLead', 'supportLead'];
 

@@ -80,7 +80,7 @@ export async function openTicket(i, type) {
 }
 
 /** Legt den privaten Ticket-Thread an, begrüßt und protokolliert. Auch für Bewerbungen über die Website. */
-export async function openThread(guild, member, type, subject, details) {
+export async function openThread(guild, member, type, subject, details, pingKeys) {
   const t = TICKET_TYPES[type];
   const num = String(++state.ticketCount).padStart(4, '0');
   save();
@@ -112,7 +112,7 @@ export async function openThread(guild, member, type, subject, details) {
   const load = type === 'apply' ? '' : waitText((await activeTeam(guild, ticket)).length);
   // Jedes neue Ticket pingt das ganze Support-Team (Bewerbungen: die Leitungen), auch wenn es schon jemandem zugewiesen ist
   // Allgemeine Fragen: ohne Moderation, das ist Sache des Supports
-  const ping = teamPing(type === 'apply' ? APPLY_PING : type === 'general' ? TICKET_PING.filter((k) => k !== 'moderator') : TICKET_PING);
+  const ping = teamPing(pingKeys ?? (type === 'apply' ? APPLY_PING : type === 'general' ? TICKET_PING.filter((k) => k !== 'moderator') : TICKET_PING));
   // In der Karte nur Rollennamen: Erwähnungen in Components-V2-Karten zeigt Discord am Handy als „unknown role“
   const roleNames = ping.ids.map((id) => guild.roles.cache.get(id)?.name).filter(Boolean).join(', ') || 'Support';
   await thread.send(card({

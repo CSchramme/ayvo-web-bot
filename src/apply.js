@@ -1,7 +1,7 @@
 // Bewerbungen über die Website: prüfen, als PDF im Ayvo-Design in #team-bewerbungen posten, Ticket mit dem Bewerber öffnen.
 // Annehmen/Ablehnen per Button: Annehmen vergibt die Rolle, verkündet sie und legt die Teamdaten an.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
-import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS, APPLY_ROLES, APPLY_VIBE, TEAMS } from './config.js';
+import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS, APPLY_ROLES, APPLY_ROUTES, APPLY_VIBE, TEAMS } from './config.js';
 import { postDevTask } from './devtask.js';
 import { triageTicket } from './triage.js';
 import { applicationPdf } from './pdf.js';
@@ -78,10 +78,11 @@ const slug = (s) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-
 /** Rückgabe: Fehlertext oder null. */
 export async function submitApplication(guild, member, body) {
   if (nextApplyAt(member.id)) return 'Du hast dich vor Kurzem schon beworben. Bitte warte auf unsere Antwort.';
-  const channel = guild.channels.cache.get(state.channels.applications);
-  if (!channel) return 'Bewerbungen sind gerade nicht möglich. Bitte versuche es später erneut.';
   const data = validateApplication(body);
   if (typeof data === 'string') return data;
+  const route = APPLY_ROUTES[data.position]; // z.B. Robotik: eigener Kanal, eigene Zuständige
+  const channel = guild.channels.cache.get(state.channels[route?.channel ?? 'applications']);
+  if (!channel) return 'Bewerbungen sind gerade nicht möglich. Bitte versuche es später erneut.';
 
   state.applicationCount = (state.applicationCount ?? 0) + 1;
   const a = { ...data, num: state.applicationCount, userId: member.id, tag: member.user.username, at: Date.now() };
@@ -108,7 +109,7 @@ export async function submitApplication(guild, member, body) {
       rows: [new ActionRowBuilder().addComponents(
         button(`apply:accept:${member.id}`, 'Annehmen', 'erfolg', ButtonStyle.Success),
         button(`apply:decline:${member.id}`, 'Ablehnen', 'fehler', ButtonStyle.Danger),
-        ...(online ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Im Browser ansehen').setURL(online)] : []),
+        ...(online && !route ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Im Browser ansehen').setURL(online)] : []),
       )],
     }));
   } catch (err) {
@@ -126,7 +127,7 @@ async function applicationTicket(guild, member, a) {
     (a.github ? `GitHub: ${a.github}, Vibe Coding: ${a.vibe}. ` : '') +
     'Das vollständige PDF liegt beim Team. Fragen zur Bewerbung klären wir hier.';
   const open = await openTicketFor(guild.client, member.id);
-  if (!open) return openThread(guild, member, 'apply', `Bewerbung #${a.num}: ${a.position}`, summary);
+  if (!open) return openThread(guild, member, 'apply', `Bewerbung #${a.num}: ${a.position}`, summary, APPLY_ROUTES[a.position]?.ping);
   await open.send({ content: `${em('community')} ${summary}`, allowedMentions: { parse: [] } });
   return open;
 }
