@@ -404,7 +404,7 @@ function renderMessages(d, force) {
   box.replaceChildren(...(d.messages.length
     ? d.messages.map(message)
     : [h('article', { class: 'msg msg-system' }, avatar(d.user, 'sm'), h('div', { class: 'msg-body' },
-      h('div', { class: 'msg-head' }, h('strong', {}, 'Anliegen')), h('p', { class: 'msg-text' }, d.details || 'Kein Verlauf verfügbar.')))]));
+      h('div', { class: 'msg-head' }, h('strong', {}, 'Anliegen')), h('p', { class: 'msg-text' }, d.details ? emojify(d.details) : 'Kein Verlauf verfügbar.')))]));
   if (atBottom) box.scrollTop = box.scrollHeight;
 }
 
@@ -443,13 +443,14 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') document.querySelectorAll('.emoji-pop').forEach((p) => { p.hidden = true; });
 });
 
+// Eigene Emojis als Bild, Links (http/https, auch Discords <https://...>) anklickbar; Satzzeichen am Ende gehören nicht zum Link
 function emojify(text) {
   const out = [];
   let last = 0;
-  for (const x of text.matchAll(/<(a?):(\w+):(\d+)>/g)) {
-    out.push(text.slice(last, x.index), h('img', {
-      class: 'emoji', src: `https://cdn.discordapp.com/emojis/${x[3]}.${x[1] ? 'gif' : 'webp'}?size=48`, alt: `:${x[2]}:`, title: `:${x[2]}:`,
-    }));
+  for (const x of text.matchAll(/<(a?):(\w+):(\d+)>|<?(https?:\/\/[^\s<>]+[^\s<>.,;:!?)\]'"])>?/g)) {
+    out.push(text.slice(last, x.index), x[4]
+      ? h('a', { class: 'msg-link', href: x[4], target: '_blank', rel: 'noopener noreferrer' }, x[4])
+      : h('img', { class: 'emoji', src: `https://cdn.discordapp.com/emojis/${x[3]}.${x[1] ? 'gif' : 'webp'}?size=48`, alt: `:${x[2]}:`, title: `:${x[2]}:` }));
     last = x.index + x[0].length;
   }
   out.push(text.slice(last));

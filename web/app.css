@@ -276,6 +276,8 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .composer textarea::placeholder { color: var(--dim); }
 .hint { margin: 8px 2px 0; font-size: 12px; color: var(--dim); }
+.msg-link { color: var(--text); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-strong); word-break: break-all; }
+.msg-link:hover { text-decoration-color: var(--text); }
 .d-closed { display: flex; align-items: center; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 
 .empty { margin: auto; padding: 40px 24px; text-align: center; display: grid; justify-items: center; gap: 6px; max-width: 340px; }
