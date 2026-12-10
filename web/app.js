@@ -987,6 +987,7 @@ function setupUpdates() {
 }
 
 let upTemplates = [];
+let UP_EMOJIS = []; // [emoji, Stichwörter] vom Server, für die Vorschau
 let upTemplate = null; // id der geladenen Vorlage, wird nach dem Veröffentlichen ausgeblendet
 // Formular füllen; fragt nach, wenn schon etwas drinsteht. Leere Version bleibt wie sie ist.
 function fillUpdate(f) {
@@ -1015,6 +1016,8 @@ async function loadUpdates() {
   $('#up-targets').replaceChildren(...(d.targets.length ? d.targets.map((t) => h('label', { class: 'check' },
     h('input', { type: 'checkbox', value: t.key, checked: on.has(t.key) }), `#${t.name}`))
     : [h('span', { class: 'muted small' }, 'Keine Kanäle gefunden. Erst /server update ausführen.')]));
+  UP_EMOJIS = d.pointEmojis ?? [];
+  previewUpdate();
   renderUpdates(d.list);
 }
 
@@ -1028,12 +1031,16 @@ function renderUpdates(list) {
 // So ungefähr sieht es in Discord aus: Titel, dann je Bereich eine Überschrift mit Punkten.
 function previewUpdate() {
   const version = $('#up-version').value.trim();
-  const parts = UP.map(([id, label, ic]) => [label, ic, points(id)]).filter(([, , p]) => p.length);
+  const parts = UP.map(([id, label, ic]) => [label, ic, points(id), id]).filter(([, , p]) => p.length);
+  // Wie im Bot (posts.js): passendes Emoji je Punkt, sonst das des Bereichs; ein Emoji vorn bleibt
+  const section = { new: 'neu', improved: 'verbessert', fixed: 'behoben', removed: 'entfernt' };
+  const auto = (l, id) => (/^(<a?:\w+:\d+>|:ayvo(_[a-z]+)?:)/.test(l) ? l
+    : `:ayvo_${(UP_EMOJIS.find(([, p]) => new RegExp(p, 'i').test(l)) ?? [section[id]])[0]}: ${l}`);
   $('#up-preview').replaceChildren(
     h('strong', { class: 'preview-title' }, `Ayvo ${version || '…'}`),
-    ...(parts.length ? parts.map(([label, ic, p]) => h('div', { class: 'preview-part' },
+    ...(parts.length ? parts.map(([label, ic, p, id]) => h('div', { class: 'preview-part' },
       h('span', { class: 'preview-head' }, icon(ic), label),
-      h('ul', {}, p.map((l) => h('li', {}, emojify(withTags(l))))),
+      h('ul', {}, p.map((l) => h('li', {}, emojify(withTags(auto(l, id)))))),
     )) : [h('p', { class: 'muted small' }, 'Trag links mindestens einen Punkt ein.')]),
   );
 }

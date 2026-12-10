@@ -12,7 +12,7 @@ import { automodApi, canMod } from './automod.js';
 import { AREAS, anyGrant, granted, setAccess } from './access.js';
 import { applicationPdf } from './pdf.js';
 import { APPLY_POSITIONS, APPLY_VIBE, APPLY_VIEWERS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
-import { CL, UPDATE_TARGETS, changelogCard, postChangelog } from './posts.js';
+import { CL, POINT_EMOJIS, UPDATE_TARGETS, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
 import { requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
@@ -583,7 +583,7 @@ async function handle(req, res, client, guild) {
   if (path === '/api/updates') {
     if (!canUpdates(me)) return send(res, 403, { error: 'Updates schreiben nur Founder, Discord Manager, Management und freigegebene Personen.' });
     const targets = UPDATE_TARGETS.filter(([k]) => guild.channels.cache.has(state.channels[k])).map(([key, name]) => ({ key, name }));
-    if (req.method === 'GET') return send(res, 200, { list: state.changelogs, channel: !!state.channels.changelog, targets });
+    if (req.method === 'GET') return send(res, 200, { list: state.changelogs, channel: !!state.channels.changelog, targets, pointEmojis: POINT_EMOJIS });
     if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
     const b = await jsonBody(req);
     const fields = { version: String(b.version ?? '').trim().replace(/\s+/g, ' ') };
