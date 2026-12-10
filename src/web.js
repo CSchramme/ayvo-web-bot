@@ -41,7 +41,7 @@ const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
 // Die Hauptdomain ohne team. (z.B. ayvo-home.eu) zeigt die öffentliche Seite, bis es dort eine eigene Produktseite gibt
 const APEX = /^team\./.test(new URL(PUBLIC_URL).hostname) ? new URL(PUBLIC_URL).hostname.slice(5) : null;
-const APEX_FILES = ['/app.css', '/landing.css', '/landing.js', '/logo.png', '/favicon.png', '/og.png', '/api/public'];
+const APEX_FILES = ['/app.css', '/landing.css', '/landing.js', '/logo.png', '/favicon.png', '/og.png', '/api/public', '/impressum'];
 // Öffentliche Hauptadresse für Suchmaschinen (canonical, Sitemap, Vorschaubild)
 const SITE = APEX ? `https://${APEX}` : PUBLIC_URL;
 // Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.
@@ -99,7 +99,7 @@ const FILES = {
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
-  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js',
+  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/impressum': 'web/impressum.html',
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
 };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png' };
@@ -425,7 +425,7 @@ ${groups}
 <article class="cmd"><h3>Wo geht das ohne Discord?</h3><p>Tickets, Team-Rollen, Teamdaten und Updates gibt es auch im <a href="/">Team-Panel</a>.</p></article>
 </section></main>
 <footer class="footer"><div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>
-<nav class="footer-links" aria-label="Weitere Seiten"><a href="/mitmachen">Mitmachen</a><a href="/bewerben">Bewerben</a><a href="/">Team-Panel</a></nav></footer></body></html>`;
+<nav class="footer-links" aria-label="Weitere Seiten"><a href="/mitmachen">Mitmachen</a><a href="/bewerben">Bewerben</a><a href="/">Team-Panel</a><a href="/impressum">Impressum</a></nav></footer></body></html>`;
 }
 
 // ---------- Routen ----------
@@ -442,7 +442,7 @@ async function handle(req, res, client, guild) {
   if (SECURE && APEX && (host === APEX || host === `www.${APEX}`)) {
     if (req.method === 'GET' && path === '/') return file(res, 'web/landing.html');
     if (req.method === 'GET' && path === '/robots.txt') return text(res, `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
-    if (req.method === 'GET' && path === '/sitemap.xml') return text(res, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url></urlset>\n`, 'application/xml');
+    if (req.method === 'GET' && path === '/sitemap.xml') return text(res, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url><url><loc>${SITE}/impressum</loc></url></urlset>\n`, 'application/xml');
     if (!(req.method === 'GET' && APEX_FILES.includes(path))) return redirect(res, `${PUBLIC_URL}${path}${url.search}`);
   } else if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
     // 302 statt 301: Browser merken sich die Weiterleitung nicht, falls die Domain später eine eigene Seite bekommt

@@ -176,3 +176,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .app-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 22px; }
 .longtext { margin: 0; color: var(--text-2); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .duty-who { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; font-weight: 400; }
+
+/* Impressum */
+.legal-page address { font-style: normal; line-height: 1.7; color: var(--text-2); }
+.legal-page .cmd-group h2 { font-size: 18px; }
