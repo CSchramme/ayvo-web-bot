@@ -225,3 +225,23 @@ export async function noteTeamReply(guild, id) {
     await thread?.send(card({ sections: [`### ${em('info')} Übersicht für das Team\n${points.map((p) => `- ${escapeMarkdown(p)}`).join('\n')}\n-# Von der KI aus dem bisherigen Gespräch zusammengefasst.`] }));
   } catch (err) { console.error('KI-Übersicht:', err.message); }
 }
+
+// ---------- Angenommener Vorschlag -> Aufgabe im Entwickler-Dashboard ----------
+const IDEA_PROMPT = `Du machst aus einem Vorschlag der Community für Ayvo (eine Oberfläche für Home Assistant) eine Aufgabe fürs Entwickler-Team.
+Regeln: Deutsch, sachlich, nichts erfinden, was nicht im Vorschlag steht. Titel kurz und als Aufgabe formuliert (höchstens 80 Zeichen).
+Beschreibung: 2 bis 4 Sätze, was gewünscht ist und warum. Priorität: critical, high, medium oder low (im Zweifel medium).
+Bereich: ein Wort wie App, Website, Bot, Discord oder Cloud, oder leer.
+Antworte ausschließlich mit JSON: {"titel":"","beschreibung":"","prioritaet":"medium","bereich":""}`;
+
+/** Vorschlagstext -> { title, text, priority, area }. Ohne Schlüssel oder bei Fehlern: null (dann nimmt der Aufrufer den Text selbst). */
+export async function suggestionTask(text) {
+  if (!key()) return null;
+  try {
+    const json = await ask(IDEA_PROMPT, String(text).slice(0, 3000));
+    const title = clip(json.titel, 100);
+    return title ? { title, text: clip(json.beschreibung, 900), priority: String(json.prioritaet ?? '').toLowerCase(), area: clip(json.bereich, 30) } : null;
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}

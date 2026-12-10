@@ -7,7 +7,7 @@ import { COMMANDS } from './commands.js';
 import { GUILD_ID, MANAGER_ID, OG_WEEK, OWNER_ID, ROLES, isOgWeek } from './config.js';
 import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
-import { onSuggestion, voteSuggestion } from './suggestions.js';
+import { manageSuggestion, onSuggestion, setSuggestionStatus, voteSuggestion } from './suggestions.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
 import { claimTicket, closeCommand, closeTicket, createTicket, keepTicket, noteActivity, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
@@ -315,6 +315,8 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'ticket' && action === 'keep') return await keepTicket(i);
       if (scope === 'voice' && action === 'accept') return await acceptCall(i, arg);
       if (scope === 'apply') return await decideApplication(i, action === 'accept', arg);
+      if (scope === 'idea' && action === 'manage') return await manageSuggestion(i);
+      if (scope === 'idea' && action === 'set') return await setSuggestionStatus(i, arg);
       if (scope === 'idea') return await voteSuggestion(i, action);
       if (scope === 'complaint' && action === 'open') return await i.showModal(complaintModal());
       if (scope === 'complaint') return await complaintButton(i, action, arg);

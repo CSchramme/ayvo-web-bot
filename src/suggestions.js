@@ -3,10 +3,24 @@
 import {
   ActionRowBuilder, ButtonStyle, ContainerBuilder, MessageFlags, SeparatorSpacingSize, ThreadAutoArchiveDuration,
 } from 'discord.js';
-import { ACCENT, button, em, ephemeral, save, state } from './ui.js';
+import { PermissionFlagsBits } from 'discord.js';
+import { addTask, isDevLead } from './devboard.js';
+import { suggestionTask } from './triage.js';
+import { ACCENT, button, em, ephemeral, save, state, webUrl } from './ui.js';
 
-state.suggestions ??= {}; // Nachrichten-ID der Karte -> { num, author, up: [userIds], down: [userIds] }
+state.suggestions ??= {}; // Nachrichten-ID der Karte -> { num, author, up: [userIds], down: [userIds], text, status, task }
 const TALLY = 9001; // Komponenten-ID des Stimmen-Texts, damit beim Abstimmen nur er ersetzt wird
+const STATUS_ID = 9002; // Komponenten-ID der Status-Zeile (Angenommen, Wird umgesetzt ...)
+// Status, den Leitung und Management setzen. Angenommen und Wird umgesetzt legen einmalig eine Aufgabe im Entwickler-Dashboard an.
+const STATUS = {
+  accepted: ['Angenommen', 'erfolg', ButtonStyle.Success],
+  planned: ['Wird umgesetzt', 'einstellungen', ButtonStyle.Primary],
+  done: ['Umgesetzt', 'erfolg', ButtonStyle.Success],
+  rejected: ['Abgelehnt', 'fehler', ButtonStyle.Danger],
+  open: ['Offen', 'info', ButtonStyle.Secondary],
+};
+const canDecide = (m) => isDevLead(m) || m.permissions.has(PermissionFlagsBits.ManageGuild);
+const statusLine = (s) => `${em(STATUS[s.status][1])} **Status: ${STATUS[s.status][0]}**${s.task ? ` · Aufgabe #${s.task} im Entwickler-Dashboard` : ''}`;
 const IMAGE = /^image\//;
 
 export function tally(s) {
@@ -18,13 +32,14 @@ export function tally(s) {
 const voteRow = (s) => new ActionRowBuilder().addComponents(
   button('idea:up', `Dafür · ${s.up.length}`, 'dafuer', ButtonStyle.Success),
   button('idea:down', `Dagegen · ${s.down.length}`, 'dagegen', ButtonStyle.Danger),
+  button('idea:manage', 'Status', 'einstellungen'), // nur Leitung und Management, prüft der Klick
 );
 
 /** Neue Nachricht in #vorschläge: als Karte neu posten, Original löschen, Thread zur Diskussion öffnen. */
 export async function onSuggestion(msg) {
   const text = msg.content.trim();
   if (!text) return; // nur Bild oder kein Message Content Intent: nichts anfassen
-  const s = { num: (state.suggestionCount = (state.suggestionCount ?? 0) + 1), author: msg.author.id, up: [], down: [] };
+  const s = { num: (state.suggestionCount = (state.suggestionCount ?? 0) + 1), author: msg.author.id, up: [], down: [], text: text.slice(0, 3500) };
   const c = new ContainerBuilder().setAccentColor(ACCENT)
     .addSectionComponents((sec) => sec
       .addTextDisplayComponents((t) => t.setContent(`### ${em('licht')} Vorschlag #${s.num}\nvon <@${msg.author.id}>`))
@@ -63,4 +78,44 @@ export async function voteSuggestion(i, dir) {
   const json = i.message.components[0].toJSON();
   json.components = json.components.map((c) => (c.id === TALLY ? { ...c, content: tally(s) } : c.type === 1 ? voteRow(s).toJSON() : c));
   await i.update({ components: [json], allowedMentions: { parse: [] } });
+}
+
+/** Button Status: Leitung und Management wählen, wie es mit dem Vorschlag weitergeht. */
+export async function manageSuggestion(i) {
+  if (!state.suggestions[i.message.id]) return i.reply(ephemeral(`${em('info')} Zu diesem Vorschlag gibt es keine Daten mehr.`));
+  if (!canDecide(i.member)) return i.reply(ephemeral(`${em('schloss')} Den Status setzen Leitung und Management.`));
+  const rows = new ActionRowBuilder().addComponents(...Object.entries(STATUS).map(([k, [label, emoji, style]]) => button(`idea:set:${i.message.id}.${k}`, label, emoji, style)));
+  return i.reply({ ...ephemeral(`${em('einstellungen')} Wie geht es mit Vorschlag #${state.suggestions[i.message.id].num} weiter? Angenommen und Wird umgesetzt legen eine Aufgabe im Entwickler-Dashboard an, die KI fasst den Vorschlag dafür zusammen.`), components: [rows] });
+}
+
+/** Status setzen: Karte aktualisieren, bei Annahme einmalig Aufgabe anlegen und im Thread melden. */
+export async function setSuggestionStatus(i, arg) {
+  const [cardId, status] = String(arg).split('.');
+  const s = state.suggestions[cardId];
+  if (!s || !STATUS[status]) return i.update({ content: `${em('info')} Diesen Vorschlag gibt es nicht mehr.`, components: [] });
+  if (!canDecide(i.member)) return i.update({ content: `${em('schloss')} Den Status setzen Leitung und Management.`, components: [] });
+  await i.deferUpdate();
+  const channel = i.guild.channels.cache.get(state.channels.ideas);
+  const card = await channel?.messages.fetch(cardId).catch(() => null);
+  if (!card) return i.editReply({ content: `${em('fehler')} Die Karte des Vorschlags ist nicht mehr da.`, components: [] });
+  const json = card.components[0].toJSON();
+  // Text des Vorschlags: gespeichert, bei älteren Karten aus der Karte gelesen
+  const text = s.text ?? json.components.find((c, n) => n > 0 && c.type === 10 && ![TALLY, STATUS_ID].includes(c.id))?.content ?? '';
+  s.status = status === 'open' ? null : status;
+  if (['accepted', 'planned'].includes(status) && !s.task) {
+    const ai = await suggestionTask(text);
+    s.task = addTask({
+      title: ai?.title || `Vorschlag #${s.num}: ${text.replace(/\s+/g, ' ')}`.slice(0, 100),
+      text: `${ai?.text || text}\n\nAus Vorschlag #${s.num}: ${card.url}`,
+      priority: ai?.priority, area: ai?.area, by: i.user.id, byName: i.member.displayName,
+    });
+  }
+  save();
+  const parts = json.components.filter((c) => c.id !== STATUS_ID);
+  if (s.status) parts.splice(parts.findIndex((c) => c.id === TALLY), 0, { type: 10, id: STATUS_ID, content: statusLine(s) });
+  json.components = parts.map((c) => (c.type === 1 ? voteRow(s).toJSON() : c));
+  await card.edit({ components: [json], allowedMentions: { parse: [] } });
+  const link = webUrl('/panel/entwicklung');
+  if (s.status) await card.thread?.send({ content: `${em(STATUS[status][1])} **${STATUS[status][0]}** (von ${i.member.displayName})${s.task && ['accepted', 'planned'].includes(status) ? `. Daraus wurde Aufgabe #${s.task} für die Entwicklung.` : ''}`, allowedMentions: { parse: [] } }).catch(() => {});
+  return i.editReply({ content: `${em('erfolg')} Vorschlag #${s.num}: ${STATUS[status][0]}.${s.task ? ` Aufgabe #${s.task}${link ? `: ${link}` : ''}` : ''}`, components: [] });
 }

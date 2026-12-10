@@ -64,6 +64,18 @@ async function announce(guild, n, ping) {
   }).catch(console.error);
 }
 
+/** Aufgabe ohne Panel anlegen (z.B. aus einem angenommenen Vorschlag). Rückgabe: Nummer. */
+export function addTask({ title, text = '', priority = 'medium', area = '', by = null, byName }) {
+  const n = ++state.taskCount;
+  const now = Date.now();
+  state.tasks[n] = {
+    title: String(title).replace(/\s+/g, ' ').trim().slice(0, 100), text: String(text).trim().slice(0, 1000), status: 'open', assignees: [], by, byName,
+    createdAt: now, updatedAt: now, priority: PRIORITIES.includes(priority) ? priority : 'medium', due: null, area: String(area).trim().slice(0, 30), checks: [],
+  };
+  save();
+  return n;
+}
+
 /** /api/dev: GET Übersicht, POST { action: create | update | delete }. Rückgabe [status, body]. */
 export async function devApi(method, body, guild, me) {
   if (!canDev(me)) return [403, { error: 'Das Entwickler-Dashboard ist nur für die Entwicklung und die Leitung.' }];
