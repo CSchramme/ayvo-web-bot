@@ -79,8 +79,10 @@ export async function refreshSuggestions(guild) {
 
 /** Neue Nachricht in #vorschläge: als Karte neu posten, Original löschen, Thread zur Diskussion öffnen. */
 export async function onSuggestion(msg) {
+  if (msg.channel.isThread?.()) return; // Diskussion im Thread ist nie ein neuer Vorschlag
   const text = msg.content.trim();
   if (!text) return; // nur Bild oder kein Message Content Intent: nichts anfassen
+  if (msg.reference?.messageId && (await toThread(msg, msg.reference.messageId))) return;
   const s = { num: (state.suggestionCount = (state.suggestionCount ?? 0) + 1), author: msg.author.id, up: [], down: [], text: text.slice(0, 3500) };
   const card = await msg.channel.send({ components: [suggestionCard(s, msg.author.displayAvatarURL({ size: 128, extension: 'png' }))], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
   state.suggestions[card.id] = s;
@@ -96,6 +98,19 @@ export async function onSuggestion(msg) {
     await thread.send({ content: `Bilder zum Vorschlag von <@${msg.author.id}>`, files: images.slice(0, 10), allowedMentions: { parse: [] } }).catch(console.error);
   }
   await msg.delete().catch(() => {}); // erst jetzt: ging oben etwas schief, bleibt das Original stehen
+}
+
+/** Antwort auf eine Vorschlagskarte im Kanal: gehört in den Thread des Vorschlags, nicht als neuer Vorschlag.
+ *  Der Thread hat dieselbe ID wie die Karte. true = verschoben. */
+async function toThread(msg, cardId) {
+  if (!state.suggestions[cardId]) return false;
+  const thread = await msg.channel.threads.fetch(cardId).catch(() => null);
+  if (!thread) return false;
+  const files = [...msg.attachments.values()].map((a) => a.url).slice(0, 10);
+  const sent = await thread.send({ content: `<@${msg.author.id}>: ${msg.content}`.slice(0, 2000), files, allowedMentions: { parse: [] } }).catch(() => null);
+  if (!sent) return false;
+  await msg.delete().catch(() => {});
+  return true;
 }
 
 /** Button Dafür/Dagegen. Nochmal klicken nimmt die Stimme zurück, die andere Seite wechselt sie. */

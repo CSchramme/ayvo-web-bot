@@ -14,7 +14,7 @@
     "version": "Discord-Bot 10.12.2026",
     "new": "**#faq** mit den häufigsten Fragen, auch ab welchem Alter und mit welchen Voraussetzungen du dich bewerben kannst\nVorschläge bekommen einen **Status**: Angenommen, Wird umgesetzt, Umgesetzt oder Abgelehnt\n**#nicht-schreiben**: eine Falle für Spam-Bots. Wer dort schreibt, wird automatisch gebannt",
     "improved": "Die Team-Kanäle sind übersichtlicher: eigene Kategorien für Leitung und Protokolle, Zuständigkeiten stehen in #team-liste\nÄltere Vorschläge haben jetzt auch den Status-Knopf",
-    "fixed": "Erwähnungen mit @Benutzername in Ticket-Antworten aus dem Team-Panel pingen jetzt richtig",
+    "fixed": "Erwähnungen mit @Benutzername in Ticket-Antworten aus dem Team-Panel pingen jetzt richtig\nVorschläge: Nachrichten im Thread werden nicht mehr zu neuen Vorschlägen, Antworten auf einen Vorschlag im Kanal landen in seinem Thread",
     "removed": ""
   },
   {
