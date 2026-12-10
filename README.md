@@ -76,7 +76,9 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-info (Zuständigkeiten und Abläufe, nur der Bot), #leitung (Chat der Leitung, Meldungen zur Testphase), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat, #team-bewerbungen (nur Leitungen und Management), #team-beschwerden (nur Founder, Discord Manager, Management), #team-moderation (AutoMod und Verwarnungen), #team-ticket-log, #team-hinweise, Team-Besprechung (Voice) |
+| Team | #team-info (Abläufe und Link-Knöpfe, nur der Bot), #team-liste (wer wofür zuständig ist, hält der Bot aktuell), #team-docs (Links und Anleitungen), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat, Team-Besprechung (Voice) |
+| Leitung | Nur Founder, Discord Manager, Management und die Leitungen: #leitung (Chat, Meldungen zur Testphase), #management (ohne die Team-Leitungen), #team-bewerbungen, #team-beschwerden (nur Founder, Discord Manager, Management), #team-beta-anfragen |
+| Protokolle | Ganzes Team liest, nur Bot und Discord schreiben: #team-ticket-log, #team-moderation, #team-hinweise |
 
 **Wer wo schreibt:** Support, Trainees und Moderation schreiben nur in der Community (#allgemein, #setups, #vorschläge, #off-topic), in #beta-feedback und in #team-chat. #team-info, #team-news, die Logs, #team-hinweise, die Info-Kanäle und das Büro (außer dem Warteraum) sind für sie nur zum Lesen. In #team-updates schreiben nur Discord Manager und Management selbst, Beförderungen postet sonst der Bot. `npm run check` prüft das bei jeder Änderung.
 | Büro (nur Team, ganz unten) | #rezeption (Auswahl, zu wem man möchte), Büro-Warteraum (Voice), #büro-anfragen (nur Founder, Discord Manager, Social Media Leitung, Lead Developer) |

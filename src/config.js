@@ -124,6 +124,8 @@ export const CONTACTS = [
 export const APPLY_VIEWERS = ['1544071645608804443', '1554257051369214076'];
 // Büro (#rezeption): wer mindestens eine dieser Rollen hat, kann dort besucht werden.
 export const OFFICE = ['founder', 'manager', 'social', 'devLead'];
+// Kategorie Leitung: wer sie sieht
+export const LEADERSHIP = ['founder', 'manager', 'management', 'botWeb', 'social', 'devLead', 'modLead', 'supportLead'];
 // /call im Ticket: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
 export const CALLS = [
   ['manager', 'Discord Manager: Server, Rollen, Bot und Discord-Probleme'],
@@ -190,17 +192,28 @@ export const CATEGORIES = [
     { key: 'betaNews', emoji: '🧪', name: 'beta-infos', topic: 'Infos zu Beta-Versionen. Nur das Team schreibt hier.', perms: { everyone: { deny: WRITE }, ...posters } },
     { key: 'betaFeedback', emoji: '📝', name: 'beta-feedback', topic: 'Feedback und Fehler aus der Beta. Version bitte immer mit angeben.' },
   ] },
+  // Team: was alle im Team brauchen. Leitung und Protokolle haben eigene Kategorien darunter.
   { key: 'catTeam', name: 'Team', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
-    { key: 'teamInfo', emoji: '📌', name: 'team-info', topic: 'Wer ist wofür zuständig, wie Tickets, Bewerbungen und das Team-Panel laufen. Nur der Bot schreibt hier.',
+    { key: 'teamInfo', emoji: '📌', name: 'team-info', topic: 'So läuft die Arbeit im Team: Tickets, Bewerbungen, Team-Panel und die wichtigsten Links. Nur der Bot schreibt hier.',
+      perms: { everyone: { deny: WRITE } } },
+    // Wer im Team wofür zuständig ist, mit Namen (früher oben in #team-info). Der Bot hält die Liste aktuell.
+    { key: 'teamList', emoji: '👥', name: 'team-liste', topic: 'Wer im Team wofür zuständig ist und an wen sich Mitglieder wenden. Der Bot hält die Liste aktuell.',
       perms: { everyone: { deny: WRITE } } },
     { key: 'teamDocs', emoji: '📚', name: 'team-docs', topic: 'Wichtige Links und Dokumente fürs Team. Oben die Links vom Bot, darunter posten Leitungen und Management Anleitungen und Dateien.',
       perms: { everyone: { deny: WRITE }, ...writers('founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead') } },
     { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Neuigkeiten und neue Aufgaben fürs Team, z.B. für die Entwicklung. Founder, Leitungen und Management schreiben hier.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
     { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
-    // Chat der Leitung (Founder, Discord Manager, Management und alle Leitungen). Hier meldet der Bot das Ende der Testphase.
+    { key: 'teamVoice', emoji: '🎧', name: 'Team-Besprechung', voice: true },
+  ] },
+  // Leitung: nur Founder, Discord Manager, Management und die Leitungen (Bot & Website, Social Media, Entwicklung, Moderation, Support)
+  { key: 'catLead', name: 'Leitung', perms: { everyone: { deny: [P.ViewChannel] }, ...Object.fromEntries(LEADERSHIP.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
+    // Chat der Leitung. Hier meldet der Bot das Ende der Testphase.
     { key: 'leadChat', emoji: '🗝️', name: 'leitung', topic: 'Austausch der Leitung. Der Bot meldet hier, wenn die Testphase eines Trainees vorbei ist.',
       perms: Object.fromEntries(['developer', 'devTrial', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) },
+    // Nur Founder, Discord Manager und Management, ohne die Team-Leitungen
+    { key: 'managementChat', emoji: '🏛️', name: 'management', topic: 'Austausch von Founder, Discord Manager und Management.',
+      perms: Object.fromEntries(['botWeb', 'social', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { deny: [P.ViewChannel] }])) },
     // Bewerbungen sehen nur Leitungen, Management, Discord Manager, Founder und APPLY_VIEWERS (einzelne Personen, auch PDFs und /bewerbungen).
     { key: 'applications', emoji: '📄', name: 'team-bewerbungen', topic: 'Eingegangene Bewerbungen als PDF. Nur Leitungen und Management.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(APPLY_VIEWERS.map((id) => [id, { allow: [P.ViewChannel] }])), ...Object.fromEntries(['social', 'developer', 'devTrial', 'moderator', 'support', 'supportTrial'].map((k) => [k, { deny: [P.ViewChannel] }])) } },
@@ -208,10 +221,12 @@ export const CATEGORIES = [
     { key: 'complaints', emoji: '📮', name: 'team-beschwerden', topic: 'Beschwerden über Teammitglieder. Nur Founder, Discord Manager und Management. Antworten gehen per DM.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'management'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
     { key: 'betaRequests', emoji: '🧪', name: 'team-beta-anfragen', topic: 'Beta-Bewerbungen. Annehmen und Ablehnen dürfen Lead Developer und die Leitung.', perms: { everyone: { deny: WRITE } } },
-    { key: 'modLog', emoji: '🛡️', name: 'team-moderation', topic: 'AutoMod-Meldungen und Verwarnungen. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
+  ] },
+  // Protokolle: was der Bot und Discord melden. Das ganze Team sieht sie, schreiben tut nur der Bot.
+  { key: 'catLogs', name: 'Protokolle', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
     { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
+    { key: 'modLog', emoji: '🛡️', name: 'team-moderation', topic: 'AutoMod-Meldungen und Verwarnungen. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'updates', emoji: '📡', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.', perms: { everyone: { deny: WRITE } } },
-    { key: 'teamVoice', emoji: '🎧', name: 'Team-Besprechung', voice: true },
   ] },
   // Büro (nur fürs Team, ganz unten): Termin bei den hochrangigen Rollen (OFFICE). In den Büro-Warteraum, in #rezeption
   // die Person auswählen, sie bekommt in #büro-anfragen einen Ping und holt einen per "Annehmen" in einen privaten Büro-Raum.

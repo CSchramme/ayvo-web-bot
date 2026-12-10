@@ -132,7 +132,7 @@ export function refreshPeoplePanels(guild) {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     await syncOffices(guild).catch(console.error);
-    const panels = [['reception', 'reception', () => receptionPanel(guild)], ['teamInfo', 'duties', () => dutiesPanel(guild)]];
+    const panels = [['reception', 'reception', () => receptionPanel(guild)], ['teamList', 'teamList', () => dutiesPanel(guild)]];
     for (const [channelKey, key, build] of panels) {
       const channel = guild.channels.cache.get(state.channels[channelKey]);
       if (channel && state.messages[key]) await upsert(channel, key, build()).catch(console.error);

@@ -237,7 +237,12 @@ export async function runSetup(guild, { wipe = false } = {}) {
     await get('teamNews')?.messages.delete(state.messages.teamNews).catch(() => {});
     delete state.messages.teamNews;
   }
-  await upsert(get('teamInfo'), 'duties', dutiesPanel(guild));
+  // Zuständigkeiten stehen jetzt in #team-liste (früher oben in #team-info): alte Nachricht dort entfernen
+  if (state.messages.duties) {
+    await get('teamInfo')?.messages.delete(state.messages.duties).catch(() => {});
+    delete state.messages.duties;
+  }
+  await upsert(get('teamList'), 'teamList', dutiesPanel(guild));
   await upsert(get('teamInfo'), 'teamInfo', teamInfoPanel());
   const links = teamLinksPanel();
   if (links) {
