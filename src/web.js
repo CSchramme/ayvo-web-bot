@@ -12,7 +12,7 @@ import { automodApi, canMod } from './automod.js';
 import { AREAS, anyGrant, granted, setAccess } from './access.js';
 import { canMessages, messagesApi } from './messages.js';
 import { canDriveAdmin, canFile, driveApi, driveUpload, sendFile, sharedFile, storageApi } from './drive.js';
-import { canLegal, legalApi, legalUpload, sendLegal } from './legal.js';
+import { canLegal, contactEmail, legalApi, legalUpload, sendLegal, setContactEmail } from './legal.js';
 import { isTeam } from './teamdata.js';
 import { applicationPdf, ndaPdf } from './pdf.js';
 import { APPLY_POSITIONS, APPLY_VIBE, APPLY_VIEWERS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
@@ -106,6 +106,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=u
 async function file(res, path) {
   let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
   if (path === 'web/landing.html') data = String(data).replaceAll('%SITE%', SITE); // absolute Adressen für canonical und Vorschau
+  if (['web/impressum.html', 'web/datenschutz.html', 'web/agb.html'].includes(path)) data = String(data).replaceAll('%EMAIL%', contactEmail());
   res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
   res.end(data);
 }
@@ -549,6 +550,7 @@ async function handle(req, res, client, guild) {
   if (path.startsWith('/api/legal')) {
     if (!canLegal(me)) return send(res, 403, { error: 'Rechtliches sieht nur, wer dafür eingetragen ist.' });
     if (path === '/api/legal/upload' && req.method === 'POST') { const [code, out] = await legalUpload(req, me); return send(res, code, out); }
+    if (path === '/api/legal/email' && req.method === 'POST') { const [code, out] = setContactEmail((await jsonBody(req)).email); return send(res, code, out); }
     if (path === '/api/legal/nda' && req.method === 'GET') { // Geheimhaltungsvereinbarung zum Ausdrucken, mit ?user= vorausgefüllt
       const m = guild.members.cache.get(url.searchParams.get('user') ?? '');
       const file = `Geheimhaltungsvereinbarung${m ? `-${m.user.username}` : ''}.pdf`;

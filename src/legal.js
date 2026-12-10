@@ -13,6 +13,17 @@ const DIR = new URL('../data/legal/', import.meta.url);
 const MAX = 25 * 1024 ** 2; // 25 MB pro Dokument (Scans, PDFs)
 export const LEGAL_KINDS = { nda: 'Verschwiegenheitserklärung', contract: 'Vertrag', parents: 'Einverständnis der Eltern', other: 'Sonstiges' };
 state.legal ??= { docs: {} }; // id -> { user, name, kind, size, at, by }
+state.legal.email ??= 'cschramme@outlook.de'; // Kontakt-E-Mail für Impressum, Datenschutz und AGB, im Team-Panel änderbar
+
+export const contactEmail = () => state.legal.email;
+/** POST /api/legal/email: neue Kontakt-E-Mail. Streng geprüft, weil sie roh in die Seiten eingesetzt wird. */
+export function setContactEmail(email) {
+  const e = String(email ?? '').trim();
+  if (e.length > 120 || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(e)) return [400, { error: 'Bitte eine gültige E-Mail-Adresse angeben.' }];
+  state.legal.email = e;
+  save();
+  return [200, { email: e }];
+}
 
 export const canLegal = (m) => LEGAL_IDS.includes(m.id);
 const cleanName = (s) => String(s ?? '').replace(/[\\/\u0000-\u001f"]/g, '_').trim().slice(0, 200);
@@ -62,7 +73,7 @@ export async function legalApi(method, id, action, guild, people) {
     // Team plus alle, für die schon etwas hinterlegt ist (auch wenn sie das Team verlassen haben)
     const ids = new Set([...people.map((m) => m.id), ...docs.map((d) => d.user)]);
     return [200, {
-      kinds: LEGAL_KINDS, docs,
+      kinds: LEGAL_KINDS, docs, email: state.legal.email,
       people: [...ids].map((uid) => {
         const m = guild.members.cache.get(uid);
         return { id: uid, name: m?.displayName ?? `ID ${uid}`, tag: m?.user.username ?? '', avatar: m?.displayAvatarURL({ size: 64 }) ?? null, role: m ? m.roles.highest.name : 'Nicht mehr auf dem Server' };

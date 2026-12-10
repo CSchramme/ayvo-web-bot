@@ -1105,10 +1105,15 @@ function setupLegal() {
     document.querySelectorAll('.legal-filter .tab').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
     renderLegal();
   });
+  $('#lg-email-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { const r = await api('/api/legal/email', { email: $('#lg-email').value }); LG.data.email = r.email; toast('Gespeichert. Impressum, Datenschutz und AGB zeigen jetzt diese Adresse.'); } catch (err) { toast(err.message); }
+  });
 }
 async function loadLegal() {
   if (!LG.data) loading('#lg-list');
   try { LG.data = await api('/api/legal'); } catch (e) { return toast(e.message); }
+  $('#lg-email').value = LG.data.email ?? '';
   renderLegal();
 }
 const docsOf = (uid) => LG.data.docs.filter((d) => d.user === uid);

@@ -945,3 +945,5 @@ button.dev-trow:hover { background: rgba(255, 255, 255, 0.04); }
   .dev-trow > :nth-child(2), .dev-trow > :nth-child(6), .dev-trow > :nth-child(7), .dev-trow > :nth-child(8) { display: none; }
 }
 .legal-nda { justify-self: start; }
+.legal-email { flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--line); }
+.legal-email .field { margin: 0; }
