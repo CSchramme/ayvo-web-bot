@@ -6,6 +6,7 @@ import {
 import { APPLY_PING, CALLS, DEV_ROLES, DEV_TICKET_TYPES, STAFF, TICKET_PING, TICKET_TYPES } from './config.js';
 import { withEmojis } from './posts.js';
 import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
+import { text } from './messages.js';
 import { noteTeamReply, triageTicket } from './triage.js';
 import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
 
@@ -114,12 +115,13 @@ export async function openThread(guild, member, type, subject, details) {
   await thread.send(card({
     sections: [
       `## ${em('ticket')} Ticket #${num}\n` +
-      `Hallo <@${member.id}>, danke für deine Anfrage. ` +
-      (pick ? `<@${pick.id}> aus dem Team kümmert sich darum und meldet sich hier (${ping.text}).\n\n` : `Das Team (${ping.text}) meldet sich hier so schnell wie möglich.\n\n`) +
+      // Begrüßung im Team-Panel unter Nachrichten einstellbar
+      text('ticketGreeting', { person: `<@${member.id}>`,
+        zuständig: pick ? `<@${pick.id}> aus dem Team kümmert sich darum und meldet sich hier (${ping.text}).` : `Das Team (${ping.text}) meldet sich hier so schnell wie möglich.` }) + '\n\n' +
       `**Kategorie:** ${em(t.emoji)} ${t.label}\n**Betreff:** ${subject}${load ? `\n${load}` : ''}`,
       `>>> ${details}`,
     ],
-    footer: 'Schließe das Ticket, sobald dein Anliegen geklärt ist. Teile hier keine Passwörter.',
+    footer: text('ticketFooter'),
     rows: [new ActionRowBuilder().addComponents(
       button('ticket:claim', 'Übernehmen', 'support'),
       button('ticket:close', 'Ticket schließen', 'schloss', ButtonStyle.Danger),

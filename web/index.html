@@ -56,6 +56,7 @@
           <button class="tab" type="button" data-view="data" hidden><span data-icon="idcard"></span>Teamdaten</button>
           <button class="tab" type="button" data-view="updates" hidden><span data-icon="megaphone"></span>Updates</button>
           <button class="tab" type="button" data-view="access" hidden><span data-icon="lock"></span>Rechte</button>
+          <button class="tab" type="button" data-view="messages" hidden><span data-icon="pencil"></span>Nachrichten</button>
         </div>
         <div class="nav-group">
           <p class="nav-label">Funktionen</p>
@@ -230,6 +231,39 @@
       </section>
 
       <!-- Entwicklung: Aufgaben und wer woran arbeitet (Entwicklung und Leitung) -->
+      <!-- Nachrichten: als Bot schreiben, Bot-Nachrichten bearbeiten, feste Texte, KI-Handbuch -->
+      <section id="view-messages" class="team-grid" hidden>
+        <div class="team-side">
+          <form id="msg-send-form" class="card form-card" novalidate>
+            <h2><span data-icon="send"></span>Als Bot schreiben</h2>
+            <label class="field"><span>Kanal</span><select id="msg-channel"></select></label>
+            <div class="field"><span>Aussehen</span><div class="up-targets">
+              <label class="check"><input type="radio" name="msg-style" value="card" checked>Karte im Ayvo-Design</label>
+              <label class="check"><input type="radio" name="msg-style" value="plain">Normale Nachricht</label>
+            </div></div>
+            <label class="field"><span>Text <em>Markdown geht, :ayvo_neu: wird zum Emoji, eine Zeile --- trennt Abschnitte</em></span>
+              <textarea id="msg-text" rows="7" maxlength="4000"></textarea></label>
+            <p class="hint">Erwähnt niemanden, auch wenn @ im Text steht.</p>
+            <div class="update-actions"><button id="msg-send" class="btn btn-primary" type="submit"><span data-icon="send"></span>Senden</button></div>
+          </form>
+          <form id="msg-edit-form" class="card form-card" novalidate>
+            <h2><span data-icon="pencil"></span>Nachricht bearbeiten</h2>
+            <label class="field"><span>Link zur Nachricht <em>in Discord: Rechtsklick, Nachrichtenlink kopieren</em></span>
+              <div class="row-input"><input id="msg-link" placeholder="https://discord.com/channels/…" autocomplete="off"><button id="msg-load" class="btn" type="button">Laden</button></div></label>
+            <div id="msg-blocks" class="msg-blocks"></div>
+            <p class="hint">Geht nur bei Nachrichten des Bots. Karten, die der Bot bei /server update neu schreibt (Regeln, Team-Info …), werden dabei wieder überschrieben.</p>
+            <div class="update-actions"><button id="msg-save" class="btn btn-primary" type="submit" hidden><span data-icon="check"></span>Änderung speichern</button></div>
+          </form>
+        </div>
+        <form id="msg-texts-form" class="card form-card" novalidate>
+          <h2><span data-icon="layers"></span>Feste Texte des Bots</h2>
+          <div id="msg-texts"></div>
+          <label class="field"><span>Handbuch der KI im Ticket <em>was hier steht, weiß die KI; leer: Datei vorlagen/handbuch.md</em></span>
+            <textarea id="msg-manual" rows="14" maxlength="20000"></textarea></label>
+          <div class="update-actions"><button id="msg-texts-save" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
+        </form>
+      </section>
+
       <!-- Akten: alle Verwarnungen mit Beweis (wer AutoMod sieht) -->
       <section id="view-cases" hidden>
         <div class="card form-card">

@@ -158,6 +158,7 @@ async function boot() {
   if (me.canGiveaway) setupGiveaways();
   if (me.canMod) setupAutomod();
   if (me.canAccess) setupAccess();
+  if (me.canMessages) setupMessages();
   APPS_ONLINE = me.canApps;
   const start = sessionStorage.getItem('ayvo-view');
   sessionStorage.removeItem('ayvo-view');
@@ -516,6 +517,7 @@ function setupViews(me) {
   $('#views [data-view="dev"]').hidden = !me.canDev;
   $('#views [data-view="apps"]').hidden = !me.canApps && !me.canApplyTickets;
   $('#views [data-view="access"]').hidden = !me.canAccess;
+  $('#views [data-view="messages"]').hidden = !me.canMessages;
   $('#views [data-view="support"]').hidden = !me.canSupport;
   $('#views [data-view="giveaways"]').hidden = !me.canGiveaway;
   $('#views [data-view="automod"]').hidden = !me.canMod;
@@ -528,7 +530,7 @@ function setupViews(me) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
   $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
 }
-const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten' };
+const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten' };
 let TICKETS = false; // Ticket-Ansicht eingerichtet (Support oder Bewerbungs-Tickets)
 let APPS_ONLINE = false; // darf Online-Bewerbungen sehen
 let HOME = 'support'; // Start-Reiter: Support, oder Bewerbungen für Personen ohne Team-Rolle
@@ -562,6 +564,7 @@ function showView(view, history = 'push') {
   $('#view-automod').hidden = view !== 'automod';
   $('#view-access').hidden = view !== 'access';
   $('#view-cases').hidden = view !== 'cases';
+  $('#view-messages').hidden = view !== 'messages';
   // Eine Ticket-Ansicht für beide Bereiche: im Support normale Tickets, unter Bewerbungen nur Bewerbungs-Tickets
   if (TICKETS && (view === 'support' || view === 'apps')) {
     const kind = view === 'apps' ? 'apply' : 'ticket';
@@ -569,7 +572,7 @@ function showView(view, history = 'push') {
     if (S.kind !== kind) { S.kind = kind; if (S.selected) deselect(); else renderList(); }
   }
   $('#apps-online-head').hidden = !TICKETS || !APPS_ONLINE;
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten' }[view];
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
@@ -578,8 +581,65 @@ function showView(view, history = 'push') {
   if (view === 'apps' && APPS_ONLINE) loadApps();
   if (view === 'access') loadAccess();
   if (view === 'cases') loadCases();
+  if (view === 'messages') loadMessages();
   if (view === 'giveaways') loadGiveaways();
   if (view === 'automod') loadAutomod();
+}
+
+// ---------- Nachrichten ----------
+const MSG = { link: null };
+function setupMessages() {
+  $('#msg-send-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ch = $('#msg-channel').selectedOptions[0]?.textContent ?? '';
+    if (!$('#msg-text').value.trim()) return toast('Bitte einen Text eingeben.');
+    if (!confirm(`Als Bot in ${ch} senden?`)) return;
+    $('#msg-send').disabled = true;
+    try {
+      const r = await api('/api/messages/send', { channel: $('#msg-channel').value, text: $('#msg-text').value, style: document.querySelector('input[name="msg-style"]:checked').value });
+      $('#msg-text').value = '';
+      $('#msg-link').value = r.url; // gleich zum Bearbeiten bereit
+      toast(`Gesendet in ${ch}.`);
+    } catch (err) { toast(err.message); } finally { $('#msg-send').disabled = false; }
+  });
+  $('#msg-load').addEventListener('click', async () => {
+    try {
+      const r = await api('/api/messages/load', { link: $('#msg-link').value.trim() });
+      MSG.link = $('#msg-link').value.trim();
+      $('#msg-blocks').replaceChildren(h('p', { class: 'muted small' }, `${r.kind === 'card' ? 'Karte' : 'Nachricht'} in #${r.channel}, ${r.blocks.length} ${r.blocks.length === 1 ? 'Textblock' : 'Textblöcke'}. Knöpfe und Bilder bleiben.`),
+        ...r.blocks.map((b, n) => h('label', { class: 'field' }, h('span', {}, `Block ${n + 1}`), h('textarea', { rows: String(Math.min(12, b.split('\n').length + 1)), maxlength: '4000', 'data-block': '' }, b))));
+      $('#msg-save').hidden = false;
+    } catch (err) { toast(err.message); }
+  });
+  $('#msg-edit-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!MSG.link) return toast('Erst eine Nachricht laden.');
+    $('#msg-save').disabled = true;
+    try {
+      await api('/api/messages/edit', { link: MSG.link, blocks: [...document.querySelectorAll('#msg-blocks textarea')].map((t) => t.value) });
+      toast('Nachricht geändert.');
+    } catch (err) { toast(err.message); } finally { $('#msg-save').disabled = false; }
+  });
+  $('#msg-texts-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#msg-texts-save').disabled = true;
+    const texts = Object.fromEntries([...document.querySelectorAll('#msg-texts textarea')].map((t) => [t.dataset.key, t.value]));
+    // Handbuch nur mitschicken, wenn geändert: sonst gilt weiter die Datei im Repo
+    const manual = $('#msg-manual').value !== MSG.manual ? $('#msg-manual').value : undefined;
+    try { await api('/api/messages/texts', { texts, manual }); if (manual !== undefined) MSG.manual = manual; toast('Texte gespeichert.'); } catch (err) { toast(err.message); } finally { $('#msg-texts-save').disabled = false; }
+  });
+}
+
+async function loadMessages() {
+  let d;
+  try { d = await api('/api/messages'); } catch (e) { return toast(e.message); }
+  const keep = $('#msg-channel').value;
+  $('#msg-channel').replaceChildren(...d.channels.map((c) => h('option', { value: c.id }, `#${c.name}${c.category ? ` (${c.category})` : ''}`)));
+  if (keep) $('#msg-channel').value = keep;
+  $('#msg-texts').replaceChildren(...d.texts.map((t) => h('label', { class: 'field' }, h('span', {}, t.label, h('em', {}, t.hint)),
+    h('textarea', { rows: '3', maxlength: '1000', placeholder: t.def, 'data-key': t.key }, t.value))));
+  $('#msg-manual').value = d.manual;
+  MSG.manual = d.manual;
 }
 
 // ---------- Rechte ----------
