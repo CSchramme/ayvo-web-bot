@@ -1178,14 +1178,12 @@ async function legalUpload(p, files) {
 }
 
 // ---------- Rechte ----------
-const A = { data: null };
+const A = { data: null, pick: null };
 function setupAccess() {
   $('#acc-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const text = $('#acc-user').value.trim();
-    const plain = text.toLowerCase().replace(/^@/, '');
-    const p = A.data?.people.find((x) => label(x) === text) ?? A.data?.people.find((x) => x.name.toLowerCase() === plain || x.tag.toLowerCase() === plain);
-    if (!p) return toast('Person nicht gefunden. Bitte aus der Vorschlagsliste wählen.');
+    const p = A.data?.people.find((x) => x.id === A.pick) ?? A.data?.list.find((x) => x.id === A.pick);
+    if (!p) return toast('Bitte zuerst eine Person wählen.');
     const areas = [...document.querySelectorAll('#acc-areas input:checked')].map((x) => x.value);
     $('#acc-save').disabled = true;
     try {
@@ -1199,7 +1197,6 @@ function setupAccess() {
 async function loadAccess() {
   loading('#acc-list');
   try { A.data = await api('/api/access'); } catch (e) { return toast(e.message); }
-  $('#acc-people').replaceChildren(...A.data.people.map((p) => h('option', { value: label(p) })));
   if (!$('#acc-areas').children.length) {
     $('#acc-areas').replaceChildren(...Object.entries(A.data.areas).map(([key, text]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: key }), text)));
   }
@@ -1207,12 +1204,17 @@ async function loadAccess() {
 }
 
 function renderAccess() {
-  const edit = (p) => {
-    $('#acc-user').value = p.tag ? label(p) : p.name;
-    for (const box of document.querySelectorAll('#acc-areas input')) box.checked = p.areas.includes(box.value);
-    $('#acc-user').focus();
+  const pick = (id) => {
+    A.pick = id;
+    const p = A.data.people.find((x) => x.id === id) ?? A.data.list.find((x) => x.id === id);
+    const has = A.data.list.find((x) => x.id === id)?.areas ?? [];
+    for (const box of document.querySelectorAll('#acc-areas input')) box.checked = has.includes(box.value);
+    $('#acc-pick').replaceChildren(personPicker({ people: A.data.people, label: 'Person wählen', cls: 'btn picker-field', onPick: pick,
+      content: p ? [avatar(p, 'xs'), h('span', {}, p.name), p.tag && h('span', { class: 'muted small' }, `@${p.tag}`)] : [icon('search'), h('span', { class: 'muted' }, 'Person suchen')] }));
   };
-  $('#acc-list').replaceChildren(...(A.data.list.length ? A.data.list.map((p) => h('div', { class: 'gw-item' },
+  const edit = (p) => { pick(p.id); $('#acc-pick button').focus(); };
+  if (!$('#acc-pick').childElementCount || !A.pick) pick(A.pick);
+  $('#acc-list').replaceChildren(...(A.data.list.length ? A.data.list.map((p) => h('div', { class: 'gw-item' }, avatar(p, 'sm'),
     h('div', { class: 'gw-main' }, h('strong', {}, p.name), h('span', { class: 'muted small' }, p.areas.map((a) => A.data.areas[a] ?? a).join(' · '))),
     h('button', { class: 'btn', type: 'button', onclick: () => edit(p) }, icon('pencil'), 'Ändern')))
     : [h('p', { class: 'muted small' }, 'Noch keine zusätzlichen Freigaben.')]));
