@@ -39,6 +39,7 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
   megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
   plus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
   trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   minus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
@@ -1998,7 +1999,7 @@ function renderDevTasks(d, isDev) {
         ...(t.assignees.length ? t.assignees.map((id) => h('span', { class: 'dev-person-chip', title: name(id)?.name ?? 'Ehemalig' }, name(id) ? avatar(name(id)) : null, name(id)?.name ?? 'Ehemalig',
           d.lead && h('button', { class: 'chip-x', type: 'button', 'aria-label': `${name(id)?.name ?? 'Person'} entfernen`, onclick: () => devAction({ action: 'update', id: t.id, assignees: t.assignees.filter((x) => x !== id) }) }, icon('x'))))
           : [h('span', { class: 'muted small' }, '–')]),
-        d.lead && others.length > 0 && personPicker({ people: others, cls: 'icon-btn dev-add', label: 'Jemanden zuweisen', content: icon('plus'),
+        d.lead && others.length > 0 && personPicker({ people: others, cls: 'icon-btn dev-add', label: 'Jemanden zuweisen', content: icon('add'),
           onPick: (id) => devAction({ action: 'update', id: t.id, assignees: [...t.assignees, id] }) })),
       h('span', { class: `small ${overdue(t) ? 'late' : 'muted'}`, role: 'cell' }, dueText(t.due)),
       h('div', { class: 'dev-actions', role: 'cell' },
