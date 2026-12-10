@@ -148,6 +148,27 @@ export function teamInfoPanel() {
   });
 }
 
+/** Wichtige Links fürs Team als Knöpfe: unten in #team-info und oben in #team-docs. Subdomains aus DEV_URL und DRIVE_URL (.env), sonst die Panel-Adressen. */
+export function teamLinksPanel() {
+  const dev = process.env.DEV_URL || webUrl('/panel/entwicklung');
+  const drive = process.env.DRIVE_URL || null; // erst, wenn die Drive-Subdomain eingerichtet ist
+  const links = [
+    ['Team-Panel', webUrl('/'), 'status', 'Tickets, Bewerbungen, Team, Updates, AutoMod'],
+    ['Entwickler-Dashboard', dev, 'chip', 'Aufgaben und wer woran arbeitet'],
+    ...(drive ? [['Drive', drive, 'display', 'Dateien des Teams']] : []),
+    ['Website', webUrl('/mitmachen'), 'community', 'Öffentliche Seite des Teams, ohne Anmeldung'],
+    ['Wer macht was', webUrl('/befehle'), 'info', 'Zuständigkeiten und alle Bot-Befehle'],
+    ['Teamdaten', webUrl('/teamdaten'), 'regeln', 'Deine Angaben fürs Team prüfen'],
+    ['Bewerbungsformular', webUrl('/bewerben'), 'link', 'Für Leute, die ins Team wollen'],
+  ].filter(([, url]) => url);
+  if (!links.length) return null;
+  const buttons = links.map(([label, url, emoji]) => linkButton(label, url, emoji));
+  return card({
+    sections: [`### ${em('link')} Wichtige Links\n${links.map(([label, url, , text]) => `- **[${label}](${url})** · ${text}`).join('\n')}`],
+    rows: [row(...buttons.slice(0, 4)), ...(buttons.length > 4 ? [row(...buttons.slice(4, 8))] : [])],
+  });
+}
+
 export function linksPanel() {
   const apply = webUrl('/bewerben');
   const channel = (k) => `https://discord.com/channels/${GUILD_ID}/${state.channels[k]}`;

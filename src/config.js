@@ -193,6 +193,8 @@ export const CATEGORIES = [
   { key: 'catTeam', name: 'Team', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
     { key: 'teamInfo', emoji: '📌', name: 'team-info', topic: 'Wer ist wofür zuständig, wie Tickets, Bewerbungen und das Team-Panel laufen. Nur der Bot schreibt hier.',
       perms: { everyone: { deny: WRITE } } },
+    { key: 'teamDocs', emoji: '📚', name: 'team-docs', topic: 'Wichtige Links und Dokumente fürs Team. Oben die Links vom Bot, darunter posten Leitungen und Management Anleitungen und Dateien.',
+      perms: { everyone: { deny: WRITE }, ...writers('founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead') } },
     { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Neuigkeiten und neue Aufgaben fürs Team, z.B. für die Entwicklung. Founder, Leitungen und Management schreiben hier.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
     { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },

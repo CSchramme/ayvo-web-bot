@@ -5,7 +5,7 @@ import {
   GuildFeature, GuildVerificationLevel as Verify,
 } from 'discord.js';
 import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
-import { dutiesPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from './content.js';
+import { dutiesPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, teamLinksPanel, welcomePanel } from './content.js';
 import { ensureAutoMod } from './automod.js';
 import { receptionPanel, syncOffices } from './office.js';
 import { checkAi } from './triage.js';
@@ -239,6 +239,11 @@ export async function runSetup(guild, { wipe = false } = {}) {
   }
   await upsert(get('teamInfo'), 'duties', dutiesPanel(guild));
   await upsert(get('teamInfo'), 'teamInfo', teamInfoPanel());
+  const links = teamLinksPanel();
+  if (links) {
+    await upsert(get('teamInfo'), 'teamLinks', links); // ganz unten in #team-info
+    if (get('teamDocs')) await upsert(get('teamDocs'), 'teamDocs', teamLinksPanel());
+  }
   save();
 
   // 6. Bot-Profil (Avatar/Banner nur, wenn noch keins gesetzt ist: Discord limitiert Profiländerungen stark)
