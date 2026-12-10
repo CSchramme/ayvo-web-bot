@@ -169,6 +169,8 @@ async function boot() {
   EMOJIS = (me.emojis ?? []).sort((a, b) => (a.name === 'ayvo' ? -1 : b.name === 'ayvo' ? 1 : a.name.localeCompare(b.name)));
   HOME = me.canSupport ? 'support' : me.canApps || me.canApplyTickets ? 'apps' : me.canDev ? 'dev' : me.canDrive ? 'drive' : 'apps'; // Startbereich je nach Rechten
   if (SOLO) return bootSolo(me);
+  SUBURL = { dev: me.devUrl, drive: me.driveUrl };
+  for (const [v, u] of Object.entries(SUBURL)) if (u) $(`#views [data-view="${v}"]`).append(icon('external'));
   setupViews(me); // Seitenleiste immer, auch wenn nur Tickets freigegeben sind
   if (me.canTeam) setupTeam();
   if (me.canTeamData) setupData();
@@ -576,6 +578,7 @@ function setupViews(me) {
 const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher' };
 let TICKETS = false; // Ticket-Ansicht eingerichtet (Support oder Bewerbungs-Tickets)
 let APPS_ONLINE = false; // darf Online-Bewerbungen sehen
+let SUBURL = {}; // eigene Subdomains (Entwicklung, Drive): der Reiter im Team-Panel leitet dorthin weiter
 let HOME = 'support'; // Start-Reiter: Support, oder Bewerbungen für Personen ohne Team-Rolle
 
 function setupTeam() {
@@ -593,6 +596,7 @@ function navOpen(open) {
 }
 
 function showView(view, history = 'push') {
+  if (!SOLO && SUBURL[view]) return location.assign(SUBURL[view]);
   const tab = $(`#views [data-view="${view}"]`);
   if (!tab || tab.hidden || $('#views').hidden) view = HOME; // Reiter ohne Berechtigung: Startseite zeigen
   if (history !== 'none' && location.pathname !== VIEW_PATHS[view]) window.history[`${history}State`](null, '', VIEW_PATHS[view]);
@@ -1451,91 +1455,222 @@ async function sendUpdate(e) {
   }
 }
 
-// ---------- Entwicklung: Aufgaben und wer woran arbeitet ----------
-const TASK = { open: 'Offen', doing: 'In Arbeit', review: 'Review', done: 'Fertig' };
+// ---------- Entwicklung: eigenes Dashboard mit Seitenleiste (Dashboard, Aufgaben, Meine Aufgaben, Kalender, Team) ----------
+const TASK = { open: 'Offen', doing: 'In Arbeit', review: 'Review', done: 'Erledigt' };
+const PRIO = { critical: 'Kritisch', high: 'Hoch', medium: 'Mittel', low: 'Niedrig' };
+const DV = { data: null, mode: 'dash', tab: 'all', query: '', prio: '', who: '', month: null, day: null, edit: null };
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => dayKey(new Date());
+const overdue = (t) => t.due && t.status !== 'done' && t.due < today();
+const dueText = (due) => (due ? new Date(`${due}T12:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '–');
 
 function setupDev() {
-  $('#dev-form').addEventListener('submit', createTask);
+  for (const b of document.querySelectorAll('#dev-nav [data-mode]')) b.addEventListener('click', () => { DV.mode = b.dataset.mode; renderDev(); });
+  $('#dev-search').addEventListener('input', (e) => { DV.query = e.target.value.trim().toLowerCase(); renderDev(); });
+  $('#dev-f-prio').append(...Object.entries(PRIO).map(([k, l]) => h('option', { value: k }, l)));
+  $('#dev-prio-in').append(...Object.entries(PRIO).map(([k, l]) => h('option', { value: k }, l)));
+  $('#dev-f-prio').addEventListener('change', (e) => { DV.prio = e.target.value; renderDev(); });
+  $('#dev-f-who').addEventListener('change', (e) => { DV.who = e.target.value; renderDev(); });
+  $('#dev-new').addEventListener('click', () => openTask(null));
+  $('#dev-cancel').addEventListener('click', () => $('#task-dialog').close());
+  $('#dev-check-add').addEventListener('click', () => { $('#dev-checks').append(checkRow({ text: '', done: false })); $('#dev-checks').lastChild.querySelector('input[type=text]').focus(); });
+  $('#dev-form').addEventListener('submit', saveTask);
+  const move = (n) => { const m = DV.month; DV.month = new Date(m.getFullYear(), m.getMonth() + n, 1); renderDev(); };
+  $('#cal-prev').addEventListener('click', () => move(-1));
+  $('#cal-next').addEventListener('click', () => move(1));
+  $('#cal-today').addEventListener('click', () => { DV.month = null; DV.day = today(); renderDev(); });
 }
 
 async function loadDev() {
-  loading('#dev-board');
-  try { renderDev(await api('/api/dev')); } catch (e) { toast(e.message); }
+  if (!DV.data) loading('#dev-list');
+  try { DV.data = await api('/api/dev'); renderDev(); } catch (e) { toast(e.message); }
 }
-
 async function devAction(body) {
-  try { renderDev(await api('/api/dev', body)); } catch (e) { toast(e.message); }
+  try { DV.data = await api('/api/dev', body); renderDev(); return true; } catch (e) { toast(e.message); return false; }
 }
 
-async function createTask(e) {
+// Dialog: neue Aufgabe oder bearbeiten
+function checkRow(c) {
+  return h('div', { class: 'dev-check' },
+    h('input', { type: 'checkbox', checked: c.done, 'aria-label': 'Erledigt' }),
+    h('input', { type: 'text', maxlength: '200', value: c.text, placeholder: 'Unterpunkt', 'aria-label': 'Unterpunkt' }),
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Unterpunkt entfernen', onclick: (e) => e.currentTarget.parentElement.remove() }, icon('x')));
+}
+function openTask(t) {
+  const d = DV.data;
+  DV.edit = t;
+  $('#dev-form').reset();
+  $('#dev-form-title').textContent = t ? `Aufgabe #${t.id} bearbeiten` : d.lead ? 'Neue Aufgabe' : 'Woran arbeitest du gerade?';
+  $('#dev-title').value = t?.title ?? '';
+  $('#dev-text').value = t?.text ?? '';
+  $('#dev-prio-in').value = t?.priority ?? 'medium';
+  $('#dev-due').value = t?.due ?? '';
+  $('#dev-area').value = t?.area ?? '';
+  $('#dev-areas').replaceChildren(...[...new Set(d.tasks.map((x) => x.area).filter(Boolean))].map((a) => h('option', { value: a })));
+  $('#dev-checks').replaceChildren(...(t?.checks ?? []).map(checkRow));
+  // Zuständige wählt die Leitung beim Anlegen; später über die Tabelle
+  $('#dev-assign-field').hidden = !d.lead || !!t;
+  $('#dev-ping-field').hidden = !d.lead || !!t;
+  $('#dev-assign').replaceChildren(...d.devs.map((p) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: p.id }), p.name)));
+  $('#task-dialog').showModal();
+  $('#dev-title').focus();
+}
+async function saveTask(e) {
   e.preventDefault();
-  if (!$('#dev-title').value.trim()) return toast('Bitte einen Titel angeben.');
-  const btn = $('#dev-send');
-  btn.disabled = true;
-  try {
-    const assignees = [...document.querySelectorAll('#dev-assign input:checked')].map((i) => i.value);
-    const lead = !$('#dev-ping').closest('label').hidden;
-    renderDev(await api('/api/dev', { action: 'create', title: $('#dev-title').value, text: $('#dev-text').value, assignees, ping: $('#dev-ping').checked }));
-    $('#dev-form').reset();
-    toast(lead ? 'Aufgabe angelegt und in #team-news gepostet.' : 'Eingetragen: Du arbeitest jetzt daran.');
-  } catch (err) {
-    toast(err.message);
-  } finally {
-    btn.disabled = false;
-  }
+  const title = $('#dev-title').value.trim();
+  if (!title) return toast('Bitte einen Titel angeben.');
+  const fields = {
+    title, text: $('#dev-text').value, priority: $('#dev-prio-in').value, due: $('#dev-due').value || null, area: $('#dev-area').value,
+    checks: [...document.querySelectorAll('#dev-checks .dev-check')].map((r) => ({ text: r.querySelector('input[type=text]').value, done: r.querySelector('input[type=checkbox]').checked })),
+  };
+  $('#dev-send').disabled = true;
+  const t = DV.edit;
+  const ok = t ? await devAction({ action: 'update', id: t.id, edit: true, ...fields })
+    : await devAction({ action: 'create', ...fields, assignees: [...document.querySelectorAll('#dev-assign input:checked')].map((i) => i.value), ping: $('#dev-ping').checked });
+  $('#dev-send').disabled = false;
+  if (!ok) return;
+  $('#task-dialog').close();
+  toast(t ? 'Gespeichert.' : DV.data.lead ? 'Aufgabe angelegt und in #team-news gepostet.' : 'Eingetragen: Du arbeitest jetzt daran.');
 }
 
-function renderDev(d) {
-  const name = (id) => d.devs.find((x) => x.id === id)?.name ?? 'Ehemalig';
+function renderDev() {
+  const d = DV.data;
+  if (!d) return;
   const isDev = d.devs.some((x) => x.id === d.me);
-
-  // Wer arbeitet woran: alle Entwickler mit ihren offenen Aufgaben
-  $('#dev-people').replaceChildren(...(d.devs.length ? d.devs.map((p) => {
-    const mine = d.tasks.filter((t) => t.status !== 'done' && t.assignees.includes(p.id));
-    return h('div', { class: 'dev-person' }, avatar(p),
-      h('div', {}, h('strong', {}, p.name),
-        mine.length ? h('ul', {}, mine.map((t) => h('li', {}, `#${t.id} ${t.title}`, h('span', { class: `task-status task-${t.status}` }, TASK[t.status]))))
-          : h('p', { class: 'muted small' }, 'Gerade keine Aufgabe')));
-  }) : [h('p', { class: 'muted small' }, 'Noch niemand mit einer Entwickler-Rolle.')]));
-
-  // Leitung legt Aufgaben für alle an, Entwickler tragen ein, woran sie selbst arbeiten. Häkchen beim Neuladen behalten
-  $('#dev-form').hidden = !d.lead && !isDev;
-  $('#dev-assign').closest('.field').hidden = !d.lead;
-  $('#dev-ping').closest('label').hidden = !d.lead;
-  $('#dev-form-title').textContent = d.lead ? 'Neue Aufgabe' : 'Woran arbeitest du gerade?';
-  $('#dev-send').lastChild.textContent = d.lead ? 'Anlegen und in #team-news posten' : 'Eintragen';
-  const checked = new Set([...document.querySelectorAll('#dev-assign input:checked')].map((i) => i.value));
-  $('#dev-assign').replaceChildren(...d.devs.map((p) => h('label', { class: 'check' },
-    h('input', { type: 'checkbox', value: p.id, checked: checked.has(p.id) }), p.name)));
-
-  $('#dev-board').replaceChildren(...Object.entries(TASK).map(([status, label]) => {
-    const list = d.tasks.filter((t) => t.status === status);
-    return h('section', { class: 'dev-col card', 'aria-label': label },
-      h('h2', {}, h('span', { class: `task-dot task-${status}` }), label, h('span', { class: 'muted' }, String(list.length))),
-      ...(list.length ? list.map((t) => taskCard(t, d, name, isDev)) : [h('p', { class: 'muted small' }, 'Nichts hier.')]));
-  }));
+  for (const b of document.querySelectorAll('#dev-nav [data-mode]')) b.toggleAttribute('aria-current', b.dataset.mode === DV.mode);
+  $('#dev-new').hidden = !d.lead && !isDev;
+  $('#dev-dash').hidden = DV.mode !== 'dash';
+  $('#dev-tasks').hidden = DV.mode !== 'tasks' && DV.mode !== 'mine';
+  $('#dev-cal').hidden = DV.mode !== 'calendar';
+  $('#dev-team').hidden = DV.mode !== 'team';
+  $('#page-title').textContent = { dash: 'Entwicklung', tasks: 'Aufgaben', mine: 'Meine Aufgaben', calendar: 'Kalender', team: 'Entwickler-Team' }[DV.mode];
+  if (DV.mode === 'dash') renderDevDash(d);
+  if (DV.mode === 'tasks' || DV.mode === 'mine') renderDevTasks(d, isDev);
+  if (DV.mode === 'calendar') renderCalendar(d);
+  if (DV.mode === 'team') renderDevTeam(d);
 }
 
-function taskCard(t, d, name, isDev) {
-  const mine = t.assignees.includes(d.me);
-  const others = d.devs.filter((p) => !t.assignees.includes(p.id));
-  return h('article', { class: 'task' },
-    h('h3', {}, h('span', { class: 'muted' }, `#${t.id}`), ' ', t.title),
-    t.text ? h('p', { class: 'task-text' }, t.text) : null,
-    h('div', { class: 'task-people' },
-      ...(t.assignees.length ? t.assignees.map((id) => h('span', { class: 'task-person' }, name(id),
-        d.lead ? h('button', { type: 'button', class: 'btn btn-icon', title: `${name(id)} entfernen`, 'aria-label': `${name(id)} entfernen`,
-          onclick: () => devAction({ action: 'update', id: t.id, assignees: t.assignees.filter((x) => x !== id) }) }, icon('x')) : null))
-        : [h('span', { class: 'muted small' }, 'Noch niemand zuständig')]),
-      d.lead && others.length ? h('select', { class: 'task-add', 'aria-label': 'Jemanden zuweisen',
-        onchange: (e) => e.target.value && devAction({ action: 'update', id: t.id, assignees: [...t.assignees, e.target.value] }) },
-      h('option', { value: '' }, 'Zuweisen …'), others.map((p) => h('option', { value: p.id }, p.name))) : null),
-    h('div', { class: 'task-actions' },
-      isDev && !mine && t.status !== 'done' ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => devAction({ action: 'update', id: t.id, take: true }) }, icon('claim'), 'Übernehmen') : null,
-      mine ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => devAction({ action: 'update', id: t.id, take: false }) }, 'Abgeben') : null,
-      d.lead || mine ? h('select', { 'aria-label': 'Status', onchange: (e) => devAction({ action: 'update', id: t.id, status: e.target.value }) },
-        Object.entries(TASK).map(([k, l]) => h('option', { value: k, selected: k === t.status }, l))) : null,
-      d.lead ? h('button', { type: 'button', class: 'btn btn-icon', title: 'Aufgabe löschen', 'aria-label': 'Aufgabe löschen',
-        onclick: () => confirm(`Aufgabe #${t.id} „${t.title}“ löschen?`) && devAction({ action: 'delete', id: t.id }) }, icon('trash')) : null),
-    h('p', { class: 'muted small' }, `von ${t.byName} · `, time(t.updatedAt)));
+const devLabel = (text) => h('h3', { class: 'dev-label' }, text);
+function chipStat(n, label, cls = '') { return h('span', { class: `dev-chip ${cls}` }, h('strong', {}, String(n)), label); }
+
+function renderDevDash(d) {
+  const hour = new Date().getHours();
+  $('#dev-greet').replaceChildren(hour < 11 ? 'Guten Morgen, ' : hour < 18 ? 'Guten Tag, ' : 'Guten Abend, ', h('span', { class: 'chrome' }, d.name));
+  $('#dev-date').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const done = d.tasks.filter((t) => t.status === 'done').length;
+  const late = d.tasks.filter(overdue);
+  $('#dev-chips').replaceChildren(chipStat(d.tasks.length, 'Aufgaben'), chipStat(d.tasks.filter((t) => t.status === 'doing').length, 'In Arbeit', 'doing'),
+    chipStat(done, 'Erledigt', 'done'), chipStat(late.length, 'Überfällig', late.length ? 'late' : ''));
+  // Ring: Anteil erledigt (SVG-Attribute, keine Inline-Styles wegen CSP)
+  const pct = d.tasks.length ? Math.round((done / d.tasks.length) * 100) : 0;
+  const R = 52; const C = 2 * Math.PI * R;
+  const svg = `<svg viewBox="0 0 128 128" class="ring" aria-hidden="true"><circle cx="64" cy="64" r="${R}" class="ring-bg"/><circle cx="64" cy="64" r="${R}" class="ring-fg" stroke-dasharray="${(C * pct) / 100} ${C}" transform="rotate(-90 64 64)"/></svg>`;
+  $('#dev-ring').innerHTML = svg;
+  $('#dev-ring').append(h('div', { class: 'ring-text' }, h('strong', {}, `${pct} %`), h('span', { class: 'muted small' }, 'erledigt')));
+  const openTasks = d.tasks.filter((t) => t.status !== 'done');
+  const max = Math.max(1, ...Object.keys(PRIO).map((k) => openTasks.filter((t) => t.priority === k).length));
+  $('#dev-prio').replaceChildren(...Object.entries(PRIO).map(([k, l]) => {
+    const n = openTasks.filter((t) => t.priority === k).length;
+    return h('div', { class: 'dev-bar' }, h('span', { class: 'muted small' }, l), h('progress', { class: `prio-${k}`, max: String(max), value: String(n) }), h('strong', {}, String(n)));
+  }));
+  $('#dev-load').replaceChildren(...(d.devs.length ? d.devs.map((p) => {
+    const n = openTasks.filter((t) => t.assignees.includes(p.id)).length;
+    return h('div', { class: 'dev-load-row' }, avatar(p), h('strong', {}, p.name), h('span', { class: 'muted small' }, `${n} offen`));
+  }) : [h('p', { class: 'muted small' }, 'Noch niemand mit Entwickler-Rolle.')]));
+  $('#dev-overdue').replaceChildren(...(late.length ? late.slice(0, 6).map((t) => h('button', { class: 'dev-line linkish', type: 'button', onclick: () => openTaskIf(t) },
+    h('strong', {}, t.title), h('span', { class: 'late small' }, dueText(t.due)))) : [h('p', { class: 'muted small' }, 'Nichts überfällig.')]));
+  $('#dev-latest').replaceChildren(...(d.latest ? [h('div', { class: 'dev-version' }, h('span', { class: 'dev-pill' }, d.latest.version || 'Update'),
+    h('span', { class: 'muted small' }, new Date(d.latest.at).toLocaleDateString('de-DE'))), h('p', { class: 'muted small' }, `von ${d.latest.by}${d.latest.channels?.length ? ` in #${d.latest.channels.join(', #')}` : ''}`),
+    d.latest.url && h('a', { href: d.latest.url, target: '_blank', rel: 'noopener noreferrer', class: 'dev-more' }, 'In Discord ansehen', icon('external'))]
+    : [h('p', { class: 'muted small' }, 'Noch kein Update veröffentlicht.')]));
+  const next = d.events.filter((e) => e.start > Date.now() - 36e5).slice(0, 5);
+  $('#dev-events').replaceChildren(...(next.length ? next.map((e) => h('a', { class: 'dev-line', href: e.url, target: '_blank', rel: 'noopener noreferrer' },
+    h('strong', {}, e.name), h('span', { class: 'muted small' }, new Date(e.start).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))))
+    : [h('p', { class: 'muted small' }, 'Keine Termine. Mit /tb plant ihr eine Teambesprechung.')]));
+}
+const openTaskIf = (t) => { const d = DV.data; if (d.lead || t.assignees.includes(d.me)) openTask(t); else { DV.mode = 'tasks'; DV.query = String(t.title).toLowerCase(); $('#dev-search').value = t.title; renderDev(); } };
+
+function renderDevTasks(d, isDev) {
+  const name = (id) => d.devs.find((x) => x.id === id);
+  const keepWho = $('#dev-f-who').value;
+  $('#dev-f-who').replaceChildren(h('option', { value: '' }, 'Alle Mitglieder'), ...d.devs.map((p) => h('option', { value: p.id }, p.name)));
+  $('#dev-f-who').value = keepWho;
+  $('#dev-f-who').hidden = DV.mode === 'mine';
+  const base = d.tasks.filter((t) => (DV.mode !== 'mine' || t.assignees.includes(d.me)) && (!DV.prio || t.priority === DV.prio)
+    && (DV.mode === 'mine' || !DV.who || t.assignees.includes(DV.who))
+    && (!DV.query || `${t.title} ${t.text} ${t.area} #${t.id}`.toLowerCase().includes(DV.query)));
+  const tabs = [['all', 'Alle'], ...Object.entries(TASK)];
+  $('#dev-tabs').replaceChildren(...tabs.map(([k, l]) => h('button', { class: 'dev-tab', type: 'button', role: 'tab', 'aria-selected': String(DV.tab === k), onclick: () => { DV.tab = k; renderDev(); } },
+    l, h('span', { class: 'tab-count' }, String(k === 'all' ? base.length : base.filter((t) => t.status === k).length)))));
+  const order = { critical: 0, high: 1, medium: 2, low: 3 };
+  const list = base.filter((t) => DV.tab === 'all' || t.status === DV.tab)
+    .sort((a, b) => (a.status === 'done') - (b.status === 'done') || order[a.priority] - order[b.priority] || (a.due ?? '9').localeCompare(b.due ?? '9'));
+  $('#dev-list').replaceChildren(...(list.length ? list.map((t) => {
+    const mine = t.assignees.includes(d.me);
+    const canEdit = d.lead || mine;
+    const others = d.devs.filter((p) => !t.assignees.includes(p.id));
+    const done = t.checks.filter((c) => c.done).length;
+    return h('div', { class: `dev-row${overdue(t) ? ' is-late' : ''}`, role: 'row' },
+      h('div', { class: 'dev-task', role: 'cell' },
+        h('button', { class: 'linkish dev-title', type: 'button', onclick: () => (canEdit ? openTask(t) : null), disabled: !canEdit }, h('span', { class: 'muted' }, `#${t.id} `), t.title),
+        h('div', { class: 'dev-tags' }, t.area && h('span', { class: 'dev-tag' }, t.area),
+          t.checks.length > 0 && h('span', { class: `dev-tag${done === t.checks.length ? ' ok' : ''}` }, `${done}/${t.checks.length}`),
+          t.text && h('span', { class: 'muted small dev-desc' }, t.text))),
+      h('div', { role: 'cell' }, canEdit ? h('select', { class: `dev-status st-${t.status}`, 'aria-label': 'Status', onchange: (e) => devAction({ action: 'update', id: t.id, status: e.target.value }) },
+        Object.entries(TASK).map(([k, l]) => h('option', { value: k, selected: k === t.status }, l))) : h('span', { class: `dev-status st-${t.status}` }, TASK[t.status])),
+      h('span', { class: `dev-prio prio-${t.priority}`, role: 'cell' }, PRIO[t.priority]),
+      h('div', { class: 'dev-who', role: 'cell' },
+        ...(t.assignees.length ? t.assignees.map((id) => h('span', { class: 'dev-person-chip', title: name(id)?.name ?? 'Ehemalig' }, name(id) ? avatar(name(id)) : null, name(id)?.name ?? 'Ehemalig',
+          d.lead && h('button', { class: 'chip-x', type: 'button', 'aria-label': `${name(id)?.name ?? 'Person'} entfernen`, onclick: () => devAction({ action: 'update', id: t.id, assignees: t.assignees.filter((x) => x !== id) }) }, icon('x'))))
+          : [h('span', { class: 'muted small' }, '–')]),
+        d.lead && others.length > 0 && h('select', { class: 'dev-add', 'aria-label': 'Jemanden zuweisen', onchange: (e) => e.target.value && devAction({ action: 'update', id: t.id, assignees: [...t.assignees, e.target.value] }) },
+          h('option', { value: '' }, '+'), others.map((p) => h('option', { value: p.id }, p.name)))),
+      h('span', { class: `small ${overdue(t) ? 'late' : 'muted'}`, role: 'cell' }, dueText(t.due)),
+      h('div', { class: 'dev-actions', role: 'cell' },
+        isDev && !mine && t.status !== 'done' && h('button', { class: 'icon-btn', type: 'button', title: 'Übernehmen', 'aria-label': 'Übernehmen', onclick: () => devAction({ action: 'update', id: t.id, take: true }) }, icon('claim')),
+        mine && h('button', { class: 'icon-btn', type: 'button', title: 'Abgeben', 'aria-label': 'Abgeben', onclick: () => devAction({ action: 'update', id: t.id, take: false }) }, icon('logout')),
+        canEdit && h('button', { class: 'icon-btn', type: 'button', title: 'Bearbeiten', 'aria-label': 'Bearbeiten', onclick: () => openTask(t) }, icon('pencil')),
+        d.lead && h('button', { class: 'icon-btn', type: 'button', title: 'Löschen', 'aria-label': 'Löschen', onclick: () => confirm(`Aufgabe #${t.id} „${t.title}“ löschen?`) && devAction({ action: 'delete', id: t.id }) }, icon('trash'))));
+  }) : [empty('inbox', DV.mode === 'mine' ? 'Dir ist nichts zugewiesen' : 'Keine Aufgaben', DV.query || DV.prio || DV.who ? 'Für diesen Filter gibt es nichts.' : 'Neue Aufgaben legst du links an.')]));
+}
+
+function renderCalendar(d) {
+  const now = new Date();
+  DV.month ??= new Date(now.getFullYear(), now.getMonth(), 1);
+  const m = DV.month;
+  $('#cal-title').textContent = m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const first = (m.getDay() + 6) % 7; // Montag zuerst
+  const days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  const items = (key) => [
+    ...d.tasks.filter((t) => t.due === key).map((t) => ({ label: t.title, cls: overdue(t) ? 'late' : t.status === 'done' ? 'done' : '', task: t })),
+    ...d.events.filter((e) => dayKey(new Date(e.start)) === key).map((e) => ({ label: e.name, cls: 'event', event: e })),
+  ];
+  const cells = [...Array(first)].map(() => h('div', { class: 'cal-cell empty' }));
+  for (let n = 1; n <= days; n++) {
+    const key = dayKey(new Date(m.getFullYear(), m.getMonth(), n));
+    const list = items(key);
+    cells.push(h('button', { class: `cal-cell${key === today() ? ' today' : ''}${key === DV.day ? ' sel' : ''}`, type: 'button', onclick: () => { DV.day = key; renderDev(); } },
+      h('span', { class: 'cal-n' }, String(n)),
+      ...list.slice(0, 3).map((x) => h('span', { class: `cal-item ${x.cls}` }, x.label)),
+      list.length > 3 && h('span', { class: 'muted small' }, `+${list.length - 3}`)));
+  }
+  $('#cal-grid').replaceChildren(...cells);
+  if (!DV.day) return;
+  const list = items(DV.day);
+  $('#cal-day').replaceChildren(devLabel(new Date(`${DV.day}T12:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })),
+    ...(list.length ? list.map((x) => (x.event ? h('a', { class: 'dev-line', href: x.event.url, target: '_blank', rel: 'noopener noreferrer' }, h('strong', {}, x.label),
+      h('span', { class: 'muted small' }, new Date(x.event.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })))
+      : h('button', { class: 'dev-line linkish', type: 'button', onclick: () => openTaskIf(x.task) }, h('strong', {}, `#${x.task.id} ${x.label}`), h('span', { class: `small ${x.cls === 'late' ? 'late' : 'muted'}` }, TASK[x.task.status]))))
+      : [h('p', { class: 'muted small' }, 'Nichts an diesem Tag.')]));
+}
+
+function renderDevTeam(d) {
+  $('#dev-people').replaceChildren(...(d.devs.length ? d.devs.map((p) => {
+    const mine = d.tasks.filter((t) => t.assignees.includes(p.id));
+    const open = mine.filter((t) => t.status !== 'done');
+    return h('div', { class: 'card dev-person' }, avatar(p),
+      h('div', {}, h('strong', {}, p.name),
+        h('p', { class: 'muted small' }, `${open.length} offen · ${mine.length - open.length} erledigt`),
+        open.length ? h('ul', {}, open.map((t) => h('li', {}, `#${t.id} ${t.title}`, h('span', { class: `dev-status st-${t.status}` }, TASK[t.status])))) : h('p', { class: 'muted small' }, 'Gerade keine Aufgabe')));
+  }) : [h('p', { class: 'muted small' }, 'Noch niemand mit einer Entwickler-Rolle.')]));
 }

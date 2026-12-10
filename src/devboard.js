@@ -6,9 +6,25 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } fro
 import { card, em, ephemeral, save, state, webUrl } from './ui.js';
 import { granted } from './access.js';
 
-state.tasks ??= {}; // Nummer -> { title, text, status, assignees: [id], by, byName, createdAt, updatedAt }
+state.tasks ??= {}; // Nummer -> { title, text, status, assignees: [id], by, byName, createdAt, updatedAt, priority, due, area, checks: [{ text, done }] }
 state.taskCount ??= 0;
 export const TASK_STATUS = ['open', 'doing', 'review', 'done'];
+export const PRIORITIES = ['critical', 'high', 'medium', 'low'];
+// Prüft die Zusatzfelder einer Aufgabe; Rückgabe Fehlertext oder null. Schreibt nur Felder, die im body stehen.
+function applyExtras(t, body) {
+  if (body.priority !== undefined) { if (!PRIORITIES.includes(body.priority)) return 'Unbekannte Priorität'; t.priority = body.priority; }
+  if (body.due !== undefined) {
+    const due = body.due ? String(body.due) : null;
+    if (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(due)))) return 'Ungültiges Datum';
+    t.due = due;
+  }
+  if (body.area !== undefined) t.area = String(body.area ?? '').trim().slice(0, 30);
+  if (body.checks !== undefined) {
+    if (!Array.isArray(body.checks) || body.checks.length > 50) return 'Höchstens 50 Unterpunkte';
+    t.checks = body.checks.map((c) => ({ text: String(c?.text ?? '').trim().slice(0, 200), done: c?.done === true })).filter((c) => c.text);
+  }
+  return null;
+}
 const DEV = ['devLead', 'developer', 'devTrial'];
 const has = (m, k) => !!state.roles[k] && m.roles.cache.has(state.roles[k]);
 export const isDevLead = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles) || has(m, 'devLead');
@@ -22,8 +38,12 @@ async function developers(guild) {
 }
 
 const view = async (guild, me) => ({
-  tasks: Object.entries(state.tasks).map(([id, t]) => ({ id: Number(id), ...t })).sort((a, b) => b.updatedAt - a.updatedAt),
-  devs: await developers(guild), lead: isDevLead(me), me: me.id,
+  tasks: Object.entries(state.tasks).map(([id, t]) => ({ id: Number(id), priority: 'medium', due: null, area: '', checks: [], ...t })).sort((a, b) => b.updatedAt - a.updatedAt),
+  devs: await developers(guild), lead: isDevLead(me), me: me.id, name: me.displayName,
+  // Fürs Dashboard: letztes veröffentlichtes Update und anstehende Discord-Events (z.B. /tb)
+  latest: state.changelogs?.[0] ?? null,
+  events: [...(await guild.scheduledEvents?.fetch().catch(() => null) ?? new Map()).values()]
+    .map((e) => ({ name: e.name, start: e.scheduledStartTimestamp, url: e.url })).sort((a, b) => a.start - b.start).slice(0, 30),
 });
 
 async function announce(guild, n, ping) {
@@ -65,7 +85,10 @@ export async function devApi(method, body, guild, me) {
     const n = ++state.taskCount;
     const now = Date.now();
     const assignees = self ? [me.id] : cleanAssignees(body.assignees);
-    state.tasks[n] = { title, text, status: assignees.length ? 'doing' : 'open', assignees, by: me.id, byName: me.displayName, createdAt: now, updatedAt: now };
+    const task = { title, text, status: assignees.length ? 'doing' : 'open', assignees, by: me.id, byName: me.displayName, createdAt: now, updatedAt: now, priority: 'medium', due: null, area: '', checks: [] };
+    const bad = applyExtras(task, body);
+    if (bad) { state.taskCount--; return [400, { error: bad }]; }
+    state.tasks[n] = task;
     save();
     if (!self) await announce(guild, n, body.ping === true);
     return [200, await view(guild, me)];
@@ -90,6 +113,26 @@ export async function devApi(method, body, guild, me) {
   } else if (body.assignees !== undefined) {
     if (!lead) return [403, { error: 'Zuweisen dürfen nur Lead Developer und die Leitung. Du kannst Aufgaben selbst übernehmen.' }];
     t.assignees = cleanAssignees(body.assignees);
+  } else if (body.action2 === 'edit' || body.edit === true) {
+    // Bearbeiten: Titel, Beschreibung, Priorität, Fälligkeit, Bereich, Unterpunkte (Zuständige und Leitung)
+    if (!lead && !mine) return [403, { error: 'Bearbeiten dürfen nur die Zuständigen und die Leitung.' }];
+    if (body.title !== undefined) {
+      const title = String(body.title ?? '').trim().replace(/\s+/g, ' ');
+      if (!title || title.length > 100) return [400, { error: 'Bitte einen Titel angeben (höchstens 100 Zeichen).' }];
+      t.title = title;
+    }
+    if (body.text !== undefined) {
+      if (String(body.text).length > 1000) return [400, { error: 'Beschreibung: höchstens 1000 Zeichen.' }];
+      t.text = String(body.text).trim();
+    }
+    const bad = applyExtras(t, body);
+    if (bad) return [400, { error: bad }];
+  } else if (body.check !== undefined) {
+    // Unterpunkt abhaken: alle in der Entwicklung, damit jeder Fortschritt melden kann
+    const c = t.checks?.[Number(body.check)];
+    if (!c) return [404, { error: 'Unterpunkt nicht gefunden.' }];
+    if (!lead && !mine && !devIds.has(me.id)) return [403, { error: 'Nur die Entwicklung.' }];
+    c.done = !c.done;
   } else if (body.status !== undefined) {
     if (!TASK_STATUS.includes(body.status)) return [400, { error: 'Unbekannter Status' }];
     if (!lead && !mine) return [403, { error: 'Den Status ändern nur die Zuständigen und die Leitung.' }];

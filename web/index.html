@@ -420,20 +420,84 @@
         <h2 id="apps-online-head" class="section-head"><span data-icon="idcard"></span>Online-Bewerbungen</h2>
         <div id="apps-list" class="apps-list"></div>
       </section>
-      <section id="view-dev" hidden>
-        <div class="card form-card">
-          <h2><span data-icon="users"></span>Wer arbeitet woran</h2>
-          <div id="dev-people" class="dev-people"></div>
+      <section id="view-dev" class="drive dev" hidden>
+        <aside class="drive-side card">
+          <nav id="dev-nav" class="drive-nav" aria-label="Entwicklung">
+            <button class="tab" type="button" data-mode="dash" aria-current="page"><span data-icon="layers"></span>Dashboard</button>
+            <button class="tab" type="button" data-mode="tasks"><span data-icon="inbox"></span>Aufgaben</button>
+            <button class="tab" type="button" data-mode="mine"><span data-icon="claim"></span>Meine Aufgaben</button>
+            <button class="tab" type="button" data-mode="calendar"><span data-icon="clock"></span>Kalender</button>
+            <button class="tab" type="button" data-mode="team"><span data-icon="users"></span>Team</button>
+          </nav>
+          <button id="dev-new" class="btn btn-primary" type="button" hidden><span data-icon="plus"></span>Neue Aufgabe</button>
+        </aside>
+        <div class="dev-main">
+          <!-- Dashboard -->
+          <div id="dev-dash" class="dev-pane">
+            <div class="dev-hello">
+              <div><h2 id="dev-greet"></h2><p id="dev-date" class="muted"></p></div>
+              <div id="dev-chips" class="dev-chips"></div>
+            </div>
+            <div class="dev-cards">
+              <div class="card dev-card"><h3 class="dev-label">Gesamtfortschritt</h3><div id="dev-ring" class="dev-ring"></div></div>
+              <div class="card dev-card"><h3 class="dev-label">Nach Priorität</h3><div id="dev-prio" class="dev-bars"></div></div>
+              <div class="card dev-card"><h3 class="dev-label">Team-Auslastung</h3><div id="dev-load" class="dev-load"></div></div>
+              <div class="card dev-card"><h3 class="dev-label">Überfällig</h3><div id="dev-overdue" class="dev-overdue"></div></div>
+            </div>
+            <div class="dev-cards two">
+              <div class="card dev-card"><h3 class="dev-label">Neueste Version</h3><div id="dev-latest"></div></div>
+              <div class="card dev-card"><h3 class="dev-label">Nächste Termine</h3><div id="dev-events" class="dev-overdue"></div></div>
+            </div>
+          </div>
+          <!-- Aufgaben und Meine Aufgaben: dieselbe Tabelle -->
+          <div id="dev-tasks" class="dev-pane" hidden>
+            <div class="dev-toolbar">
+              <label class="search"><span data-icon="search"></span><input id="dev-search" type="search" placeholder="Aufgaben durchsuchen" aria-label="Aufgaben durchsuchen" autocomplete="off"></label>
+              <select id="dev-f-prio" aria-label="Priorität"><option value="">Alle Prioritäten</option></select>
+              <select id="dev-f-who" aria-label="Mitglied"><option value="">Alle Mitglieder</option></select>
+            </div>
+            <div id="dev-tabs" class="dev-tabs" role="tablist"></div>
+            <div class="card dev-table">
+              <div class="dev-row dev-thead" role="row"><span>Aufgabe</span><span>Status</span><span>Priorität</span><span>Zugewiesen</span><span>Fällig</span><span></span></div>
+              <div id="dev-list" role="table" aria-label="Aufgaben"></div>
+            </div>
+          </div>
+          <!-- Kalender: Fälligkeiten und Discord-Events -->
+          <div id="dev-cal" class="dev-pane" hidden>
+            <div class="dev-toolbar">
+              <button id="cal-prev" class="btn" type="button" aria-label="Voriger Monat"><span data-icon="back"></span></button>
+              <h2 id="cal-title" class="cal-title"></h2>
+              <button id="cal-next" class="btn" type="button" aria-label="Nächster Monat"><span data-icon="next"></span></button>
+              <button id="cal-today" class="btn" type="button">Heute</button>
+            </div>
+            <div class="card cal">
+              <div class="cal-head"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+              <div id="cal-grid" class="cal-grid"></div>
+            </div>
+            <div id="cal-day" class="card dev-card"><p class="muted small">Wähle einen Tag, um die Details zu sehen.</p></div>
+          </div>
+          <!-- Team -->
+          <div id="dev-team" class="dev-pane" hidden>
+            <div id="dev-people" class="dev-people"></div>
+          </div>
         </div>
-        <div id="dev-board" class="dev-board"></div>
-        <form id="dev-form" class="card form-card" novalidate hidden>
-          <h2><span data-icon="plus"></span><span id="dev-form-title">Neue Aufgabe</span></h2>
-          <label class="field"><span>Titel</span><input id="dev-title" maxlength="100" placeholder="z.B. Wetter-Kachel für das Display" autocomplete="off" required></label>
-          <div class="field"><span>Zuständig <em>optional, mehrere möglich</em></span><div id="dev-assign" class="dev-assign"></div></div>
-          <label class="field"><span>Beschreibung <em>optional</em></span><textarea id="dev-text" maxlength="1000" placeholder="Was genau, Links, Hinweise"></textarea></label>
-          <label class="check"><input id="dev-ping" type="checkbox">Entwicklung in #team-news pingen</label>
-          <div class="update-actions"><button id="dev-send" class="btn btn-primary" type="submit"><span data-icon="send"></span>Anlegen und in #team-news posten</button></div>
-        </form>
+        <dialog id="task-dialog" class="drive-dialog task-dialog">
+          <form id="dev-form" method="dialog" class="form-card" novalidate>
+            <h2 id="dev-form-title">Neue Aufgabe</h2>
+            <label class="field"><span>Titel</span><input id="dev-title" maxlength="100" placeholder="z.B. Wetter-Kachel für das Display" autocomplete="off"></label>
+            <div class="grid-3">
+              <label class="field"><span>Priorität</span><select id="dev-prio-in"></select></label>
+              <label class="field"><span>Fällig <em>optional</em></span><input id="dev-due" type="date"></label>
+              <label class="field"><span>Bereich <em>optional</em></span><input id="dev-area" maxlength="30" placeholder="App, Website, Bot" list="dev-areas"><datalist id="dev-areas"></datalist></label>
+            </div>
+            <label class="field"><span>Beschreibung <em>optional</em></span><textarea id="dev-text" rows="3" maxlength="1000" placeholder="Was genau, Links, Hinweise"></textarea></label>
+            <div class="field"><span>Unterpunkte <em>optional</em></span><div id="dev-checks" class="dev-checks"></div>
+              <button id="dev-check-add" class="btn btn-sm" type="button"><span data-icon="plus"></span>Unterpunkt</button></div>
+            <div class="field" id="dev-assign-field"><span>Zuständig <em>optional, mehrere möglich</em></span><div id="dev-assign" class="dev-assign"></div></div>
+            <label class="check" id="dev-ping-field"><input id="dev-ping" type="checkbox">Entwicklung in #team-news pingen</label>
+            <div class="update-actions"><button id="dev-cancel" class="btn" type="button">Abbrechen</button><button id="dev-send" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
+          </form>
+        </dialog>
       </section>
     </main>
     </div>
