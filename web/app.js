@@ -1227,6 +1227,7 @@ function renderCases() {
     w.evidence && (w.evidence.content || w.evidence.match) && h('div', { class: 'case-proof' },
       h('span', { class: 'muted small' }, 'Beweis', w.evidence.channelName ? ` aus #${w.evidence.channelName}` : '', w.evidence.match ? ` · Treffer: ${w.evidence.match}` : ''),
       w.evidence.content && h('blockquote', {}, w.evidence.content),
+      w.evidence.ai && h('span', { class: 'small' }, h('strong', {}, 'KI-Prüfung: '), w.evidence.ai),
       w.evidence.url && h('a', { href: w.evidence.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'Nachricht in Discord')),
     h('div', { class: 'gw-actions' }, h('button', { class: 'btn', type: 'button', onclick: async () => {
       if (!confirm(`Akte von ${w.name} entfernen? Die Verwarnung zählt dann nicht mehr.`)) return;

@@ -245,3 +245,19 @@ export async function suggestionTask(text) {
     return null;
   }
 }
+
+// ---------- KI-Prüfung vor automatischen Verwarnungen (AutoMod, Anti-Spam, Team markiert) ----------
+// Bekommt nur Regel und Nachrichtentexte, keine Namen oder IDs.
+const MOD_PROMPT = `Du prüfst für die Moderation des Ayvo-Discord-Servers (Community zu Ayvo, einer Oberfläche für Home Assistant), ob ein automatisch erkannter Regelverstoß wirklich eine Verwarnung verdient.
+Du bekommst die Regel, die angeschlagen hat, die Nachricht und ein paar Nachrichten davor als Zusammenhang.
+Verwarnen bei echten Verstößen: Beleidigung oder Angriff auf Personen, Spam, Werbung, fremde Einladungen, Belästigung, Markieren des Teams ohne Anliegen.
+Nicht verwarnen bei Fehlalarmen: harmlose Wörter, die nur so ähnlich aussehen, Zitate oder Nachfragen zu einem Wort, freundliche Scherze ohne Angriff, normales schnelles Schreiben in einem echten Gespräch,
+Markieren mit echtem Anliegen (Antwort auf eine Frage aus dem Team, dringendes Problem, Hinweis auf einen Regelverstoß).
+Antworte ausschließlich mit JSON: {"verwarnen":true,"grund":"ein kurzer Satz auf Deutsch"}`;
+
+/** -> { warn, reason } oder null ohne Schlüssel (dann entscheidet der Bot wie bisher). Wirft bei Fehlern. */
+export async function reviewWarning({ rule, content, context }) {
+  if (!key()) return null;
+  const json = await ask(MOD_PROMPT, `Regel: ${rule}\n\nNachricht:\n${String(content ?? '').slice(0, 1500) || '(leer)'}\n\nZusammenhang (ältere zuerst):\n${context || '(keiner)'}`);
+  return { warn: !(json.verwarnen === false || String(json.verwarnen).toLowerCase() === 'false'), reason: clip(json.grund, 200) };
+}

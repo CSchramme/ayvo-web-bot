@@ -454,3 +454,7 @@ Ein Kanal in der Community mit deutlicher Warnung. Spam-Bots schreiben trotzdem 
 ## Rechtliches
 
 Bereich Verwaltung > Rechtliches im Team-Panel: pro Person Verträge, Verschwiegenheitserklärungen, Einverständnis der Eltern und Sonstiges hochladen (PDF, Bild, Word, bis 25 MB). Sehen darf das nur, wer in `LEGAL_IDS` in `src/config.js` steht (Standard: nur der Discord Manager). Die Dateien liegen auf dem Bot-Server unter `data/legal/` und zählen nicht zum Drive-Speicher. Der Filter „Ohne Verschwiegenheit“ zeigt, wem die Erklärung noch fehlt.
+
+## KI-Prüfung vor Verwarnungen
+
+Bevor der Bot automatisch verwarnt (AutoMod-Regel, Anti-Spam, Team ohne Grund markiert), schaut SandAI auf die Nachricht und bis zu 6 Nachrichten davor. An SandAI gehen nur die Regel und die Texte, keine Namen oder IDs (Absender nur als „Verfasser“, „Team“ oder „Mitglied“). Hält die KI es für einen Fehlalarm, gibt es keine Verwarnung und keinen Timeout, nur eine Meldung in #team-moderation; das Team kann dann selbst mit `/verwarnung geben` entscheiden. Bei Anti-Spam bleiben die Nachrichten dann stehen. Ohne `SANDAI_API_KEY` oder wenn SandAI nicht antwortet, verwarnt der Bot wie bisher. `/verwarnung geben` durch das Team wird nicht geprüft.

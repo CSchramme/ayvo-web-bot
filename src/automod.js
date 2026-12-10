@@ -8,6 +8,7 @@ import { PING_TIMEOUT, STAFF, WARN_DAYS, WARN_STEPS } from './config.js';
 import { isTeam } from './teamdata.js';
 import { card, em, ephemeral, save, state } from './ui.js';
 import { granted } from './access.js';
+import { reviewWarning } from './triage.js';
 
 state.warnings ??= {}; // userId -> [{ reason, by, byName, at }]
 state.automodWords ??= []; // eigene gesperrte Wörter (Team-Panel)
@@ -128,9 +129,11 @@ export async function onSpam(msg) {
   if (!flood && same.length < cfg.repeats) return;
   recentMsgs.delete(msg.author.id);
   const hits = flood ? burst : same;
+  const reason = flood ? `Anti-Spam: ${hits.length} Nachrichten in ${cfg.seconds} Sekunden` : `Anti-Spam: dieselbe Nachricht ${hits.length}-mal`;
+  const evidence = { content: hits.map((m) => m.msg.content).filter(Boolean).join(' | ').slice(0, 1000), channel: msg.channelId };
+  if (!(await aiCheck(msg.member, reason, evidence, msg.channel, hits[0].msg.id))) return; // kein Spam: Nachrichten bleiben stehen
   await Promise.all(hits.map((m) => m.msg.delete().catch(() => {})));
-  await warn(msg.member, flood ? `Anti-Spam: ${hits.length} Nachrichten in ${cfg.seconds} Sekunden` : `Anti-Spam: dieselbe Nachricht ${hits.length}-mal`, 'AutoMod', null, 0,
-    { content: hits.map((m) => m.msg.content).filter(Boolean).join(' | ').slice(0, 1000), channel: msg.channelId });
+  await warn(msg.member, reason, 'AutoMod', null, 0, evidence);
 }
 
 // ---------- Honeypot #nicht-schreiben: Spam-Bots schreiben in jeden Kanal, Menschen lesen die Warnung ----------
@@ -239,10 +242,31 @@ export async function warn(member, reason, byName, byId = null, minTimeout = 0, 
   const log = member.guild.channels.cache.get(state.channels.modLog);
   await log?.send(card({
     sections: [`### ${em('warnung')} Akte #${kase} · Verwarnung ${count}\n<@${member.id}> (@${member.user.username}) · ${reason}\nvon ${byName}` +
+      (evidence?.ai ? `\n**KI-Prüfung:** ${evidence.ai}` : '') +
       (evidence?.content ? `\n>>> ${evidence.content.slice(0, 500)}\n` : '') +
       (timeout ? `\n**Timeout ${minutes(timeout)}**${member.moderatable ? '' : ' nicht möglich (Rolle zu hoch)'}` : '')],
   })).catch(console.error);
   return { count, timeout };
+}
+
+/** Vor automatischen Verwarnungen schaut die KI drüber. true = verwarnen. Ohne Schlüssel oder bei Fehlern wie bisher: verwarnen.
+ *  Sagt die KI nein, gibt es keine Verwarnung, aber eine Meldung in #team-moderation, damit das Team selbst entscheiden kann. */
+async function aiCheck(member, rule, evidence, channel, beforeId) {
+  const context = channel ? await recentContext(channel, beforeId, member.id) : '';
+  const r = await reviewWarning({ rule, content: evidence.content, context }).catch((err) => { console.error('KI-Prüfung:', err.message); return null; });
+  if (!r) return true;
+  if (r.reason) evidence.ai = r.reason;
+  if (r.warn) return true;
+  await modLog(member.guild, `KI-Prüfung: keine Verwarnung für ${member.displayName} (@${member.user.username})\n${rule}${r.reason ? `. ${r.reason}` : ''}` +
+    `${evidence.content ? `\n>>> ${evidence.content.slice(0, 500)}` : ''}\nFalls doch: /verwarnung geben`);
+  return false;
+}
+// Die letzten Nachrichten im Kanal als Zusammenhang, ohne Namen (nur Team, Verfasser, Mitglied)
+async function recentContext(channel, beforeId, authorId) {
+  const msgs = await channel.messages?.fetch({ limit: 6, ...(beforeId ? { before: beforeId } : {}) }).catch(() => null);
+  if (!msgs) return '';
+  return [...msgs.values()].reverse().filter((m) => m.content).map((m) =>
+    `${m.author.bot ? 'Bot' : m.author.id === authorId ? 'Verfasser' : m.member && isTeam(m.member) ? 'Team' : 'Mitglied'}: ${m.content.replace(/\s+/g, ' ').slice(0, 200)}`).join('\n');
 }
 
 /** Event AutoModerationActionExecution: jeder Block durch eine Ayvo-Regel ist eine Verwarnung. */
@@ -253,7 +277,10 @@ export async function onAutoMod(execution) {
   if (!def) return;
   const member = execution.member ?? await execution.guild.members.fetch(execution.userId).catch(() => null);
   const evidence = { content: (execution.content ?? '').slice(0, 1000), match: execution.matchedKeyword ?? execution.matchedContent ?? null, channel: execution.channelId ?? null };
-  if (member && !member.user.bot) await warn(member, `AutoMod: ${def.label}`, 'AutoMod', null, 0, evidence);
+  if (!member || member.user.bot) return;
+  // Discord hat die Nachricht schon blockiert; die KI entscheidet nur, ob es dafür auch eine Verwarnung gibt
+  const channel = execution.channelId ? execution.guild.channels.cache.get(execution.channelId) : null;
+  if (await aiCheck(member, `AutoMod: ${def.label}`, evidence, channel)) await warn(member, `AutoMod: ${def.label}`, 'AutoMod', null, 0, evidence);
 }
 
 // ---------- Teammitglieder ohne Grund markieren: 1. Mal Verwarnung, ab dem 2. Mal (in WARN_DAYS) zusätzlich Timeout ----------
@@ -263,11 +290,13 @@ export async function onTeamPing(msg) {
   const replied = msg.mentions.repliedUser?.id; // Antwort auf eine Nachricht aus dem Team pingt automatisch: zählt nicht
   const pinged = [...(msg.mentions.members?.values() ?? [])].filter((m) => m.id !== replied && m.id !== msg.author.id && !m.user.bot && isTeam(m));
   if (!pinged.length) return;
+  const evidence = { content: msg.content.slice(0, 1000), channel: msg.channelId, url: msg.url };
+  if (!(await aiCheck(msg.member, 'Teammitglied ohne Grund markiert', evidence, msg.channel, msg.id))) return; // Anliegen war berechtigt
   const since = Date.now() - WARN_DAYS * 86_400_000;
   const list = (state.teamPings[msg.author.id] = [...(state.teamPings[msg.author.id] ?? []).filter((at) => at > since), Date.now()]);
   save();
   const again = list.length >= 2;
-  const { timeout } = await warn(msg.member, 'Teammitglied ohne Grund markiert', 'Bot', null, again ? PING_TIMEOUT : 0, { content: msg.content.slice(0, 1000), channel: msg.channelId, url: msg.url });
+  const { timeout } = await warn(msg.member, 'Teammitglied ohne Grund markiert', 'Bot', null, again ? PING_TIMEOUT : 0, evidence);
   await msg.reply({
     content: `${em('warnung')} Bitte markiere das Team nicht ohne Grund. Für Fragen öffne ein Ticket im Support. ` +
       (timeout ? `Das war nicht das erste Mal: **${minutes(timeout)}** Timeout.` : 'Das ist eine Verwarnung, beim nächsten Mal gibt es einen Timeout.'),
