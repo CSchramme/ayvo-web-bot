@@ -27,13 +27,15 @@ import { canDev, devApi } from './devboard.js';
 import { allMessages, esc, plain, transcriptHtml, transcriptName } from './transcript.js';
 import { draftUpdate } from './triage.js';
 import { save, state } from './ui.js';
+import { betaApi } from './betaportal.js';
 import { voiceStatus } from './voice.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 // Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
 // Eigene Subdomains: DEV_URL (Entwickler-Dashboard) und DRIVE_URL (Drive) laufen hier mit, Startseite jeweils der passende Bereich.
-const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
+// BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel)
+const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
 const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean), ...Object.values(SUB)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
@@ -67,7 +69,7 @@ const cookies = (req) => Object.fromEntries((req.headers.cookie ?? '').split(';'
 // __Host-: Cookie gilt nur für genau diese Adresse. So kann eine andere Seite der Domain (z.B. ein Discord-Login
 // auf ayvo-home.eu für team.ayvo-home.eu) es weder setzen noch überschreiben. Geht nur mit https.
 const PRE = SECURE ? '__Host-' : '';
-const C = { session: `${PRE}ayvo_session`, apply: `${PRE}ayvo_apply`, oauth: `${PRE}ayvo_oauth` };
+const C = { session: `${PRE}ayvo_session`, apply: `${PRE}ayvo_apply`, oauth: `${PRE}ayvo_oauth`, beta: `${PRE}ayvo_beta` };
 const cookie = (name, value, maxAgeSec) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${SECURE ? '; Secure' : ''}`;
 
@@ -97,6 +99,7 @@ const FILES = {
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
+  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js',
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
 };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png' };
@@ -447,6 +450,10 @@ async function handle(req, res, client, guild) {
     return res.end();
   }
 
+  // Beta-Portal auf eigener Subdomain: die Startseite ist das Portal, nicht das Team-Panel
+  const betaHost = SUB.beta && host === new URL(SUB.beta).hostname;
+  if (betaHost && req.method === 'GET' && path === '/') return file(res, 'web/beta.html');
+  if (betaHost && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
   // Team-Adresse: Panel-Seiten tragen selbst noindex; API und Login sind für Suchmaschinen tabu
   if (req.method === 'GET' && path === '/robots.txt') return text(res, 'User-agent: *\nDisallow: /api/\nDisallow: /auth/\n');
@@ -465,7 +472,7 @@ async function handle(req, res, client, guild) {
     const nr = url.searchParams.get('nr');
     const goal = url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
       : url.searchParams.get('ziel') === 'bewerbungen' ? `b${/^\d{1,6}$/.test(nr ?? '') ? nr : ''}x`
-      : { bewerben: 'a', teamdaten: 'd' }[url.searchParams.get('ziel')] ?? 'p';
+      : { bewerben: 'a', teamdaten: 'd', beta: 'e' }[url.searchParams.get('ziel')] ?? 'p';
     const nonce = goal + randomBytes(16).toString('hex');
     res.setHeader('Set-Cookie', cookie(C.oauth, nonce, 600));
     return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
@@ -476,7 +483,7 @@ async function handle(req, res, client, guild) {
     const code = url.searchParams.get('code');
     const nonce = cookies(req)[C.oauth];
     const home = nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
-      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten' }[nonce?.[0]] ?? '/';
+      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', e: betaHost ? '/' : '/beta' }[nonce?.[0]] ?? '/';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, `${home}?fehler=login`);
     const token = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
@@ -488,6 +495,11 @@ async function handle(req, res, client, guild) {
     if (!token.access_token) return redirect(res, `${home}?fehler=login`);
     const user = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` } }).then((r) => r.json());
     const member = user.id && (await guild.members.fetch(user.id).catch(() => null));
+    if (nonce[0] === 'e') { // Beta-Portal: eigene Sitzung, öffnet nie das Team-Panel
+      if (!member) return redirect(res, `${home}?fehler=server`);
+      res.setHeader('Set-Cookie', [cookie(C.beta, newSession(`beta:${member.id}`), 30 * 86_400), cookie(C.oauth, '', 0)]);
+      return redirect(res, home);
+    }
     if (home !== '/') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
       if (!member) return redirect(res, `${home}?fehler=server`);
       res.setHeader('Set-Cookie', [cookie(C.apply, newSession(`apply:${member.id}`), 86_400), cookie(C.oauth, '', 0)]);
@@ -498,11 +510,19 @@ async function handle(req, res, client, guild) {
     return redirect(res, '/');
   }
   if (req.method === 'POST' && path === '/auth/logout') {
-    res.setHeader('Set-Cookie', [cookie(C.session, '', 0), cookie(C.apply, '', 0)]);
+    res.setHeader('Set-Cookie', [cookie(C.session, '', 0), cookie(C.apply, '', 0), cookie(C.beta, '', 0)]);
     return send(res, 200, { ok: true });
   }
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
   if (path === '/api/teamdata') return teamDataApi(req, res, guild);
+  if (path === '/api/beta') { // Beta-Portal: eigene Sitzung, Rolle wird bei jeder Anfrage neu geprüft
+    const bs = readSession(cookies(req)[C.beta]);
+    const tester = bs?.id?.startsWith('beta:') && (await guild.members.fetch(bs.id.slice(5)).catch(() => null));
+    if (!tester) return send(res, 401, { error: 'Nicht angemeldet' });
+    if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const [code, out] = betaApi(req.method, req.method === 'POST' ? await jsonBody(req, 8_000) : {}, tester);
+    return send(res, code, out);
+  }
   const tm = path.match(/^\/transkript\/(\d{17,20})$/);
   if (req.method === 'GET' && tm) return transcriptPage(req, res, url, client, guild, tm[1]);
   const bm = path.match(/^\/bewerbung(?:en|\/(\d{1,6}))$/);

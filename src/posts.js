@@ -70,7 +70,9 @@ export async function postChangelog(guild, fields, byName, ping, targets = ['cha
   if (!changelogCard(fields, byName)) return null;
   const msgs = [];
   for (const [n, key] of targets.entries()) msgs.push(await publish(guild, key, changelogCard(fields, byName, HEADERS_BY_CHANNEL[key]), n === 0 && ping && 'pingUpdates'));
-  state.changelogs = [{ version: fields.version, url: msgs[0].url, channels: msgs.map((m) => m.channel.name), by: byName, at: Date.now() }, ...state.changelogs].slice(0, 20);
+  state.changelogs = [{ version: fields.version, url: msgs[0].url, channels: msgs.map((m) => m.channel.name), by: byName, at: Date.now(),
+    fields: Object.fromEntries(['new', 'improved', 'fixed', 'removed'].map((k) => [k, String(fields[k] ?? '').slice(0, 1500)])) } // Inhalt fürs Beta-Portal
+, ...state.changelogs].slice(0, 20);
   save();
   return msgs[0];
 }

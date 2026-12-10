@@ -464,6 +464,7 @@
             <button class="tab" type="button" data-mode="mine"><span data-icon="claim"></span>Meine Aufgaben</button>
             <button class="tab" type="button" data-mode="calendar"><span data-icon="clock"></span>Kalender</button>
             <button class="tab" type="button" data-mode="team"><span data-icon="users"></span>Team</button>
+            <button class="tab" type="button" data-mode="beta"><span data-icon="bug"></span>Beta-Feedback<span id="dev-beta-count" class="tab-count"></span></button>
           </nav>
           <button id="dev-new" class="btn btn-primary" type="button" hidden><span data-icon="plus"></span>Neue Aufgabe</button>
         </aside>
@@ -513,6 +514,14 @@
             <div id="cal-day" class="card dev-card"><p class="muted small">Wähle einen Tag, um die Details zu sehen.</p></div>
           </div>
           <!-- Team -->
+          <!-- Beta-Feedback aus dem Beta-Portal -->
+          <div id="dev-beta" class="dev-pane" hidden>
+            <div class="dev-toolbar">
+              <label class="search"><span data-icon="search"></span><input id="dev-beta-search" type="search" placeholder="Nummer, Titel, Tester oder Text" aria-label="Beta-Feedback durchsuchen" autocomplete="off"></label>
+              <div id="dev-beta-tabs" class="tabs" role="tablist" aria-label="Status"></div>
+            </div>
+            <div id="dev-beta-list" class="beta-list"></div>
+          </div>
           <div id="dev-team" class="dev-pane" hidden>
             <div id="dev-people" class="dev-people"></div>
           </div>

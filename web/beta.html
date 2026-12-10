@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Ayvo Beta</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/beta.js" defer></script>
+</head>
+<body>
+
+  <!-- Anmeldung -->
+  <main id="login" class="login" hidden>
+    <div class="login-card">
+      <img class="login-mark" src="/logo.png" alt="">
+      <h1 class="wordmark chrome">AYVO</h1>
+      <p class="eyebrow">Beta-Portal</p>
+      <p id="login-error" class="alert" role="alert" hidden></p>
+      <p class="lead">Für Beta-Tester: Fehler und Ideen melden, den Stand deiner Meldungen sehen und wissen, was in der Beta neu ist.</p>
+      <a class="btn btn-primary btn-lg" href="/auth/login?ziel=beta"><span data-icon="login"></span>Mit Discord anmelden</a>
+      <p class="fine">Du brauchst die Rolle Beta-Tester auf dem Ayvo-Discord-Server.<br>Wir lesen nur deinen Discord-Namen, keine Nachrichten.</p>
+    </div>
+  </main>
+
+  <div id="app" class="beta" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <img src="/logo.png" alt="">
+        <span class="wordmark chrome">AYVO</span>
+        <span class="brand-sep" aria-hidden="true"></span>
+        <span class="brand-label">Beta</span>
+      </div>
+      <nav class="beta-nav" aria-label="Beta-Portal">
+        <button class="tab" type="button" data-pane="report" aria-current="page"><span data-icon="send"></span>Melden</button>
+        <button class="tab" type="button" data-pane="mine"><span data-icon="list"></span>Meine Meldungen<span id="mine-count" class="tab-count"></span></button>
+        <button class="tab" type="button" data-pane="known"><span data-icon="bug"></span>Bekannte Fehler<span id="known-count" class="tab-count"></span></button>
+        <button class="tab" type="button" data-pane="versions"><span data-icon="tag"></span>Versionen</button>
+      </nav>
+      <div class="me">
+        <img id="me-avatar" class="avatar" alt="">
+        <div class="me-text"><strong id="me-name"></strong><span id="me-role">Beta-Tester</span></div>
+        <button id="logout" class="icon-btn" type="button" aria-label="Abmelden" title="Abmelden"><span data-icon="logout"></span></button>
+      </div>
+    </header>
+
+    <main class="beta-wrap">
+      <section id="denied" class="card beta-card" hidden></section>
+
+      <section id="pane-report" class="beta-grid">
+        <form id="report" class="card form-card beta-card" novalidate>
+          <h2>Etwas melden</h2>
+          <div class="beta-kind" role="radiogroup" aria-label="Art der Meldung">
+            <label><input type="radio" name="kind" value="bug" checked><span data-icon="bug"></span>Fehler</label>
+            <label><input type="radio" name="kind" value="idea"><span data-icon="idea"></span>Idee</label>
+          </div>
+          <label class="field"><span>Titel</span><input id="r-title" maxlength="120" placeholder="Kurz, was passiert ist" required></label>
+          <label class="field"><span>Beschreibung</span><textarea id="r-text" rows="7" maxlength="3000" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?" required></textarea></label>
+          <div class="grid-2 even">
+            <label class="field"><span>Version</span><input id="r-version" maxlength="30" placeholder="z.B. 0.9.2"></label>
+            <label class="field"><span>Gerät <em>optional</em></span><input id="r-device" maxlength="80" placeholder="z.B. iPhone 15, Android 14, Chrome"></label>
+          </div>
+          <button id="r-send" class="btn btn-primary" type="submit"><span data-icon="send"></span>Meldung senden</button>
+        </form>
+        <aside class="beta-side">
+          <div class="card beta-card"><h3 class="dev-label">Aktuelle Beta</h3><div id="latest"></div></div>
+          <div class="card beta-card">
+            <h3 class="dev-label">Gute Meldungen</h3>
+            <ul class="beta-tips">
+              <li>Ein Fehler pro Meldung.</li>
+              <li>Schritte, mit denen es wieder passiert.</li>
+              <li>Version und Gerät angeben.</li>
+              <li>Vorher unter „Bekannte Fehler“ nachsehen.</li>
+            </ul>
+          </div>
+        </aside>
+      </section>
+
+      <section id="pane-mine" class="beta-list" hidden></section>
+      <section id="pane-known" class="beta-list" hidden></section>
+      <section id="pane-versions" class="beta-list" hidden></section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

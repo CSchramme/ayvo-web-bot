@@ -6,6 +6,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } fro
 import { card, em, ephemeral, save, state, webUrl } from './ui.js';
 import { granted } from './access.js';
 import { TASK_AREAS } from './config.js';
+import { REPORT_STATUS, betaReportUpdate, betaReportsForDev } from './betaportal.js';
 
 state.tasks ??= {}; // Nummer -> { title, text, status, assignees: [id], by, byName, createdAt, updatedAt, priority, due, area, checks: [{ text, done }] }
 state.taskCount ??= 0;
@@ -41,6 +42,7 @@ async function developers(guild) {
 const view = async (guild, me) => ({
   tasks: Object.entries(state.tasks).map(([id, t]) => ({ id: Number(id), priority: 'medium', due: null, area: '', checks: [], ...t })).sort((a, b) => b.updatedAt - a.updatedAt),
   devs: await developers(guild), lead: isDevLead(me), me: me.id, name: me.displayName, areas: TASK_AREAS,
+  beta: { reports: betaReportsForDev(), statuses: REPORT_STATUS },
   // Fürs Dashboard: letztes veröffentlichtes Update und anstehende Discord-Events (z.B. /tb)
   // Neueste Version: interne Team-Updates (nur #team-news) zählen nicht
   latest: state.changelogs?.find((c) => !(c.channels ?? []).every((n) => n.includes('team-news'))) ?? null,
@@ -87,6 +89,10 @@ export async function devApi(method, body, guild, me) {
   const devIds = new Set((await developers(guild)).map((d) => d.id));
   const cleanAssignees = (list) => [...new Set((Array.isArray(list) ? list : []).map(String))].filter((id) => devIds.has(id)).slice(0, 10);
   const { action } = body;
+  if (action === 'beta') { // Beta-Feedback bearbeiten: Entwicklung
+    const err = betaReportUpdate(body, me);
+    return err ? [400, { error: err }] : [200, await view(guild, me)];
+  }
 
   if (action === 'create') {
     // Ohne Leitung (oder mit self): "Ich arbeite gerade an ...", nur für sich selbst und ohne Post in #team-news

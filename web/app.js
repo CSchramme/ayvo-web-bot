@@ -10,6 +10,7 @@ const ICONS = {
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  bug: '<path d="m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6zM12 20v-9M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   claim: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -1797,7 +1798,7 @@ async function sendUpdate(e) {
 // ---------- Entwicklung: eigenes Dashboard mit Seitenleiste (Dashboard, Aufgaben, Meine Aufgaben, Kalender, Team) ----------
 const TASK = { open: 'Offen', doing: 'In Arbeit', review: 'Review', done: 'Erledigt' };
 const PRIO = { critical: 'Kritisch', high: 'Hoch', medium: 'Mittel', low: 'Niedrig' };
-const DV = { data: null, mode: 'dash', tab: 'all', query: '', prio: '', who: '', month: null, day: null, edit: null };
+const DV = { data: null, mode: 'dash', tab: 'all', query: '', prio: '', who: '', month: null, day: null, edit: null, bq: '', bs: 'new' };
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => dayKey(new Date());
 const overdue = (t) => t.due && t.status !== 'done' && t.due < today();
@@ -1883,11 +1884,14 @@ function renderDev() {
   $('#dev-tasks').hidden = DV.mode !== 'tasks' && DV.mode !== 'mine';
   $('#dev-cal').hidden = DV.mode !== 'calendar';
   $('#dev-team').hidden = DV.mode !== 'team';
-  $('#page-title').textContent = { dash: 'Entwicklung', tasks: 'Aufgaben', mine: 'Meine Aufgaben', calendar: 'Kalender', team: 'Entwickler-Team' }[DV.mode];
+  $('#dev-beta').hidden = DV.mode !== 'beta';
+  $('#dev-beta-count').textContent = String((d.beta?.reports ?? []).filter((r) => r.status === 'new').length || '');
+  $('#page-title').textContent = { dash: 'Entwicklung', tasks: 'Aufgaben', mine: 'Meine Aufgaben', calendar: 'Kalender', team: 'Entwickler-Team', beta: 'Beta-Feedback' }[DV.mode];
   if (DV.mode === 'dash') renderDevDash(d);
   if (DV.mode === 'tasks' || DV.mode === 'mine') renderDevTasks(d, isDev);
   if (DV.mode === 'calendar') renderCalendar(d);
   if (DV.mode === 'team') renderDevTeam(d);
+  if (DV.mode === 'beta') renderDevBeta(d);
 }
 
 const devLabel = (text) => h('h3', { class: 'dev-label' }, text);
@@ -2005,6 +2009,36 @@ function renderCalendar(d) {
       h('span', { class: 'muted small' }, new Date(x.event.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })))
       : h('button', { class: 'dev-line linkish', type: 'button', onclick: () => openTaskIf(x.task) }, h('strong', {}, `#${x.task.id} ${x.label}`), h('span', { class: `small ${x.cls === 'late' ? 'late' : 'muted'}` }, TASK[x.task.status]))))
       : [h('p', { class: 'muted small' }, 'Nichts an diesem Tag.')]));
+}
+
+// Beta-Feedback: Meldungen aus dem Beta-Portal prüfen, beantworten, als Aufgabe übernehmen
+function renderDevBeta(d) {
+  const { reports, statuses } = d.beta ?? { reports: [], statuses: {} };
+  if (!$('#dev-beta-search').dataset.ready) {
+    $('#dev-beta-search').dataset.ready = '1';
+    $('#dev-beta-search').addEventListener('input', (e) => { DV.bq = e.target.value.trim().toLowerCase().replace(/^#/, ''); renderDevBeta(DV.data); });
+  }
+  $('#dev-beta-tabs').replaceChildren(...[['all', 'Alle'], ...Object.entries(statuses)].map(([k, label]) => h('button', {
+    class: 'tab', type: 'button', role: 'tab', 'aria-selected': String(DV.bs === k), onclick: () => { DV.bs = k; renderDevBeta(DV.data); },
+  }, label, h('span', { class: 'tab-count' }, String(k === 'all' ? reports.length : reports.filter((r) => r.status === k).length)))));
+  const list = reports.filter((r) => (DV.bs === 'all' || r.status === DV.bs)
+    && (!DV.bq || String(r.num) === DV.bq || `${r.title} ${r.text} ${r.byName} ${r.version} ${r.device}`.toLowerCase().includes(DV.bq)));
+  const save = (r, body) => devAction({ action: 'beta', num: r.num, ...body });
+  $('#dev-beta-list').replaceChildren(...(list.length ? list.map((r) => {
+    const note = h('textarea', { rows: '2', maxlength: '500', placeholder: 'Antwort an den Tester (sieht er im Beta-Portal)', 'aria-label': 'Antwort an den Tester' }, r.note ?? '');
+    const status = h('select', { class: 'beta-status', 'aria-label': 'Status' }, Object.entries(statuses).map(([k, label]) => h('option', { value: k }, label)));
+    status.value = r.status;
+    status.addEventListener('change', () => save(r, { status: status.value }));
+    return h('article', { class: 'card beta-item' },
+      h('div', { class: 'beta-item-head' }, h('span', { class: 't-num' }, `#${r.num}`), h('span', { class: 'dev-tag' }, r.kind === 'idea' ? 'Idee' : 'Fehler'),
+        h('strong', {}, r.title), h('label', { class: 'field' }, status)),
+      h('p', { class: 'beta-text' }, r.text),
+      h('p', { class: 'muted small' }, [r.byName, r.version && `Version ${r.version}`, r.device, rel(r.at)].filter(Boolean).join(' · ')),
+      h('div', { class: 'beta-reply' }, h('label', { class: 'field' }, note),
+        h('button', { class: 'btn', type: 'button', onclick: async () => { if (await save(r, { note: note.value })) toast('Antwort gespeichert.'); } }, icon('send'), 'Antwort speichern'),
+        r.task ? h('span', { class: 'muted small' }, `Aufgabe #${r.task}`)
+          : h('button', { class: 'btn', type: 'button', onclick: async () => { if (await save(r, { task: true })) toast('Als Aufgabe angelegt.'); } }, icon('plus'), 'Als Aufgabe')));
+  }) : [empty('bug', 'Kein Beta-Feedback', DV.bq || DV.bs !== 'all' ? 'Für diesen Filter gibt es nichts.' : 'Meldungen aus dem Beta-Portal erscheinen hier.')]));
 }
 
 function renderDevTeam(d) {

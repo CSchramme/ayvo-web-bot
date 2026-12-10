@@ -439,6 +439,14 @@ Optional, beide laufen auf demselben Bot. Je Subdomain:
 
 Beide sind eigene Dashboards: nur der eine Bereich, ohne Seitenleiste, oben ein Knopf zurück ins Team-Panel. Erkannt wird das am Anfang der Adresse (`drive.` bzw. `developers.`). Ohne Eintrag erreicht man beides im Panel unter `/panel/entwicklung` und `/panel/drive`.
 
+## Beta-Portal (beta.ayvo-home.eu)
+
+Eigene Seite für Beta-Tester, getrennt vom Team-Panel, mit eigenem Discord-Login (Rolle Beta-Tester, die Entwicklung sieht es mit). Tester melden **Fehler oder Ideen** mit Version und Gerät, sehen **ihre Meldungen** mit Status und Antwort der Entwicklung, die **bekannten Fehler** (ohne Namen) und die **Beta-Versionen**: jedes Update, das im Panel unter Updates auch nach #beta-infos geht. Höchstens 10 Meldungen pro Stunde und Person.
+
+Die Entwicklung bearbeitet die Meldungen im Entwickler-Dashboard unter **Beta-Feedback**: Status (Neu, Bestätigt, In Arbeit, Behoben, Abgelehnt), Antwort an den Tester und „Als Aufgabe“. Bestätigt und In Arbeit erscheinen bei allen Testern als bekannter Fehler.
+
+Einrichten wie die anderen Subdomains: DNS-Eintrag `beta`, Domain beim Hoster, OAuth2-Redirect `https://beta.ayvo-home.eu/auth/callback`, in `.env` `BETA_URL=https://beta.ayvo-home.eu`. Ohne Eintrag läuft das Portal unter `/beta`.
+
 ## Vorschläge mit Status
 
 Unter jeder Vorschlagskarte in #vorschläge gibt es den Knopf **Status** (nur Leitung und Management: Lead Developer, „Rollen verwalten“ oder „Server verwalten“). Angenommen und Wird umgesetzt legen einmalig eine Aufgabe im Entwickler-Dashboard an: Die KI (SandAI) fasst den Vorschlag zu Titel, Beschreibung, Priorität und Bereich zusammen, ohne Schlüssel wird der Text übernommen. Die Karte zeigt den Status, im Thread steht ein Hinweis.
