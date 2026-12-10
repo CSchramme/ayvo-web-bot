@@ -169,6 +169,15 @@ export function teamLinksPanel() {
   });
 }
 
+/** #nicht-schreiben: deutliche Warnung für Menschen. Bots lesen sie nicht. */
+export function honeypotPanel() {
+  return card({
+    sections: [`## ${em('warnung')} Hier bitte nicht schreiben
+Dieser Kanal ist eine Falle für Spam-Bots. **Wer hier schreibt, wird sofort und automatisch gebannt.**
+Zum Reden geht es in ${ch('general')}, für Hilfe in ${ch('support')}.`],
+  });
+}
+
 /** #faq: häufige Fragen, vor allem: ab wann und mit welchen Voraussetzungen man sich bewerben kann. */
 export function faqPanel() {
   const apply = webUrl('/bewerben');

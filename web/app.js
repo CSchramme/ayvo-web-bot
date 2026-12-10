@@ -1617,7 +1617,7 @@ function renderDevDash(d) {
   // Ring: Anteil erledigt (SVG-Attribute, keine Inline-Styles wegen CSP)
   const pct = d.tasks.length ? Math.round((done / d.tasks.length) * 100) : 0;
   const R = 52; const C = 2 * Math.PI * R;
-  const svg = `<svg viewBox="0 0 128 128" class="ring" aria-hidden="true"><circle cx="64" cy="64" r="${R}" class="ring-bg"/><circle cx="64" cy="64" r="${R}" class="ring-fg" stroke-dasharray="${(C * pct) / 100} ${C}" transform="rotate(-90 64 64)"/></svg>`;
+  const svg = `<svg viewBox="0 0 128 128" class="ring" aria-hidden="true"><circle cx="64" cy="64" r="${R}" class="ring-bg"/>${pct ? `<circle cx="64" cy="64" r="${R}" class="ring-fg" stroke-dasharray="${(C * pct) / 100} ${C}" transform="rotate(-90 64 64)"/>` : ''}</svg>`; // bei 0 % kein Punkt
   $('#dev-ring').innerHTML = svg;
   $('#dev-ring').append(h('div', { class: 'ring-text' }, h('strong', {}, `${pct} %`), h('span', { class: 'muted small' }, 'erledigt')));
   const openTasks = d.tasks.filter((t) => t.status !== 'done');
@@ -1626,10 +1626,13 @@ function renderDevDash(d) {
     const n = openTasks.filter((t) => t.priority === k).length;
     return h('div', { class: 'dev-bar' }, h('span', { class: 'muted small' }, l), h('progress', { class: `prio-${k}`, max: String(max), value: String(n) }), h('strong', {}, String(n)));
   }));
-  $('#dev-load').replaceChildren(...(d.devs.length ? d.devs.map((p) => {
-    const n = openTasks.filter((t) => t.assignees.includes(p.id)).length;
-    return h('div', { class: 'dev-load-row' }, avatar(p), h('strong', {}, p.name), h('span', { class: 'muted small' }, `${n} offen`));
-  }) : [h('p', { class: 'muted small' }, 'Noch niemand mit Entwickler-Rolle.')]));
+  // Nur die meistbeschäftigten zeigen, sonst zieht die lange Liste alle Karten in die Höhe; alle stehen unter Team
+  const load = d.devs.map((p) => ({ p, n: openTasks.filter((t) => t.assignees.includes(p.id)).length })).sort((a, b) => b.n - a.n || a.p.name.localeCompare(b.p.name));
+  const LOAD_MAX = 7;
+  $('#dev-load').replaceChildren(...(load.length ? [...load.slice(0, LOAD_MAX).map(({ p, n }) =>
+    h('div', { class: 'dev-load-row' }, avatar(p), h('strong', {}, p.name), h('span', { class: 'muted small' }, `${n} offen`))),
+    load.length > LOAD_MAX && h('button', { class: 'dev-more linkish', type: 'button', onclick: () => { DV.mode = 'team'; renderDev(); } }, `Alle ${load.length} ansehen`, icon('next'))].filter(Boolean)
+    : [h('p', { class: 'muted small' }, 'Noch niemand mit Entwickler-Rolle.')]));
   $('#dev-overdue').replaceChildren(...(late.length ? late.slice(0, 6).map((t) => h('button', { class: 'dev-line linkish', type: 'button', onclick: () => openTaskIf(t) },
     h('strong', {}, t.title), h('span', { class: 'late small' }, dueText(t.due)))) : [h('p', { class: 'muted small' }, 'Nichts überfällig.')]));
   $('#dev-latest').replaceChildren(...(d.latest ? [h('div', { class: 'dev-version' }, h('span', { class: 'dev-pill' }, d.latest.version || 'Update'),

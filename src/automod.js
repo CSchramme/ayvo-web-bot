@@ -133,6 +133,19 @@ export async function onSpam(msg) {
     { content: hits.map((m) => m.msg.content).filter(Boolean).join(' | ').slice(0, 1000), channel: msg.channelId });
 }
 
+// ---------- Honeypot #nicht-schreiben: Spam-Bots schreiben in jeden Kanal, Menschen lesen die Warnung ----------
+/** Wer dort schreibt, wird gebannt; dabei löscht Discord seine Nachrichten der letzten Stunde auf dem ganzen Server. Das Team ist ausgenommen. */
+export async function onHoneypot(msg) {
+  if (msg.channelId !== state.channels.honeypot || !msg.member || msg.author.bot || msg.system) return;
+  await msg.delete().catch(() => {});
+  if (isTeam(msg.member) || msg.member.permissions.has(PermissionFlagsBits.ManageMessages)) return;
+  const who = `${msg.member.displayName} (@${msg.author.username}, ${msg.author.id})`;
+  const text = msg.content.replace(/\s+/g, ' ').slice(0, 300);
+  if (!msg.member.bannable) return modLog(msg.guild, `Honeypot: ${who} hat in #nicht-schreiben geschrieben, der Bot darf die Person aber nicht bannen.`, true);
+  await msg.member.ban({ deleteMessageSeconds: 3600, reason: 'Honeypot: in #nicht-schreiben geschrieben (vermutlich Spam-Bot)' });
+  await modLog(msg.guild, `Honeypot: ${who} gebannt, Nachrichten der letzten Stunde gelöscht.${text ? `\n> ${text}` : ''}\nWar es ein Mensch? Unter Servereinstellungen > Banns aufheben.`);
+}
+
 // ---------- Team-Panel: AutoMod-Regeln, eigene Wörter, Verwarnungen ----------
 export const canMod = (m) => m.permissions.has(PermissionFlagsBits.ModerateMembers) || granted(m, 'automod');
 const canEditMod = (m) => m.permissions.has(PermissionFlagsBits.ManageGuild);

@@ -41,7 +41,8 @@ const view = async (guild, me) => ({
   tasks: Object.entries(state.tasks).map(([id, t]) => ({ id: Number(id), priority: 'medium', due: null, area: '', checks: [], ...t })).sort((a, b) => b.updatedAt - a.updatedAt),
   devs: await developers(guild), lead: isDevLead(me), me: me.id, name: me.displayName,
   // Fürs Dashboard: letztes veröffentlichtes Update und anstehende Discord-Events (z.B. /tb)
-  latest: state.changelogs?.[0] ?? null,
+  // Neueste Version: interne Team-Updates (nur #team-news) zählen nicht
+  latest: state.changelogs?.find((c) => !(c.channels ?? []).every((n) => n.includes('team-news'))) ?? null,
   events: [...(await guild.scheduledEvents?.fetch().catch(() => null) ?? new Map()).values()]
     .map((e) => ({ name: e.name, start: e.scheduledStartTimestamp, url: e.url })).sort((a, b) => a.start - b.start).slice(0, 30),
 });

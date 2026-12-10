@@ -12,7 +12,7 @@
     "id": "bot-2026-12-10-b",
     "title": "Discord-Bot, 10.12.2026 (2)",
     "version": "Discord-Bot 10.12.2026",
-    "new": "**#faq** mit den häufigsten Fragen, auch ab welchem Alter und mit welchen Voraussetzungen du dich bewerben kannst\nVorschläge bekommen einen **Status**: Angenommen, Wird umgesetzt, Umgesetzt oder Abgelehnt",
+    "new": "**#faq** mit den häufigsten Fragen, auch ab welchem Alter und mit welchen Voraussetzungen du dich bewerben kannst\nVorschläge bekommen einen **Status**: Angenommen, Wird umgesetzt, Umgesetzt oder Abgelehnt\n**#nicht-schreiben**: eine Falle für Spam-Bots. Wer dort schreibt, wird automatisch gebannt",
     "improved": "Die Team-Kanäle sind übersichtlicher: eigene Kategorien für Leitung und Protokolle, Zuständigkeiten stehen in #team-liste",
     "fixed": "Erwähnungen mit @Benutzername in Ticket-Antworten aus dem Team-Panel pingen jetzt richtig",
     "removed": ""

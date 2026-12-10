@@ -446,3 +446,7 @@ Unter jeder Vorschlagskarte in #vorschläge gibt es den Knopf **Status** (nur Le
 ## FAQ
 
 #faq (Information) zeigt häufige Fragen und die Voraussetzungen für Bewerbungen. Alter und Anforderungen je Stelle stehen in `src/config.js` unter `APPLY_REQUIREMENTS` und `APPLY_EVERYONE`, danach `/server update`.
+
+## Honeypot #nicht-schreiben
+
+Ein Kanal in der Community mit deutlicher Warnung. Spam-Bots schreiben trotzdem hinein: Der Bot bannt sie sofort, Discord löscht dabei ihre Nachrichten der letzten Stunde auf dem ganzen Server, und #team-moderation bekommt eine Meldung. Das Team (und wer Nachrichten verwalten darf) wird nicht gebannt, die Nachricht wird nur gelöscht. Bannen braucht das Recht „Mitglieder bannen“ für den Bot.

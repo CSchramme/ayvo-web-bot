@@ -171,6 +171,8 @@ export const CATEGORIES = [
     { key: 'setups', emoji: '🏠', name: 'setups', topic: 'Smart-Home-Setups zeigen: Bilder, Automationen, Ideen. Alle schreiben hier.' },
     { key: 'ideas', emoji: '💡', name: 'vorschläge', topic: 'Ideen und Wünsche für Ayvo. Einfach schreiben: Der Bot macht daraus eine Abstimmung, diskutiert wird im Thread.' },
     { key: 'offtopic', emoji: '🎲', name: 'off-topic', topic: 'Alles, was nicht zu Ayvo gehört. Alle schreiben hier.' },
+    // Falle für Spam-Bots: Menschen lesen die Warnung, Bots schreiben trotzdem und werden gebannt (src/automod.js onHoneypot)
+    { key: 'honeypot', emoji: '⛔', name: 'nicht-schreiben', topic: 'Hier bitte NICHT schreiben. Wer hier schreibt, wird automatisch gebannt. Das ist eine Falle für Spam-Bots.' },
     { key: 'lounge', emoji: '☕', name: 'Lounge', voice: true },
     // Bühne: Das Team spricht, alle anderen hören zu und melden sich per Hand heben. Braucht Community (setzt /setup).
     { key: 'stage', emoji: '🎤', name: 'Bühne', stage: true, perms: stageMods },
