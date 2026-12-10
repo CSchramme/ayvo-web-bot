@@ -6,7 +6,7 @@ import {
 import { APPLY_PING, CALLS, DEV_ROLES, DEV_TICKET_TYPES, STAFF, TICKET_PING, TICKET_TYPES } from './config.js';
 import { withEmojis } from './posts.js';
 import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
-import { triageTicket } from './triage.js';
+import { noteTeamReply, triageTicket } from './triage.js';
 import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
 
 // Staff = darf Threads in #support verwalten (Support, Moderator, Developer, Management, Discord Manager, Founder).
@@ -108,6 +108,7 @@ export async function openThread(guild, member, type, subject, details) {
     save();
     await thread.members.add(pick.id).catch(() => {});
   }
+  const load = type === 'apply' ? '' : waitText((await activeTeam(guild, ticket)).length);
   // Jedes neue Ticket pingt das ganze Support-Team (Bewerbungen: die Leitungen), auch wenn es schon jemandem zugewiesen ist
   const ping = teamPing(type === 'apply' ? APPLY_PING : TICKET_PING);
   await thread.send(card({
@@ -115,7 +116,7 @@ export async function openThread(guild, member, type, subject, details) {
       `## ${em('ticket')} Ticket #${num}\n` +
       `Hallo <@${member.id}>, danke für deine Anfrage. ` +
       (pick ? `<@${pick.id}> aus dem Team kümmert sich darum und meldet sich hier (${ping.text}).\n\n` : `Das Team (${ping.text}) meldet sich hier so schnell wie möglich.\n\n`) +
-      `**Kategorie:** ${em(t.emoji)} ${t.label}\n**Betreff:** ${subject}`,
+      `**Kategorie:** ${em(t.emoji)} ${t.label}\n**Betreff:** ${subject}${load ? `\n${load}` : ''}`,
       `>>> ${details}`,
     ],
     footer: 'Schließe das Ticket, sobald dein Anliegen geklärt ist. Teile hier keine Passwörter.',
@@ -279,9 +280,22 @@ export async function reply(client, id, member, text) {
   if (!thread) return 'Der Ticket-Thread existiert nicht mehr.';
   // Als Karte wie die übrigen Bot-Nachrichten. Erwähnt wird nur, wer im Text als <@id> steht (nie @everyone oder Rollen).
   const users = [...new Set([...text.matchAll(/<@!?(\d{17,20})>/g)].map((x) => x[1]))].slice(0, 20);
+  await noteTeamReply(thread.guild, id);
   await thread.send(card({ sections: [`**${member.displayName}** · Ayvo Support
 ${withEmojis(text)}`], mentions: { users } }));
   return null;
+}
+
+// ---------- Auslastung beim Öffnen: wie viel los ist und wie lange eine erste Antwort meist dauert ----------
+const mins = (ms) => { const m = Math.max(1, Math.round(ms / 60_000)); return m >= 90 ? `${Math.round(m / 60)} Stunden` : `${m} Minuten`; };
+export function waitText(active) {
+  const all = Object.values(state.tickets).filter((x) => x.type !== 'apply');
+  const open = all.filter((x) => !x.closedAt).length;
+  // Median der letzten 20 ersten Antworten aus dem Team (Discord oder Panel); erst ab drei Werten
+  const times = all.filter((x) => x.firstReplyAt).sort((a, b) => b.createdAt - a.createdAt).slice(0, 20).map((x) => x.firstReplyAt - x.createdAt).sort((a, b) => a - b);
+  const typical = times.length >= 3 ? times[Math.floor(times.length / 2)] : null;
+  return `**Auslastung:** ${open} ${open === 1 ? 'offenes Ticket' : 'offene Tickets'}, ${active} aus dem Team gerade aktiv.` +
+    (typical ? ` Eine erste Antwort kommt meist nach etwa ${mins(typical)}.` : '') + (active ? '' : ' Gerade ist niemand aktiv, es kann etwas länger dauern.');
 }
 
 // ---------- /close [grund] und /close-request [grund] im Ticket-Thread ----------
@@ -296,9 +310,14 @@ export async function closeCommand(i) {
     return close(i.client, i.channelId, i.member, reason);
   }
   if (!isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Das kann nur das Support-Team.`));
-  return i.reply(card({
+  return i.reply(closeRequestCard(t, i.member.displayName, reason));
+}
+
+/** Frage an die Person, ob das Ticket zu kann (Buttons Ja/Nein). Auch für die KI, wenn die Person schließen möchte. */
+export function closeRequestCard(t, byName, reason) {
+  return card({
     sections: [`### ${em('schloss')} Kann das Ticket geschlossen werden?
-<@${t.user}>, **${i.member.displayName}** möchte dieses Ticket schließen.` +
+<@${t.user}>, **${byName}** möchte dieses Ticket schließen.` +
       `${reason ? `
 **Grund:** ${reason}` : ''}
 Ist dein Anliegen erledigt?`],
@@ -307,7 +326,7 @@ Ist dein Anliegen erledigt?`],
       button('ticket:keep', 'Nein, offen lassen', 'fehler'),
     )],
     mentions: { users: [t.user] },
-  }));
+  });
 }
 
 /** "Nein, offen lassen" unter /close-request. */
