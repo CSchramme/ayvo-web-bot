@@ -11,7 +11,7 @@ import { canGiveaway, giveawayApi } from './giveaway.js';
 import { automodApi, canMod } from './automod.js';
 import { AREAS, anyGrant, granted, setAccess } from './access.js';
 import { canMessages, messagesApi } from './messages.js';
-import { canDriveAdmin, canFile, driveApi, driveUpload, sendFile, sharedFile } from './drive.js';
+import { canDriveAdmin, canFile, driveApi, driveUpload, sendFile, sharedFile, storageApi } from './drive.js';
 import { isTeam } from './teamdata.js';
 import { applicationPdf } from './pdf.js';
 import { APPLY_POSITIONS, APPLY_VIBE, APPLY_VIEWERS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
@@ -87,7 +87,7 @@ const FILES = {
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
   '/': 'web/index.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
-  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', // eigene Links je Reiter
+  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png',
@@ -511,7 +511,7 @@ async function handle(req, res, client, guild) {
     const [code, out] = await driveUpload(req, me, base);
     return send(res, code, out);
   }
-  const fm = path.match(/^\/api\/drive(?:\/(quota)|\/([0-9a-f]{18})\/(share|delete|download))?$/);
+  const fm = path.match(/^\/api\/drive(?:\/(folder)|\/([0-9a-f]{18})\/(share|delete|download|rename|move))?$/);
   if (fm && !canDrive) return send(res, 403, { error: 'Den Drive hat nur das Team.' });
   if (fm && fm[3] === 'download' && req.method === 'GET') return canFile(me, fm[2]) ? sendFile(res, HEADERS, fm[2]) : send(res, 404, { error: 'Datei nicht gefunden.' });
 
@@ -521,7 +521,9 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canMessages(me), canDrive,
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canMessages(me), canDrive, canStorage: canDriveAdmin(me),
+      // Eigene Subdomains: Entwicklung und Drive im Panel leiten dorthin weiter
+      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null,
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
       emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }
@@ -575,8 +577,13 @@ async function handle(req, res, client, guild) {
   }
 
   if (fm) {
-    const people = canDriveAdmin(me) ? [...guild.members.cache.filter((m) => isTeam(m)).values()] : [];
-    const [code, out] = await driveApi(req.method, fm[2], fm[1] ?? fm[3], req.method === 'POST' ? await jsonBody(req) : {}, guild, me, base, people);
+    const [code, out] = await driveApi(req.method, fm[2], fm[1] ?? fm[3], req.method === 'POST' ? await jsonBody(req) : {}, me, base);
+    return send(res, code, out);
+  }
+  // Speicher-Verwaltung (Bereich Verwaltung): wer wie viel Platz bekommt
+  if (path === '/api/storage') {
+    const people = [...guild.members.cache.filter((m) => isTeam(m)).values()];
+    const [code, out] = await storageApi(req.method, req.method === 'POST' ? await jsonBody(req) : {}, guild, me, people);
     return send(res, code, out);
   }
 

@@ -1,11 +1,13 @@
-// Drive im Team-Panel: jede Person hat eigenen Speicher (Standard DRIVE_DEFAULT_GB, sonst 5 GB, pro Person einstellbar).
-// Dateien liegen auf dem Bot-Server unter data/drive/<id>, die Angaben dazu in state.drive.
+// Drive im Team-Panel, aufgebaut wie Google Drive: jede Person hat eine eigene Ablage mit Ordnern.
+// Speicher pro Person: Standard DRIVE_DEFAULT_GB (sonst 5 GB), im Bereich Verwaltung > Speicher einstellbar.
+// Dateien liegen auf dem Bot-Server unter data/drive/<id>, Dateien und Ordner dazu in state.drive.
 // Freigeben macht einen dauerhaften Link /d/<token>, der ohne Anmeldung lädt, bis die Freigabe aufgehoben oder die Datei gelöscht wird.
 import { randomBytes } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, rm } from 'node:fs/promises';
+import { mkdir, rename, rm, statfs } from 'node:fs/promises';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { PermissionFlagsBits } from 'discord.js';
 import { OWNER_ID, MANAGER_ID } from './config.js';
 import { save, state } from './ui.js';
 
@@ -13,26 +15,34 @@ const DIR = new URL('../data/drive/', import.meta.url);
 const GB = 1024 ** 3;
 export const DEFAULT_GB = Number(process.env.DRIVE_DEFAULT_GB) || 5;
 const MAX_FILE = 2 * GB; // eine Datei höchstens 2 GB
-state.drive ??= { files: {}, quota: {} }; // files: id -> { owner, name, size, type, at, share }; quota: userId -> GB
+// files: id -> { owner, name, size, at, share, folder }; folders: id -> { owner, name, parent, at }; quota: userId -> GB
+state.drive ??= { files: {}, quota: {} };
+state.drive.folders ??= {};
 
-export const canDriveAdmin = (m) => [OWNER_ID, MANAGER_ID].includes(m.id);
+export const canDriveAdmin = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || m.permissions.has(PermissionFlagsBits.ManageGuild);
 const usedBy = (uid) => Object.values(state.drive.files).filter((f) => f.owner === uid).reduce((s, f) => s + f.size, 0);
 const quotaOf = (uid) => (state.drive.quota[uid] ?? DEFAULT_GB) * GB;
-const fileView = (id, f, base) => ({ id, name: f.name, size: f.size, at: f.at, share: f.share ? `${base}/d/${f.share}` : null });
+const fileView = (id, f, base) => ({ id, name: f.name, size: f.size, at: f.at, folder: f.folder ?? null, share: f.share ? `${base}/d/${f.share}` : null });
 const gbText = (bytes) => `${(bytes / GB).toFixed(bytes < GB ? 2 : 1).replace('.', ',')} GB`;
+const cleanName = (s) => String(s ?? '').replace(/[\\/\u0000-\u001f"]/g, '_').trim().slice(0, 200);
+const newId = () => randomBytes(9).toString('hex');
+// Ordner der Person (null = oberste Ebene der Ablage)
+const ownFolder = (uid, id) => id == null || id === '' ? null : state.drive.folders[id]?.owner === uid ? id : undefined;
 
-/** POST /api/drive/upload: Datei roh im Body, Name im Header X-File-Name (URL-kodiert). */
+/** POST /api/drive/upload: Datei roh im Body, Name im Header X-File-Name (URL-kodiert), Ziel-Ordner in X-Folder. */
 export async function driveUpload(req, me, base) {
-  const name = decodeURIComponent(String(req.headers['x-file-name'] ?? '')).replace(/[\\/\u0000-\u001f"]/g, '_').trim().slice(0, 200);
+  const name = cleanName(decodeURIComponent(String(req.headers['x-file-name'] ?? '')));
+  const folder = ownFolder(me.id, req.headers['x-folder']);
   const len = Number(req.headers['content-length']);
   if (!name) return [400, { error: 'Dateiname fehlt.' }];
+  if (folder === undefined) return [404, { error: 'Ordner nicht gefunden.' }];
   if (!len) return [411, { error: 'Leere Datei oder Größe unbekannt.' }];
   if (len > MAX_FILE) return [413, { error: 'Eine Datei darf höchstens 2 GB groß sein.' }];
   // shortcut: zwei gleichzeitige Uploads können zusammen etwas über das Limit gehen; bei Bedarf Platz vorher reservieren
   const free = quotaOf(me.id) - usedBy(me.id);
   if (len > free) return [413, { error: `Nicht genug Platz: noch ${gbText(Math.max(0, free))} frei.` }];
   await mkdir(DIR, { recursive: true });
-  const id = randomBytes(9).toString('hex');
+  const id = newId();
   const tmp = new URL(`${id}.part`, DIR);
   let n = 0;
   const count = new Transform({ transform(chunk, _, cb) { n += chunk.length; cb(n > len ? new Error('größer als angegeben') : null, chunk); } });
@@ -44,7 +54,7 @@ export async function driveUpload(req, me, base) {
     return [400, { error: 'Upload abgebrochen. Bitte noch einmal versuchen.' }];
   }
   await rename(tmp, new URL(id, DIR));
-  state.drive.files[id] = { owner: me.id, name, size: n, at: Date.now(), share: null };
+  state.drive.files[id] = { owner: me.id, name, size: n, at: Date.now(), share: null, folder };
   save();
   return [200, fileView(id, state.drive.files[id], base)];
 }
@@ -59,42 +69,104 @@ export function sendFile(res, headers, id) {
   createReadStream(new URL(id, DIR)).on('error', () => res.destroy()).pipe(res);
 }
 export const sharedFile = (token) => Object.keys(state.drive.files).find((id) => state.drive.files[id].share === token) ?? null;
-export const canFile = (me, id) => !!state.drive.files[id] && (state.drive.files[id].owner === me.id || canDriveAdmin(me));
+// Nur die eigenen Dateien. Auch Verwaltung sieht keine fremden Dateien, sie vergibt nur Speicher.
+export const canFile = (me, id) => state.drive.files[id]?.owner === me.id;
 
-/** /api/drive …: [Status, Antwort]. people: Mitgliederliste (nur für die Speicher-Verwaltung). */
-export async function driveApi(method, id, action, body, guild, me, base, people) {
-  const admin = canDriveAdmin(me);
+// Alle Ordner unterhalb von id (mit id selbst)
+function subtree(id) {
+  const out = [id];
+  for (let i = 0; i < out.length; i++) out.push(...Object.keys(state.drive.folders).filter((k) => state.drive.folders[k].parent === out[i]));
+  return out;
+}
+async function removeFile(id) {
+  await rm(new URL(id, DIR), { force: true });
+  delete state.drive.files[id];
+}
+
+/** /api/drive …: [Status, Antwort]. */
+export async function driveApi(method, id, action, body, me, base) {
+  const D = state.drive;
   if (method === 'GET') {
-    const mine = Object.entries(state.drive.files).filter(([, f]) => f.owner === me.id).sort((a, b) => b[1].at - a[1].at);
-    const out = { used: usedBy(me.id), quota: quotaOf(me.id), defaultGb: DEFAULT_GB, files: mine.map(([fid, f]) => fileView(fid, f, base)), admin };
-    if (admin) {
-      const ids = new Set([...Object.keys(state.drive.quota), ...Object.values(state.drive.files).map((f) => f.owner)]);
-      out.people = people.map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username }));
-      out.quotas = [...ids].map((uid) => ({ id: uid, name: guild.members.cache.get(uid)?.displayName ?? `ID ${uid}`, used: usedBy(uid), gb: state.drive.quota[uid] ?? null }));
-    }
-    return [200, out];
+    const files = Object.entries(D.files).filter(([, f]) => f.owner === me.id).map(([fid, f]) => fileView(fid, f, base));
+    const folders = Object.entries(D.folders).filter(([, f]) => f.owner === me.id).map(([fid, f]) => ({ id: fid, name: f.name, parent: f.parent, at: f.at }));
+    return [200, { used: usedBy(me.id), quota: quotaOf(me.id), files, folders }];
   }
   if (method !== 'POST') return [405, { error: 'Nicht erlaubt' }];
-  if (action === 'quota') {
-    if (!admin) return [403, { error: 'Speicher vergeben nur Founder und Discord Manager.' }];
-    const gb = body.gb === null || body.gb === '' ? null : Number(body.gb);
-    if (!/^\d{17,20}$/.test(String(body.userId)) || (gb !== null && !(gb >= 0 && gb <= 1000))) return [400, { error: 'Ungültige Angaben (0 bis 1000 GB).' }];
-    if (gb === null) delete state.drive.quota[body.userId]; else state.drive.quota[body.userId] = gb;
+
+  if (action === 'folder') {
+    const name = cleanName(body.name);
+    const parent = ownFolder(me.id, body.parent);
+    if (!name) return [400, { error: 'Bitte einen Namen eingeben.' }];
+    if (parent === undefined) return [404, { error: 'Ordner nicht gefunden.' }];
+    if (Object.values(D.folders).filter((f) => f.owner === me.id).length >= 1000) return [400, { error: 'Höchstens 1000 Ordner.' }];
+    const fid = newId();
+    D.folders[fid] = { owner: me.id, name, parent, at: Date.now() };
+    save();
+    return [200, { id: fid }];
+  }
+
+  const file = D.files[id]?.owner === me.id ? D.files[id] : null;
+  const folder = D.folders[id]?.owner === me.id ? D.folders[id] : null;
+  if (!file && !folder) return [404, { error: 'Nicht gefunden.' }];
+  const item = file ?? folder;
+
+  if (action === 'rename') {
+    const name = cleanName(body.name);
+    if (!name) return [400, { error: 'Bitte einen Namen eingeben.' }];
+    item.name = name;
+    if (file) file.at = Date.now();
     save();
     return [200, { ok: true }];
   }
-  if (!canFile(me, id)) return [404, { error: 'Datei nicht gefunden.' }];
-  const f = state.drive.files[id];
-  if (action === 'share') {
-    f.share = body.on === true ? (f.share ?? randomBytes(16).toString('base64url')) : null;
+  if (action === 'move') {
+    const to = ownFolder(me.id, body.folder);
+    if (to === undefined) return [404, { error: 'Ziel-Ordner nicht gefunden.' }];
+    if (folder && to && subtree(id).includes(to)) return [400, { error: 'Ein Ordner kann nicht in sich selbst verschoben werden.' }];
+    if (file) file.folder = to; else folder.parent = to;
     save();
-    return [200, fileView(id, f, base)];
+    return [200, { ok: true }];
+  }
+  if (action === 'share') {
+    if (!file) return [400, { error: 'Freigeben geht nur bei Dateien.' }];
+    file.share = body.on === true ? (file.share ?? randomBytes(16).toString('base64url')) : null;
+    save();
+    return [200, fileView(id, file, base)];
   }
   if (action === 'delete') {
-    await rm(new URL(id, DIR), { force: true });
-    delete state.drive.files[id];
+    if (file) await removeFile(id);
+    else {
+      // Ordner samt Inhalt löschen
+      const ids = subtree(id);
+      for (const [fid, f] of Object.entries(D.files)) if (ids.includes(f.folder)) await removeFile(fid);
+      for (const fid of ids) delete D.folders[fid];
+    }
     save();
     return [200, { ok: true }];
   }
   return [404, { error: 'Nicht gefunden' }];
+}
+
+/** /api/storage: Speicher-Verwaltung (Bereich Verwaltung). people: alle im Team. */
+export async function storageApi(method, body, guild, me, people) {
+  if (!canDriveAdmin(me)) return [403, { error: 'Speicher verwalten nur Founder, Discord Manager und wer „Server verwalten“ hat.' }];
+  if (method === 'GET') {
+    const disk = await statfs(new URL('..', DIR)).catch(() => null);
+    const ids = new Set([...people.map((m) => m.id), ...Object.keys(state.drive.quota), ...Object.values(state.drive.files).map((f) => f.owner)]);
+    return [200, {
+      defaultGb: DEFAULT_GB,
+      used: Object.values(state.drive.files).reduce((s, f) => s + f.size, 0),
+      diskFree: disk ? disk.bavail * disk.bsize : null,
+      list: [...ids].map((uid) => {
+        const m = guild.members.cache.get(uid);
+        return { id: uid, name: m?.displayName ?? `ID ${uid}`, tag: m?.user.username ?? '', used: usedBy(uid), gb: state.drive.quota[uid] ?? null,
+          files: Object.values(state.drive.files).filter((f) => f.owner === uid).length };
+      }).sort((a, b) => b.used - a.used || a.name.localeCompare(b.name)),
+    }];
+  }
+  if (method !== 'POST') return [405, { error: 'Nicht erlaubt' }];
+  const gb = body.gb === null || body.gb === '' ? null : Number(body.gb);
+  if (!/^\d{17,20}$/.test(String(body.userId)) || (gb !== null && !(gb >= 0 && gb <= 1000))) return [400, { error: 'Ungültige Angaben (0 bis 1000 GB).' }];
+  if (gb === null) delete state.drive.quota[body.userId]; else state.drive.quota[body.userId] = gb;
+  save();
+  return [200, { ok: true }];
 }
