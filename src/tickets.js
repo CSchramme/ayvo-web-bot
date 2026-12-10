@@ -111,13 +111,16 @@ export async function openThread(guild, member, type, subject, details) {
   }
   const load = type === 'apply' ? '' : waitText((await activeTeam(guild, ticket)).length);
   // Jedes neue Ticket pingt das ganze Support-Team (Bewerbungen: die Leitungen), auch wenn es schon jemandem zugewiesen ist
-  const ping = teamPing(type === 'apply' ? APPLY_PING : TICKET_PING);
+  // Allgemeine Fragen: ohne Moderation, das ist Sache des Supports
+  const ping = teamPing(type === 'apply' ? APPLY_PING : type === 'general' ? TICKET_PING.filter((k) => k !== 'moderator') : TICKET_PING);
+  // In der Karte nur Rollennamen: Erwähnungen in Components-V2-Karten zeigt Discord am Handy als „unknown role“
+  const roleNames = ping.ids.map((id) => guild.roles.cache.get(id)?.name).filter(Boolean).join(', ') || 'Support';
   await thread.send(card({
     sections: [
       `## ${em('ticket')} Ticket #${num}\n` +
       // Begrüßung im Team-Panel unter Nachrichten einstellbar
       text('ticketGreeting', { person: `<@${member.id}>`,
-        zuständig: pick ? `<@${pick.id}> aus dem Team kümmert sich darum und meldet sich hier (${ping.text}).` : `Das Team (${ping.text}) meldet sich hier so schnell wie möglich.` }) + '\n\n' +
+        zuständig: pick ? `<@${pick.id}> aus dem Team kümmert sich darum und meldet sich hier (${roleNames}).` : `Das Team (${roleNames}) meldet sich hier so schnell wie möglich.` }) + '\n\n' +
       `**Kategorie:** ${em(t.emoji)} ${t.label}\n**Betreff:** ${subject}${load ? `\n${load}` : ''}`,
       `>>> ${details}`,
     ],
@@ -126,8 +129,10 @@ export async function openThread(guild, member, type, subject, details) {
       button('ticket:claim', 'Übernehmen', 'support'),
       button('ticket:close', 'Ticket schließen', 'schloss', ButtonStyle.Danger),
     )],
-    mentions: { users: [member.id, ...(pick ? [pick.id] : [])], roles: ping.ids },
+    mentions: { users: [member.id, ...(pick ? [pick.id] : [])] },
   }));
+  // Der eigentliche Ping als normale Nachricht: dort zeigt auch die Handy-App die Rollen richtig an
+  if (ping.ids.length) await thread.send({ content: `${ping.text} · neues Ticket`, allowedMentions: { roles: ping.ids } }).catch(console.error);
 
   const panel = process.env.DISCORD_CLIENT_SECRET && process.env.PUBLIC_URL;
   log(guild, card({
