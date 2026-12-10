@@ -448,7 +448,7 @@ const withMentions = (text, people = []) => [...people].sort((a, b) => b.name.le
 function composer(id, people) {
   const ta = h('textarea', { rows: '1', maxlength: '1800', placeholder: 'Antwort an den Nutzer schreiben …', 'aria-label': 'Antwort' });
   const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('send'), 'Senden');
-  const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 200)}px`; };
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`; }; // langer Text scrollt im Feld, der Verlauf bleibt sichtbar
   ta.addEventListener('input', grow);
   ta.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); }

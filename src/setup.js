@@ -5,7 +5,7 @@ import {
   GuildFeature, GuildVerificationLevel as Verify,
 } from 'discord.js';
 import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
-import { dutiesPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, teamLinksPanel, welcomePanel } from './content.js';
+import { dutiesPanel, faqPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, teamLinksPanel, welcomePanel } from './content.js';
 import { ensureAutoMod } from './automod.js';
 import { receptionPanel, syncOffices } from './office.js';
 import { checkAi } from './triage.js';
@@ -226,6 +226,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
   await upsert(get('welcome'), 'welcome', welcomePanel());
   await upsert(get('rules'), 'rules', rulesPanel());
   await upsert(get('links'), 'links', linksPanel());
+  await upsert(get('faq'), 'faq', faqPanel());
   await upsert(get('roles'), 'roles', rolesPanel());
   await upsert(get('support'), 'support', supportPanel());
   await upsert(get('betaApply'), 'betaApply', betaPanel());

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { CALLS, CATEGORIES, DUTIES, ROLES, STAFF, TICKET_TYPES, isOgWeek } from '../src/config.js';
 import { COMMANDS, HELP } from '../src/commands.js';
-import { linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from '../src/content.js';
+import { faqPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from '../src/content.js';
 import { asset, card, em, state } from '../src/ui.js';
 import { commandsHtml, newSession, readSession } from '../src/web.js';
 import { ticketScope } from '../src/tickets.js';
@@ -48,7 +48,7 @@ for (const h of ['willkommen', 'regeln', 'rollen', 'support', 'ankuendigung', 'c
 emojis.forEach((n, i) => { state.emojis[n] = String(1e17 + i); });
 chans.forEach((c, i) => { state.channels[c.key] = String(2e17 + i); });
 assert.match(em('neu'), /^<:ayvo_neu:\d+>$/);
-for (const p of [welcomePanel(), rulesPanel(), linksPanel(), rolesPanel(), supportPanel(), teamInfoPanel(), card({ sections: ['x'] })]) {
+for (const p of [welcomePanel(), rulesPanel(), linksPanel(), faqPanel(), rolesPanel(), supportPanel(), teamInfoPanel(), card({ sections: ['x'] })]) {
   const json = p.components.map((c) => c.toJSON());
   assert.ok(JSON.stringify(json).length > 50);
 }

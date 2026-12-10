@@ -158,6 +158,7 @@ export const CATEGORIES = [
     { key: 'joins', emoji: '🚪', name: 'kommen-und-gehen', topic: 'Wer neu dazukommt und wer uns verlässt. Nur der Bot schreibt hier.' },
     { key: 'rules', emoji: '📜', name: 'regeln', topic: 'Die Regeln des Servers. Einmal bestätigen, dann ist alles freigeschaltet.', perms: { everyone: { allow: READ } } },
     { key: 'links', emoji: '🔗', name: 'wichtige-links', topic: 'Alle wichtigen Links rund um Ayvo. Nur das Team schreibt hier.' },
+    { key: 'faq', emoji: '❓', name: 'faq', topic: 'Häufige Fragen: Hilfe, Vorschläge, Beta und wie du ins Team kommst. Nur der Bot schreibt hier.' },
     { key: 'news', emoji: '📢', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: writers('manager', 'management', 'social') },
     { key: 'changelog', emoji: '🔄', name: 'updates', announcement: true, topic: 'Neue Ayvo-Versionen und Änderungen. Nur das Team schreibt hier.', perms: posters },
     { key: 'teamUpdates', emoji: '🎉', name: 'team-updates', announcement: true, topic: 'Neu im Team und Beförderungen. Nur das Team schreibt hier.', perms: writers('manager', 'management') },
@@ -251,6 +252,14 @@ export const LINKS = [];
 
 // ---------- Bewerbungen über die Website (/bewerben) ----------
 export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Sonstiges'];
+// Für #faq: ab welchem Alter und mit welchen Voraussetzungen man sich auf welche Stelle bewerben kann. Ändern, dann /server update.
+export const APPLY_REQUIREMENTS = [
+  { position: 'Support', minAge: 14, needs: ['Grundwissen zu Smart Home, am besten mit Home Assistant', 'Freundlich und geduldig, auch bei Anfängerfragen', 'Regelmäßig Zeit für Tickets'] },
+  { position: 'Developer', minAge: 14, needs: ['Erfahrung mit Webcoding (HTML, CSS, JavaScript) oder Home Assistant', 'Eigene Projekte, die du zeigen kannst (GitHub-Profil ist Pflicht)', 'Lust, im Team an Ayvo mitzubauen'] },
+  { position: 'Moderation', minAge: 14, needs: ['Kennst die Regeln und bleibst fair und ruhig', 'Regelmäßig auf dem Server aktiv'] },
+];
+// Gilt für alle Stellen
+export const APPLY_EVERYONE = ['Du bist motiviert und hast echtes Interesse an Ayvo', 'Du hast schon ein paar eigene Projekte (egal wie groß)', 'Du bist zuverlässig und meldest dich, wenn du mal keine Zeit hast'];
 // Nur bei Developer: Antworten auf "Programmierst du mit KI (Vibe Coding)?" (dazu ist das GitHub-Profil Pflicht)
 export const APPLY_VIBE = ['Ja, vor allem mit KI', 'Teilweise, KI als Hilfe', 'Nein, ich schreibe selbst'];
 // Testaufgabe für Developer-Bewerbungen. Daraus entstehen die Karte im Ticket und die PDF-Anleitung (src/pdf.js).

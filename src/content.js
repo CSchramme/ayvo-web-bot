@@ -1,6 +1,6 @@
 // Alle Texte der Panels. Nach Änderungen /setup erneut ausführen: die Panels werden aktualisiert.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { CONTACTS, DUTIES, GUILD_ID, LINKS, ROLES, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
+import { APPLY_EVERYONE, APPLY_REQUIREMENTS, CONTACTS, DUTIES, GUILD_ID, LINKS, ROLES, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
 import { minutes } from './automod.js';
 import { button, card, em, state, webUrl } from './ui.js';
 
@@ -166,6 +166,27 @@ export function teamLinksPanel() {
   return card({
     sections: [`### ${em('link')} Wichtige Links\n${links.map(([label, url, , text]) => `- **[${label}](${url})** · ${text}`).join('\n')}`],
     rows: [row(...buttons.slice(0, 4)), ...(buttons.length > 4 ? [row(...buttons.slice(4, 8))] : [])],
+  });
+}
+
+/** #faq: häufige Fragen, vor allem: ab wann und mit welchen Voraussetzungen man sich bewerben kann. */
+export function faqPanel() {
+  const apply = webUrl('/bewerben');
+  return card({
+    header: 'bewerbung',
+    sections: [
+      `## ${em('info')} Häufige Fragen\nHier findest du die Antworten auf die Fragen, die wir am häufigsten bekommen.`,
+      `### ${em('community')} Kann ich mich fürs Team bewerben?\nJa. Das brauchst du für die einzelnen Stellen:\n` +
+        APPLY_REQUIREMENTS.map((r) => `**${r.position}** · ab ${r.minAge} Jahren\n${r.needs.map((n) => `- ${n}`).join('\n')}`).join('\n\n'),
+      `### ${em('erfolg')} Was gilt für alle Stellen?\n${APPLY_EVERYONE.map((n) => `- ${n}`).join('\n')}`,
+      `### ${em('link')} Wie bewerbe ich mich?\n${apply ? `Über das Formular: ${apply}` : 'Über ein Ticket in der Kategorie Bewerbung.'}\n` +
+        'Nach dem Absenden meldet sich das Team in einem privaten Ticket. Pro Person geht eine Bewerbung alle 7 Tage.',
+      `### ${em('support')} Ich brauche Hilfe mit Ayvo\nÖffne ein Ticket in ${ch('support')}. Das Team meldet sich dort, bis dahin beantwortet die KI erste Fragen.`,
+      `### ${em('licht')} Ich habe eine Idee für Ayvo\nSchreib sie in ${ch('ideas')}. Die Community stimmt ab, angenommene Vorschläge gehen direkt an die Entwicklung.`,
+      `### ${em('beta')} Wie werde ich Beta-Tester?\nBewirb dich in ${ch('betaApply')} per Button.`,
+    ],
+    footer: 'Frage nicht dabei? Öffne einfach ein Ticket.',
+    rows: apply ? [row(linkButton('Jetzt bewerben', apply, 'community'))] : [],
   });
 }
 

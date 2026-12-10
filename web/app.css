@@ -269,7 +269,7 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .composer-box:focus-within { border-color: var(--line-strong); }
 .composer textarea {
-  flex: 1; min-height: 36px; max-height: 200px; padding: 7px 0; resize: none; border: 0; outline: 0;
+  flex: 1; min-height: 36px; max-height: 140px; padding: 7px 0; resize: none; border: 0; outline: 0; overflow-y: auto;
   background: transparent; line-height: 1.5;
 }
 .composer textarea::placeholder { color: var(--dim); }
@@ -587,7 +587,7 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 .raid-status > div { display: grid; gap: 2px; }
 .section-head { display: flex; align-items: center; gap: 8px; margin: 24px 0 12px; font-size: 15px; }
 .section-head .icon { width: 16px; height: 16px; }
-#apps-slot .workspace { margin-top: 0; }
+#apps-slot .workspace { margin-top: 0; height: max(560px, calc(100vh - 190px)); } /* ohne Kennzahlen oben: mehr Platz für den Verlauf */
 /* Akten */
 .case-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-bottom: 16px; }
 .case-filters .search { flex: 1; min-width: 220px; }
