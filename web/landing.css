@@ -180,3 +180,9 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 /* Impressum */
 .legal-page address { font-style: normal; line-height: 1.7; color: var(--text-2); }
 .legal-page .cmd-group h2 { font-size: 18px; }
+.legal-page .cmd-group p, .legal-page .cmd-group li { color: var(--text-2); line-height: 1.7; font-size: 14.5px; }
+.legal-page .cmd-group ul { padding-left: 20px; display: grid; gap: 4px; }
+.legal-page .cmd-group a, .legal-page .section-lead a { color: var(--text); }
+.legal-toc { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 20px 0 8px; font-size: 13px; }
+.legal-toc a { color: var(--muted); text-decoration: none; }
+.legal-toc a:hover { color: var(--text); }
