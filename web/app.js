@@ -828,6 +828,9 @@ async function loadMessages() {
   const keep = $('#msg-channel').value;
   $('#msg-channel').replaceChildren(...d.channels.map((c) => h('option', { value: c.id }, `#${c.name}${c.category ? ` (${c.category})` : ''}`)));
   if (keep) $('#msg-channel').value = keep;
+  // Nur „Als Bot schreiben“ freigegeben: Bearbeiten, feste Texte und KI-Handbuch ausblenden
+  $('#msg-edit-form').hidden = $('#msg-texts-form').hidden = !!d.limited;
+  if (d.limited) return;
   $('#msg-texts').replaceChildren(...d.texts.map((t) => h('label', { class: 'field' }, h('span', {}, t.label, h('em', {}, t.hint)),
     h('textarea', { rows: '3', maxlength: '1000', placeholder: t.def, 'data-key': t.key }, t.value))));
   $('#msg-manual').value = d.manual;
@@ -1185,16 +1188,34 @@ async function legalUpload(p, files) {
 }
 
 // ---------- Rechte ----------
-const A = { data: null, pick: null };
+const A = { data: null, pick: null, channels: new Set() };
+// Kanalauswahl für „Als Bot schreiben“: nur sichtbar, wenn der Haken gesetzt ist; nach Kategorie gruppiert, mit Suche
+function renderAccChannels() {
+  const on = !!document.querySelector('#acc-areas input[value="botmsg"]:checked');
+  $('#acc-channels-field').hidden = !on;
+  if (!on || !A.data) return;
+  const q = $('#acc-ch-search').value.trim().toLowerCase();
+  const groups = new Map();
+  for (const c of A.data.channels) if (!q || `${c.name} ${c.category}`.toLowerCase().includes(q)) (groups.get(c.category) ?? groups.set(c.category, []).get(c.category)).push(c);
+  $('#acc-ch-count').textContent = A.channels.size ? `${A.channels.size} gewählt` : 'noch keiner gewählt';
+  $('#acc-channels').replaceChildren(...(groups.size ? [...groups].map(([cat, list]) => h('div', { class: 'acc-ch-group' },
+    h('div', { class: 'acc-ch-cat' }, cat || 'Ohne Kategorie'),
+    ...list.map((c) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: A.channels.has(c.id),
+      onchange: (e) => { if (e.target.checked) A.channels.add(c.id); else A.channels.delete(c.id); $('#acc-ch-count').textContent = A.channels.size ? `${A.channels.size} gewählt` : 'noch keiner gewählt'; } }), `#${c.name}`))))
+    : [h('p', { class: 'muted small' }, 'Kein Kanal gefunden.')]));
+}
 function setupAccess() {
+  $('#acc-areas').addEventListener('change', renderAccChannels);
+  $('#acc-ch-search').addEventListener('input', renderAccChannels);
   $('#acc-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const p = A.data?.people.find((x) => x.id === A.pick) ?? A.data?.list.find((x) => x.id === A.pick);
     if (!p) return toast('Bitte zuerst eine Person wählen.');
     const areas = [...document.querySelectorAll('#acc-areas input:checked')].map((x) => x.value);
+    const channels = areas.includes('botmsg') ? [...A.channels] : [];
     $('#acc-save').disabled = true;
     try {
-      A.data = await api('/api/access', { userId: p.id, areas });
+      A.data = await api('/api/access', { userId: p.id, areas, channels });
       toast(areas.length ? `${p.name}: Freigaben gespeichert.` : `${p.name}: Freigaben entfernt.`);
       renderAccess();
     } catch (err) { toast(err.message); } finally { $('#acc-save').disabled = false; }
@@ -1216,13 +1237,16 @@ function renderAccess() {
     const p = A.data.people.find((x) => x.id === id) ?? A.data.list.find((x) => x.id === id);
     const has = A.data.list.find((x) => x.id === id)?.areas ?? [];
     for (const box of document.querySelectorAll('#acc-areas input')) box.checked = has.includes(box.value);
+    A.channels = new Set(A.data.list.find((x) => x.id === id)?.channels ?? []);
+    $('#acc-ch-search').value = '';
+    renderAccChannels();
     $('#acc-pick').replaceChildren(personPicker({ people: A.data.people, label: 'Person wählen', cls: 'btn picker-field', onPick: pick,
       content: p ? [avatar(p, 'xs'), h('span', {}, p.name), p.tag && h('span', { class: 'muted small' }, `@${p.tag}`)] : [icon('search'), h('span', { class: 'muted' }, 'Person suchen')] }));
   };
   const edit = (p) => { pick(p.id); $('#acc-pick button').focus(); };
   if (!$('#acc-pick').childElementCount || !A.pick) pick(A.pick);
   $('#acc-list').replaceChildren(...(A.data.list.length ? A.data.list.map((p) => h('div', { class: 'gw-item' }, avatar(p, 'sm'),
-    h('div', { class: 'gw-main' }, h('strong', {}, p.name), h('span', { class: 'muted small' }, p.areas.map((a) => A.data.areas[a] ?? a).join(' · '))),
+    h('div', { class: 'gw-main' }, h('strong', {}, p.name), h('span', { class: 'muted small' }, p.areas.map((a) => (a === 'botmsg' && p.channelNames?.length ? `Als Bot schreiben in ${p.channelNames.map((n) => `#${n}`).join(', ')}` : A.data.areas[a] ?? a)).join(' · '))),
     h('button', { class: 'btn', type: 'button', onclick: () => edit(p) }, icon('pencil'), 'Ändern')))
     : [h('p', { class: 'muted small' }, 'Noch keine zusätzlichen Freigaben.')]));
 }

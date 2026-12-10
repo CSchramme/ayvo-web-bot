@@ -9,8 +9,8 @@ import { applicationDocs, nextApplyAt, submitApplication } from './apply.js';
 import { devTaskOf } from './devtask.js';
 import { canGiveaway, giveawayApi } from './giveaway.js';
 import { automodApi, canMod } from './automod.js';
-import { AREAS, anyGrant, granted, setAccess } from './access.js';
-import { canMessages, messagesApi } from './messages.js';
+import { AREAS, anyGrant, botChannelsOf, granted, setAccess } from './access.js';
+import { botWritable, canBotWrite, canMessages, messagesApi } from './messages.js';
 import { canDriveAdmin, canFile, driveApi, driveUpload, sendFile, sharedFile, storageApi } from './drive.js';
 import { canLegal, contactEmail, legalApi, legalUpload, sendLegal, setContactEmail } from './legal.js';
 import { isTeam } from './teamdata.js';
@@ -574,7 +574,7 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canMessages(me), canDrive, canStorage: canDriveAdmin(me),
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canBotWrite(me), msgLimited: !canMessages(me), canDrive, canStorage: canDriveAdmin(me),
       // Eigene Subdomains: Entwicklung und Drive im Panel leiten dorthin weiter
       devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canLegal: canLegal(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
@@ -595,19 +595,22 @@ async function handle(req, res, client, guild) {
   if (path === '/api/access') {
     if (!canServer(me)) return send(res, 403, { error: 'Rechte vergeben nur Founder und Discord Manager.' });
     if (req.method === 'POST') {
-      const { userId, areas } = await jsonBody(req);
-      if (!/^\d{17,20}$/.test(String(userId)) || !Array.isArray(areas)) return send(res, 400, { error: 'Ungültige Angaben.' });
+      const { userId, areas, channels = [] } = await jsonBody(req);
+      if (!/^\d{17,20}$/.test(String(userId)) || !Array.isArray(areas) || !Array.isArray(channels)) return send(res, 400, { error: 'Ungültige Angaben.' });
+      if (areas.includes('botmsg') && !channels.length) return send(res, 400, { error: 'Für „Als Bot schreiben“ bitte mindestens einen Kanal wählen.' });
       if (!(await guild.members.fetch(String(userId)).catch(() => null))) return send(res, 404, { error: 'Diese Person ist nicht auf dem Server.' });
-      setAccess(String(userId), areas.map(String));
+      setAccess(String(userId), areas.map(String), channels.map(String));
     } else if (req.method !== 'GET') return send(res, 405, { error: 'Nicht erlaubt' });
     const { list } = await allMembers(guild);
     const people = (list ?? [...guild.members.cache.values()]).filter((m) => !m.user.bot);
     const byId = new Map(people.map((m) => [m.id, m]));
     return send(res, 200, {
       areas: AREAS,
+      channels: botWritable(guild).map((c) => ({ id: c.id, name: c.name, category: c.parent?.name ?? '' })),
       list: Object.entries(state.panelAccess).map(([id, areas]) => {
         const m = byId.get(id) ?? guild.members.cache.get(id);
-        return { id, name: m?.displayName ?? `ID ${id}`, tag: m?.user.username ?? '', avatar: m?.displayAvatarURL({ size: 64 }) ?? null, areas };
+        const ch = botChannelsOf(id).map((c) => guild.channels.cache.get(c)?.name).filter(Boolean);
+        return { id, name: m?.displayName ?? `ID ${id}`, tag: m?.user.username ?? '', avatar: m?.displayAvatarURL({ size: 64 }) ?? null, areas, channels: botChannelsOf(id), channelNames: ch };
       }),
       people: people.map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }) })),
     });

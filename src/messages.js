@@ -2,6 +2,7 @@
 // feste Texte des Bots (z.B. beim Öffnen eines Tickets) und das Handbuch der KI einstellen.
 // Nur Founder, Discord Manager und wer "Server verwalten" hat.
 import { ChannelType, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { botChannelsOf } from './access.js';
 import { OWNER_ID, MANAGER_ID } from './config.js';
 import { withEmojis } from './posts.js';
 import { manualText } from './triage.js';
@@ -21,6 +22,13 @@ export const TEXTS = {
 export const text = (key, vars = {}) => Object.entries(vars).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, v), state.texts[key] || TEXTS[key].def);
 
 export const canMessages = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || m.permissions.has(PermissionFlagsBits.ManageGuild);
+// Freigabe „Als Bot schreiben“ unter Rechte: nur senden, nur in den dort gewählten Kanälen
+export const canBotWrite = (m) => canMessages(m) || botChannelsOf(m.id).length > 0;
+
+/** Kanäle, in die der Bot schreiben kann, nach Kategorie sortiert. */
+export const botWritable = (guild) => guild.channels.cache.filter((c) => [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(c.type)
+  && c.permissionsFor(guild.members.me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]))
+  .sort((a, b) => (a.parent?.position ?? -1) - (b.parent?.position ?? -1) || a.position - b.position);
 
 // Texte in einer Karte (Components V2): Textblöcke der Reihe nach, auch in Abschnitten. Buttons und Bilder bleiben, wie sie sind.
 const blocksOf = (c, out = []) => {
@@ -32,11 +40,12 @@ const MAX_BLOCK = 4000;
 
 /** /api/messages: [Status, Antwort] */
 export async function messagesApi(method, action, body, guild, me) {
-  if (!canMessages(me)) return [403, { error: 'Nachrichten verwalten nur Founder, Discord Manager und wer „Server verwalten“ hat.' }];
-  const bot = guild.members.me;
-  const writable = () => guild.channels.cache.filter((c) => [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(c.type)
-    && c.permissionsFor(bot)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]))
-    .sort((a, b) => (a.parent?.position ?? -1) - (b.parent?.position ?? -1) || a.position - b.position);
+  const full = canMessages(me);
+  const allowed = botChannelsOf(me.id);
+  if (!full && !allowed.length) return [403, { error: 'Nachrichten verwalten nur Founder, Discord Manager und wer „Server verwalten“ hat.' }];
+  const writable = () => (full ? botWritable(guild) : botWritable(guild).filter((c) => allowed.includes(c.id)));
+  if (method === 'GET' && !full) return [200, { limited: true, channels: writable().map((c) => ({ id: c.id, name: c.name, category: c.parent?.name ?? '' })) }];
+  if (method === 'POST' && !full && action !== 'send') return [403, { error: 'Du darfst nur als Bot schreiben, nicht bearbeiten oder Texte ändern.' }];
   if (method === 'GET') {
     return [200, {
       channels: writable().map((c) => ({ id: c.id, name: c.name, category: c.parent?.name ?? '' })),

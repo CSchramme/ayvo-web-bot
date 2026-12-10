@@ -985,3 +985,9 @@ button.dev-trow:hover { background: rgba(255, 255, 255, 0.04); }
   .dev-trow { grid-template-columns: minmax(140px, 1.3fr) repeat(4, 62px) minmax(100px, 1.5fr); }
   .dev-trow > :nth-child(2), .dev-trow > :nth-child(6) { display: none; }
 }
+
+/* Rechte: Kanalauswahl für „Als Bot schreiben“ */
+.acc-channels { display: grid; gap: 10px; max-height: 280px; overflow-y: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.02); }
+.acc-ch-group { display: grid; gap: 4px; }
+.acc-ch-cat { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+#acc-channels-field .search { margin-bottom: 6px; }
