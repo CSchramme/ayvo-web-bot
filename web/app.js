@@ -205,6 +205,8 @@ async function boot() {
   // Eigener Link je Ticket (/ticket/49): bleibt beim Neuladen offen, auch über den Discord-Login hinweg
   const ticketNum = location.pathname.match(/^\/ticket\/(\d{1,7})$/)?.[1];
   if (ticketNum) sessionStorage.setItem('ayvo-ticket-num', ticketNum);
+  const caseNum = location.pathname.match(/^\/panel\/akten\/(\d{1,7})$/)?.[1];
+  if (caseNum) { sessionStorage.setItem('ayvo-case', caseNum); sessionStorage.setItem('ayvo-view', 'cases'); }
   // Eigener Link je Reiter (/panel/team ...): über den Discord-Login hinweg merken, der kommt immer auf /panel zurück
   const fromPath = Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === (location.pathname.replace(/\/$/, '') || '/'));
   if (fromPath && fromPath !== 'support') sessionStorage.setItem('ayvo-view', fromPath);
@@ -238,7 +240,7 @@ async function boot() {
   sessionStorage.removeItem('ayvo-view');
   TICKETS = me.canSupport || me.canApplyTickets;
   if (start || !me.canSupport) showView(start ?? HOME, 'replace'); // ohne Support startet der Bereich Bewerbungen
-  addEventListener('popstate', () => { if (openTicketPath()) return; if (S.selected) deselect(); showView(Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === location.pathname) ?? 'support', 'none'); });
+  addEventListener('popstate', () => { const ck = location.pathname.match(/^\/panel\/akten\/(\d{1,7})$/)?.[1]; if (ck && K.data) { if ($('#view-cases').hidden) showView('cases', 'none'); return selectCase(ck, false); } if (location.pathname === VIEW_PATHS.cases && K.sel) selectCase(null, false); if (openTicketPath()) return; if (S.selected) deselect(); showView(Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === location.pathname) ?? 'support', 'none'); });
   $('#logout').addEventListener('click', async () => {
     await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     showLogin();
@@ -1281,43 +1283,111 @@ async function loadAutomod() {
   $('#spam-save').hidden = !d.canEdit;
 }
 
-// ---------- Akten: jede Verwarnung mit Nummer, wer sie vergeben hat und Beweis ----------
-const K = { data: null, query: '', by: '', active: false };
+// ---------- Akten: jede Verwarnung mit Nummer, eigener Adresse (/panel/akten/12), Chat-Auszug und Beweis ----------
+const K = { data: null, query: '', by: '', active: false, sel: null };
+const caseKey = (w) => (w.case ? String(w.case) : `t${w.at}`); // ältere Verwarnungen haben keine Nummer
 function setupCases() {
   $('#case-search').addEventListener('input', (e) => { K.query = e.target.value.trim().toLowerCase(); renderCases(); });
   $('#case-by').addEventListener('change', (e) => { K.by = e.target.value; renderCases(); });
   $('#case-active').addEventListener('change', (e) => { K.active = e.target.checked; renderCases(); });
 }
 async function loadCases() {
-  loading('#case-list');
+  if (!K.data) loading('#case-list');
   try { K.data = await api('/api/automod'); } catch (e) { return toast(e.message); }
   const by = [...new Set(K.data.warnings.map((w) => w.by))].sort((a, b) => (a === 'AutoMod' ? -1 : b === 'AutoMod' ? 1 : a.localeCompare(b)));
   $('#case-by').replaceChildren(h('option', { value: '' }, 'Alle'), ...by.map((b) => h('option', { value: b }, b)));
   if (!by.includes(K.by)) K.by = '';
   $('#case-by').value = K.by;
+  // Akte aus der Adresse (/panel/akten/12), auch nach dem Login
+  const want = sessionStorage.getItem('ayvo-case');
+  sessionStorage.removeItem('ayvo-case');
+  if (want) {
+    if (K.data.warnings.some((w) => caseKey(w) === want)) K.sel = want;
+    else toast(`Akte #${want} gibt es nicht (mehr).`);
+  }
+  if (K.sel && !K.sel.startsWith('t') && location.pathname === VIEW_PATHS.cases) history.replaceState(null, '', `/panel/akten/${K.sel}`);
   renderCases();
 }
+function selectCase(key, push = true) {
+  K.sel = key;
+  const path = key && !key.startsWith('t') ? `/panel/akten/${key}` : VIEW_PATHS.cases;
+  if (push && location.pathname !== path) history.pushState(null, '', path);
+  renderCases();
+  if (key && matchMedia('(max-width: 900px)').matches) $('#case-detail').scrollIntoView({ block: 'start' });
+}
+const caseDate = (t) => new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 function renderCases() {
   const d = K.data;
   if (!d) return;
+  const q = K.query.replace(/^#/, '');
   const list = d.warnings.filter((w) => (!K.by || w.by === K.by) && (!K.active || w.active)
-    && (!K.query || [w.case ? `#${w.case}` : '', w.name, w.tag, w.reason, w.evidence?.content ?? ''].join(' ').toLowerCase().includes(K.query)));
-  $('#case-list').replaceChildren(...(list.length ? list.map((w) => h('article', { class: 'case' },
-    h('div', { class: 'case-head' },
-      h('strong', {}, `${w.case ? `Akte #${w.case} · ` : ''}${w.name}`), w.tag && h('span', { class: 'muted small' }, `@${w.tag}`),
-      h('span', { class: `status ${w.active ? 'status-open' : 'status-closed'}` }, w.active ? 'aktiv' : 'abgelaufen')),
-    h('p', { class: 'small' }, w.reason),
-    h('p', { class: 'muted small' }, `Vergeben von ${w.by} · ${new Date(w.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`),
-    w.evidence && (w.evidence.content || w.evidence.match) && h('div', { class: 'case-proof' },
-      h('span', { class: 'muted small' }, 'Beweis', w.evidence.channelName ? ` aus #${w.evidence.channelName}` : '', w.evidence.match ? ` · Treffer: ${w.evidence.match}` : ''),
-      w.evidence.content && h('blockquote', {}, w.evidence.content),
-      w.evidence.ai && h('span', { class: 'small' }, h('strong', {}, 'KI-Prüfung: '), w.evidence.ai),
-      w.evidence.url && h('a', { href: w.evidence.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'Nachricht in Discord')),
-    h('div', { class: 'gw-actions' }, h('button', { class: 'btn', type: 'button', onclick: async () => {
-      if (!confirm(`Akte von ${w.name} entfernen? Die Verwarnung zählt dann nicht mehr.`)) return;
-      try { await api('/api/automod/unwarn', { userId: w.userId, at: w.at }); loadCases(); } catch (err) { toast(err.message); }
-    } }, icon('trash'), 'Entfernen'))))
-    : [empty('shield', 'Keine Akten', K.query || K.by || K.active ? 'Für diesen Filter gibt es nichts.' : `Noch keine Verwarnungen. Sie zählen ${d.warnDays} Tage.`)]));
+    && (!q || (w.case && String(w.case) === q) || [w.case ? `#${w.case}` : '', w.name, w.tag, w.reason, w.evidence?.content ?? '', w.evidence?.match ?? '', ...(w.evidence?.chat ?? []).map((m) => m.text)]
+      .join(' ').toLowerCase().includes(K.query)));
+  $('#case-count').textContent = `${list.length} ${list.length === 1 ? 'Akte' : 'Akten'}`;
+  $('#case-list').replaceChildren(...(list.length ? list.map((w) => h('li', {}, h('button', {
+    class: 'ticket case-row', type: 'button', 'aria-current': String(caseKey(w) === K.sel), onclick: () => selectCase(caseKey(w)),
+  },
+  avatar(w),
+  h('span', { class: 't-main' },
+    h('span', { class: 't-top' }, h('span', { class: 't-num' }, w.case ? `Akte #${w.case}` : 'Ohne Nummer'), h('span', {}, w.by)),
+    h('span', { class: 't-subject' }, w.name),
+    h('span', { class: 't-user' }, w.reason)),
+  h('span', { class: 't-side' }, h('span', { class: `status ${w.active ? 'status-open' : 'status-closed'}` }, w.active ? 'aktiv' : 'abgelaufen'), time(w.at)))))
+    : [h('li', {}, empty('shield', 'Keine Akten', K.query || K.by || K.active ? 'Für diesen Filter gibt es nichts.' : `Noch keine Verwarnungen. Sie zählen ${d.warnDays} Tage.`))]));
+  renderCaseDetail();
+}
+function renderCaseDetail() {
+  const d = K.data;
+  const w = d.warnings.find((x) => caseKey(x) === K.sel);
+  $('#case-detail').closest('.cases').classList.toggle('has-selection', !!w);
+  if (!w) return $('#case-detail').replaceChildren(empty('shield', 'Keine Akte geöffnet', 'Wähle links eine Akte. Du siehst dann den Chat-Auszug, den Beweis und alle anderen Akten der Person.'));
+  const ev = w.evidence ?? {};
+  const until = w.at + d.warnDays * 86_400_000;
+  const others = d.warnings.filter((x) => x.userId === w.userId && x !== w);
+  const fact = (label, value) => value && h('div', {}, h('dt', {}, label), h('dd', {}, value));
+  $('#case-detail').replaceChildren(
+    h('header', { class: 'case-top' },
+      h('button', { class: 'icon-btn back', type: 'button', 'aria-label': 'Zurück zur Liste', onclick: () => selectCase(null) }, icon('back')),
+      h('div', { class: 'case-title' },
+        h('div', { class: 'd-kicker' }, w.case ? `Akte #${w.case}` : 'Akte ohne Nummer', h('span', { class: 'sep' }), w.by === 'AutoMod' || w.by === 'Bot' ? 'automatisch' : 'vom Team'),
+        h('h2', {}, w.reason),
+        h('div', { class: 'd-meta' }, avatar(w, 'xs'), h('strong', {}, w.name), w.tag && h('span', { class: 'muted' }, `@${w.tag}`),
+          h('span', { class: 'dot-sep' }), h('span', { class: `status ${w.active ? 'status-open' : 'status-closed'}` }, w.active ? 'aktiv' : 'abgelaufen'),
+          !w.onServer && h('span', { class: 'muted' }, 'nicht mehr auf dem Server'))),
+      h('div', { class: 'd-actions' },
+        w.case && h('button', { class: 'btn btn-icon', type: 'button', title: 'Link zur Akte kopieren', 'aria-label': 'Link zur Akte kopieren', onclick: async () => {
+          try { await navigator.clipboard.writeText(location.origin + `/panel/akten/${w.case}`); toast('Link kopiert.'); } catch { toast(location.origin + `/panel/akten/${w.case}`); }
+        } }, icon('link')),
+        ev.url && h('a', { class: 'btn', href: ev.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'In Discord'),
+        h('button', { class: 'btn btn-danger', type: 'button', onclick: async () => {
+          if (!confirm(`${w.case ? `Akte #${w.case}` : 'Akte'} von ${w.name} entfernen? Die Verwarnung zählt dann nicht mehr.`)) return;
+          try { await api('/api/automod/unwarn', { userId: w.userId, at: w.at }); toast('Akte entfernt.'); K.sel = null; history.replaceState(null, '', VIEW_PATHS.cases); loadCases(); } catch (err) { toast(err.message); }
+        } }, icon('trash'), 'Entfernen'))),
+    h('div', { class: 'case-body' },
+      h('dl', { class: 'case-facts' },
+        fact('Vergeben', `${caseDate(w.at)} von ${w.by}`),
+        fact(w.active ? 'Zählt bis' : 'Abgelaufen am', caseDate(until)),
+        fact('Aktive Verwarnungen', `${w.activeCount} in ${d.warnDays} Tagen`),
+        fact('Timeout', w.timeout ? `bis ${caseDate(w.timeout)}` : null),
+        fact('Kanal', ev.channelName ? `#${ev.channelName}` : null),
+        fact('Treffer', ev.match)),
+      ev.ai && h('div', { class: 'case-ai' }, icon('info'), h('div', {}, h('strong', {}, 'KI-Prüfung'), h('p', {}, ev.ai))),
+      h('section', {},
+        h('h3', { class: 'legal-sub' }, ev.channelName ? `Chat-Auszug aus #${ev.channelName}` : 'Chat-Auszug'),
+        ev.chat?.length
+          ? h('div', { class: 'case-chat' }, ev.chat.map((m) => h('article', { class: `msg${m.hit ? ' case-hit' : ''}${m.own ? ' case-own' : ''}` },
+            avatar({ name: m.name, avatar: m.avatar }, 'sm'),
+            h('div', { class: 'msg-body' },
+              h('div', { class: 'msg-head' }, h('strong', {}, m.name), m.bot && h('span', { class: 'badge' }, 'Bot'), time(m.at),
+                m.hit && h('span', { class: 'case-flag' }, m.blocked ? 'von AutoMod blockiert' : 'Verstoß')),
+              m.text ? h('div', { class: 'msg-text md' }, markdown(m.text)) : h('p', { class: 'msg-text muted' }, m.files ? `${m.files} Anhang` : 'Ohne Text')))))
+          : ev.content ? h('blockquote', { class: 'case-quote' }, ev.content)
+            : h('p', { class: 'muted small' }, 'Kein Auszug gespeichert. Ältere Akten haben noch keinen.')),
+      others.length > 0 && h('section', {},
+        h('h3', { class: 'legal-sub' }, `Weitere Akten von ${w.name} (${others.length})`),
+        h('div', { class: 'case-others' }, others.map((x) => h('button', { class: 'case-other', type: 'button', onclick: () => selectCase(caseKey(x)) },
+          h('span', { class: 't-num' }, x.case ? `#${x.case}` : 'ohne Nr.'), h('span', {}, x.reason), h('span', { class: 'muted small' }, caseDate(x.at)),
+          h('span', { class: `status ${x.active ? 'status-open' : 'status-closed'}` }, x.active ? 'aktiv' : 'abgelaufen')))))));
 }
 
 // ---------- Giveaways ----------

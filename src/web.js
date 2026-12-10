@@ -439,6 +439,7 @@ async function handle(req, res, client, guild) {
   }
 
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
+  if (req.method === 'GET' && /^\/panel\/akten\/\d{1,7}$/.test(path)) return file(res, 'web/index.html'); // eigene Adresse je Akte
   if (req.method === 'GET' && /^\/ticket\/\d{1,7}$/.test(path)) return file(res, 'web/index.html'); // eigener Link je Ticket, das Panel öffnet es
   if (req.method === 'GET' && path === '/befehle') {
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });

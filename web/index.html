@@ -355,15 +355,19 @@
       </section>
 
       <!-- Akten: alle Verwarnungen mit Beweis (wer AutoMod sieht) -->
-      <section id="view-cases" hidden>
-        <div class="card form-card">
-          <div class="case-filters">
-            <label class="search"><span data-icon="search"></span><input id="case-search" type="search" placeholder="Name, Nummer, Grund oder Beweis" aria-label="Akten durchsuchen"></label>
-            <label class="field inline"><span>Vergeben von</span><select id="case-by"></select></label>
-            <label class="check"><input id="case-active" type="checkbox">Nur aktive</label>
+      <section id="view-cases" class="cases" hidden>
+        <div class="card list-panel case-panel">
+          <div class="list-head">
+            <label class="search"><span data-icon="search"></span><input id="case-search" type="search" placeholder="Aktennummer, Name, Grund oder Chat" aria-label="Akten durchsuchen" autocomplete="off"></label>
+            <div class="case-filters">
+              <label class="field inline"><span>Vergeben von</span><select id="case-by"></select></label>
+              <label class="check"><input id="case-active" type="checkbox">Nur aktive</label>
+              <span id="case-count" class="muted small"></span>
+            </div>
           </div>
-          <div id="case-list" class="case-list"></div>
+          <ul id="case-list" class="ticket-list" aria-label="Akten"></ul>
         </div>
+        <div id="case-detail" class="card case-detail"></div>
       </section>
 
       <!-- Rechte: wer im Panel zusätzlich was darf (Founder und Discord Manager) -->
