@@ -404,7 +404,7 @@ function renderMessages(d, force) {
   box.replaceChildren(...(d.messages.length
     ? d.messages.map(message)
     : [h('article', { class: 'msg msg-system' }, avatar(d.user, 'sm'), h('div', { class: 'msg-body' },
-      h('div', { class: 'msg-head' }, h('strong', {}, 'Anliegen')), h('p', { class: 'msg-text' }, d.details ? emojify(d.details) : 'Kein Verlauf verfügbar.')))]));
+      h('div', { class: 'msg-head' }, h('strong', {}, 'Anliegen')), h('div', { class: 'msg-text md' }, d.details ? markdown(d.details) : 'Kein Verlauf verfügbar.')))]));
   if (atBottom) box.scrollTop = box.scrollHeight;
 }
 
@@ -457,6 +457,65 @@ function emojify(text) {
   return out;
 }
 
+// ---------- Discord-Markdown im Verlauf: baut sichere Elemente (kein innerHTML) ----------
+// Blöcke: ```Code```, > Zitat, # Überschrift, - Liste, -# Kleintext. Im Text: `code`, **fett**, __unterstrichen__, *kursiv*, _kursiv_, ~~durch~~, ||Spoiler||, Links, Emojis.
+const MD_INLINE = /`([^`\n]+)`|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\|\|(.+?)\|\||\*([^*\s](?:[^*]*?[^*\s])?)\*|(?<![\w])_([^_\s](?:[^_]*?[^_\s])?)_(?![\w])/s;
+function mdInline(text) {
+  const out = [];
+  let rest = text;
+  for (let m = rest.match(MD_INLINE); m; m = rest.match(MD_INLINE)) {
+    out.push(...emojify(rest.slice(0, m.index)));
+    if (m[1] != null) out.push(h('code', {}, m[1]));
+    else if (m[2] != null) out.push(h('strong', {}, mdInline(m[2])));
+    else if (m[3] != null) out.push(h('u', {}, mdInline(m[3])));
+    else if (m[4] != null) out.push(h('s', {}, mdInline(m[4])));
+    else if (m[5] != null) {
+      const sp = h('span', { class: 'md-spoiler', tabindex: '0', title: 'Spoiler: klicken zum Anzeigen' }, mdInline(m[5]));
+      sp.addEventListener('click', () => sp.classList.add('shown'));
+      out.push(sp);
+    } else out.push(h('em', {}, mdInline(m[6] ?? m[7])));
+    rest = rest.slice(m.index + m[0].length);
+  }
+  out.push(...emojify(rest));
+  return out;
+}
+function markdown(text) {
+  const out = [];
+  // Codeblöcke zuerst, ihr Inhalt bleibt unverändert
+  const parts = text.split(/```(?:([\w+-]{1,20})\n)?([\s\S]*?)```/);
+  for (let n = 0; n < parts.length; n += 3) {
+    if (parts[n]) out.push(...mdBlocks(parts[n]));
+    if (n + 2 < parts.length) out.push(h('pre', { class: 'md-code' }, h('code', {}, parts[n + 2].replace(/^\n|\n$/g, ''))));
+  }
+  return out;
+}
+function mdBlocks(text) {
+  const out = [];
+  let para = [];
+  let list = null;
+  let quote = [];
+  const flush = () => {
+    if (para.length) out.push(h('p', {}, mdInline(para.join('\n'))));
+    if (quote.length) out.push(h('blockquote', { class: 'md-quote' }, mdInline(quote.join('\n'))));
+    if (list) out.push(list);
+    para = []; quote = []; list = null;
+  };
+  for (const line of text.replace(/^\n+|\n+$/g, '').split('\n')) {
+    let m;
+    if ((m = line.match(/^(#{1,3}) (.+)/))) { flush(); out.push(h(`h${m[1].length + 3}`, { class: 'md-h' }, mdInline(m[2]))); }
+    else if ((m = line.match(/^-# (.+)/))) { flush(); out.push(h('p', { class: 'md-sub' }, mdInline(m[1]))); }
+    else if ((m = line.match(/^>>> ?([\s\S]*)/))) { flush(); quote.push(m[1]); }
+    else if ((m = line.match(/^> ?(.*)/))) { if (para.length || list) flush(); quote.push(m[1]); }
+    else if ((m = line.match(/^\s*(?:[-*]|(\d+)\.) (.+)/))) {
+      if (para.length || quote.length) flush();
+      list ??= h(m[1] ? 'ol' : 'ul', { class: 'md-list' });
+      list.append(h('li', {}, mdInline(m[2])));
+    } else { if (quote.length || list) flush(); para.push(line); }
+  }
+  flush();
+  return out;
+}
+
 function message(m) {
   let name = m.author.name;
   let text = m.text;
@@ -469,7 +528,7 @@ function message(m) {
     h('div', { class: 'msg-body' },
       h('div', { class: 'msg-head' }, h('strong', {}, name),
         m.author.bot && h('span', { class: `badge${staff ? ' badge-team' : ''}` }, staff ? 'Team' : 'Bot'), time(m.at)),
-      text && h('p', { class: 'msg-text' }, emojify(text)),
+      text && h('div', { class: 'msg-text md' }, markdown(text)),
       !text && !m.author.bot && !files.length && h('p', { class: 'msg-text muted' },
         'Text nicht lesbar: Im Discord Developer Portal unter Bot den „Message Content Intent“ einschalten.'),
       files.length > 0 && h('div', { class: 'files' }, files.map((a) => (a.image
