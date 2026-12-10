@@ -619,7 +619,7 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 .crumb { border: 0; background: none; color: var(--muted); font: inherit; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
 .crumb:last-child { color: var(--text); font-weight: 600; }
 .crumb:hover, .crumb.drop { background: rgba(255, 255, 255, 0.06); color: var(--text); }
-.drive-cols, .drive-row { display: grid; grid-template-columns: minmax(0, 1fr) 130px 80px auto; gap: 12px; align-items: center; }
+.drive-cols, .drive-row { display: grid; grid-template-columns: minmax(0, 1fr) 130px 80px 236px; gap: 12px; align-items: center; }
 .drive-cols { padding: 0 10px 8px; border-bottom: 1px solid var(--line); }
 .drive-list { display: grid; }
 .drive-list .empty { padding: 48px 24px; }
@@ -633,12 +633,22 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 .linkish { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; text-align: left; }
 .drive-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
 .drive-tag .icon { width: 11px; height: 11px; }
-.drive-actions { display: flex; gap: 2px; opacity: .55; }
+.drive-actions { display: flex; justify-content: flex-end; gap: 2px; opacity: .55; }
 .drive-row:hover .drive-actions, .drive-row:focus-within .drive-actions { opacity: 1; }
 .drive-dialog { border: 1px solid var(--line-strong); border-radius: 14px; background: var(--raise); color: var(--text); padding: 20px; width: min(420px, 92vw); }
 .drive-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 .drive-dialog form { display: grid; gap: 14px; }
 .drive-dialog h2 { margin: 0; font-size: 16px; }
+.drive-editor { width: min(1100px, 96vw); height: min(86vh, 900px); }
+.drive-editor form { height: 100%; grid-template-rows: auto 1fr auto; }
+.editor-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.editor-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#editor-text {
+  width: 100%; min-height: 0; resize: none; padding: 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg, #050505); color: var(--text);
+  font: 13px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2; white-space: pre; overflow: auto;
+}
+#editor-text:focus { outline: 0; border-color: var(--line-strong); }
+.editor-hint { margin-right: auto; }
 @media (max-width: 860px) {
   .drive:not([hidden]) { grid-template-columns: 1fr; }
   .drive-side { position: static; }

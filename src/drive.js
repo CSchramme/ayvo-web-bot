@@ -4,7 +4,7 @@
 // Freigeben macht einen dauerhaften Link /d/<token>, der ohne Anmeldung lädt, bis die Freigabe aufgehoben oder die Datei gelöscht wird.
 import { randomBytes } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, rm, statfs } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { PermissionFlagsBits } from 'discord.js';
@@ -15,6 +15,7 @@ const DIR = new URL('../data/drive/', import.meta.url);
 const GB = 1024 ** 3;
 export const DEFAULT_GB = Number(process.env.DRIVE_DEFAULT_GB) || 5;
 const MAX_FILE = 2 * GB; // eine Datei höchstens 2 GB
+const MAX_TEXT = 1024 ** 2; // im Editor höchstens 1 MB, größere Dateien nur herunterladen
 // files: id -> { owner, name, size, at, share, folder }; folders: id -> { owner, name, parent, at }; quota: userId -> GB
 state.drive ??= { files: {}, quota: {} };
 state.drive.folders ??= {};
@@ -86,6 +87,21 @@ async function removeFile(id) {
 /** /api/drive …: [Status, Antwort]. */
 export async function driveApi(method, id, action, body, me, base) {
   const D = state.drive;
+  if (method === 'GET' && action === 'text') {
+    // Datei-Editor: nur eigene Textdateien (UTF-8, ohne Nullbytes) bis 1 MB
+    const f = D.files[id]?.owner === me.id ? D.files[id] : null;
+    if (!f) return [404, { error: 'Datei nicht gefunden.' }];
+    if (f.size > MAX_TEXT) return [400, { error: 'Zu groß für den Editor (höchstens 1 MB). Bitte herunterladen.' }];
+    let text;
+    try {
+      const buf = f.size ? await readFile(new URL(id, DIR)) : Buffer.alloc(0);
+      if (buf.includes(0)) throw new Error('binär');
+      text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch {
+      return [400, { error: 'Das ist keine Textdatei und lässt sich nur herunterladen.' }];
+    }
+    return [200, { name: f.name, text, at: f.at }];
+  }
   if (method === 'GET') {
     const files = Object.entries(D.files).filter(([, f]) => f.owner === me.id).map(([fid, f]) => fileView(fid, f, base));
     const folders = Object.entries(D.folders).filter(([, f]) => f.owner === me.id).map(([fid, f]) => ({ id: fid, name: f.name, parent: f.parent, at: f.at }));
@@ -103,6 +119,20 @@ export async function driveApi(method, id, action, body, me, base) {
     D.folders[fid] = { owner: me.id, name, parent, at: Date.now() };
     save();
     return [200, { id: fid }];
+  }
+
+  if (action === 'newfile') {
+    // Neue, leere Textdatei, die das Panel gleich im Editor öffnet
+    const name = cleanName(body.name);
+    const parent = ownFolder(me.id, body.folder);
+    if (!name) return [400, { error: 'Bitte einen Namen eingeben.' }];
+    if (parent === undefined) return [404, { error: 'Ordner nicht gefunden.' }];
+    await mkdir(DIR, { recursive: true });
+    const fid = newId();
+    await writeFile(new URL(fid, DIR), '');
+    D.files[fid] = { owner: me.id, name, size: 0, at: Date.now(), share: null, folder: parent };
+    save();
+    return [200, fileView(fid, D.files[fid], base)];
   }
 
   const file = D.files[id]?.owner === me.id ? D.files[id] : null;
@@ -125,6 +155,21 @@ export async function driveApi(method, id, action, body, me, base) {
     if (file) file.folder = to; else folder.parent = to;
     save();
     return [200, { ok: true }];
+  }
+  if (action === 'save') {
+    if (!file) return [400, { error: 'Speichern geht nur bei Dateien.' }];
+    const buf = Buffer.from(String(body.text ?? ''), 'utf8');
+    if (buf.length > MAX_TEXT) return [413, { error: 'Zu groß für den Editor (höchstens 1 MB).' }];
+    // Wurde die Datei seit dem Öffnen geändert (anderer Tab, neu hochgeladen)? Dann nicht überschreiben.
+    if (body.at && body.at !== file.at) return [409, { error: 'Die Datei wurde inzwischen geändert. Bitte neu öffnen.' }];
+    if (buf.length - file.size > quotaOf(me.id) - usedBy(me.id)) return [413, { error: 'Nicht genug Platz im Drive.' }];
+    const tmp = new URL(`${id}.part`, DIR);
+    await writeFile(tmp, buf);
+    await rename(tmp, new URL(id, DIR));
+    file.size = buf.length;
+    file.at = Date.now();
+    save();
+    return [200, { at: file.at, size: file.size }];
   }
   if (action === 'share') {
     if (!file) return [400, { error: 'Freigeben geht nur bei Dateien.' }];

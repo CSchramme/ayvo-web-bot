@@ -511,7 +511,7 @@ async function handle(req, res, client, guild) {
     const [code, out] = await driveUpload(req, me, base);
     return send(res, code, out);
   }
-  const fm = path.match(/^\/api\/drive(?:\/(folder)|\/([0-9a-f]{18})\/(share|delete|download|rename|move))?$/);
+  const fm = path.match(/^\/api\/drive(?:\/(folder|newfile)|\/([0-9a-f]{18})\/(share|delete|download|rename|move|text|save))?$/);
   if (fm && !canDrive) return send(res, 403, { error: 'Den Drive hat nur das Team.' });
   if (fm && fm[3] === 'download' && req.method === 'GET') return canFile(me, fm[2]) ? sendFile(res, HEADERS, fm[2]) : send(res, 404, { error: 'Datei nicht gefunden.' });
 
@@ -577,7 +577,7 @@ async function handle(req, res, client, guild) {
   }
 
   if (fm) {
-    const [code, out] = await driveApi(req.method, fm[2], fm[1] ?? fm[3], req.method === 'POST' ? await jsonBody(req) : {}, me, base);
+    const [code, out] = await driveApi(req.method, fm[2], fm[1] ?? fm[3], req.method === 'POST' ? await jsonBody(req, fm[3] === 'save' ? 4_000_000 : 10_000) : {}, me, base); // Editor: bis 1 MB Text, als JSON maskiert größer
     return send(res, code, out);
   }
   // Speicher-Verwaltung (Bereich Verwaltung): wer wie viel Platz bekommt

@@ -722,7 +722,57 @@ function driveAsk({ title, value = '', choices = null, ok = 'Speichern' }) {
   return new Promise((done) => dlg.addEventListener('close', () => done(dlg.returnValue === 'ok' ? (choices ? $('#drive-dialog-select').value : $('#drive-dialog-input').value.trim()) : null), { once: true }));
 }
 
+// Datei-Editor: Textdateien im Drive öffnen, bearbeiten, speichern. Was keine Textdatei ist, meldet der Server.
+const TEXT_EXT = /\.(txt|md|markdown|json|jsonc|js|mjs|cjs|ts|tsx|jsx|css|scss|html?|xml|svg|csv|tsv|ya?ml|toml|ini|cfg|conf|env|log|sql|py|sh|bat|ps1|php|java|c|cpp|h|cs|go|rs|lua|vue)$/i;
+const isText = (item) => TEXT_EXT.test(item.name) || !/\.[^.]+$/.test(item.name);
+const ED = { id: null, at: null, saved: '' };
+async function openEditor(item) {
+  let r;
+  try { r = await api(`/api/drive/${item.id}/text`); } catch (err) { return toast(err.message); }
+  Object.assign(ED, { id: item.id, at: r.at, saved: r.text });
+  $('#editor-name').textContent = r.name;
+  $('#editor-text').value = r.text;
+  $('#editor-state').textContent = '';
+  $('#drive-editor').showModal();
+  $('#editor-text').focus();
+  $('#editor-text').setSelectionRange(0, 0);
+}
+async function saveEditor() {
+  const text = $('#editor-text').value;
+  $('#editor-state').textContent = 'Wird gespeichert …';
+  try {
+    const r = await api(`/api/drive/${ED.id}/save`, { text, at: ED.at });
+    Object.assign(ED, { at: r.at, saved: text });
+    $('#editor-state').textContent = 'Gespeichert';
+    loadDrive();
+  } catch (err) { $('#editor-state').textContent = ''; toast(err.message); }
+}
+function setupEditor() {
+  const text = $('#editor-text');
+  const dirty = () => text.value !== ED.saved;
+  text.addEventListener('input', () => { $('#editor-state').textContent = dirty() ? 'Nicht gespeichert' : ''; });
+  text.addEventListener('keydown', (e) => {
+    if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveEditor(); }
+    // Tab rückt ein statt das Feld zu verlassen; Esc + Tab kommt trotzdem raus
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); text.setRangeText('  ', text.selectionStart, text.selectionEnd, 'end'); text.dispatchEvent(new Event('input')); }
+  });
+  $('#editor-save').addEventListener('click', saveEditor);
+  // Schließen (Knopf oder Esc) mit ungespeicherten Änderungen nachfragen
+  $('#editor-close').addEventListener('click', () => { if (!dirty() || confirm('Änderungen verwerfen?')) $('#drive-editor').close(); });
+  $('#drive-editor').addEventListener('cancel', (e) => { if (dirty() && !confirm('Änderungen verwerfen?')) e.preventDefault(); });
+}
+
 function setupDrive() {
+  setupEditor();
+  $('#drive-newfile').addEventListener('click', async () => {
+    const name = await driveAsk({ title: 'Neue Datei', value: 'Notiz.txt', ok: 'Erstellen' });
+    if (!name) return;
+    try {
+      const f = await api('/api/drive/newfile', { name, folder: DR.mode === 'mine' ? DR.folder : null });
+      loadDrive();
+      openEditor(f);
+    } catch (err) { toast(err.message); }
+  });
   $('#drive-file').addEventListener('change', (e) => { driveUploadAll([...e.target.files]); e.target.value = ''; });
   $('#drive-newfolder').addEventListener('click', async () => {
     const name = await driveAsk({ title: 'Neuer Ordner', value: 'Neuer Ordner', ok: 'Erstellen' });
@@ -784,6 +834,7 @@ function driveRow(item, isFolder) {
     h('div', { class: 'drive-name', role: 'cell' },
       icon(isFolder ? 'folder' : 'file'),
       isFolder ? h('button', { class: 'linkish', type: 'button', onclick: open }, item.name)
+        : isText(item) ? h('button', { class: 'linkish', type: 'button', title: 'Im Editor öffnen', onclick: () => openEditor(item) }, item.name)
         : h('a', { href: `/api/drive/${item.id}/download`, title: 'Herunterladen' }, item.name),
       item.share && h('span', { class: 'drive-tag', title: 'Per Link freigegeben' }, icon('link'), 'freigegeben'),
       where && h('span', { class: 'muted small' }, where)),
@@ -800,6 +851,7 @@ function driveRow(item, isFolder) {
       item.share && h('button', { class: 'icon-btn', type: 'button', title: 'Link kopieren', 'aria-label': 'Link kopieren', onclick: async () => {
         try { await navigator.clipboard.writeText(item.share); toast('Link kopiert.'); } catch { driveAsk({ title: 'Freigabe-Link', value: item.share, ok: 'Fertig' }); }
       } }, icon('clip')),
+      !isFolder && isText(item) && h('button', { class: 'icon-btn', type: 'button', title: 'Bearbeiten', 'aria-label': 'Bearbeiten', onclick: () => openEditor(item) }, icon('code')),
       h('button', { class: 'icon-btn', type: 'button', title: 'Umbenennen', 'aria-label': 'Umbenennen', onclick: async () => {
         const name = await driveAsk({ title: 'Umbenennen', value: item.name });
         if (!name || name === item.name) return;
@@ -866,7 +918,7 @@ function renderDrive() {
   const byName = (a, b) => a.name.localeCompare(b.name, 'de', { numeric: true });
   folders.sort(byName);
   if (DR.mode === 'mine' && !DR.query) files.sort(byName);
-  $('#drive-newfolder').disabled = DR.mode !== 'mine' || !!DR.query;
+  $('#drive-newfolder').disabled = $('#drive-newfile').disabled = DR.mode !== 'mine' || !!DR.query;
   $('#drive-list').replaceChildren(...(folders.length + files.length
     ? [...folders.map((f) => driveRow(f, true)), ...files.map((f) => driveRow(f, false))]
     : [empty(DR.mode === 'shared' ? 'link' : 'folder', DR.query ? 'Nichts gefunden' : DR.mode === 'shared' ? 'Nichts freigegeben' : 'Hier ist noch nichts',
