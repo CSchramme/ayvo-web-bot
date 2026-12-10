@@ -114,7 +114,7 @@ export async function applicationPdf(a) {
  * Anleitung zur Developer-Testaufgabe (Inhalt aus DEV_TASK in config.js), hängt im Ticket an der Aufgabe.
  * opts: { name, due } (due: Zeitpunkt in ms). Rückgabe: PDF als Uint8Array.
  */
-export async function devTaskPdf({ name = '', due } = {}) {
+export async function devTaskPdf({ name = '', due, team = false } = {}) { // team: für alle, die schon im Team sind (ohne Bewerbungs-Ticket)
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -160,13 +160,19 @@ export async function devTaskPdf({ name = '', due } = {}) {
   };
 
   newPage();
-  const hh = (W * header.height) / header.width;
-  page.drawImage(header, { x: 0, y: H - hh, width: W, height: hh });
+  const hh = team ? 150 : (W * header.height) / header.width;
+  if (team) { // Die Bewerbungs-Grafik passt nicht für Leute, die schon im Team sind: schlichter dunkler Kopf
+    page.drawRectangle({ x: 0, y: H - hh, width: W, height: hh, color: rgb(0.04, 0.045, 0.05) });
+    page.drawText('A Y V O', { x: M, y: H - 52, size: 11, font: bold, color: rgb(0.85, 0.87, 0.9) });
+    page.drawText('TESTAUFGABE', { x: M, y: H - 102, size: 34, font: bold, color: rgb(0.95, 0.96, 0.97) });
+    page.drawText('Für das Developer-Team', { x: M, y: H - 126, size: 12, font, color: rgb(0.6, 0.63, 0.67) });
+  } else page.drawImage(header, { x: 0, y: H - hh, width: W, height: hh });
   y = H - hh - 42;
   text(`Testaufgabe: ${T.title}`, { f: bold, size: 22, lead: 1.25 });
   y -= 2;
   const dueText = due ? `  ·  Abgabe bis ${new Date(due).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'long' })}` : '';
-  text(`Developer-Bewerbung${clean(name) ? ` von ${clean(name)}` : ''}  ·  Aufwand etwa ${T.hours}${dueText}`, { size: 10, color: MUTED });
+  text(`${team ? 'Für das Developer-Team' : 'Developer-Bewerbung'}${clean(name) ? ` von ${clean(name)}` : ''}  ·  Aufwand etwa ${T.hours}${dueText}`, { size: 10, color: MUTED });
+  if (team) { y -= 6; text('Diese Fassung ist für alle, die schon im Developer-Team sind und die Testaufgabe noch nicht gemacht haben.', { size: 10, color: MUTED }); }
   y -= 10;
 
   heading('Worum es geht');
@@ -178,7 +184,7 @@ export async function devTaskPdf({ name = '', due } = {}) {
   y -= 6;
   code(T.example);
   heading('So gehst du vor');
-  list(T.steps, true);
+  list(team ? [...T.steps.slice(0, -1), 'Schick den Link zum Repository per Direktnachricht an den Lead Developer.'] : T.steps, true);
   heading('KI und README');
   text(T.readme);
   heading('Worauf wir achten');
@@ -186,7 +192,8 @@ export async function devTaskPdf({ name = '', due } = {}) {
   heading('Extras (freiwillig, kein Muss)');
   list(T.bonus);
   heading('Abgeben');
-  text(`Im Ticket unter der Aufgabe auf "Testaufgabe abgeben" klicken und den Link zum GitHub-Repository eintragen, optional mit einer Anmerkung. Bis das Ticket geschlossen wird, kannst du den Link noch ändern. Fragen stellst du einfach im Ticket. Die Frist ist ${T.days} Tage. Wenn du mehr Zeit brauchst, sag im Ticket Bescheid.`);
+  if (team) text(`Schick den Link zum GitHub-Repository per Direktnachricht an den Lead Developer, gern mit einer kurzen Anmerkung. Fragen stellst du im Team-Chat oder direkt dem Lead Developer. Du hast ${T.days} Tage Zeit. Wenn du mehr Zeit brauchst, sag Bescheid.`);
+  else text(`Im Ticket unter der Aufgabe auf "Testaufgabe abgeben" klicken und den Link zum GitHub-Repository eintragen, optional mit einer Anmerkung. Bis das Ticket geschlossen wird, kannst du den Link noch ändern. Fragen stellst du einfach im Ticket. Die Frist ist ${T.days} Tage. Wenn du mehr Zeit brauchst, sag im Ticket Bescheid.`);
 
   const pages = doc.getPages();
   pages.forEach((p, i) => {
