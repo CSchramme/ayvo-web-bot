@@ -4,6 +4,17 @@ import { CALLS } from './config.js';
 
 const pingOption = (c) => c.addBooleanOption((o) => o.setName('ping').setDescription('Abonnenten der Rolle benachrichtigen'));
 export const COMMANDS = [
+  // Teambesprechung ansetzen: Leitung (Recht "Rollen verwalten")
+  new SlashCommandBuilder().setName('tb').setDescription('Teambesprechung ansetzen: Termin in #team-news und Discord-Event')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('datum').setDescription('z.B. 12.12. oder 12.12.2026').setRequired(true).setMaxLength(10))
+    .addStringOption((o) => o.setName('uhrzeit').setDescription('z.B. 19:00').setRequired(true).setMaxLength(8))
+    .addStringOption((o) => o.setName('thema').setDescription('Worum geht es? (optional)').setMaxLength(90)),
+  // Wichtige Links schnell posten: Support-Team (Recht "Threads verwalten")
+  new SlashCommandBuilder().setName('website').setDescription('Wichtige Links posten, z.B. für jemanden im Ticket')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageThreads).setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('link').setDescription('Nur diesen Link (leer: alle)').setAutocomplete(true))
+    .addUserOption((o) => o.setName('user').setDescription('Für wen? Die Person wird erwähnt.')),
   // Nur für Leute mit "Server verwalten" sichtbar; ausführen darf ihn zusätzlich nur MANAGER_ID.
   new SlashCommandBuilder().setName('setup').setDescription('Server einrichten (nur Inhaber)')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
@@ -96,6 +107,7 @@ export const HELP = [
     'close-request': 'Fragt die Person mit Erwähnung, ob ihr Anliegen erledigt ist. Sie klickt „Ja, schließen“ oder „Nein, offen lassen“.',
     zuweisen: 'Gibt das Ticket an ein Teammitglied, das in den letzten 30 Minuten etwas geschrieben hat (Discord oder Team-Panel). Die Person wird erwähnt und dem Thread hinzugefügt. Neue Tickets weist der Bot selbst zu: an die aktive Person mit den wenigsten offenen Tickets.',
     add: 'Holt jemanden zusätzlich ins Ticket, zum Beispiel einen Freund der Person oder jemanden aus dem Team. Die Person wird erwähnt und kann ab dann mitlesen und mitschreiben.',
+    website: 'Postet wichtige Links (Mitmachen, Bewerben, Wer macht was und alles aus LINKS in config.js) als Karte, mit user:… für eine Person. Geht in jedem Kanal.',
     call: 'Holt Leitung oder Management dazu: Alle mit der gewählten Rolle kommen in den privaten Thread und werden erwähnt. Je Rolle höchstens alle 10 Minuten.',
   }],
   ['Moderation', 'Moderation, Leitungen, Management (Recht „Mitglieder moderieren“)', 'In jedem Kanal, die Antwort siehst nur du', {
@@ -110,6 +122,7 @@ export const HELP = [
     woran: 'Mit was:… trägst du ein, woran du gerade arbeitest. Es landet als deine Aufgabe „In Arbeit“ im Entwickler-Dashboard, dort setzt du später Prüfen oder Erledigt. Ohne was zeigt es, wer gerade woran arbeitet.',
   }],
   ['Team', 'Founder, Discord Manager, Management (Recht „Rollen verwalten“)', 'In jedem Kanal', {
+    tb: 'Teambesprechung ansetzen: datum:12.12. uhrzeit:19:00, optional thema. Erscheint in #team-news mit Ping an das Team und als Discord-Event im Kanal Team-Besprechung.',
     teamupdate: 'Ändert Team-Rollen und verkündet es in #team-updates. Team-Leitungen vergeben ihre Rollen im Team-Panel.',
     teamdaten: 'anfrage bittet alle im Team, ihre Daten auf der Website zu prüfen. liste zeigt die Daten, nur für dich sichtbar.',
   }],

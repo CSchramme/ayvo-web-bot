@@ -128,7 +128,7 @@ const writable = (role) => CATEGORIES.flatMap((cat) => cat.channels.filter((c) =
   .filter((c) => { const ow = merged(cat.perms, c.perms); const keys = [role, 'member', 'team']; return can(keys, ow, P.ViewChannel) && can(keys, ow, P.SendMessages); })
   .map((c) => c.key));
 for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
-  assert.deepEqual(writable(role), ['general', 'setups', 'ideas', 'offtopic', 'betaFeedback', 'teamChat'], `${role} schreibt zu viel`);
+  assert.deepEqual(writable(role), ['general', 'counting', 'setups', 'ideas', 'offtopic', 'betaFeedback', 'teamChat'], `${role} schreibt zu viel`);
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

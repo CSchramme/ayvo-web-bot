@@ -16,6 +16,7 @@ import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
 import { onAutoMod, onJoinRaid, onTeamPing, warnCommand } from './automod.js';
+import { onCount, quickLinks, tbCommand, websiteCommand } from './extras.js';
 import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
 import { backfillApplications } from './triage.js';
@@ -104,6 +105,7 @@ client.on(Events.MessageCreate, (msg) => {
 });
 
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) levelMessage(msg).catch(console.error); });
+client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onCount(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onTeamPing(msg).catch(console.error); });
 // Wer im Team schreibt, gilt 30 Minuten als aktiv und bekommt Tickets zugewiesen
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && msg.member) noteActivity(msg.member); });
@@ -274,7 +276,13 @@ async function finishSetup(i, wipe) {
 client.on(Events.InteractionCreate, async (i) => {
   if (i.guildId !== GUILD_ID) return;
   try {
-    if (i.isAutocomplete()) return i.commandName === 'giveaway' ? await giveawayAutocomplete(i) : await i.respond([]);
+    if (i.isAutocomplete()) {
+      if (i.commandName === 'website') {
+        const q = String(i.options.getFocused()).toLowerCase();
+        return await i.respond(quickLinks().filter((l) => l.label.toLowerCase().includes(q)).map((l) => ({ name: l.label, value: l.label })).slice(0, 25));
+      }
+      return i.commandName === 'giveaway' ? await giveawayAutocomplete(i) : await i.respond([]);
+    }
     if (i.isChatInputCommand()) {
       if (i.commandName === 'setup') return await setupCommand(i);
       if (i.commandName === 'server') return await serverUpdate(i);
@@ -285,6 +293,8 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'woran') return await woranCommand(i);
       if (i.commandName === 'testaufgabe') return await devTaskCommand(i);
       if (i.commandName === 'giveaway') return await giveawayCommand(i);
+      if (i.commandName === 'tb') return await tbCommand(i);
+      if (i.commandName === 'website') return await websiteCommand(i);
       if (['claim', 'unclaim', 'call', 'zuweisen', 'add'].includes(i.commandName)) return await ticketCommand(i);
       if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;

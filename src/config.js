@@ -164,6 +164,7 @@ export const CATEGORIES = [
   ] },
   { key: 'catCommunity', name: 'Community', channels: [
     { key: 'general', emoji: '💬', name: 'allgemein', topic: 'Der Treffpunkt rund um Ayvo und Smart Home. Alle schreiben hier.' },
+    { key: 'counting', emoji: '🔢', name: 'zählen', topic: 'Gemeinsam hochzählen: abwechselnd die nächste Zahl schreiben. Der Bot passt auf, dass sich niemand verzählt oder zweimal hintereinander schreibt.' },
     { key: 'setups', emoji: '🏠', name: 'setups', topic: 'Smart-Home-Setups zeigen: Bilder, Automationen, Ideen. Alle schreiben hier.' },
     { key: 'ideas', emoji: '💡', name: 'vorschläge', topic: 'Ideen und Wünsche für Ayvo. Einfach schreiben: Der Bot macht daraus eine Abstimmung, diskutiert wird im Thread.' },
     { key: 'offtopic', emoji: '🎲', name: 'off-topic', topic: 'Alles, was nicht zu Ayvo gehört. Alle schreiben hier.' },
