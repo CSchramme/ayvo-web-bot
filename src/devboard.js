@@ -5,6 +5,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } from 'discord.js';
 import { card, em, ephemeral, save, state, webUrl } from './ui.js';
 import { granted } from './access.js';
+import { TASK_AREAS } from './config.js';
 
 state.tasks ??= {}; // Nummer -> { title, text, status, assignees: [id], by, byName, createdAt, updatedAt, priority, due, area, checks: [{ text, done }] }
 state.taskCount ??= 0;
@@ -39,7 +40,7 @@ async function developers(guild) {
 
 const view = async (guild, me) => ({
   tasks: Object.entries(state.tasks).map(([id, t]) => ({ id: Number(id), priority: 'medium', due: null, area: '', checks: [], ...t })).sort((a, b) => b.updatedAt - a.updatedAt),
-  devs: await developers(guild), lead: isDevLead(me), me: me.id, name: me.displayName,
+  devs: await developers(guild), lead: isDevLead(me), me: me.id, name: me.displayName, areas: TASK_AREAS,
   // Fürs Dashboard: letztes veröffentlichtes Update und anstehende Discord-Events (z.B. /tb)
   // Neueste Version: interne Team-Updates (nur #team-news) zählen nicht
   latest: state.changelogs?.find((c) => !(c.channels ?? []).every((n) => n.includes('team-news'))) ?? null,
@@ -66,12 +67,12 @@ async function announce(guild, n, ping) {
 }
 
 /** Aufgabe ohne Panel anlegen (z.B. aus einem angenommenen Vorschlag). Rückgabe: Nummer. */
-export function addTask({ title, text = '', priority = 'medium', area = '', by = null, byName }) {
+export function addTask({ title, text = '', priority = 'medium', area = '', checks = [], by = null, byName }) {
   const n = ++state.taskCount;
   const now = Date.now();
   state.tasks[n] = {
     title: String(title).replace(/\s+/g, ' ').trim().slice(0, 100), text: String(text).trim().slice(0, 1000), status: 'open', assignees: [], by, byName,
-    createdAt: now, updatedAt: now, priority: PRIORITIES.includes(priority) ? priority : 'medium', due: null, area: String(area).trim().slice(0, 30), checks: [],
+    createdAt: now, updatedAt: now, priority: PRIORITIES.includes(priority) ? priority : 'medium', due: null, area: String(area ?? '').trim().slice(0, 30), checks: (checks ?? []).slice(0, 50),
   };
   save();
   return n;

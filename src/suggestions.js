@@ -132,8 +132,40 @@ export async function voteSuggestion(i, dir) {
 export async function manageSuggestion(i) {
   if (!state.suggestions[i.message.id]) return i.reply(ephemeral(`${em('info')} Zu diesem Vorschlag gibt es keine Daten mehr.`));
   if (!canDecide(i.member)) return i.reply(ephemeral(`${em('schloss')} Den Status setzen Leitung und Management.`));
+  const s = state.suggestions[i.message.id];
   const rows = new ActionRowBuilder().addComponents(...Object.entries(STATUS).map(([k, [label, emoji, style]]) => button(`idea:set:${i.message.id}.${k}`, label, emoji, style)));
-  return i.reply({ ...ephemeral(`${em('einstellungen')} Wie geht es mit Vorschlag #${state.suggestions[i.message.id].num} weiter? Angenommen und Wird umgesetzt legen eine Aufgabe im Entwickler-Dashboard an, die KI fasst den Vorschlag dafür zusammen.`), components: [rows] });
+  const task = new ActionRowBuilder().addComponents(button(`idea:task:${i.message.id}`, s.task ? `Aufgabe #${s.task} gibt es schon` : 'Als Aufgabe hinzufügen', 'neu', ButtonStyle.Secondary).setDisabled(!!s.task));
+  return i.reply({ ...ephemeral(`${em('einstellungen')} Wie geht es mit Vorschlag #${s.num} weiter? Angenommen und Wird umgesetzt legen automatisch eine Aufgabe an. „Als Aufgabe hinzufügen“ legt sie an, ohne den Status zu ändern. Die KI überarbeitet dafür Vorschlag und Diskussion im Thread.`), components: [rows, task] });
+}
+
+/** Aufgabe im Entwickler-Dashboard anlegen: die KI überarbeitet Vorschlag und Thread-Diskussion (nur Texte, keine Namen). */
+async function makeTask(s, text, card, member) {
+  const talk = card.thread ? [...(await card.thread.messages.fetch({ limit: 30 }).catch(() => new Map())).values()]
+    .filter((m) => !m.author.bot && !m.system && m.content.trim()).reverse().map((m) => m.cleanContent.replace(/\s+/g, ' ').slice(0, 300)) : [];
+  const ai = await suggestionTask(text, talk);
+  s.task = addTask({
+    title: ai?.title || `Vorschlag #${s.num}: ${text.replace(/\s+/g, ' ')}`.slice(0, 100),
+    text: `${ai?.text || text}\n\nAus Vorschlag #${s.num}: ${card.url}`,
+    priority: ai?.priority, area: ai?.area, checks: ai?.checks, by: member.id, byName: member.displayName,
+  });
+  save();
+  return s.task;
+}
+const cardText = (s, json) => s.text ?? json.components.find((c, n) => n > 0 && c.type === 10 && ![TALLY, STATUS_ID].includes(c.id))?.content ?? '';
+
+/** Knopf „Als Aufgabe hinzufügen“: ohne den Status zu ändern. */
+export async function suggestionToTask(i, cardId) {
+  const s = state.suggestions[cardId];
+  if (!s) return i.update({ content: `${em('info')} Diesen Vorschlag gibt es nicht mehr.`, components: [] });
+  if (!canDecide(i.member)) return i.update({ content: `${em('schloss')} Aufgaben aus Vorschlägen legen Leitung und Management an.`, components: [] });
+  const link = webUrl('/panel/entwicklung');
+  if (s.task) return i.update({ content: `${em('info')} Daraus gibt es schon Aufgabe #${s.task}.${link ? ` ${link}` : ''}`, components: [] });
+  await i.update({ content: `${em('bald')} Die KI überarbeitet Vorschlag #${s.num} …`, components: [] });
+  const card = await i.guild.channels.cache.get(state.channels.ideas)?.messages.fetch(cardId).catch(() => null);
+  if (!card) return i.editReply({ content: `${em('fehler')} Die Karte des Vorschlags ist nicht mehr da.` });
+  const n = await makeTask(s, cardText(s, card.components[0].toJSON()), card, i.member);
+  await card.thread?.send({ content: `${em('erfolg')} Daraus wurde Aufgabe #${n} für die Entwicklung (von ${i.member.displayName}).`, allowedMentions: { parse: [] } }).catch(() => {});
+  return i.editReply({ content: `${em('erfolg')} Aufgabe #${n} angelegt.${link ? ` ${link}` : ''}` });
 }
 
 /** Status setzen: Karte aktualisieren, bei Annahme einmalig Aufgabe anlegen und im Thread melden. */
@@ -148,16 +180,9 @@ export async function setSuggestionStatus(i, arg) {
   if (!card) return i.editReply({ content: `${em('fehler')} Die Karte des Vorschlags ist nicht mehr da.`, components: [] });
   const json = card.components[0].toJSON();
   // Text des Vorschlags: gespeichert, bei älteren Karten aus der Karte gelesen
-  const text = s.text ?? json.components.find((c, n) => n > 0 && c.type === 10 && ![TALLY, STATUS_ID].includes(c.id))?.content ?? '';
+  const text = cardText(s, json);
   s.status = status === 'open' ? null : status;
-  if (['accepted', 'planned'].includes(status) && !s.task) {
-    const ai = await suggestionTask(text);
-    s.task = addTask({
-      title: ai?.title || `Vorschlag #${s.num}: ${text.replace(/\s+/g, ' ')}`.slice(0, 100),
-      text: `${ai?.text || text}\n\nAus Vorschlag #${s.num}: ${card.url}`,
-      priority: ai?.priority, area: ai?.area, by: i.user.id, byName: i.member.displayName,
-    });
-  }
+  if (['accepted', 'planned'].includes(status) && !s.task) await makeTask(s, text, card, i.member);
   save();
   const parts = json.components.filter((c) => c.id !== STATUS_ID);
   if (s.status) parts.splice(parts.findIndex((c) => c.id === TALLY), 0, { type: 10, id: STATUS_ID, content: statusLine(s) });

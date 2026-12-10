@@ -1843,8 +1843,10 @@ function openTask(t) {
   $('#dev-text').value = t?.text ?? '';
   $('#dev-prio-in').value = t?.priority ?? 'medium';
   $('#dev-due').value = t?.due ?? '';
+  // Feste Bereiche; ein älterer eigener Bereich der Aufgabe bleibt wählbar
+  const areas = [...(d.areas ?? []), ...(t?.area && !(d.areas ?? []).includes(t.area) ? [t.area] : [])];
+  $('#dev-area').replaceChildren(h('option', { value: '' }, 'Kein Bereich'), ...areas.map((a) => h('option', { value: a }, a)));
   $('#dev-area').value = t?.area ?? '';
-  $('#dev-areas').replaceChildren(...[...new Set(d.tasks.map((x) => x.area).filter(Boolean))].map((a) => h('option', { value: a })));
   $('#dev-checks').replaceChildren(...(t?.checks ?? []).map(checkRow));
   // Zuständige wählt die Leitung beim Anlegen; später über die Tabelle
   $('#dev-assign-field').hidden = !d.lead || !!t;

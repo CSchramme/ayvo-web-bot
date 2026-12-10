@@ -4,7 +4,7 @@
 // Nur mit SANDAI_API_KEY in der .env. Die KI-Antwort ist nur ein Hinweis: Text aus dem Ticket kann sie beeinflussen,
 // darum werden Stufe und Länge geprüft und nichts davon wird ausgeführt oder erwähnt.
 import { PermissionFlagsBits, escapeMarkdown } from 'discord.js';
-import { CATEGORIES, ROLES, TICKET_TYPES } from './config.js';
+import { CATEGORIES, ROLES, TASK_AREAS, TICKET_TYPES } from './config.js';
 import { HELP } from './commands.js';
 import { RULES } from './content.js';
 import { readFile } from 'node:fs/promises';
@@ -227,19 +227,28 @@ export async function noteTeamReply(guild, id) {
 }
 
 // ---------- Angenommener Vorschlag -> Aufgabe im Entwickler-Dashboard ----------
-const IDEA_PROMPT = `Du machst aus einem Vorschlag der Community für Ayvo (eine Oberfläche für Home Assistant) eine Aufgabe fürs Entwickler-Team.
-Regeln: Deutsch, sachlich, nichts erfinden, was nicht im Vorschlag steht. Titel kurz und als Aufgabe formuliert (höchstens 80 Zeichen).
-Beschreibung: 2 bis 4 Sätze, was gewünscht ist und warum. Priorität: critical, high, medium oder low (im Zweifel medium).
-Bereich: ein Wort wie App, Website, Bot, Discord oder Cloud, oder leer.
-Antworte ausschließlich mit JSON: {"titel":"","beschreibung":"","prioritaet":"medium","bereich":""}`;
+const IDEA_PROMPT = `Du machst aus einem Vorschlag der Community für Ayvo eine Aufgabe fürs Entwickler-Team.
+Ayvo ist eine Oberfläche für Home Assistant mit App, Website, Cloud und einem Discord-Server samt eigenem Bot.
+Du bekommst den Vorschlag und, falls vorhanden, die Diskussion dazu aus dem Thread. Überarbeite das zu einer klaren Aufgabe.
+Regeln: Deutsch, sachlich, nichts erfinden, was weder im Vorschlag noch in der Diskussion steht. Keine Namen.
+titel: kurz, als Aufgabe formuliert, beginnt mit einem Verb oder Substantiv (z.B. "Dunkles Design für die App"), höchstens 80 Zeichen.
+beschreibung: 2 bis 4 Sätze, was gewünscht ist und warum. Hilfreiche Punkte aus der Diskussion einbauen.
+prioritaet: critical (etwas ist kaputt oder unsicher), high (viele wollen es, wichtig), medium (normal, im Zweifel), low (nett zu haben).
+bereich: genau einer aus dieser Liste: ${TASK_AREAS.join(', ')}. App = Ayvo-App, Website = ayvo-home.eu und Webseiten, Cloud = Konto, Fernzugriff und Server,
+Home Assistant = Anbindung an Home Assistant und Geräte, Discord = der Discord-Server (Kanäle, Rollen, Regeln), Bot = der Discord-Bot und das Team-Panel, Design = Aussehen und Bedienung, Sonstiges = alles andere.
+schritte: 0 bis 6 kurze Unterpunkte zum Abhaken (je höchstens 80 Zeichen), nur wenn sie sich klar aus dem Vorschlag ergeben.
+Antworte ausschließlich mit JSON: {"titel":"","beschreibung":"","prioritaet":"medium","bereich":"Sonstiges","schritte":[]}`;
 
-/** Vorschlagstext -> { title, text, priority, area }. Ohne Schlüssel oder bei Fehlern: null (dann nimmt der Aufrufer den Text selbst). */
-export async function suggestionTask(text) {
+/** Vorschlag (und Thread-Diskussion ohne Namen) -> { title, text, priority, area, checks }. Ohne Schlüssel oder bei Fehlern: null. */
+export async function suggestionTask(text, discussion = []) {
   if (!key()) return null;
   try {
-    const json = await ask(IDEA_PROMPT, String(text).slice(0, 3000));
+    const talk = discussion.length ? `\n\nDiskussion im Thread (ältere zuerst):\n${discussion.map((d) => `- ${d}`).join('\n')}`.slice(0, 3000) : '';
+    const json = await ask(IDEA_PROMPT, `Vorschlag:\n${String(text).slice(0, 3000)}${talk}`);
     const title = clip(json.titel, 100);
-    return title ? { title, text: clip(json.beschreibung, 900), priority: String(json.prioritaet ?? '').toLowerCase(), area: clip(json.bereich, 30) } : null;
+    const area = TASK_AREAS.find((a) => a.toLowerCase() === String(json.bereich ?? '').trim().toLowerCase()) ?? '';
+    const checks = (Array.isArray(json.schritte) ? json.schritte : []).map((c) => clip(c, 200)).filter(Boolean).slice(0, 6).map((c) => ({ text: c, done: false }));
+    return title ? { title, text: clip(json.beschreibung, 900), priority: String(json.prioritaet ?? '').toLowerCase(), area, checks } : null;
   } catch (err) {
     console.error(err);
     return null;

@@ -6,6 +6,8 @@ export const OWNER_ID = '1325861926663880769';   // Inhaber von Ayvo: bekommt di
 export const MANAGER_ID = '1227890622153883668'; // Discord Manager: bekommt die Rolle Discord Manager, darf als Einziger /setup
 // Rechtliches im Team-Panel (Verträge, Verschwiegenheitserklärungen): nur diese Personen sehen es. Weitere IDs hier ergänzen.
 export const LEGAL_IDS = [MANAGER_ID];
+// Bereiche für Aufgaben im Entwickler-Dashboard (auch die KI wählt daraus)
+export const TASK_AREAS = ['App', 'Website', 'Cloud', 'Home Assistant', 'Discord', 'Bot', 'Design', 'Sonstiges'];
 export const GUILD_ID = '1579506402114670612';
 
 // ---------- Rechte-Bausteine ----------
