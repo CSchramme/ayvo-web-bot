@@ -11,6 +11,8 @@ import { canGiveaway, giveawayApi } from './giveaway.js';
 import { automodApi, canMod } from './automod.js';
 import { AREAS, anyGrant, granted, setAccess } from './access.js';
 import { canMessages, messagesApi } from './messages.js';
+import { canDriveAdmin, canFile, driveApi, driveUpload, sendFile, sharedFile } from './drive.js';
+import { isTeam } from './teamdata.js';
 import { applicationPdf } from './pdf.js';
 import { APPLY_POSITIONS, APPLY_VIBE, APPLY_VIEWERS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, POINT_EMOJIS, UPDATE_TARGETS, changelogCard, postChangelog } from './posts.js';
@@ -29,7 +31,9 @@ import { voiceStatus } from './voice.js';
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 // Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
-const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean)])];
+// Eigene Subdomains: DEV_URL (Entwickler-Dashboard) und DRIVE_URL (Drive) laufen hier mit, Startseite jeweils der passende Bereich.
+const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
+const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean), ...Object.values(SUB)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
 // Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.
@@ -80,7 +84,7 @@ const FILES = {
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
   '/': 'web/index.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
-  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', // eigene Links je Reiter
+  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png',
@@ -151,7 +155,7 @@ const canApps = (m) => {
 };
 const canSupport = (m) => isStaff(m) || granted(m, 'support');
 const canUpdates = (m) => canTeamData(m) || granted(m, 'updates');
-const canPanel = (m) => isStaff(m) || canApps(m) || anyGrant(m);
+const canPanel = (m) => isStaff(m) || canApps(m) || canDev(m) || anyGrant(m);
 // Bewerbungs-Tickets gehören in den Bereich Bewerbungen, alle anderen in Tickets
 const ticketOk = (m, t) => (t.type === 'apply' && canApps(m)) || (canSupport(m) && visible(ticketScope(m), t));
 const canApplyTickets = (m) => ticketOk(m, { type: 'apply' });
@@ -425,6 +429,9 @@ async function handle(req, res, client, guild) {
     return res.end();
   }
 
+  // developers.… öffnet direkt das Entwickler-Dashboard, drive.… den Drive
+  if (req.method === 'GET' && path === '/' && SUB.dev && host === new URL(SUB.dev).hostname) return redirect(res, '/panel/entwicklung');
+  if (req.method === 'GET' && path === '/' && SUB.drive && host === new URL(SUB.drive).hostname) return redirect(res, '/panel/drive');
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
   if (req.method === 'GET' && path === '/befehle') {
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
@@ -482,19 +489,34 @@ async function handle(req, res, client, guild) {
   const bm = path.match(/^\/bewerbung(?:en|\/(\d{1,6}))$/);
   if (req.method === 'GET' && bm) return applicationsPage(req, res, url, guild, bm[1]);
   if (req.method === 'GET' && path === '/api/public') return send(res, 200, { invite: await inviteUrl(guild), members: guild.memberCount });
+  // Dauerhaft freigegebene Drive-Datei: lädt ohne Anmeldung
+  const dm = path.match(/^\/d\/([\w-]{20,30})$/);
+  if (req.method === 'GET' && dm) { const fid = sharedFile(dm[1]); return fid ? sendFile(res, HEADERS, fid) : send(res, 404, { error: 'Diese Freigabe gibt es nicht mehr.' }); }
   if (!path.startsWith('/api/')) return send(res, 404, { error: 'Nicht gefunden' });
 
   // Ab hier nur fürs Team. Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.
   const session = readSession(cookies(req)[C.session]);
   const me = session && (await guild.members.fetch(session.id).catch(() => null));
   if (!me || !canPanel(me)) return send(res, 401, { error: 'Nicht angemeldet' });
+  // Drive (jeder im Team): Upload kommt roh, nicht als JSON. Der eigene Header X-File-Name erzwingt wie JSON einen Preflight (CSRF-Schutz).
+  const canDrive = isTeam(me) || canDriveAdmin(me);
+  const base = SUB.drive ?? HOSTS.get(host) ?? PUBLIC_URL;
+  if (path === '/api/drive/upload' && req.method === 'POST') {
+    if (!canDrive) return send(res, 403, { error: 'Den Drive hat nur das Team.' });
+    const [code, out] = await driveUpload(req, me, base);
+    return send(res, code, out);
+  }
+  const fm = path.match(/^\/api\/drive(?:\/(quota)|\/([0-9a-f]{18})\/(share|delete|download))?$/);
+  if (fm && !canDrive) return send(res, 403, { error: 'Den Drive hat nur das Team.' });
+  if (fm && fm[3] === 'download' && req.method === 'GET') return canFile(me, fm[2]) ? sendFile(res, HEADERS, fm[2]) : send(res, 404, { error: 'Datei nicht gefunden.' });
+
   // CSRF-Schutz zusätzlich zu SameSite: fremde Seiten können kein JSON ohne Preflight senden.
   if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
 
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canMessages(me),
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canMessages(me), canDrive,
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
       emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }
@@ -545,6 +567,12 @@ async function handle(req, res, client, guild) {
       return typeof r === 'string' ? send(res, 409, { error: r }) : send(res, 200, { open: r.open, total: r.total });
     }
     return send(res, 405, { error: 'Nicht erlaubt' });
+  }
+
+  if (fm) {
+    const people = canDriveAdmin(me) ? [...guild.members.cache.filter((m) => isTeam(m)).values()] : [];
+    const [code, out] = await driveApi(req.method, fm[2], fm[1] ?? fm[3], req.method === 'POST' ? await jsonBody(req) : {}, guild, me, base, people);
+    return send(res, code, out);
   }
 
   // Entwickler-Dashboard: Aufgaben und wer woran arbeitet (Rechte prüft devboard.js)

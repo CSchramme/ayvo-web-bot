@@ -1,5 +1,23 @@
 [
   {
+    "id": "bot-2026-12-10",
+    "title": "Discord-Bot, 10.12.2026",
+    "version": "Discord-Bot 10.12.2026",
+    "new": "**#zählen:** gemeinsam hochzählen, jede Person abwechselnd\n**KI-Chat im Ticket:** stell Fragen, bis jemand aus dem Team antwortet, und lass das Ticket auf Wunsch schließen\nBeim Öffnen eines Tickets steht, wie lange du ungefähr auf eine Antwort wartest\n**/website** schickt passende Links direkt ins Ticket",
+    "improved": "Updates bekommen zu jedem Punkt ein passendes Emoji\n**Anti-Spam:** wer einen Kanal flutet oder dieselbe Nachricht wiederholt, wird automatisch gebremst",
+    "fixed": "",
+    "removed": ""
+  },
+  {
+    "id": "panel-2026-12-10",
+    "title": "Team-Panel, 10.12.2026 (Team intern)",
+    "version": "Team-Panel 10.12.2026",
+    "new": "**Akten:** jede Verwarnung mit Nummer, Beweis und wer sie vergeben hat, mit Filter\n**Nachrichten:** als Bot schreiben und Bot-Nachrichten nachträglich bearbeiten\n**Drive:** eigener Speicher für alle im Team, Dateien dauerhaft per Link freigeben\nNeuer Kanal **#team-docs** mit den wichtigsten Links, Link-Knöpfe auch unten in #team-info\n**/tb** plant eine Teambesprechung als Event im Team-Sprachkanal",
+    "improved": "Die Begrüßung im Ticket und das Handbuch der KI lassen sich im Panel einstellen\nDie Website ist ohne Anmeldung erreichbar, das Panel bleibt fürs Team\nDeveloper landen nach dem Login direkt im Entwickler-Dashboard",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "bot-2026-12-09",
     "title": "Discord-Bot, 09.12.2026",
     "version": "Discord-Bot 09.12.2026",

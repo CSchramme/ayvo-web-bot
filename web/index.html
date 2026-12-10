@@ -62,6 +62,7 @@
           <p class="nav-label">Funktionen</p>
           <button class="tab" type="button" data-view="giveaways" hidden><span data-icon="gift"></span>Giveaways</button>
           <button class="tab" type="button" data-view="dev" hidden><span data-icon="code"></span>Entwicklung</button>
+          <button class="tab" type="button" data-view="drive" hidden><span data-icon="folder"></span>Drive</button>
         </div>
         <div class="nav-group">
           <p class="nav-label">Moderation</p>
@@ -231,6 +232,31 @@
       </section>
 
       <!-- Entwicklung: Aufgaben und wer woran arbeitet (Entwicklung und Leitung) -->
+      <!-- Drive: eigener Speicher jeder Person im Team -->
+      <section id="view-drive" class="team-grid" hidden>
+        <div class="card form-card">
+          <h2><span data-icon="folder"></span>Meine Dateien</h2>
+          <p id="drive-usage" class="small"></p>
+          <progress id="drive-bar" class="drive-bar" max="1" value="0"></progress>
+          <div class="update-actions">
+            <label class="btn btn-primary"><span data-icon="upload"></span>Hochladen<input id="drive-file" type="file" multiple hidden></label>
+            <span id="drive-status" class="muted small" aria-live="polite"></span>
+          </div>
+          <p class="hint">Nur du siehst deine Dateien. Freigeben macht einen dauerhaften Link, der ohne Anmeldung lädt, bis du die Freigabe aufhebst oder die Datei löschst. Eine Datei darf höchstens 2 GB groß sein.</p>
+          <div id="drive-list" class="gw-list"></div>
+        </div>
+        <form id="drive-admin" class="card form-card" novalidate hidden>
+          <h2><span data-icon="layers"></span>Speicher vergeben</h2>
+          <p class="hint">Wie viel Platz jemand im Team bekommt. Leer lassen setzt den Standard. Der Platz kommt vom Bot-Server, die Summe aller Zusagen sollte dort frei sein.</p>
+          <div id="drive-quota-form">
+            <label class="field"><span>Person</span><select id="drive-quota-user"></select></label>
+            <label class="field"><span>Speicher in GB</span><input id="drive-quota-gb" type="number" min="0" max="1000" step="0.5"></label>
+            <div class="update-actions"><button class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
+          </div>
+          <div id="drive-quotas"></div>
+        </form>
+      </section>
+
       <!-- Nachrichten: als Bot schreiben, Bot-Nachrichten bearbeiten, feste Texte, KI-Handbuch -->
       <section id="view-messages" class="team-grid" hidden>
         <div class="team-side">

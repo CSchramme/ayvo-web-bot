@@ -3,6 +3,9 @@
 
 // Linien-Icons (24er Raster, basieren auf Lucide, ISC-Lizenz). Feste Werte, keine Nutzerdaten.
 const ICONS = {
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   claim: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -149,7 +152,7 @@ async function boot() {
   $('#me-name').textContent = me.name;
   $('#me-role').textContent = me.role;
   EMOJIS = (me.emojis ?? []).sort((a, b) => (a.name === 'ayvo' ? -1 : b.name === 'ayvo' ? 1 : a.name.localeCompare(b.name)));
-  HOME = me.canSupport ? 'support' : 'apps';
+  HOME = me.canSupport ? 'support' : me.canApps || me.canApplyTickets ? 'apps' : me.canDev ? 'dev' : 'apps'; // Startbereich je nach Rechten
   setupViews(me); // Seitenleiste immer, auch wenn nur Tickets freigegeben sind
   if (me.canTeam) setupTeam();
   if (me.canTeamData) setupData();
@@ -159,6 +162,7 @@ async function boot() {
   if (me.canMod) setupAutomod();
   if (me.canAccess) setupAccess();
   if (me.canMessages) setupMessages();
+  if (me.canDrive) setupDrive();
   APPS_ONLINE = me.canApps;
   const start = sessionStorage.getItem('ayvo-view');
   sessionStorage.removeItem('ayvo-view');
@@ -518,6 +522,7 @@ function setupViews(me) {
   $('#views [data-view="apps"]').hidden = !me.canApps && !me.canApplyTickets;
   $('#views [data-view="access"]').hidden = !me.canAccess;
   $('#views [data-view="messages"]').hidden = !me.canMessages;
+  $('#views [data-view="drive"]').hidden = !me.canDrive;
   $('#views [data-view="support"]').hidden = !me.canSupport;
   $('#views [data-view="giveaways"]').hidden = !me.canGiveaway;
   $('#views [data-view="automod"]').hidden = !me.canMod;
@@ -530,7 +535,7 @@ function setupViews(me) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
   $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
 }
-const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten' };
+const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive' };
 let TICKETS = false; // Ticket-Ansicht eingerichtet (Support oder Bewerbungs-Tickets)
 let APPS_ONLINE = false; // darf Online-Bewerbungen sehen
 let HOME = 'support'; // Start-Reiter: Support, oder Bewerbungen für Personen ohne Team-Rolle
@@ -565,6 +570,7 @@ function showView(view, history = 'push') {
   $('#view-access').hidden = view !== 'access';
   $('#view-cases').hidden = view !== 'cases';
   $('#view-messages').hidden = view !== 'messages';
+  $('#view-drive').hidden = view !== 'drive';
   // Eine Ticket-Ansicht für beide Bereiche: im Support normale Tickets, unter Bewerbungen nur Bewerbungs-Tickets
   if (TICKETS && (view === 'support' || view === 'apps')) {
     const kind = view === 'apps' ? 'apply' : 'ticket';
@@ -572,7 +578,7 @@ function showView(view, history = 'push') {
     if (S.kind !== kind) { S.kind = kind; if (S.selected) deselect(); else renderList(); }
   }
   $('#apps-online-head').hidden = !TICKETS || !APPS_ONLINE;
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten' }[view];
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
@@ -582,6 +588,7 @@ function showView(view, history = 'push') {
   if (view === 'access') loadAccess();
   if (view === 'cases') loadCases();
   if (view === 'messages') loadMessages();
+  if (view === 'drive') loadDrive();
   if (view === 'giveaways') loadGiveaways();
   if (view === 'automod') loadAutomod();
 }
@@ -640,6 +647,68 @@ async function loadMessages() {
     h('textarea', { rows: '3', maxlength: '1000', placeholder: t.def, 'data-key': t.key }, t.value))));
   $('#msg-manual').value = d.manual;
   MSG.manual = d.manual;
+}
+
+// ---------- Drive: eigener Speicher, dauerhafte Freigabe-Links ----------
+const GB = 1024 ** 3;
+const size = (b) => (b >= GB ? `${(b / GB).toFixed(1)} GB` : b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`).replace('.', ',');
+function setupDrive() {
+  $('#drive-file').addEventListener('change', async (e) => {
+    for (const f of e.target.files) {
+      $('#drive-status').textContent = `${f.name} wird hochgeladen …`;
+      // XHR statt fetch: zeigt den Fortschritt bei großen Dateien
+      const err = await new Promise((done) => {
+        const x = new XMLHttpRequest();
+        x.open('POST', '/api/drive/upload');
+        x.setRequestHeader('X-File-Name', encodeURIComponent(f.name));
+        x.upload.onprogress = (p) => { if (p.lengthComputable) $('#drive-status').textContent = `${f.name}: ${Math.round((p.loaded / p.total) * 100)} %`; };
+        x.onload = () => { let r = {}; try { r = JSON.parse(x.responseText); } catch {} done(x.status === 200 ? null : r.error || `Fehler ${x.status}`); };
+        x.onerror = () => done('Verbindung abgebrochen.');
+        x.send(f);
+      });
+      if (err) toast(`${f.name}: ${err}`);
+    }
+    e.target.value = '';
+    $('#drive-status').textContent = '';
+    loadDrive();
+  });
+  $('#drive-admin').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await api('/api/drive/quota', { userId: $('#drive-quota-user').value, gb: $('#drive-quota-gb').value }); toast('Speicher gespeichert.'); loadDrive(); } catch (err) { toast(err.message); }
+  });
+}
+async function loadDrive() {
+  loading('#drive-list');
+  let d;
+  try { d = await api('/api/drive'); } catch (e) { return toast(e.message); }
+  $('#drive-usage').textContent = `${size(d.used)} von ${size(d.quota)} belegt`;
+  $('#drive-bar').value = d.quota ? d.used / d.quota : 1;
+  $('#drive-list').replaceChildren(...(d.files.length ? d.files.map((f) => h('div', { class: 'gw-item' },
+    h('div', { class: 'gw-main' },
+      h('strong', {}, f.name),
+      h('span', { class: 'muted small' }, `${size(f.size)} · ${new Date(f.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}${f.share ? ' · freigegeben' : ''}`),
+      f.share && h('input', { class: 'share-link', readonly: '', value: f.share, 'aria-label': 'Freigabe-Link', onclick: (e) => e.target.select() })),
+    h('div', { class: 'gw-actions' },
+      h('a', { class: 'btn', href: `/api/drive/${f.id}/download` }, icon('download'), 'Laden'),
+      h('button', { class: 'btn', type: 'button', onclick: async () => {
+        try {
+          const r = await api(`/api/drive/${f.id}/share`, { on: !f.share });
+          if (r.share) { await navigator.clipboard?.writeText(r.share).catch(() => {}); toast('Freigegeben. Link kopiert, er gilt dauerhaft.'); }
+          loadDrive();
+        } catch (err) { toast(err.message); }
+      } }, icon(f.share ? 'x' : 'link'), f.share ? 'Freigabe aufheben' : 'Freigeben'),
+      h('button', { class: 'btn', type: 'button', onclick: async () => {
+        if (!confirm(`${f.name} endgültig löschen? Freigabe-Links funktionieren dann nicht mehr.`)) return;
+        try { await api(`/api/drive/${f.id}/delete`, {}); loadDrive(); } catch (err) { toast(err.message); }
+      } }, icon('trash'), 'Löschen'))))
+    : [empty('folder', 'Noch keine Dateien', 'Lade oben eine Datei hoch.')]));
+  $('#drive-admin').hidden = !d.admin;
+  if (!d.admin) return;
+  const keep = $('#drive-quota-user').value;
+  $('#drive-quota-user').replaceChildren(...d.people.sort((a, b) => a.name.localeCompare(b.name)).map((p) => h('option', { value: p.id }, `${p.name} (@${p.tag})`)));
+  if (keep) $('#drive-quota-user').value = keep;
+  $('#drive-quota-gb').placeholder = `Standard: ${d.defaultGb}`;
+  $('#drive-quotas').replaceChildren(...d.quotas.map((q) => h('p', { class: 'small' }, `${q.name}: ${size(q.used)} von ${q.gb ?? d.defaultGb} GB${q.gb == null ? ' (Standard)' : ''}`)));
 }
 
 // ---------- Rechte ----------

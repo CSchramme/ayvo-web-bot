@@ -416,3 +416,23 @@ Unter *Team → Rechte* (`/panel/rechte`, nur Founder und Discord Manager) bekom
 **Tickets und Bewerbungen getrennt:** Der Bereich Tickets zeigt nur Support-Tickets (die Zahlen oben auch). Bewerbungs-Tickets stehen unter *Bewerbungen*, darunter die Online-Bewerbungen mit PDF.
 
 Auf dem Handy öffnet der Knopf links oben (drei Striche) die Seitenleiste als Menü.
+
+## Akten, Anti-Spam und Nachrichten
+
+- **Akten** (Panel, unter Moderation): jede Verwarnung mit fortlaufender Nummer, Grund, wer sie vergeben hat (AutoMod oder Person) und Beweis (Nachrichtentext, Kanal, Treffer). Filter nach Vergeber, nur aktive, Suche. `/verwarnung geben` hat die Option `beweis`.
+- **Anti-Spam** (Panel, AutoMod): X Nachrichten in Y Sekunden oder dieselbe Nachricht N-mal in 30 Sekunden: löschen und verwarnen. Team, Tickets und #zählen sind ausgenommen. Braucht den Message Content Intent.
+- **Nachrichten** (Founder, Discord Manager, Server verwalten): als Bot in einen Kanal schreiben (Karte oder normal, erwähnt niemanden), Bot-Nachrichten über ihren Link laden und Text ändern, Begrüßung und Fußzeile im Ticket und das KI-Handbuch einstellen. Karten, die `/server update` schreibt, werden dabei wieder überschrieben.
+
+## Drive
+
+Jede Person im Team hat eigenen Speicher, Standard 5 GB (`DRIVE_DEFAULT_GB`), Founder und Discord Manager stellen ihn pro Person ein. Dateien liegen auf dem Bot-Server unter `data/drive` (nicht im Git, beim Hoster mitsichern). Eine Datei höchstens 2 GB. **Freigeben** erzeugt einen dauerhaften Link `/d/...`, der ohne Anmeldung lädt, bis die Freigabe aufgehoben oder die Datei gelöscht wird. Downloads kommen immer als Anhang, nie im Browser geöffnet.
+
+## Subdomains developers. und drive.
+
+Optional, beide laufen auf demselben Bot. Je Subdomain:
+1. DNS: A-Eintrag (oder CNAME) auf denselben Server wie `team.ayvo-home.eu`.
+2. Beim Hoster die Domain dem Server zuordnen (wie bei team.).
+3. Discord Developer Portal, OAuth2 > Redirects: `https://developers.ayvo-home.eu/auth/callback` bzw. `https://drive.ayvo-home.eu/auth/callback`.
+4. `.env`: `DEV_URL=https://developers.ayvo-home.eu`, `DRIVE_URL=https://drive.ayvo-home.eu`, Bot neu starten.
+
+Die Startseite der Subdomain öffnet dann das Entwickler-Dashboard bzw. den Drive. Ohne Eintrag erreicht man beides im Panel unter `/panel/entwicklung` und `/panel/drive`.
