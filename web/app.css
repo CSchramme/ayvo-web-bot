@@ -604,3 +604,6 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 .drive-bar { width: 100%; height: 8px; margin-bottom: 12px; accent-color: var(--text); }
 .share-link { width: 100%; margin-top: 4px; font-size: 12px; }
 label.btn input[type=file] { display: none; }
+/* drive.… und developers.…: eigenes Dashboard ohne Seitenleiste */
+.solo .sidebar, .solo .nav-toggle { display: none; }
+.solo .shell { grid-template-columns: minmax(0, 1fr); }

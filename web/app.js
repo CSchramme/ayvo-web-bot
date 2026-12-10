@@ -134,7 +134,18 @@ function showLogin(err) {
   $('#login-error').hidden = !msg;
 }
 
+// drive.… und developers.… sind eigene Dashboards: nur der eine Bereich, ohne Seitenleiste
+const SOLO = { drive: 'drive', developers: 'dev' }[location.hostname.split('.')[0]] ?? null;
+const SOLO_NAME = { drive: 'Drive', dev: 'Developers' }[SOLO];
+
 async function boot() {
+  if (SOLO) {
+    document.body.classList.add('solo');
+    document.title = `Ayvo ${SOLO_NAME}`;
+    $('#login .eyebrow').textContent = SOLO_NAME;
+    $('.brand-label').textContent = SOLO_NAME;
+    VIEW_PATHS[SOLO] = '/';
+  }
   document.querySelectorAll('[data-icon]').forEach((el) => el.replaceWith(icon(el.dataset.icon)));
   const err = new URLSearchParams(location.search).get('fehler');
   // Link aus #team-ticket-log (/#ticket=<id>): über den Discord-Login hinweg merken
@@ -152,7 +163,8 @@ async function boot() {
   $('#me-name').textContent = me.name;
   $('#me-role').textContent = me.role;
   EMOJIS = (me.emojis ?? []).sort((a, b) => (a.name === 'ayvo' ? -1 : b.name === 'ayvo' ? 1 : a.name.localeCompare(b.name)));
-  HOME = me.canSupport ? 'support' : me.canApps || me.canApplyTickets ? 'apps' : me.canDev ? 'dev' : 'apps'; // Startbereich je nach Rechten
+  HOME = me.canSupport ? 'support' : me.canApps || me.canApplyTickets ? 'apps' : me.canDev ? 'dev' : me.canDrive ? 'drive' : 'apps'; // Startbereich je nach Rechten
+  if (SOLO) return bootSolo(me);
   setupViews(me); // Seitenleiste immer, auch wenn nur Tickets freigegeben sind
   if (me.canTeam) setupTeam();
   if (me.canTeamData) setupData();
@@ -512,6 +524,26 @@ const T = { data: null, query: '' };
 const role = (k) => T.data.roles.find((r) => r.key === k);
 const label = (p) => `${p.name} (@${p.tag})`;
 const tint = (el, r) => { el.style.setProperty('--c1', r.color); el.style.setProperty('--c2', r.color2 ?? r.color); return el; };
+
+function bootSolo(me) {
+  const ok = SOLO === 'drive' ? me.canDrive : me.canDev;
+  setupViews(me);
+  $('#logout').addEventListener('click', async () => {
+    await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+    showLogin();
+  });
+  // Zurück ins Team-Panel: team.<gleiche Domain>
+  $('.me').prepend(h('a', { class: 'btn', href: `${location.protocol}//${location.hostname.replace(/^[^.]+/, 'team')}/` }, icon('external'), 'Team-Panel'));
+  if (!ok) {
+    $('#page-title').textContent = SOLO_NAME;
+    $('#page-sub').hidden = true;
+    $('#view-support').hidden = true;
+    return toast(SOLO === 'drive' ? 'Den Drive hat nur das Ayvo Team.' : 'Das Entwickler-Dashboard sehen nur Developer und Leitungen.');
+  }
+  HOME = SOLO;
+  (SOLO === 'drive' ? setupDrive : setupDev)();
+  showView(SOLO, 'replace');
+}
 
 function setupViews(me) {
   $('#views').hidden = false;

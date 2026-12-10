@@ -146,7 +146,7 @@ ffmpeg -i aufnahme.mp3 -ar 48000 -ac 2 -c:a libopus -b:a 96k assets/voice/warter
 | `/bewerben` | Bewerbungsformular |
 | `/teamdaten` | Teamdaten-Formular |
 
-`PUBLIC_URL` ist die Hauptadresse, aktuell `https://team.ayvo-home.eu`. Links in Discord zeigen dorthin. Daneben läuft die Seite unter allen Adressen aus `WEB_URLS` (ohne Eintrag: `team.ayvo-home.eu` und `ayvoteam.spawnport.eu`), jede mit eigenem Login. Dafür muss jede Adresse im Developer Portal unter *OAuth2 > Redirects* stehen, z.B. `https://ayvoteam.spawnport.eu/auth/callback`. Jede andere Domain, die auf den Server zeigt, leitet der Bot auf `PUBLIC_URL` um. Aufrufe per IP und ohne https werden nicht umgeleitet.
+`PUBLIC_URL` ist die Hauptadresse, aktuell `https://team.ayvo-home.eu`. Links in Discord zeigen dorthin. Daneben läuft die Seite unter allen Adressen aus `WEB_URLS` (ohne Eintrag: `team.ayvo-home.eu` und `ayvoteam.spawnport.eu`), jede mit eigenem Login. Dafür muss jede Adresse im Developer Portal unter *OAuth2 > Redirects* stehen, z.B. `https://ayvoteam.spawnport.eu/auth/callback`. Jede andere Domain, die auf den Server zeigt (z.B. `ayvo-home.eu`), leitet der Bot vorübergehend (302) auf `PUBLIC_URL` um. Aufrufe per IP und ohne https werden nicht umgeleitet.
 
 **Domain wechseln:**
 1. Die neue Domain auf den Server zeigen lassen, mit HTTPS (beim Hoster als eigene Domain eintragen oder per Reverse Proxy). Erst weiter, wenn `https://neue-adresse/` die Startseite zeigt.
@@ -435,4 +435,4 @@ Optional, beide laufen auf demselben Bot. Je Subdomain:
 3. Discord Developer Portal, OAuth2 > Redirects: `https://developers.ayvo-home.eu/auth/callback` bzw. `https://drive.ayvo-home.eu/auth/callback`.
 4. `.env`: `DEV_URL=https://developers.ayvo-home.eu`, `DRIVE_URL=https://drive.ayvo-home.eu`, Bot neu starten.
 
-Die Startseite der Subdomain öffnet dann das Entwickler-Dashboard bzw. den Drive. Ohne Eintrag erreicht man beides im Panel unter `/panel/entwicklung` und `/panel/drive`.
+Beide sind eigene Dashboards: nur der eine Bereich, ohne Seitenleiste, oben ein Knopf zurück ins Team-Panel. Erkannt wird das am Anfang der Adresse (`drive.` bzw. `developers.`). Ohne Eintrag erreicht man beides im Panel unter `/panel/entwicklung` und `/panel/drive`.

@@ -155,7 +155,7 @@ const canApps = (m) => {
 };
 const canSupport = (m) => isStaff(m) || granted(m, 'support');
 const canUpdates = (m) => canTeamData(m) || granted(m, 'updates');
-const canPanel = (m) => isStaff(m) || canApps(m) || canDev(m) || anyGrant(m);
+const canPanel = (m) => isStaff(m) || isTeam(m) || canApps(m) || canDev(m) || anyGrant(m); // jeder im Team hat mindestens den Drive
 // Bewerbungs-Tickets gehören in den Bereich Bewerbungen, alle anderen in Tickets
 const ticketOk = (m, t) => (t.type === 'apply' && canApps(m)) || (canSupport(m) && visible(ticketScope(m), t));
 const canApplyTickets = (m) => ticketOk(m, { type: 'apply' });
@@ -425,13 +425,11 @@ async function handle(req, res, client, guild) {
   const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim().replace(/:\d+$/, '').toLowerCase();
   const REDIRECT = `${HOSTS.get(host) ?? PUBLIC_URL}/auth/callback`;
   if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
-    res.writeHead(301, { ...HEADERS, Location: `${PUBLIC_URL}${path}${url.search}` });
+    // 302 statt 301: Browser merken sich die Weiterleitung nicht, falls die Domain später eine eigene Seite bekommt
+    res.writeHead(302, { ...HEADERS, Location: `${PUBLIC_URL}${path}${url.search}` });
     return res.end();
   }
 
-  // developers.… öffnet direkt das Entwickler-Dashboard, drive.… den Drive
-  if (req.method === 'GET' && path === '/' && SUB.dev && host === new URL(SUB.dev).hostname) return redirect(res, '/panel/entwicklung');
-  if (req.method === 'GET' && path === '/' && SUB.drive && host === new URL(SUB.drive).hostname) return redirect(res, '/panel/drive');
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
   if (req.method === 'GET' && path === '/befehle') {
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });

@@ -12,7 +12,7 @@
     "id": "panel-2026-12-10",
     "title": "Team-Panel, 10.12.2026 (Team intern)",
     "version": "Team-Panel 10.12.2026",
-    "new": "**Akten:** jede Verwarnung mit Nummer, Beweis und wer sie vergeben hat, mit Filter\n**Nachrichten:** als Bot schreiben und Bot-Nachrichten nachträglich bearbeiten\n**Drive:** eigener Speicher für alle im Team, Dateien dauerhaft per Link freigeben\nNeuer Kanal **#team-docs** mit den wichtigsten Links, Link-Knöpfe auch unten in #team-info\n**/tb** plant eine Teambesprechung als Event im Team-Sprachkanal",
+    "new": "**Akten:** jede Verwarnung mit Nummer, Beweis und wer sie vergeben hat, mit Filter\n**Nachrichten:** als Bot schreiben und Bot-Nachrichten nachträglich bearbeiten\n**Drive** als eigenes Dashboard: eigener Speicher für alle im Team, Dateien dauerhaft per Link freigeben\n**Developers** als eigenes Dashboard nur mit den Entwickler-Aufgaben\nNeuer Kanal **#team-docs** mit den wichtigsten Links, Link-Knöpfe auch unten in #team-info\n**/tb** plant eine Teambesprechung als Event im Team-Sprachkanal",
     "improved": "Die Begrüßung im Ticket und das Handbuch der KI lassen sich im Panel einstellen\nDie Website ist ohne Anmeldung erreichbar, das Panel bleibt fürs Team\nDeveloper landen nach dem Login direkt im Entwickler-Dashboard",
     "fixed": "",
     "removed": ""
