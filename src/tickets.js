@@ -280,6 +280,12 @@ export async function reply(client, id, member, text) {
   if (!t || t.closedAt) return 'Dieses Ticket ist geschlossen.';
   const thread = await threadOf(client, id);
   if (!thread) return 'Der Ticket-Thread existiert nicht mehr.';
+  // @benutzername oder @Anzeigename (ohne Leerzeichen) wird zur echten Erwähnung, damit die Person einen Ping bekommt
+  text = text.replace(/(^|[^\w<@])@([\w.]{2,32})(?![\w.])/g, (all, pre, name) => {
+    const n = name.toLowerCase();
+    const m = thread.guild.members.cache.find((x) => !x.user.bot && (x.user.username.toLowerCase() === n || x.displayName.toLowerCase() === n));
+    return m ? `${pre}<@${m.id}>` : all;
+  });
   // Als Karte wie die übrigen Bot-Nachrichten. Erwähnt wird nur, wer im Text als <@id> steht (nie @everyone oder Rollen).
   const users = [...new Set([...text.matchAll(/<@!?(\d{17,20})>/g)].map((x) => x[1]))].slice(0, 20);
   await noteTeamReply(thread.guild, id);

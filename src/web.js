@@ -176,7 +176,7 @@ async function mentionable(guild, thread, t) {
   const inThread = thread ? [...(await thread.members.fetch().catch(() => new Map())).keys()] : [];
   const ids = [...new Set([t.user, ...inThread, ...guild.members.cache.filter((m) => isStaff(m)).keys()])];
   return ids.map((uid) => guild.members.cache.get(uid)).filter((m) => m && !m.user.bot)
-    .map((m) => ({ id: m.id, name: m.displayName, inTicket: m.id === t.user || inThread.includes(m.id) }));
+    .map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username, inTicket: m.id === t.user || inThread.includes(m.id) }));
 }
 
 async function ticketDetail(client, id, me) {

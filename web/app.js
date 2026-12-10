@@ -442,7 +442,8 @@ function mentionPicker(target, people) {
   return h('div', { class: 'emoji-wrap' }, btn, pop);
 }
 /** @Name -> <@id>, längste Namen zuerst (damit "@Max Muster" nicht als "@Max" endet). */
-const withMentions = (text, people = []) => [...people].sort((a, b) => b.name.length - a.name.length)
+// @Anzeigename und @benutzername werden zu <@id>, längere Namen zuerst ("Max Muster" vor "Max")
+const withMentions = (text, people = []) => people.flatMap((p) => [p.name, p.tag].filter(Boolean).map((name) => ({ id: p.id, name }))).sort((a, b) => b.name.length - a.name.length)
   .reduce((s, p) => s.replace(new RegExp(`(^|[^\\w<])@${p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w)`, 'g'), `$1<@${p.id}>`), text);
 
 function composer(id, people) {

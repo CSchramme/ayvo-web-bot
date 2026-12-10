@@ -438,3 +438,11 @@ Optional, beide laufen auf demselben Bot. Je Subdomain:
 4. `.env`: `DEV_URL=https://developers.ayvo-home.eu`, `DRIVE_URL=https://drive.ayvo-home.eu`, Bot neu starten.
 
 Beide sind eigene Dashboards: nur der eine Bereich, ohne Seitenleiste, oben ein Knopf zurück ins Team-Panel. Erkannt wird das am Anfang der Adresse (`drive.` bzw. `developers.`). Ohne Eintrag erreicht man beides im Panel unter `/panel/entwicklung` und `/panel/drive`.
+
+## Vorschläge mit Status
+
+Unter jeder Vorschlagskarte in #vorschläge gibt es den Knopf **Status** (nur Leitung und Management: Lead Developer, „Rollen verwalten“ oder „Server verwalten“). Angenommen und Wird umgesetzt legen einmalig eine Aufgabe im Entwickler-Dashboard an: Die KI (SandAI) fasst den Vorschlag zu Titel, Beschreibung, Priorität und Bereich zusammen, ohne Schlüssel wird der Text übernommen. Die Karte zeigt den Status, im Thread steht ein Hinweis.
+
+## FAQ
+
+#faq (Information) zeigt häufige Fragen und die Voraussetzungen für Bewerbungen. Alter und Anforderungen je Stelle stehen in `src/config.js` unter `APPLY_REQUIREMENTS` und `APPLY_EVERYONE`, danach `/server update`.
