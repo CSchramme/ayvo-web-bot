@@ -202,6 +202,9 @@ async function boot() {
   // Link aus #team-ticket-log (/#ticket=<id>): über den Discord-Login hinweg merken
   const linked = location.hash.match(/^#ticket=(\d{17,20})$/)?.[1];
   if (linked) sessionStorage.setItem('ayvo-ticket', linked);
+  // Eigener Link je Ticket (/ticket/49): bleibt beim Neuladen offen, auch über den Discord-Login hinweg
+  const ticketNum = location.pathname.match(/^\/ticket\/(\d{1,7})$/)?.[1];
+  if (ticketNum) sessionStorage.setItem('ayvo-ticket-num', ticketNum);
   // Eigener Link je Reiter (/panel/team ...): über den Discord-Login hinweg merken, der kommt immer auf /panel zurück
   const fromPath = Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === (location.pathname.replace(/\/$/, '') || '/'));
   if (fromPath && fromPath !== 'support') sessionStorage.setItem('ayvo-view', fromPath);
@@ -235,7 +238,7 @@ async function boot() {
   sessionStorage.removeItem('ayvo-view');
   TICKETS = me.canSupport || me.canApplyTickets;
   if (start || !me.canSupport) showView(start ?? HOME, 'replace'); // ohne Support startet der Bereich Bewerbungen
-  addEventListener('popstate', () => showView(Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === location.pathname) ?? 'support', 'none'));
+  addEventListener('popstate', () => { if (openTicketPath()) return; if (S.selected) deselect(); showView(Object.keys(VIEW_PATHS).find((v) => VIEW_PATHS[v] === location.pathname) ?? 'support', 'none'); });
   $('#logout').addEventListener('click', async () => {
     await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     showLogin();
@@ -249,8 +252,12 @@ async function boot() {
   renderDetailEmpty();
   await refresh();
   const open = sessionStorage.getItem('ayvo-ticket');
+  const num = sessionStorage.getItem('ayvo-ticket-num');
   sessionStorage.removeItem('ayvo-ticket');
-  if (open) select(open);
+  sessionStorage.removeItem('ayvo-ticket-num');
+  const first = S.data?.tickets.find((t) => (open && t.id === open) || (num && Number(t.num) === Number(num)));
+  if (first) openTicket(first);
+  else if (num) toast(`Ticket #${num} gibt es nicht oder du darfst es nicht sehen.`);
   S.timer = setInterval(() => { if (!document.hidden) refresh(); }, 10_000);
   // Offenes Ticket öfter abgleichen, damit der Chat sich wie in Discord anfühlt
   S.live = setInterval(() => { if (!document.hidden && S.selected) loadDetail(S.selected); }, 4_000);
@@ -314,8 +321,23 @@ function renderList() {
 }
 
 // ---------- Ticket-Detail ----------
+// Ticket öffnen, auch von außen (Link, Neuladen): passenden Bereich zeigen, dann auswählen
+function openTicket(t) {
+  showView(t.kind === 'apply' ? 'apps' : 'support', 'none');
+  select(t.id);
+}
+// Zurück/Vor im Browser auf einen Ticket-Link
+function openTicketPath() {
+  const num = location.pathname.match(/^\/ticket\/(\d{1,7})$/)?.[1];
+  const t = num && S.data?.tickets.find((x) => Number(x.num) === Number(num));
+  if (t) openTicket(t);
+  return !!t;
+}
 function select(id) {
   S.selected = id;
+  // Eigene Adresse je Ticket, damit Neuladen und Teilen das Ticket wieder öffnen
+  const t = S.data?.tickets.find((x) => x.id === id);
+  if (t && location.pathname !== `/ticket/${Number(t.num)}`) history.pushState(null, '', `/ticket/${Number(t.num)}`);
   S.detail = null;
   $('#workspace').classList.add('has-selection');
   renderList();
@@ -325,6 +347,8 @@ function select(id) {
 }
 function deselect() {
   S.selected = null;
+  const back = VIEW_PATHS[S.kind === 'apply' ? 'apps' : 'support'];
+  if (location.pathname.startsWith('/ticket/')) history.replaceState(null, '', back);
   S.detail = null;
   $('#workspace').classList.remove('has-selection');
   renderList();
