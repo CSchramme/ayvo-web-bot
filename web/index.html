@@ -61,6 +61,7 @@
           <button class="tab" type="button" data-view="access" hidden><span data-icon="lock"></span>Rechte</button>
           <button class="tab" type="button" data-view="messages" hidden><span data-icon="pencil"></span>Nachrichten</button>
           <button class="tab" type="button" data-view="storage" hidden><span data-icon="hdd"></span>Speicher</button>
+          <button class="tab" type="button" data-view="legal" hidden><span data-icon="shield"></span>Rechtliches</button>
         </div>
         <div class="nav-group">
           <p class="nav-label">Funktionen</p>
@@ -305,6 +306,21 @@
         </div>
       </section>
 
+      <!-- Rechtliches: Verträge und Erklärungen pro Person, nur für LEGAL_IDS -->
+      <section id="view-legal" class="legal" hidden>
+        <div class="card legal-people">
+          <div class="list-head">
+            <label class="search"><span data-icon="search"></span><input id="lg-search" type="search" placeholder="Person suchen" aria-label="Person suchen" autocomplete="off"></label>
+            <div class="tabs legal-filter" role="tablist" aria-label="Filter">
+              <button class="tab" type="button" role="tab" data-filter="all" aria-selected="true">Alle</button>
+              <button class="tab" type="button" role="tab" data-filter="missing">Ohne Verschwiegenheit</button>
+            </div>
+          </div>
+          <ul id="lg-list" class="ticket-list" aria-label="Personen"></ul>
+        </div>
+        <div id="lg-detail" class="card legal-detail"></div>
+      </section>
+
       <!-- Nachrichten: als Bot schreiben, Bot-Nachrichten bearbeiten, feste Texte, KI-Handbuch -->
       <section id="view-messages" class="team-grid" hidden>
         <div class="team-side">
@@ -470,7 +486,7 @@
             <div class="dev-toolbar">
               <label class="search"><span data-icon="search"></span><input id="dev-search" type="search" placeholder="Aufgaben durchsuchen" aria-label="Aufgaben durchsuchen" autocomplete="off"></label>
               <select id="dev-f-prio" aria-label="Priorität"><option value="">Alle Prioritäten</option></select>
-              <select id="dev-f-who" aria-label="Mitglied"><option value="">Alle Mitglieder</option></select>
+              <span id="dev-f-who"></span>
             </div>
             <div id="dev-tabs" class="dev-tabs" role="tablist"></div>
             <div class="card dev-table">

@@ -81,6 +81,53 @@ const avatar = (u, size = '') => (u.avatar
   ? h('img', { class: `avatar ${size}`, src: u.avatar, alt: '', loading: 'lazy' })
   : h('span', { class: `avatar avatar-fallback ${size}`, 'aria-hidden': 'true' }, (u.name || '?').slice(0, 1).toUpperCase()));
 const chip = (status) => h('span', { class: `status status-${status}` }, STATUS[status]);
+
+// Personen-Auswahl mit Profilbild und Suche statt <select>. people: [{ id, name, tag?, avatar? }], extra: Eintrag ganz oben (z.B. "Alle").
+// Gibt den Knopf zurück; die Liste schwebt fest über allem, damit sie in Tabellen und Karten nicht abgeschnitten wird.
+function personPicker({ people, onPick, label, content, cls = 'btn', title = label, extra = null, disabled = false }) {
+  const btn = h('button', { class: `${cls} picker-btn`, type: 'button', title, 'aria-label': label, 'aria-haspopup': 'listbox', disabled: disabled || (!people.length && !extra) }, ...[].concat(content ?? label));
+  btn.addEventListener('click', () => openPicker(btn, people, onPick, label, extra));
+  return btn;
+}
+let PICKER = null;
+function closePicker() { PICKER?.remove(); PICKER = null; }
+function openPicker(anchor, people, onPick, label, extra) {
+  if (PICKER) return closePicker();
+  const search = h('input', { type: 'search', placeholder: 'Name suchen', 'aria-label': `${label}: Name suchen`, autocomplete: 'off' });
+  const list = h('div', { class: 'picker-list', role: 'listbox', 'aria-label': label });
+  let rows = [];
+  let at = 0;
+  const pick = (id) => { closePicker(); anchor.focus(); onPick(id); };
+  const mark = () => rows.forEach((r, n) => { r.classList.toggle('active', n === at); if (n === at) r.scrollIntoView({ block: 'nearest' }); });
+  const render = () => {
+    const q = search.value.trim().toLowerCase();
+    const items = [...(extra && !q ? [extra] : []), ...people.filter((p) => !q || `${p.name} ${p.tag ?? ''}`.toLowerCase().includes(q))];
+    rows = items.map((p) => h('button', { class: 'picker-row', type: 'button', role: 'option', onclick: () => pick(p.id) },
+      p.icon ? h('span', { class: 'avatar avatar-fallback' }, icon(p.icon)) : avatar(p), h('span', { class: 'picker-name' }, h('strong', {}, p.name), p.tag && h('span', { class: 'muted small' }, `@${p.tag}`))));
+    at = 0;
+    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'muted small picker-none' }, 'Niemand gefunden')]));
+    mark();
+  };
+  search.addEventListener('input', render);
+  search.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % Math.max(rows.length, 1); mark(); }
+    if (e.key === 'Enter' && rows[at]) { e.preventDefault(); rows[at].click(); }
+    if (e.key === 'Escape') { closePicker(); anchor.focus(); }
+  });
+  PICKER = h('div', { class: 'picker-pop' }, search, list);
+  document.body.append(PICKER);
+  render();
+  // Unter dem Knopf, sonst darüber; nie aus dem Fenster heraus
+  const r = anchor.getBoundingClientRect();
+  const w = PICKER.offsetWidth;
+  const hgt = PICKER.offsetHeight;
+  PICKER.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+  PICKER.style.top = `${r.bottom + 6 + hgt > innerHeight && r.top - hgt - 6 > 0 ? r.top - hgt - 6 : r.bottom + 6}px`;
+  search.focus();
+}
+document.addEventListener('mousedown', (e) => { if (PICKER && !PICKER.contains(e.target) && !e.target.closest?.('.picker-btn')) closePicker(); });
+addEventListener('resize', closePicker);
+document.addEventListener('scroll', (e) => { if (PICKER && !PICKER.contains(e.target)) closePicker(); }, true);
 // Beim ersten Laden steht "Wird geladen" im leeren Bereich; beim Aktualisieren bleibt die alte Liste stehen.
 function loading(...sels) {
   for (const sel of sels) {
@@ -182,6 +229,7 @@ async function boot() {
   if (me.canMessages) setupMessages();
   if (me.canDrive) setupDrive();
   if (me.canStorage) $('#st-search').addEventListener('input', renderStorage);
+  if (me.canLegal) setupLegal();
   APPS_ONLINE = me.canApps;
   const start = sessionStorage.getItem('ayvo-view');
   sessionStorage.removeItem('ayvo-view');
@@ -313,9 +361,10 @@ function renderDetail(d) {
         d.status === 'claimed' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'unclaim', e.currentTarget) }, icon('back'), 'Freigeben'),
         d.status !== 'closed' && assignSelect(d),
         d.status !== 'closed' && closeButton(d.id),
-        h('a', { class: 'btn', href: `/transkript/${d.id}`, target: '_blank', rel: 'noopener' }, icon('layers'), 'Transkript'),
+        // Nebensachen nur als Symbol: so passt alles neben den Titel und der Verlauf bekommt mehr Höhe
+        h('a', { class: 'btn btn-icon', href: `/transkript/${d.id}`, target: '_blank', rel: 'noopener', title: 'Transkript ansehen', 'aria-label': 'Transkript ansehen' }, icon('layers')),
         h('a', { class: 'btn btn-icon', href: `/transkript/${d.id}?download`, download: '', title: 'Transkript herunterladen', 'aria-label': 'Transkript herunterladen' }, icon('download')),
-        h('a', { class: 'btn', href: d.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'In Discord'))),
+        h('a', { class: 'btn btn-icon', href: d.url, target: '_blank', rel: 'noopener noreferrer', title: 'In Discord öffnen', 'aria-label': 'In Discord öffnen' }, icon('external')))),
     ...[applicationBox(d.application)].filter(Boolean), // replaceChildren schreibt null sonst als Text
     h('div', { class: 'd-body', id: 'messages' }),
     d.status === 'closed'
@@ -497,22 +546,20 @@ function closeButton(id) {
 // Zuweisen: nur an Teammitglieder, die in den letzten 30 Minuten geschrieben haben (liefert der Server mit)
 function assignSelect(d) {
   const people = (d.active ?? []).filter((p) => p.name !== d.claimedByName);
-  const sel = h('select', { class: 'assign', 'aria-label': 'Ticket zuweisen', disabled: !people.length,
-    title: people.length ? 'An jemanden geben, der in den letzten 30 Minuten geschrieben hat' : 'Gerade hat niemand aus dem Team in den letzten 30 Minuten geschrieben' },
-  h('option', { value: '' }, people.length ? 'Zuweisen …' : 'Niemand aktiv'), people.map((p) => h('option', { value: p.id }, p.name)));
-  sel.addEventListener('change', async () => {
-    if (!sel.value) return;
-    sel.disabled = true;
-    try {
-      await api(`/api/tickets/${d.id}/assign`, { userId: sel.value });
-      toast('Ticket zugewiesen.');
-      await refresh();
-    } catch (e) {
-      toast(e.message);
-      sel.disabled = false;
-    }
-  });
-  return sel;
+  const btn = personPicker({ people, label: 'Ticket zuweisen', content: [icon('users'), people.length ? 'Zuweisen' : 'Niemand aktiv'],
+    title: people.length ? 'An jemanden geben, der in den letzten 30 Minuten geschrieben hat' : 'Gerade hat niemand aus dem Team in den letzten 30 Minuten geschrieben',
+    onPick: async (userId) => {
+      btn.disabled = true;
+      try {
+        await api(`/api/tickets/${d.id}/assign`, { userId });
+        toast('Ticket zugewiesen.');
+        await refresh();
+      } catch (e) {
+        toast(e.message);
+        btn.disabled = false;
+      }
+    } });
+  return btn;
 }
 
 async function act(id, action, button) {
@@ -564,6 +611,7 @@ function setupViews(me) {
   $('#views [data-view="messages"]').hidden = !me.canMessages;
   $('#views [data-view="drive"]').hidden = !me.canDrive;
   $('#views [data-view="storage"]').hidden = !me.canStorage;
+  $('#views [data-view="legal"]').hidden = !me.canLegal;
   $('#views [data-view="support"]').hidden = !me.canSupport;
   $('#views [data-view="giveaways"]').hidden = !me.canGiveaway;
   $('#views [data-view="automod"]').hidden = !me.canMod;
@@ -576,7 +624,7 @@ function setupViews(me) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
   $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
 }
-const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher' };
+const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher', legal: '/panel/rechtliches' };
 let TICKETS = false; // Ticket-Ansicht eingerichtet (Support oder Bewerbungs-Tickets)
 let APPS_ONLINE = false; // darf Online-Bewerbungen sehen
 let SUBURL = {}; // eigene Subdomains (Entwicklung, Drive): der Reiter im Team-Panel leitet dorthin weiter
@@ -615,6 +663,7 @@ function showView(view, history = 'push') {
   $('#view-messages').hidden = view !== 'messages';
   $('#view-drive').hidden = view !== 'drive';
   $('#view-storage').hidden = view !== 'storage';
+  $('#view-legal').hidden = view !== 'legal';
   // Eine Ticket-Ansicht für beide Bereiche: im Support normale Tickets, unter Bewerbungen nur Bewerbungs-Tickets
   if (TICKETS && (view === 'support' || view === 'apps')) {
     const kind = view === 'apps' ? 'apply' : 'ticket';
@@ -622,7 +671,7 @@ function showView(view, history = 'push') {
     if (S.kind !== kind) { S.kind = kind; if (S.selected) deselect(); else renderList(); }
   }
   $('#apps-online-head').hidden = !TICKETS || !APPS_ONLINE;
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive', storage: 'Speicher' }[view];
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive', storage: 'Speicher', legal: 'Rechtliches' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
@@ -634,6 +683,7 @@ function showView(view, history = 'push') {
   if (view === 'messages') loadMessages();
   if (view === 'drive') loadDrive();
   if (view === 'storage') loadStorage();
+  if (view === 'legal') loadLegal();
   if (view === 'giveaways') loadGiveaways();
   if (view === 'automod') loadAutomod();
 }
@@ -955,6 +1005,87 @@ function renderStorage() {
       h('label', { class: 'st-gb', role: 'cell' }, input, h('span', { class: 'muted small' }, 'GB')),
       saveBtn);
   }) : [empty('users', 'Niemand gefunden', 'Im Team gibt es niemanden mit diesem Namen.')]));
+}
+
+// ---------- Rechtliches: Verträge und Erklärungen pro Person (nur LEGAL_IDS) ----------
+const LG = { data: null, sel: null, kind: 'nda', filter: 'all' };
+function setupLegal() {
+  $('#lg-search').addEventListener('input', renderLegal);
+  for (const b of document.querySelectorAll('.legal-filter .tab')) b.addEventListener('click', () => {
+    LG.filter = b.dataset.filter;
+    document.querySelectorAll('.legal-filter .tab').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    renderLegal();
+  });
+}
+async function loadLegal() {
+  if (!LG.data) loading('#lg-list');
+  try { LG.data = await api('/api/legal'); } catch (e) { return toast(e.message); }
+  renderLegal();
+}
+const docsOf = (uid) => LG.data.docs.filter((d) => d.user === uid);
+function renderLegal() {
+  const d = LG.data;
+  if (!d) return;
+  const q = $('#lg-search').value.trim().toLowerCase();
+  const list = d.people.filter((p) => (!q || `${p.name} ${p.tag}`.toLowerCase().includes(q)) && (LG.filter !== 'missing' || !docsOf(p.id).some((x) => x.kind === 'nda')));
+  $('#lg-list').replaceChildren(...(list.length ? list.map((p) => {
+    const docs = docsOf(p.id);
+    const nda = docs.some((x) => x.kind === 'nda');
+    return h('li', {}, h('button', { class: 'ticket legal-person', type: 'button', 'aria-current': String(LG.sel === p.id), onclick: () => { LG.sel = p.id; renderLegal(); } },
+      avatar(p),
+      h('span', { class: 'legal-who' }, h('strong', {}, p.name), h('span', { class: 'muted small' }, p.role)),
+      h('span', { class: `legal-badge ${nda ? 'ok' : ''}`, title: nda ? 'Verschwiegenheitserklärung liegt vor' : 'Keine Verschwiegenheitserklärung' }, icon(nda ? 'check' : 'shield'), String(docs.length))));
+  }) : [empty('users', 'Niemand gefunden', LG.filter === 'missing' ? 'Für alle liegt eine Verschwiegenheitserklärung vor.' : 'Im Team gibt es niemanden mit diesem Namen.')]));
+  renderLegalDetail();
+}
+function renderLegalDetail() {
+  const p = LG.data.people.find((x) => x.id === LG.sel);
+  if (!p) return $('#lg-detail').replaceChildren(empty('shield', 'Niemand ausgewählt', 'Wähle links eine Person, um ihre Verträge und Erklärungen zu sehen oder neue hochzuladen.'));
+  const docs = docsOf(p.id);
+  const file = h('input', { type: 'file', hidden: true, multiple: true, accept: '.pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.odt,.txt' });
+  file.addEventListener('change', () => { legalUpload(p, [...file.files]); file.value = ''; });
+  const zone = h('label', { class: 'legal-drop' }, file, icon('upload'), h('strong', {}, 'Dokument hochladen'), h('span', { class: 'muted small' }, 'Hierher ziehen oder klicken. PDF, Bild oder Word, höchstens 25 MB.'));
+  zone.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); zone.classList.add('drop'); } });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drop'));
+  zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('drop'); legalUpload(p, [...e.dataTransfer.files]); });
+  $('#lg-detail').replaceChildren(
+    h('div', { class: 'legal-head' }, avatar(p, 'lg'), h('div', {}, h('h2', {}, p.name), h('p', { class: 'muted small' }, `${p.tag ? `@${p.tag} · ` : ''}${p.role}`))),
+    h('div', { class: 'legal-upload' },
+      h('div', { class: 'tabs legal-kinds', role: 'radiogroup', 'aria-label': 'Art des Dokuments' }, Object.entries(LG.data.kinds).map(([k, l]) =>
+        h('button', { class: 'tab', type: 'button', role: 'radio', 'aria-checked': String(LG.kind === k), 'aria-selected': String(LG.kind === k), onclick: () => { LG.kind = k; renderLegalDetail(); } }, l))),
+      zone,
+      h('span', { id: 'lg-status', class: 'small muted', 'aria-live': 'polite' })),
+    h('h3', { class: 'legal-sub' }, `Dokumente (${docs.length})`),
+    docs.length ? h('div', { class: 'legal-docs' }, docs.map((x) => h('div', { class: 'drive-row legal-doc' },
+      h('div', { class: 'legal-file' }, icon('file'), h('div', { class: 'legal-who' },
+        h('a', { href: `/api/legal/${x.id}/download`, title: 'Herunterladen' }, x.name),
+        h('span', { class: 'muted small' }, `${when(x.at)} · ${size(x.size)} · von ${x.by}`))),
+      h('span', { class: 'legal-kind' }, LG.data.kinds[x.kind] ?? x.kind),
+      h('div', { class: 'drive-actions' },
+        h('a', { class: 'icon-btn', href: `/api/legal/${x.id}/download`, title: 'Herunterladen', 'aria-label': 'Herunterladen' }, icon('download')),
+        h('button', { class: 'icon-btn', type: 'button', title: 'Löschen', 'aria-label': 'Löschen', onclick: async () => {
+          if (!confirm(`„${x.name}“ endgültig löschen?`)) return;
+          try { await api(`/api/legal/${x.id}/delete`, {}); toast('Gelöscht.'); loadLegal(); } catch (err) { toast(err.message); }
+        } }, icon('trash'))))))
+      : h('p', { class: 'muted small' }, 'Noch nichts hinterlegt.'));
+}
+async function legalUpload(p, files) {
+  for (const f of files) {
+    $('#lg-status').textContent = `${f.name} wird hochgeladen …`;
+    const err = await new Promise((done) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', '/api/legal/upload');
+      x.setRequestHeader('X-File-Name', encodeURIComponent(f.name));
+      x.setRequestHeader('X-User', p.id);
+      x.setRequestHeader('X-Kind', LG.kind);
+      x.upload.onprogress = (e) => { if (e.lengthComputable && $('#lg-status')) $('#lg-status').textContent = `${f.name}: ${Math.round((e.loaded / e.total) * 100)} %`; };
+      x.onload = () => { let r = {}; try { r = JSON.parse(x.responseText); } catch {} done(x.status === 200 ? null : r.error || `Fehler ${x.status}`); };
+      x.onerror = () => done('Verbindung abgebrochen.');
+      x.send(f);
+    });
+    toast(err ? `${f.name}: ${err}` : `${f.name} für ${p.name} gespeichert.`);
+  }
+  loadLegal();
 }
 
 // ---------- Rechte ----------
@@ -1523,7 +1654,6 @@ function setupDev() {
   $('#dev-f-prio').append(...Object.entries(PRIO).map(([k, l]) => h('option', { value: k }, l)));
   $('#dev-prio-in').append(...Object.entries(PRIO).map(([k, l]) => h('option', { value: k }, l)));
   $('#dev-f-prio').addEventListener('change', (e) => { DV.prio = e.target.value; renderDev(); });
-  $('#dev-f-who').addEventListener('change', (e) => { DV.who = e.target.value; renderDev(); });
   $('#dev-new').addEventListener('click', () => openTask(null));
   $('#dev-cancel').addEventListener('click', () => $('#task-dialog').close());
   $('#dev-check-add').addEventListener('click', () => { $('#dev-checks').append(checkRow({ text: '', done: false })); $('#dev-checks').lastChild.querySelector('input[type=text]').focus(); });
@@ -1564,7 +1694,7 @@ function openTask(t) {
   // Zuständige wählt die Leitung beim Anlegen; später über die Tabelle
   $('#dev-assign-field').hidden = !d.lead || !!t;
   $('#dev-ping-field').hidden = !d.lead || !!t;
-  $('#dev-assign').replaceChildren(...d.devs.map((p) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: p.id }), p.name)));
+  $('#dev-assign').replaceChildren(...d.devs.map((p) => h('label', { class: 'check dev-assign-person' }, h('input', { type: 'checkbox', value: p.id }), avatar(p), p.name)));
   $('#task-dialog').showModal();
   $('#dev-title').focus();
 }
@@ -1648,9 +1778,9 @@ const openTaskIf = (t) => { const d = DV.data; if (d.lead || t.assignees.include
 
 function renderDevTasks(d, isDev) {
   const name = (id) => d.devs.find((x) => x.id === id);
-  const keepWho = $('#dev-f-who').value;
-  $('#dev-f-who').replaceChildren(h('option', { value: '' }, 'Alle Mitglieder'), ...d.devs.map((p) => h('option', { value: p.id }, p.name)));
-  $('#dev-f-who').value = keepWho;
+  const who = name(DV.who);
+  $('#dev-f-who').replaceChildren(personPicker({ people: d.devs, label: 'Nach Mitglied filtern', extra: { id: '', name: 'Alle Mitglieder', icon: 'users' },
+    content: [who ? avatar(who) : icon('users'), who?.name ?? 'Alle Mitglieder', icon('chevron')], onPick: (id) => { DV.who = id; renderDev(); } }));
   $('#dev-f-who').hidden = DV.mode === 'mine';
   const base = d.tasks.filter((t) => (DV.mode !== 'mine' || t.assignees.includes(d.me)) && (!DV.prio || t.priority === DV.prio)
     && (DV.mode === 'mine' || !DV.who || t.assignees.includes(DV.who))
@@ -1679,8 +1809,8 @@ function renderDevTasks(d, isDev) {
         ...(t.assignees.length ? t.assignees.map((id) => h('span', { class: 'dev-person-chip', title: name(id)?.name ?? 'Ehemalig' }, name(id) ? avatar(name(id)) : null, name(id)?.name ?? 'Ehemalig',
           d.lead && h('button', { class: 'chip-x', type: 'button', 'aria-label': `${name(id)?.name ?? 'Person'} entfernen`, onclick: () => devAction({ action: 'update', id: t.id, assignees: t.assignees.filter((x) => x !== id) }) }, icon('x'))))
           : [h('span', { class: 'muted small' }, '–')]),
-        d.lead && others.length > 0 && h('select', { class: 'dev-add', 'aria-label': 'Jemanden zuweisen', onchange: (e) => e.target.value && devAction({ action: 'update', id: t.id, assignees: [...t.assignees, e.target.value] }) },
-          h('option', { value: '' }, '+'), others.map((p) => h('option', { value: p.id }, p.name)))),
+        d.lead && others.length > 0 && personPicker({ people: others, cls: 'icon-btn dev-add', label: 'Jemanden zuweisen', content: icon('plus'),
+          onPick: (id) => devAction({ action: 'update', id: t.id, assignees: [...t.assignees, id] }) })),
       h('span', { class: `small ${overdue(t) ? 'late' : 'muted'}`, role: 'cell' }, dueText(t.due)),
       h('div', { class: 'dev-actions', role: 'cell' },
         isDev && !mine && t.status !== 'done' && h('button', { class: 'icon-btn', type: 'button', title: 'Übernehmen', 'aria-label': 'Übernehmen', onclick: () => devAction({ action: 'update', id: t.id, take: true }) }, icon('claim')),

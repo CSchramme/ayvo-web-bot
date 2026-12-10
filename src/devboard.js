@@ -33,7 +33,7 @@ export const canDev = (m) => isDevLead(m) || DEV.some((k) => has(m, k)) || grant
 async function developers(guild) {
   const all = await guild.members.list({ limit: 1000 }).catch(() => guild.members.cache);
   return [...all.values()].filter((m) => !m.user.bot && DEV.some((k) => has(m, k)))
-    .map((m) => ({ id: m.id, name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }) }))
+    .map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

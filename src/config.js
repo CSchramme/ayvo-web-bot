@@ -4,6 +4,8 @@ import { PermissionFlagsBits as P } from 'discord.js';
 
 export const OWNER_ID = '1325861926663880769';   // Inhaber von Ayvo: bekommt die Rolle Founder
 export const MANAGER_ID = '1227890622153883668'; // Discord Manager: bekommt die Rolle Discord Manager, darf als Einziger /setup
+// Rechtliches im Team-Panel (Verträge, Verschwiegenheitserklärungen): nur diese Personen sehen es. Weitere IDs hier ergänzen.
+export const LEGAL_IDS = [MANAGER_ID];
 export const GUILD_ID = '1579506402114670612';
 
 // ---------- Rechte-Bausteine ----------

@@ -450,3 +450,7 @@ Unter jeder Vorschlagskarte in #vorschläge gibt es den Knopf **Status** (nur Le
 ## Honeypot #nicht-schreiben
 
 Ein Kanal in der Community mit deutlicher Warnung. Spam-Bots schreiben trotzdem hinein: Der Bot bannt sie sofort, Discord löscht dabei ihre Nachrichten der letzten Stunde auf dem ganzen Server, und #team-moderation bekommt eine Meldung. Das Team (und wer Nachrichten verwalten darf) wird nicht gebannt, die Nachricht wird nur gelöscht. Bannen braucht das Recht „Mitglieder bannen“ für den Bot.
+
+## Rechtliches
+
+Bereich Verwaltung > Rechtliches im Team-Panel: pro Person Verträge, Verschwiegenheitserklärungen, Einverständnis der Eltern und Sonstiges hochladen (PDF, Bild, Word, bis 25 MB). Sehen darf das nur, wer in `LEGAL_IDS` in `src/config.js` steht (Standard: nur der Discord Manager). Die Dateien liegen auf dem Bot-Server unter `data/legal/` und zählen nicht zum Drive-Speicher. Der Filter „Ohne Verschwiegenheit“ zeigt, wem die Erklärung noch fehlt.

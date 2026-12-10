@@ -5,6 +5,7 @@ import {
   GuildFeature, GuildVerificationLevel as Verify,
 } from 'discord.js';
 import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
+import { refreshSuggestions } from './suggestions.js';
 import { dutiesPanel, faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, teamLinksPanel, welcomePanel } from './content.js';
 import { ensureAutoMod } from './automod.js';
 import { receptionPanel, syncOffices } from './office.js';
@@ -231,6 +232,9 @@ export async function runSetup(guild, { wipe = false } = {}) {
   await upsert(get('roles'), 'roles', rolesPanel());
   await upsert(get('support'), 'support', supportPanel());
   await upsert(get('betaApply'), 'betaApply', betaPanel());
+  // Vorschlagskarten auf den aktuellen Aufbau bringen (Status-Knopf), liegengebliebene Vorschläge zu Karten machen
+  const ideas = await refreshSuggestions(guild).catch((e) => { notes.push(`Vorschläge nicht aktualisiert: ${e.message}`); return null; });
+  if (ideas?.failed) notes.push(`${ideas.failed} Vorschläge ließen sich nicht aktualisieren (Details im Log).`);
   await guild.members.fetch().catch(() => {}); // für Rezeption und Zuständigkeiten (braucht den Server Members Intent)
   await syncOffices(guild).catch((e) => notes.push(`Büros nicht vollständig angelegt: ${e.message}`));
   await upsert(get('reception'), 'reception', receptionPanel(guild));

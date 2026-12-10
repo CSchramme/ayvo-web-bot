@@ -35,21 +35,54 @@ const voteRow = (s) => new ActionRowBuilder().addComponents(
   button('idea:manage', 'Status', 'einstellungen'), // nur Leitung und Management, prüft der Klick
 );
 
+/** Die Karte eines Vorschlags, immer im aktuellen Aufbau (auch zum Erneuern alter Karten). */
+function suggestionCard(s, avatarUrl) {
+  const c = new ContainerBuilder().setAccentColor(ACCENT)
+    .addSectionComponents((sec) => sec
+      .addTextDisplayComponents((t) => t.setContent(`### ${em('licht')} Vorschlag #${s.num}\nvon <@${s.author}>`))
+      .setThumbnailAccessory((th) => th.setURL(avatarUrl)))
+    .addSeparatorComponents((sep) => sep.setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+    .addTextDisplayComponents((t) => t.setContent(s.text || '(kein Text)'))
+    .addSeparatorComponents((sep) => sep.setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+  if (s.status) c.addTextDisplayComponents((t) => t.setId(STATUS_ID).setContent(statusLine(s)));
+  return c.addTextDisplayComponents((t) => t.setId(TALLY).setContent(tally(s))).addActionRowComponents(voteRow(s));
+}
+
+/** /server update: alle Vorschlagskarten auf den aktuellen Aufbau bringen (z.B. Status-Knopf) und liegengebliebene
+ *  Nachrichten (Bot war offline) zu Karten machen. Rückgabe: { updated, converted, failed }. */
+export async function refreshSuggestions(guild) {
+  const out = { updated: 0, converted: 0, failed: 0 };
+  const channel = guild.channels.cache.get(state.channels.ideas);
+  if (!channel) return out;
+  for (const [cardId, s] of Object.entries(state.suggestions)) {
+    const card = await channel.messages.fetch(cardId).catch(() => null);
+    if (!card) continue; // gelöscht: Daten bleiben, schaden nicht
+    try {
+      // Text alter Karten steht nur in der Karte: der erste Textblock nach dem Kopf, der nicht Stimmen oder Status ist
+      s.text ??= card.components[0]?.toJSON().components.find((c, n) => n > 0 && c.type === 10 && ![TALLY, STATUS_ID].includes(c.id))?.content ?? '';
+      const user = await guild.client.users.fetch(s.author).catch(() => null);
+      const avatar = (user ?? guild.client.user).displayAvatarURL({ size: 128, extension: 'png' });
+      await card.edit({ components: [suggestionCard(s, avatar)], allowedMentions: { parse: [] } });
+      out.updated++;
+    } catch (err) {
+      console.error(`Vorschlag ${s.num}:`, err.message);
+      out.failed++;
+    }
+  }
+  save();
+  // Liegengebliebene Nachrichten von Mitgliedern, älteste zuerst
+  const loose = [...(await channel.messages.fetch({ limit: 100 }).catch(() => new Map())).values()]
+    .filter((m) => !m.author.bot && !m.system && m.content.trim()).sort((a, b) => a.createdTimestamp - b.createdTimestamp);
+  for (const m of loose) await onSuggestion(m).then(() => out.converted++, (err) => { console.error(err); out.failed++; });
+  return out;
+}
+
 /** Neue Nachricht in #vorschläge: als Karte neu posten, Original löschen, Thread zur Diskussion öffnen. */
 export async function onSuggestion(msg) {
   const text = msg.content.trim();
   if (!text) return; // nur Bild oder kein Message Content Intent: nichts anfassen
   const s = { num: (state.suggestionCount = (state.suggestionCount ?? 0) + 1), author: msg.author.id, up: [], down: [], text: text.slice(0, 3500) };
-  const c = new ContainerBuilder().setAccentColor(ACCENT)
-    .addSectionComponents((sec) => sec
-      .addTextDisplayComponents((t) => t.setContent(`### ${em('licht')} Vorschlag #${s.num}\nvon <@${msg.author.id}>`))
-      .setThumbnailAccessory((th) => th.setURL(msg.author.displayAvatarURL({ size: 128, extension: 'png' }))))
-    .addSeparatorComponents((sep) => sep.setDivider(true).setSpacing(SeparatorSpacingSize.Small))
-    .addTextDisplayComponents((t) => t.setContent(text.slice(0, 3500)))
-    .addSeparatorComponents((sep) => sep.setDivider(true).setSpacing(SeparatorSpacingSize.Small))
-    .addTextDisplayComponents((t) => t.setId(TALLY).setContent(tally(s)))
-    .addActionRowComponents(voteRow(s));
-  const card = await msg.channel.send({ components: [c], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+  const card = await msg.channel.send({ components: [suggestionCard(s, msg.author.displayAvatarURL({ size: 128, extension: 'png' }))], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
   state.suggestions[card.id] = s;
   save();
 
