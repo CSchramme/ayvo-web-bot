@@ -588,3 +588,15 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 .section-head { display: flex; align-items: center; gap: 8px; margin: 24px 0 12px; font-size: 15px; }
 .section-head .icon { width: 16px; height: 16px; }
 #apps-slot .workspace { margin-top: 0; }
+/* Akten */
+.case-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-bottom: 16px; }
+.case-filters .search { flex: 1; min-width: 220px; }
+.field.inline { margin: 0; }
+.case-list { display: grid; gap: 10px; }
+.case { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.case p { margin: 0; }
+.case-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.case-head .status { margin-left: auto; }
+.case-proof { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
+.case-proof blockquote { margin: 0; padding-left: 10px; border-left: 2px solid var(--line-strong); white-space: pre-wrap; word-break: break-word; font-size: 13px; }
+.case-proof a { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }

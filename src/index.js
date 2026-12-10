@@ -15,7 +15,7 @@ import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
-import { onAutoMod, onJoinRaid, onTeamPing, warnCommand } from './automod.js';
+import { onAutoMod, onJoinRaid, onSpam, onTeamPing, warnCommand } from './automod.js';
 import { onCount, quickLinks, tbCommand, websiteCommand } from './extras.js';
 import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
@@ -108,6 +108,7 @@ client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) levelMe
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onCount(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && state.tickets[msg.channelId]) onTicketMessage(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onTeamPing(msg).catch(console.error); });
+client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onSpam(msg).catch(console.error); });
 // Wer im Team schreibt, gilt 30 Minuten als aktiv und bekommt Tickets zugewiesen
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && msg.member) noteActivity(msg.member); });
 

@@ -519,6 +519,7 @@ function setupViews(me) {
   $('#views [data-view="support"]').hidden = !me.canSupport;
   $('#views [data-view="giveaways"]').hidden = !me.canGiveaway;
   $('#views [data-view="automod"]').hidden = !me.canMod;
+  $('#views [data-view="cases"]').hidden = !me.canMod;
   // Gruppen ohne sichtbaren Eintrag (z.B. Team für Support) ganz ausblenden
   document.querySelectorAll('#views .nav-group').forEach((g) => { g.hidden = ![...g.querySelectorAll('.tab')].some((t) => !t.hidden); });
   document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => { showView(b.dataset.view); navOpen(false); }));
@@ -527,7 +528,7 @@ function setupViews(me) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
   $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
 }
-const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte' };
+const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten' };
 let TICKETS = false; // Ticket-Ansicht eingerichtet (Support oder Bewerbungs-Tickets)
 let APPS_ONLINE = false; // darf Online-Bewerbungen sehen
 let HOME = 'support'; // Start-Reiter: Support, oder Bewerbungen für Personen ohne Team-Rolle
@@ -560,6 +561,7 @@ function showView(view, history = 'push') {
   $('#view-giveaways').hidden = view !== 'giveaways';
   $('#view-automod').hidden = view !== 'automod';
   $('#view-access').hidden = view !== 'access';
+  $('#view-cases').hidden = view !== 'cases';
   // Eine Ticket-Ansicht für beide Bereiche: im Support normale Tickets, unter Bewerbungen nur Bewerbungs-Tickets
   if (TICKETS && (view === 'support' || view === 'apps')) {
     const kind = view === 'apps' ? 'apply' : 'ticket';
@@ -567,7 +569,7 @@ function showView(view, history = 'push') {
     if (S.kind !== kind) { S.kind = kind; if (S.selected) deselect(); else renderList(); }
   }
   $('#apps-online-head').hidden = !TICKETS || !APPS_ONLINE;
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte' }[view];
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
@@ -575,6 +577,7 @@ function showView(view, history = 'push') {
   if (view === 'dev') loadDev();
   if (view === 'apps' && APPS_ONLINE) loadApps();
   if (view === 'access') loadAccess();
+  if (view === 'cases') loadCases();
   if (view === 'giveaways') loadGiveaways();
   if (view === 'automod') loadAutomod();
 }
@@ -622,6 +625,15 @@ function renderAccess() {
 
 // ---------- AutoMod ----------
 function setupAutomod() {
+  setupCases();
+  $('#spam-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#spam-save').disabled = true;
+    try {
+      await api('/api/automod/spam', { enabled: $('#spam-on').checked, messages: $('#spam-messages').value, seconds: $('#spam-seconds').value, repeats: $('#spam-repeats').value });
+      toast('Anti-Spam gespeichert.');
+    } catch (err) { toast(err.message); } finally { $('#spam-save').disabled = false; }
+  });
   $('#raid-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#raid-save').disabled = true;
@@ -640,7 +652,7 @@ function setupAutomod() {
 }
 
 async function loadAutomod() {
-  loading('#am-rules', '#am-warns');
+  loading('#am-rules');
   let d;
   try { d = await api('/api/automod'); } catch (e) { return toast(e.message); }
   $('#am-words').value = d.words.join('\n');
@@ -670,16 +682,51 @@ async function loadAutomod() {
     return h('label', { class: 'check am-rule' }, box, h('span', {}, h('strong', {}, r.name), h('span', { class: 'muted small' },
       r.words && !d.words.length ? ' · erst Wörter eintragen' : !r.exists ? ' · fehlt, /server update ausführen' : ` · blockt ${r.label}`)));
   }));
-  $('#am-warns').replaceChildren(...(d.warnings.length ? d.warnings.map((w) => h('div', { class: 'gw-item' },
-    h('div', { class: 'gw-main' },
-      h('strong', {}, w.name),
-      h('span', { class: 'small' }, w.reason),
-      h('span', { class: 'muted small' }, `von ${w.by} · ${new Date(w.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}${w.active ? '' : ' · abgelaufen'}`)),
-    h('button', { class: 'btn', type: 'button', onclick: async () => {
-      if (!confirm(`Verwarnung von ${w.name} entfernen?`)) return;
-      try { await api('/api/automod/unwarn', { userId: w.userId, at: w.at }); loadAutomod(); } catch (err) { toast(err.message); }
-    } }, icon('trash'), 'Entfernen')))
-    : [h('p', { class: 'muted small' }, `Keine Verwarnungen. Sie zählen ${d.warnDays} Tage.`)]));
+  const s = d.antiSpam;
+  $('#spam-on').checked = s.enabled;
+  $('#spam-messages').value = s.messages;
+  $('#spam-seconds').value = s.seconds;
+  $('#spam-repeats').value = s.repeats;
+  for (const el of document.querySelectorAll('#spam-form input')) el.disabled = !d.canEdit;
+  $('#spam-save').hidden = !d.canEdit;
+}
+
+// ---------- Akten: jede Verwarnung mit Nummer, wer sie vergeben hat und Beweis ----------
+const K = { data: null, query: '', by: '', active: false };
+function setupCases() {
+  $('#case-search').addEventListener('input', (e) => { K.query = e.target.value.trim().toLowerCase(); renderCases(); });
+  $('#case-by').addEventListener('change', (e) => { K.by = e.target.value; renderCases(); });
+  $('#case-active').addEventListener('change', (e) => { K.active = e.target.checked; renderCases(); });
+}
+async function loadCases() {
+  loading('#case-list');
+  try { K.data = await api('/api/automod'); } catch (e) { return toast(e.message); }
+  const by = [...new Set(K.data.warnings.map((w) => w.by))].sort((a, b) => (a === 'AutoMod' ? -1 : b === 'AutoMod' ? 1 : a.localeCompare(b)));
+  $('#case-by').replaceChildren(h('option', { value: '' }, 'Alle'), ...by.map((b) => h('option', { value: b }, b)));
+  if (!by.includes(K.by)) K.by = '';
+  $('#case-by').value = K.by;
+  renderCases();
+}
+function renderCases() {
+  const d = K.data;
+  if (!d) return;
+  const list = d.warnings.filter((w) => (!K.by || w.by === K.by) && (!K.active || w.active)
+    && (!K.query || [w.case ? `#${w.case}` : '', w.name, w.tag, w.reason, w.evidence?.content ?? ''].join(' ').toLowerCase().includes(K.query)));
+  $('#case-list').replaceChildren(...(list.length ? list.map((w) => h('article', { class: 'case' },
+    h('div', { class: 'case-head' },
+      h('strong', {}, `${w.case ? `Akte #${w.case} · ` : ''}${w.name}`), w.tag && h('span', { class: 'muted small' }, `@${w.tag}`),
+      h('span', { class: `status ${w.active ? 'status-open' : 'status-closed'}` }, w.active ? 'aktiv' : 'abgelaufen')),
+    h('p', { class: 'small' }, w.reason),
+    h('p', { class: 'muted small' }, `Vergeben von ${w.by} · ${new Date(w.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`),
+    w.evidence && (w.evidence.content || w.evidence.match) && h('div', { class: 'case-proof' },
+      h('span', { class: 'muted small' }, 'Beweis', w.evidence.channelName ? ` aus #${w.evidence.channelName}` : '', w.evidence.match ? ` · Treffer: ${w.evidence.match}` : ''),
+      w.evidence.content && h('blockquote', {}, w.evidence.content),
+      w.evidence.url && h('a', { href: w.evidence.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external'), 'Nachricht in Discord')),
+    h('div', { class: 'gw-actions' }, h('button', { class: 'btn', type: 'button', onclick: async () => {
+      if (!confirm(`Akte von ${w.name} entfernen? Die Verwarnung zählt dann nicht mehr.`)) return;
+      try { await api('/api/automod/unwarn', { userId: w.userId, at: w.at }); loadCases(); } catch (err) { toast(err.message); }
+    } }, icon('trash'), 'Entfernen'))))
+    : [empty('shield', 'Keine Akten', K.query || K.by || K.active ? 'Für diesen Filter gibt es nichts.' : `Noch keine Verwarnungen. Sie zählen ${d.warnDays} Tage.`)]));
 }
 
 // ---------- Giveaways ----------

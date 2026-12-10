@@ -65,6 +65,7 @@
         <div class="nav-group">
           <p class="nav-label">Moderation</p>
           <button class="tab" type="button" data-view="automod" hidden><span data-icon="shield"></span>AutoMod</button>
+          <button class="tab" type="button" data-view="cases" hidden><span data-icon="layers"></span>Akten</button>
         </div>
       </nav>
     </aside>
@@ -229,6 +230,18 @@
       </section>
 
       <!-- Entwicklung: Aufgaben und wer woran arbeitet (Entwicklung und Leitung) -->
+      <!-- Akten: alle Verwarnungen mit Beweis (wer AutoMod sieht) -->
+      <section id="view-cases" hidden>
+        <div class="card form-card">
+          <div class="case-filters">
+            <label class="search"><span data-icon="search"></span><input id="case-search" type="search" placeholder="Name, Nummer, Grund oder Beweis" aria-label="Akten durchsuchen"></label>
+            <label class="field inline"><span>Vergeben von</span><select id="case-by"></select></label>
+            <label class="check"><input id="case-active" type="checkbox">Nur aktive</label>
+          </div>
+          <div id="case-list" class="case-list"></div>
+        </div>
+      </section>
+
       <!-- Rechte: wer im Panel zusätzlich was darf (Founder und Discord Manager) -->
       <section id="view-access" class="team-grid" hidden>
         <div class="card form-card">
@@ -295,10 +308,17 @@
           <label class="check"><input id="raid-pause" type="checkbox">Einladungen im Raid-Modus pausieren</label>
           <div class="update-actions"><button id="raid-save" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
         </form>
-        <div class="card form-card">
-          <h2><span data-icon="bell"></span>Letzte Verwarnungen</h2>
-          <div id="am-warns" class="gw-list"></div>
-        </div>
+        <form id="spam-form" class="card form-card" novalidate>
+          <h2><span data-icon="bell"></span>Anti-Spam</h2>
+          <p class="hint">Flutet jemand einen Kanal oder schickt dieselbe Nachricht mehrmals, löscht der Bot die Nachrichten und verwarnt. Das Team, Tickets und #zählen sind ausgenommen. Alle Verwarnungen stehen unter Akten.</p>
+          <label class="check"><input id="spam-on" type="checkbox">Anti-Spam an</label>
+          <div class="grid-2 even">
+            <label class="field"><span>Nachrichten</span><input id="spam-messages" type="number" min="3" max="30"></label>
+            <label class="field"><span>in Sekunden</span><input id="spam-seconds" type="number" min="3" max="60"></label>
+            <label class="field"><span>Gleiche Nachricht <em>wie oft, in 30 Sekunden</em></span><input id="spam-repeats" type="number" min="2" max="10"></label>
+          </div>
+          <div class="update-actions"><button id="spam-save" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
+        </form>
         </div>
       </section>
 

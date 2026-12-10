@@ -110,6 +110,29 @@ export async function endRaid(guild, byName) {
   await modLog(guild, `Raid-Modus aus (${byName}). ${joins} Beitritte, ${kicked} neue Konten gekickt. Einladungen sind wieder offen.`);
 }
 
+// ---------- Anti-Spam: zu viele Nachrichten in kurzer Zeit oder dieselbe Nachricht mehrmals -> löschen und verwarnen ----------
+// Discords eigene Spam-Regel erkennt verdächtige Inhalte, nicht aber jemanden, der den Kanal flutet. Das macht der Bot.
+state.antiSpam ??= { enabled: true, messages: 6, seconds: 8, repeats: 3 };
+// shortcut: nur im Speicher und pro Person bis zur nächsten Nachricht, reicht für kurze Zeitfenster
+const recentMsgs = new Map(); // userId -> [{ at, text, msg }]
+export async function onSpam(msg) {
+  const cfg = state.antiSpam;
+  if (!cfg.enabled || !msg.member || msg.author.bot || msg.system || isTeam(msg.member) || state.tickets[msg.channelId] || msg.channelId === state.channels.counting) return;
+  const now = Date.now();
+  const list = (recentMsgs.get(msg.author.id) ?? []).filter((m) => now - m.at < Math.max(cfg.seconds, 30) * 1000);
+  list.push({ at: now, text: msg.content.trim().toLowerCase(), msg });
+  recentMsgs.set(msg.author.id, list);
+  const burst = list.filter((m) => now - m.at < cfg.seconds * 1000);
+  const same = list.at(-1).text ? list.filter((m) => m.text === list.at(-1).text) : [];
+  const flood = burst.length >= cfg.messages;
+  if (!flood && same.length < cfg.repeats) return;
+  recentMsgs.delete(msg.author.id);
+  const hits = flood ? burst : same;
+  await Promise.all(hits.map((m) => m.msg.delete().catch(() => {})));
+  await warn(msg.member, flood ? `Anti-Spam: ${hits.length} Nachrichten in ${cfg.seconds} Sekunden` : `Anti-Spam: dieselbe Nachricht ${hits.length}-mal`, 'AutoMod', null, 0,
+    { content: hits.map((m) => m.msg.content).filter(Boolean).join(' | ').slice(0, 1000), channel: msg.channelId });
+}
+
 // ---------- Team-Panel: AutoMod-Regeln, eigene Wörter, Verwarnungen ----------
 export const canMod = (m) => m.permissions.has(PermissionFlagsBits.ModerateMembers) || granted(m, 'automod');
 const canEditMod = (m) => m.permissions.has(PermissionFlagsBits.ManageGuild);
@@ -124,10 +147,11 @@ export async function automodApi(method, action, body, guild, me) {
       return { key: r.name, name: r.name.replace(/^Ayvo: /, ''), label: r.label, exists: !!x, enabled: !!x?.enabled, words: !!r.words };
     });
     const warnings = Object.entries(state.warnings).flatMap(([userId, list]) => list.map((w) => ({
-      userId, name: guild.members.cache.get(userId)?.displayName ?? `ID ${userId}`, reason: w.reason, by: w.byName, at: w.at,
-      active: Date.now() - w.at < WARN_DAYS * 86_400_000,
-    }))).sort((a, b) => b.at - a.at).slice(0, 100);
-    return [200, { canEdit: canEditMod(me), rules, words: state.automodWords, warnings, warnDays: WARN_DAYS, antiRaid: state.antiRaid, raid: state.raid }];
+      userId, name: guild.members.cache.get(userId)?.displayName ?? `ID ${userId}`, tag: guild.members.cache.get(userId)?.user.username ?? '',
+      case: w.case ?? null, reason: w.reason, by: w.byName, at: w.at, active: Date.now() - w.at < WARN_DAYS * 86_400_000,
+      evidence: w.evidence ? { ...w.evidence, channelName: guild.channels.cache.get(w.evidence.channel)?.name ?? null } : null,
+    }))).sort((a, b) => b.at - a.at).slice(0, 500);
+    return [200, { canEdit: canEditMod(me), rules, words: state.automodWords, warnings, warnDays: WARN_DAYS, antiRaid: state.antiRaid, raid: state.raid, antiSpam: state.antiSpam }];
   }
   if (method !== 'POST') return [405, { error: 'Nicht erlaubt' }];
   if (action === 'unwarn') {
@@ -145,6 +169,12 @@ export async function automodApi(method, action, body, guild, me) {
     return [200, { ok: true }];
   }
   if (!canEditMod(me)) return [403, { error: 'Regeln und Wörter ändern Founder, Discord Manager und Management (Recht „Server verwalten“).' }];
+  if (action === 'spam') {
+    const int = (v, min, max) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
+    state.antiSpam = { enabled: body.enabled === true, messages: int(body.messages, 3, 30), seconds: int(body.seconds, 3, 60), repeats: int(body.repeats, 2, 10) };
+    save();
+    return [200, { ok: true }];
+  }
   if (action === 'raid') {
     const int = (v, min, max) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
     state.antiRaid = { enabled: body.enabled === true, joins: int(body.joins, 3, 100), seconds: int(body.seconds, 10, 600),
@@ -178,9 +208,12 @@ const active = (userId) => (state.warnings[userId] ?? []).filter((w) => Date.now
 export const minutes = (m) => (m >= 1440 ? `${m / 1440} ${m === 1440 ? 'Tag' : 'Tage'}` : m >= 60 ? `${m / 60} ${m === 60 ? 'Stunde' : 'Stunden'}` : `${m} Minuten`);
 
 /** Verwarnung speichern, per DM mitteilen, protokollieren, ggf. Timeout. Rückgabe: { count, timeout } (timeout in Minuten oder 0). */
-export async function warn(member, reason, byName, byId = null, minTimeout = 0) {
+// Akte: jede Verwarnung bekommt eine Nummer und, wenn vorhanden, den Beweis (Nachricht, Kanal, Treffer)
+state.caseSeq ??= 0;
+export async function warn(member, reason, byName, byId = null, minTimeout = 0, evidence = null) {
   const list = (state.warnings[member.id] ??= []);
-  list.push({ reason, by: byId, byName, at: Date.now() });
+  const kase = ++state.caseSeq;
+  list.push({ case: kase, reason, by: byId, byName, at: Date.now(), ...(evidence ? { evidence } : {}) });
   save();
   const count = active(member.id).length;
   const timeout = Math.max(WARN_STEPS.filter(([n]) => count >= n).at(-1)?.[1] ?? 0, minTimeout);
@@ -192,7 +225,8 @@ export async function warn(member, reason, byName, byId = null, minTimeout = 0) 
   })).catch(() => {}); // DMs geschlossen
   const log = member.guild.channels.cache.get(state.channels.modLog);
   await log?.send(card({
-    sections: [`### ${em('warnung')} Verwarnung ${count}\n<@${member.id}> (@${member.user.username}) · ${reason}\nvon ${byName}` +
+    sections: [`### ${em('warnung')} Akte #${kase} · Verwarnung ${count}\n<@${member.id}> (@${member.user.username}) · ${reason}\nvon ${byName}` +
+      (evidence?.content ? `\n>>> ${evidence.content.slice(0, 500)}\n` : '') +
       (timeout ? `\n**Timeout ${minutes(timeout)}**${member.moderatable ? '' : ' nicht möglich (Rolle zu hoch)'}` : '')],
   })).catch(console.error);
   return { count, timeout };
@@ -205,7 +239,8 @@ export async function onAutoMod(execution) {
   const def = RULES.find((r) => r.name === rule?.name);
   if (!def) return;
   const member = execution.member ?? await execution.guild.members.fetch(execution.userId).catch(() => null);
-  if (member && !member.user.bot) await warn(member, `AutoMod: ${def.label}`, 'AutoMod');
+  const evidence = { content: (execution.content ?? '').slice(0, 1000), match: execution.matchedKeyword ?? execution.matchedContent ?? null, channel: execution.channelId ?? null };
+  if (member && !member.user.bot) await warn(member, `AutoMod: ${def.label}`, 'AutoMod', null, 0, evidence);
 }
 
 // ---------- Teammitglieder ohne Grund markieren: 1. Mal Verwarnung, ab dem 2. Mal (in WARN_DAYS) zusätzlich Timeout ----------
@@ -219,7 +254,7 @@ export async function onTeamPing(msg) {
   const list = (state.teamPings[msg.author.id] = [...(state.teamPings[msg.author.id] ?? []).filter((at) => at > since), Date.now()]);
   save();
   const again = list.length >= 2;
-  const { timeout } = await warn(msg.member, 'Teammitglied ohne Grund markiert', 'Bot', null, again ? PING_TIMEOUT : 0);
+  const { timeout } = await warn(msg.member, 'Teammitglied ohne Grund markiert', 'Bot', null, again ? PING_TIMEOUT : 0, { content: msg.content.slice(0, 1000), channel: msg.channelId, url: msg.url });
   await msg.reply({
     content: `${em('warnung')} Bitte markiere das Team nicht ohne Grund. Für Fragen öffne ein Ticket im Support. ` +
       (timeout ? `Das war nicht das erste Mal: **${minutes(timeout)}** Timeout.` : 'Das ist eine Verwarnung, beim nächsten Mal gibt es einen Timeout.'),
@@ -257,6 +292,7 @@ export async function warnCommand(i) {
     return i.reply(ephemeral(`${em('fehler')} ${member.displayName} steht in der Hierarchie nicht unter dir.`));
   }
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const { count, timeout } = await warn(member, i.options.getString('grund'), i.member.displayName, i.user.id);
+  const proof = i.options.getString('beweis')?.trim();
+  const { count, timeout } = await warn(member, i.options.getString('grund'), i.member.displayName, i.user.id, 0, proof ? { content: proof, channel: i.channelId } : null);
   return i.editReply(`${em('erfolg')} ${member.displayName} verwarnt (${count}. aktive Verwarnung)${timeout ? `, Timeout ${minutes(timeout)}` : ''}.`);
 }
