@@ -523,7 +523,13 @@
             <div id="dev-beta-list" class="beta-list"></div>
           </div>
           <div id="dev-team" class="dev-pane" hidden>
-            <div id="dev-people" class="dev-people"></div>
+            <div class="dev-toolbar">
+              <label class="search"><span data-icon="search"></span><input id="dev-team-search" type="search" placeholder="Name, @tag oder Rolle" aria-label="Entwickler-Team durchsuchen" autocomplete="off"></label>
+              <label class="field inline"><select id="dev-team-role" aria-label="Nach Rolle filtern"><option value="">Alle Rollen</option><option value="devLead">Lead Developer</option><option value="developer">Developer</option><option value="devTrial">Dev-Trainee</option></select></label>
+              <label class="field inline"><select id="dev-team-sort" aria-label="Sortieren"><option value="load">Meiste Aufgaben zuerst</option><option value="free">Freieste zuerst</option><option value="name">Nach Name</option></select></label>
+              <span id="dev-team-count" class="muted small"></span>
+            </div>
+            <div id="dev-people" class="card dev-ttable" role="table" aria-label="Entwickler-Team"></div>
           </div>
         </div>
         <dialog id="task-dialog" class="drive-dialog task-dialog">

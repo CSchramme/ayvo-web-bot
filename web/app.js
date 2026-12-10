@@ -1818,7 +1818,7 @@ async function sendUpdate(e) {
 // ---------- Entwicklung: eigenes Dashboard mit Seitenleiste (Dashboard, Aufgaben, Meine Aufgaben, Kalender, Team) ----------
 const TASK = { open: 'Offen', doing: 'In Arbeit', review: 'Review', done: 'Erledigt' };
 const PRIO = { critical: 'Kritisch', high: 'Hoch', medium: 'Mittel', low: 'Niedrig' };
-const DV = { data: null, mode: 'dash', tab: 'all', query: '', prio: '', who: '', month: null, day: null, edit: null, bq: '', bs: 'new' };
+const DV = { data: null, mode: 'dash', tab: 'all', query: '', prio: '', who: '', month: null, day: null, edit: null, bq: '', bs: 'new', tq: '', trole: '', tsort: 'load' };
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => dayKey(new Date());
 const overdue = (t) => t.due && t.status !== 'done' && t.due < today();
@@ -2061,13 +2061,35 @@ function renderDevBeta(d) {
   }) : [empty('bug', 'Kein Beta-Feedback', DV.bq || DV.bs !== 'all' ? 'Für diesen Filter gibt es nichts.' : 'Meldungen aus dem Beta-Portal erscheinen hier.')]));
 }
 
+// Entwickler-Team als Tabelle: auch mit vielen Personen übersichtlich, Suche, Rollenfilter, Sortierung. Klick zeigt die Aufgaben der Person.
 function renderDevTeam(d) {
-  $('#dev-people').replaceChildren(...(d.devs.length ? d.devs.map((p) => {
+  if (!$('#dev-team-search').dataset.ready) {
+    $('#dev-team-search').dataset.ready = '1';
+    $('#dev-team-search').addEventListener('input', (e) => { DV.tq = e.target.value.trim().toLowerCase().replace(/^@/, ''); renderDevTeam(DV.data); });
+    $('#dev-team-role').addEventListener('change', (e) => { DV.trole = e.target.value; renderDevTeam(DV.data); });
+    $('#dev-team-sort').addEventListener('change', (e) => { DV.tsort = e.target.value; renderDevTeam(DV.data); });
+  }
+  const ROLE = { devLead: 'Lead Developer', developer: 'Developer', devTrial: 'Dev-Trainee' };
+  const stats = (p) => {
     const mine = d.tasks.filter((t) => t.assignees.includes(p.id));
-    const open = mine.filter((t) => t.status !== 'done');
-    return h('div', { class: 'card dev-person' }, avatar(p),
-      h('div', {}, h('strong', {}, p.name),
-        h('p', { class: 'muted small' }, `${open.length} offen · ${mine.length - open.length} erledigt`),
-        open.length ? h('ul', {}, open.map((t) => h('li', {}, `#${t.id} ${t.title}`, h('span', { class: `dev-status st-${t.status}` }, TASK[t.status])))) : h('p', { class: 'muted small' }, 'Gerade keine Aufgabe')));
-  }) : [h('p', { class: 'muted small' }, 'Noch niemand mit einer Entwickler-Rolle.')]));
+    const by = (s) => mine.filter((t) => t.status === s).length;
+    return { open: by('open'), doing: by('doing'), review: by('review'), done: by('done'), late: mine.filter(overdue).length, now: mine.find((t) => t.status === 'doing') };
+  };
+  const rows = d.devs.map((p) => ({ p, s: stats(p) }))
+    .filter(({ p }) => (!DV.trole || p.role === DV.trole) && (!DV.tq || `${p.name} ${p.tag} ${ROLE[p.role] ?? ''}`.toLowerCase().includes(DV.tq)))
+    .sort((a, b) => (DV.tsort === 'name' ? a.p.name.localeCompare(b.p.name, 'de')
+      : DV.tsort === 'free' ? (a.s.open + a.s.doing) - (b.s.open + b.s.doing) || a.p.name.localeCompare(b.p.name, 'de')
+        : (b.s.open + b.s.doing + b.s.review) - (a.s.open + a.s.doing + a.s.review) || a.p.name.localeCompare(b.p.name, 'de')));
+  $('#dev-team-count').textContent = DV.tq || DV.trole ? `${rows.length} von ${d.devs.length}` : `${d.devs.length} im Entwickler-Team`;
+  const num = (n, cls = '') => h('span', { class: `dev-num ${n ? cls : 'zero'}`, role: 'cell' }, String(n));
+  $('#dev-people').replaceChildren(...(rows.length ? [
+    h('div', { class: 'dev-trow dev-thead', role: 'row' }, ...['Person', 'Rolle', 'Offen', 'In Arbeit', 'Review', 'Erledigt', 'Überfällig', 'Gerade dran'].map((x) => h('span', { role: 'columnheader' }, x))),
+    ...rows.map(({ p, s }) => h('button', { class: 'dev-trow', type: 'button', role: 'row', title: `Aufgaben von ${p.name} zeigen`,
+      onclick: () => { DV.who = p.id; DV.mode = 'tasks'; renderDev(); } },
+    h('span', { class: 'dev-tperson', role: 'cell' }, avatar(p, 'sm'), h('span', {}, h('strong', {}, p.name), h('span', { class: 'muted small' }, `@${p.tag}`))),
+    h('span', { class: 'small muted', role: 'cell' }, ROLE[p.role] ?? ''),
+    num(s.open), num(s.doing, 'doing'), num(s.review, 'review'), num(s.done), num(s.late, 'late'),
+    h('span', { class: 'small dev-tnow', role: 'cell' }, s.now ? `#${s.now.id} ${s.now.title}` : h('span', { class: 'muted' }, 'nichts')))),
+  ] : [empty('users', d.devs.length ? 'Niemand gefunden' : 'Noch kein Entwickler-Team', d.devs.length ? 'Versuche einen anderen Namen oder Filter.' : 'Noch niemand mit einer Entwickler-Rolle.')]));
 }
+

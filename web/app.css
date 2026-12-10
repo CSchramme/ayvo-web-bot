@@ -521,14 +521,6 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 
 /* ---------- Entwicklung ---------- */
 #view-dev { display: grid; gap: 14px; }
-.dev-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-.dev-person { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--raise); }
-.dev-person strong { font-size: 14px; }
-.dev-person ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
-.dev-person li { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-.dev-person li .dev-status { height: 22px; padding: 0 8px; font-size: 10px; }
-.dev-person > div { flex: 1; min-width: 0; }
-.dev-person p { margin: 4px 0 0; }
 .dev-assign { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-top: 6px; }
 .dev-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .dev-col { padding: 14px; display: grid; gap: 10px; }
@@ -834,7 +826,6 @@ label.btn input[type=file] { display: none; }
 .cal-item.event { border-left-color: #d4d7dc; background: rgba(255, 255, 255, 0.08); }
 .cal-item.late { border-left-color: var(--danger); background: rgba(232, 161, 161, 0.1); }
 .cal-item.done { opacity: 0.5; }
-.dev.drive #dev-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .task-dialog { width: min(620px, 94vw); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .dev-checks { display: grid; gap: 6px; margin-bottom: 8px; }
@@ -940,3 +931,23 @@ label.btn input[type=file] { display: none; }
 .group[open] .group-head > .icon:first-child { transform: none; }
 .picker-field { width: 100%; justify-content: flex-start; height: 40px; }
 .picker-field .muted { font-weight: 400; }
+
+/* Entwickler-Team als Tabelle */
+.dev-ttable { padding: 6px; display: grid; min-width: 0; overflow: hidden; }
+.dev-trow { display: grid; grid-template-columns: minmax(150px, 1.3fr) 110px repeat(5, 62px) minmax(110px, 1.5fr); gap: 8px; align-items: center; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; }
+button.dev-trow { cursor: pointer; }
+button.dev-trow:hover { background: rgba(255, 255, 255, 0.04); }
+.dev-thead { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid var(--line); border-radius: 0; }
+.dev-tperson { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dev-tperson > span { display: grid; min-width: 0; line-height: 1.3; }
+.dev-tperson strong, .dev-tnow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-num { font-variant-numeric: tabular-nums; font-weight: 600; }
+.dev-num.zero { color: var(--dim); font-weight: 400; }
+.dev-num.doing { color: var(--claimed); }
+.dev-num.late { color: #f0a5a5; }
+#dev-team .dev-toolbar { margin-bottom: 12px; }
+#dev-team .field.inline select { height: 38px; }
+@media (max-width: 1100px) {
+  .dev-trow { grid-template-columns: minmax(160px, 1fr) repeat(3, 64px); }
+  .dev-trow > :nth-child(2), .dev-trow > :nth-child(6), .dev-trow > :nth-child(7), .dev-trow > :nth-child(8) { display: none; }
+}
