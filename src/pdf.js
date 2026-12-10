@@ -197,3 +197,140 @@ export async function devTaskPdf({ name = '', due } = {}) {
   });
   return doc.save();
 }
+
+// Geheimhaltungsvereinbarung für Developer. Text hier pflegen; Änderungen gelten nur für neu unterschriebene Exemplare.
+const NDA_PARTY = 'Christoph Schramme, c/o Kein Impressum GmbH, Helene-Lange-Straße 47, 23558 Lübeck, handelnd für das Projekt Ayvo';
+const NDA = [
+  ['Präambel', ['Ayvo entwickelt eine Oberfläche für Home Assistant mit App, Cloud und Website. Der Developer wirkt freiwillig an dieser Entwicklung mit und erhält dafür Zugang zu Informationen, die nicht öffentlich sind. Diese Vereinbarung regelt, wie damit umzugehen ist.']],
+  ['§ 1 Vertrauliche Informationen', [
+    '(1) Vertraulich sind alle Informationen, die der Developer im Zusammenhang mit Ayvo erhält oder selbst erstellt, gleich in welcher Form und ob sie als vertraulich gekennzeichnet sind. Dazu gehören insbesondere:',
+    ['Quellcode, Repositories, Architektur, Schnittstellen und Datenbanken;', 'unveröffentlichte Funktionen, Versionen, Designs, Roadmaps und Termine;', 'Zugangsdaten, Schlüssel, Tokens sowie Angaben zu Servern und Infrastruktur;', 'Inhalte interner Discord-Kanäle, des Team-Panels und des Team-Drives;', 'personenbezogene Daten von Nutzern, Beta-Testern und Teammitgliedern;', 'Geschäfts- und Finanzinformationen sowie Kooperationen.'],
+    '(2) Soweit diese Informationen Geschäftsgeheimnisse im Sinne von § 2 Nr. 1 GeschGehG sind, ist diese Vereinbarung Teil der angemessenen Geheimhaltungsmaßnahmen von Ayvo.',
+    '(3) Nicht vertraulich sind Informationen, die nachweislich ohne Verstoß gegen diese Vereinbarung allgemein bekannt sind oder werden, die dem Developer vorher rechtmäßig bekannt waren, die er von Dritten rechtmäßig ohne Geheimhaltungspflicht erhalten hat oder die Ayvo in Textform zur Veröffentlichung freigegeben hat.',
+  ]],
+  ['§ 2 Pflichten', [
+    '(1) Der Developer hält vertrauliche Informationen geheim. Er gibt sie nicht an Dritte weiter und veröffentlicht sie nicht, auch nicht auszugsweise, als Screenshot, in sozialen Netzwerken oder in Gesprächen.',
+    '(2) Er nutzt sie ausschließlich für seine Mitarbeit an Ayvo, nicht für eigene oder fremde Projekte.',
+    '(3) Quellcode und andere vertrauliche Inhalte gibt er nur in KI-Dienste oder andere externe Werkzeuge ein, die Ayvo dafür freigegeben hat.',
+    '(4) Er schützt Zugänge und Geräte angemessen: Zugangsdaten gibt er nicht weiter, für Discord und GitHub nutzt er die Zwei-Faktor-Anmeldung, seine Geräte sind mit Sperre gesichert. Vertrauliche Daten speichert er nur in den von Ayvo vorgesehenen Systemen und nur so weit, wie es für seine Aufgabe nötig ist.',
+    '(5) Anderen Teammitgliedern macht er vertrauliche Informationen nur zugänglich, soweit diese sie für ihre Aufgabe brauchen.',
+    '(6) Verstöße, verlorene oder abgeflossene Zugangsdaten und entdeckte Sicherheitslücken meldet er Ayvo unverzüglich.',
+  ]],
+  ['§ 3 Personenbezogene Daten', [
+    'Personenbezogene Daten verarbeitet der Developer nur, soweit es seine Aufgabe erfordert, und nur nach den Vorgaben von Ayvo (Art. 29, Art. 32 Abs. 4 DSGVO). Diese Pflicht gilt auch nach dem Ende der Mitarbeit. Verstöße gegen das Datenschutzrecht können als Ordnungswidrigkeit oder Straftat verfolgt werden.',
+  ]],
+  ['§ 4 Arbeitsergebnisse', [
+    '(1) An allen Arbeitsergebnissen, die der Developer für Ayvo erstellt, insbesondere Quellcode, Dokumentation, Designs, Grafiken und Texte, räumt er Ayvo das ausschließliche, übertragbare und zeitlich, räumlich und inhaltlich unbeschränkte Nutzungsrecht für alle bekannten Nutzungsarten ein. Das umfasst auch das Recht, die Ergebnisse zu bearbeiten, zu veröffentlichen, kommerziell zu verwerten und Dritten Rechte daran einzuräumen.',
+    '(2) Die Rechteeinräumung erfolgt unentgeltlich, weil die Mitarbeit unentgeltlich ist. Gesetzliche Ansprüche nach §§ 32, 32a UrhG bleiben unberührt. Ayvo darf den Developer als Mitwirkenden nennen, muss es aber nicht.',
+    '(3) Der Developer bringt keinen fremden Code und keine fremden Inhalte ein, deren Lizenz oder Rechte der Nutzung durch Ayvo entgegenstehen. Verwendete Open-Source-Bestandteile und ihre Lizenzen gibt er an.',
+  ]],
+  ['§ 5 Rückgabe und Löschung', [
+    'Endet die Mitarbeit oder verlangt Ayvo es, gibt der Developer alle Unterlagen und Datenträger mit vertraulichen Informationen zurück oder löscht sie einschließlich Kopien, soweit keine gesetzliche Pflicht zur Aufbewahrung besteht. Auf Verlangen bestätigt er die Löschung in Textform. Mit dem Ende der Mitarbeit enden alle Zugänge.',
+  ]],
+  ['§ 6 Dauer', [
+    'Die Vereinbarung gilt ab Unterzeichnung für die gesamte Dauer der Mitarbeit und für fünf Jahre nach deren Ende. Für Geschäftsgeheimnisse und personenbezogene Daten gilt sie ohne zeitliche Grenze, solange diese nicht öffentlich bekannt sind.',
+  ]],
+  ['§ 7 Erlaubte Offenlegung', [
+    'Diese Vereinbarung hindert nicht daran, Informationen offenzulegen, soweit ein Gesetz, ein Gericht oder eine Behörde es verlangt (Ayvo ist dann vorher zu informieren, soweit das erlaubt ist), Hinweise nach dem Hinweisgeberschutzgesetz oder nach § 5 GeschGehG zu geben oder sich von einer zur Verschwiegenheit verpflichteten Person beraten zu lassen. Minderjährige dürfen sich mit ihren Eltern besprechen.',
+  ]],
+  ['§ 8 Vertragsstrafe und Folgen eines Verstoßes', [
+    '(1) Für jeden schuldhaften Verstoß gegen §§ 2, 3 oder 5 zahlt der Developer eine Vertragsstrafe. Ihre Höhe bestimmt Ayvo nach billigem Ermessen unter Berücksichtigung von Schwere, Folgen und Verschulden, höchstens jedoch 2.500 Euro je Verstoß. Die Höhe kann im Streitfall vom zuständigen Gericht überprüft werden (§ 315 BGB).',
+    '(2) Weitergehende Ansprüche auf Unterlassung und Schadensersatz bleiben unberührt. Eine gezahlte Vertragsstrafe wird auf den Schadensersatz angerechnet.',
+    '(3) Bei einem Verstoß kann Ayvo die Mitarbeit sofort beenden und alle Zugänge sperren.',
+  ]],
+  ['§ 9 Kein Arbeitsverhältnis', [
+    'Die Mitarbeit ist freiwillig und unentgeltlich. Sie begründet kein Arbeits- oder Dienstverhältnis und keinen Anspruch auf Vergütung. Beide Seiten können die Mitarbeit jederzeit beenden. Die Pflichten aus dieser Vereinbarung bestehen nach § 6 fort.',
+  ]],
+  ['§ 10 Minderjährige', [
+    'Ist der Developer noch nicht 18 Jahre alt, wird diese Vereinbarung erst mit Zustimmung seiner gesetzlichen Vertreter wirksam (§§ 107, 108 BGB). Diese unterschreiben dazu unten. Bei gemeinsamem Sorgerecht unterschreiben beide Elternteile.',
+  ]],
+  ['§ 11 Schlussbestimmungen', [
+    '(1) Es gilt deutsches Recht.',
+    '(2) Änderungen und Ergänzungen bedürfen der Textform.',
+    '(3) Ist eine Bestimmung unwirksam, bleiben die übrigen wirksam. An die Stelle der unwirksamen Bestimmung tritt die gesetzliche Regelung.',
+    '(4) Jede Seite erhält ein unterschriebenes Exemplar oder einen Scan davon.',
+  ]],
+];
+
+/** Geheimhaltungsvereinbarung als PDF. p: { name, tag, userId } (optional, sonst leere Zeilen zum Ausfüllen). */
+export async function ndaPdf(p = {}) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const known = new Set(font.getCharacterSet());
+  const clean = (s) => [...String(s ?? '').normalize('NFC')].filter((c) => c === '\n' || known.has(c.codePointAt(0))).join('').trim();
+  doc.setTitle('Geheimhaltungsvereinbarung für Developer');
+  doc.setAuthor('Ayvo');
+  doc.setCreator('Ayvo Team-Panel');
+
+  let page;
+  let y;
+  const newPage = () => { page = doc.addPage([W, H]); y = H - M; };
+  const need = (h) => { if (y - h < M + 24) newPage(); };
+  const text = (s, { f = font, size = 10, color = INK, lead = 1.45, x = M } = {}) => {
+    for (const line of wrap(clean(s), f, size, W - M - x)) {
+      need(size * lead);
+      page.drawText(line, { x, y: y - size, size, font: f, color });
+      y -= size * lead;
+    }
+  };
+  // Feld zum Ausfüllen: Beschriftung klein, darüber der Wert oder eine leere Linie
+  const field = (label, value = '', x = M, w = W - 2 * M) => {
+    if (value) page.drawText(clean(value), { x, y: y - 12, size: 10.5, font, color: INK });
+    page.drawLine({ start: { x, y: y - 17 }, end: { x: x + w, y: y - 17 }, thickness: 0.6, color: MUTED });
+    page.drawText(label, { x, y: y - 27, size: 7.5, font, color: MUTED });
+  };
+  const row = (a, b) => { need(40); field(a[0], a[1], M, (W - 2 * M - 24) / 2); field(b[0], b[1], M + (W - 2 * M + 24) / 2, (W - 2 * M - 24) / 2); y -= 40; };
+
+  newPage();
+  text('Geheimhaltungsvereinbarung', { f: bold, size: 22, lead: 1.25 });
+  text('Vertraulichkeit und Nutzungsrechte für Developer bei Ayvo', { size: 11, color: MUTED });
+  y -= 18;
+  text('zwischen', { size: 9.5, color: MUTED });
+  text(NDA_PARTY);
+  text('nachfolgend „Ayvo“', { size: 9.5, color: MUTED });
+  y -= 10;
+  text('und', { size: 9.5, color: MUTED });
+  y -= 4;
+  row(['Vorname und Nachname'], ['Geburtsdatum']);
+  need(40); field('Anschrift'); y -= 40;
+  row(['Discord-Name', p.tag ? `@${p.tag}` : ''], ['Discord-ID', p.userId ?? '']);
+  text('nachfolgend „Developer“', { size: 9.5, color: MUTED });
+  y -= 8;
+
+  for (const [title, paras] of NDA) {
+    y -= 8;
+    need(50);
+    text(title, { f: bold, size: 11, lead: 1.6 });
+    for (const para of paras) {
+      if (Array.isArray(para)) para.forEach((it) => { need(15); page.drawText('\u2022', { x: M + 6, y: y - 10, size: 10, font, color: MUTED }); text(it, { x: M + 20 }); });
+      else text(para);
+      y -= 3;
+    }
+  }
+
+  // Unterschriften: jeder Block bleibt auf einer Seite
+  const sign = (who, name = '') => { need(86); text(who, { f: bold, size: 9.5, lead: 1.5 }); y -= 18; row(['Ort, Datum'], ['Unterschrift']); if (name) { text(name, { size: 9, color: MUTED }); } y -= 6; };
+  y -= 14;
+  need(120);
+  text('Unterschriften', { f: bold, size: 13, lead: 1.6 });
+  y -= 4;
+  sign('Für Ayvo', 'Christoph Schramme');
+  sign('Developer');
+  y -= 6;
+  need(180);
+  text('Nur wenn der Developer unter 18 ist: Zustimmung der gesetzlichen Vertreter', { f: bold, size: 9.5, lead: 1.5 });
+  text('Wir stimmen dieser Vereinbarung als gesetzliche Vertreter zu.', { size: 9.5, color: MUTED });
+  y -= 6;
+  for (const n of ['Erster Elternteil', 'Zweiter Elternteil']) { y -= 14; row([`${n}: Vorname, Nachname, Ort, Datum`], ['Unterschrift']); }
+
+  const pages = doc.getPages();
+  const who = clean(p.name);
+  pages.forEach((pg, i) => {
+    pg.drawLine({ start: { x: M, y: M - 6 }, end: { x: W - M, y: M - 6 }, thickness: 0.6, color: LINE });
+    pg.drawText(`Ayvo  ·  Geheimhaltungsvereinbarung${who ? ` für ${who}` : ''}  ·  Fassung Dezember 2026`, { x: M, y: M - 22, size: 8, font, color: MUTED });
+    const n = `Seite ${i + 1} von ${pages.length}`;
+    pg.drawText(n, { x: W - M - font.widthOfTextAtSize(n, 8), y: M - 22, size: 8, font, color: MUTED });
+  });
+  return doc.save();
+}

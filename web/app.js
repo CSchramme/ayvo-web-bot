@@ -1144,6 +1144,7 @@ function renderLegalDetail() {
         h('button', { class: 'tab', type: 'button', role: 'radio', 'aria-checked': String(LG.kind === k), 'aria-selected': String(LG.kind === k), onclick: () => { LG.kind = k; renderLegalDetail(); } }, l))),
       zone,
       h('span', { id: 'lg-status', class: 'small muted', 'aria-live': 'polite' })),
+    h('a', { class: 'btn legal-nda', href: `/api/legal/nda?user=${p.id}` }, icon('download'), 'Geheimhaltungsvereinbarung für diese Person (PDF)'),
     h('h3', { class: 'legal-sub' }, `Dokumente (${docs.length})`),
     docs.length ? h('div', { class: 'legal-docs' }, docs.map((x) => h('div', { class: 'drive-row legal-doc' },
       h('div', { class: 'legal-file' }, icon('file'), h('div', { class: 'legal-who' },

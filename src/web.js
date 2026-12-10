@@ -14,7 +14,7 @@ import { canMessages, messagesApi } from './messages.js';
 import { canDriveAdmin, canFile, driveApi, driveUpload, sendFile, sharedFile, storageApi } from './drive.js';
 import { canLegal, legalApi, legalUpload, sendLegal } from './legal.js';
 import { isTeam } from './teamdata.js';
-import { applicationPdf } from './pdf.js';
+import { applicationPdf, ndaPdf } from './pdf.js';
 import { APPLY_POSITIONS, APPLY_VIBE, APPLY_VIEWERS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, POINT_EMOJIS, UPDATE_TARGETS, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
@@ -549,6 +549,12 @@ async function handle(req, res, client, guild) {
   if (path.startsWith('/api/legal')) {
     if (!canLegal(me)) return send(res, 403, { error: 'Rechtliches sieht nur, wer dafür eingetragen ist.' });
     if (path === '/api/legal/upload' && req.method === 'POST') { const [code, out] = await legalUpload(req, me); return send(res, code, out); }
+    if (path === '/api/legal/nda' && req.method === 'GET') { // Geheimhaltungsvereinbarung zum Ausdrucken, mit ?user= vorausgefüllt
+      const m = guild.members.cache.get(url.searchParams.get('user') ?? '');
+      const file = `Geheimhaltungsvereinbarung${m ? `-${m.user.username}` : ''}.pdf`;
+      res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store', 'Content-Disposition': `attachment; filename="${file}"` });
+      return res.end(Buffer.from(await ndaPdf(m ? { name: m.displayName, tag: m.user.username, userId: m.id } : {})));
+    }
     const lm = path.match(/^\/api\/legal(?:\/([0-9a-f]{18})\/(download|delete))?$/);
     if (!lm) return send(res, 404, { error: 'Nicht gefunden' });
     if (lm[2] === 'download' && req.method === 'GET') return state.legal.docs[lm[1]] ? sendLegal(res, HEADERS, lm[1]) : send(res, 404, { error: 'Dokument nicht gefunden.' });

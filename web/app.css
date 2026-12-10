@@ -944,3 +944,4 @@ button.dev-trow:hover { background: rgba(255, 255, 255, 0.04); }
   .dev-trow { grid-template-columns: minmax(160px, 1fr) repeat(3, 64px); }
   .dev-trow > :nth-child(2), .dev-trow > :nth-child(6), .dev-trow > :nth-child(7), .dev-trow > :nth-child(8) { display: none; }
 }
+.legal-nda { justify-self: start; }
