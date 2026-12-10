@@ -39,7 +39,9 @@ const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
 // Die Hauptdomain ohne team. (z.B. ayvo-home.eu) zeigt die öffentliche Seite, bis es dort eine eigene Produktseite gibt
 const APEX = /^team\./.test(new URL(PUBLIC_URL).hostname) ? new URL(PUBLIC_URL).hostname.slice(5) : null;
-const APEX_FILES = ['/app.css', '/landing.css', '/landing.js', '/logo.png', '/favicon.png', '/api/public'];
+const APEX_FILES = ['/app.css', '/landing.css', '/landing.js', '/logo.png', '/favicon.png', '/og.png', '/api/public'];
+// Öffentliche Hauptadresse für Suchmaschinen (canonical, Sitemap, Vorschaubild)
+const SITE = APEX ? `https://${APEX}` : PUBLIC_URL;
 // Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.
 const KEY = process.env.SESSION_SECRET || randomBytes(32).toString('hex');
 const DAY = 86_400_000;
@@ -80,6 +82,10 @@ function send(res, status, body) {
   res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
 }
+function text(res, body, type = 'text/plain') {
+  res.writeHead(200, { ...HEADERS, 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'public, max-age=3600' });
+  res.end(body);
+}
 function redirect(res, location) {
   res.writeHead(302, { ...HEADERS, Location: location });
   res.end();
@@ -91,11 +97,12 @@ const FILES = {
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
-  '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png',
+  '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
 };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png' };
 async function file(res, path) {
-  const data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
+  let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
+  if (path === 'web/landing.html') data = String(data).replaceAll('%SITE%', SITE); // absolute Adressen für canonical und Vorschau
   res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
   res.end(data);
 }
@@ -431,6 +438,8 @@ async function handle(req, res, client, guild) {
   // Hauptdomain (team.ayvo-home.eu -> ayvo-home.eu, auch www.): zeigt die öffentliche Ayvo-Seite, alles andere geht zum Team
   if (SECURE && APEX && (host === APEX || host === `www.${APEX}`)) {
     if (req.method === 'GET' && path === '/') return file(res, 'web/landing.html');
+    if (req.method === 'GET' && path === '/robots.txt') return text(res, `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+    if (req.method === 'GET' && path === '/sitemap.xml') return text(res, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url></urlset>\n`, 'application/xml');
     if (!(req.method === 'GET' && APEX_FILES.includes(path))) return redirect(res, `${PUBLIC_URL}${path}${url.search}`);
   } else if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
     // 302 statt 301: Browser merken sich die Weiterleitung nicht, falls die Domain später eine eigene Seite bekommt
@@ -439,6 +448,8 @@ async function handle(req, res, client, guild) {
   }
 
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
+  // Team-Adresse: Panel-Seiten tragen selbst noindex; API und Login sind für Suchmaschinen tabu
+  if (req.method === 'GET' && path === '/robots.txt') return text(res, 'User-agent: *\nDisallow: /api/\nDisallow: /auth/\n');
   if (req.method === 'GET' && /^\/panel\/akten\/\d{1,7}$/.test(path)) return file(res, 'web/index.html'); // eigene Adresse je Akte
   if (req.method === 'GET' && /^\/ticket\/\d{1,7}$/.test(path)) return file(res, 'web/index.html'); // eigener Link je Ticket, das Panel öffnet es
   if (req.method === 'GET' && path === '/befehle') {
