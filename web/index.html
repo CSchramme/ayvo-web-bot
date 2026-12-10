@@ -130,11 +130,14 @@
       <section id="view-team" class="team-grid" hidden>
         <div class="card team-panel">
           <div class="panel-head">
-            <h2>Mitglieder</h2>
-            <label class="search">
-              <span data-icon="search"></span>
-              <input id="team-search" type="search" placeholder="Name suchen" aria-label="Team durchsuchen" autocomplete="off">
-            </label>
+            <h2>Mitglieder <span id="team-count" class="muted small"></span></h2>
+            <div class="team-tools">
+              <label class="search">
+                <span data-icon="search"></span>
+                <input id="team-search" type="search" placeholder="Name, @tag oder Rolle" aria-label="Team durchsuchen" autocomplete="off">
+              </label>
+              <label class="field inline"><select id="team-role" aria-label="Nach Rolle filtern"></select></label>
+            </div>
           </div>
           <p id="team-hint" class="note" hidden></p>
           <div id="team-list" class="team-list"></div>
@@ -142,10 +145,7 @@
         <div class="team-side">
           <form id="grant" class="card form-card">
             <h2><span data-icon="userplus"></span>Rolle vergeben</h2>
-            <label class="field"><span>Mitglied</span>
-              <input id="grant-user" list="people" placeholder="Name eingeben" autocomplete="off" required>
-              <datalist id="people"></datalist>
-            </label>
+            <div class="field"><span>Mitglied</span><div id="grant-pick"></div></div>
             <label class="field"><span>Rolle</span>
               <select id="grant-role" required></select>
             </label>

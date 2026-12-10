@@ -149,7 +149,7 @@ async function teamView(guild, me) {
       id: m.id, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }),
       roles: [...m.roles.cache.values()].filter((r) => keyOf[r.id]).sort((a, b) => b.position - a.position).map((r) => keyOf[r.id]),
     })),
-    people: people.map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username })),
+    people: people.map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }) })),
   };
 }
 const canTeamData = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles);
@@ -601,7 +601,7 @@ async function handle(req, res, client, guild) {
         const m = byId.get(id) ?? guild.members.cache.get(id);
         return { id, name: m?.displayName ?? `ID ${id}`, tag: m?.user.username ?? '', avatar: m?.displayAvatarURL({ size: 64 }) ?? null, areas };
       }),
-      people: people.map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username })),
+      people: people.map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }) })),
     });
   }
 

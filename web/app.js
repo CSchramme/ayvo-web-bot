@@ -102,11 +102,12 @@ function openPicker(anchor, people, onPick, label, extra) {
   const mark = () => rows.forEach((r, n) => { r.classList.toggle('active', n === at); if (n === at) r.scrollIntoView({ block: 'nearest' }); });
   const render = () => {
     const q = search.value.trim().toLowerCase();
-    const items = [...(extra && !q ? [extra] : []), ...people.filter((p) => !q || `${p.name} ${p.tag ?? ''}`.toLowerCase().includes(q))];
+    const all = people.filter((p) => !q || `${p.name} ${p.tag ?? ''}`.toLowerCase().includes(q));
+    const items = [...(extra && !q ? [extra] : []), ...all.slice(0, 80)]; // viele Mitglieder: Rest über die Suche
     rows = items.map((p) => h('button', { class: 'picker-row', type: 'button', role: 'option', onclick: () => pick(p.id) },
       p.icon ? h('span', { class: 'avatar avatar-fallback' }, icon(p.icon)) : avatar(p), h('span', { class: 'picker-name' }, h('strong', {}, p.name), p.tag && h('span', { class: 'muted small' }, `@${p.tag}`))));
     at = 0;
-    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'muted small picker-none' }, 'Niemand gefunden')]));
+    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'muted small picker-none' }, 'Niemand gefunden')]), ...(all.length > 80 ? [h('p', { class: 'muted small picker-none' }, `${all.length - 80} weitere: Namen tippen`)] : []));
     mark();
   };
   search.addEventListener('input', render);
@@ -662,7 +663,7 @@ async function act(id, action, button) {
 }
 
 // ---------- Team-Verwaltung (Founder, Discord Manager, Management, Team-Leitungen) ----------
-const T = { data: null, query: '' };
+const T = { data: null, query: '', role: '', closed: new Set(), pick: null };
 const role = (k) => T.data.roles.find((r) => r.key === k);
 const label = (p) => `${p.name} (@${p.tag})`;
 const tint = (el, r) => { el.style.setProperty('--c1', r.color); el.style.setProperty('--c2', r.color2 ?? r.color); return el; };
@@ -719,6 +720,7 @@ let HOME = 'support'; // Start-Reiter: Support, oder Bewerbungen für Personen o
 
 function setupTeam() {
   $('#team-search').addEventListener('input', (e) => { T.query = e.target.value.trim().toLowerCase(); renderTeam(); });
+  $('#team-role').addEventListener('change', (e) => { T.role = e.target.value; renderTeam(); });
   $('#grant-role').addEventListener('change', syncAnnounce);
   $('#grant').addEventListener('submit', grant);
   $('#server-update').addEventListener('click', serverUpdate);
@@ -1455,7 +1457,9 @@ async function loadTeam() {
   const d = T.data;
   $('#team-hint').hidden = d.membersIntent;
   $('#team-hint').textContent = 'Die Liste zeigt nur Mitglieder, die der Bot gerade kennt. Für alle Mitglieder im Discord Developer Portal unter Bot den „Server Members Intent“ einschalten.';
-  $('#people').replaceChildren(...d.people.map((p) => h('option', { value: label(p) })));
+  $('#team-role').replaceChildren(h('option', { value: '' }, 'Alle Rollen'), ...d.roles.filter((r) => d.team.some((m) => m.roles.includes(r.key))).map((r) => h('option', { value: r.key }, r.name)));
+  $('#team-role').value = d.roles.some((r) => r.key === T.role) ? T.role : '';
+  renderGrantPick();
   const sel = $('#grant-role');
   const keep = sel.value;
   sel.replaceChildren(...d.grantable.map((k) => h('option', { value: k }, role(k).name)));
@@ -1464,6 +1468,14 @@ async function loadTeam() {
   $('#server-card').hidden = !d.canServer;
   syncAnnounce();
   renderTeam();
+}
+
+// Mitglied für „Rolle vergeben“: Auswahl mit Suche und Profilbild statt Textfeld
+function renderGrantPick() {
+  const p = T.data.people.find((x) => x.id === T.pick);
+  $('#grant-pick').replaceChildren(personPicker({ people: T.data.people, label: 'Mitglied wählen', cls: 'btn picker-field',
+    content: p ? [avatar(p, 'xs'), h('span', {}, p.name), h('span', { class: 'muted small' }, `@${p.tag}`)] : [icon('search'), h('span', { class: 'muted' }, 'Mitglied suchen')],
+    onPick: (id) => { T.pick = id; renderGrantPick(); } }));
 }
 
 // Verkünden nur bei Team-Rollen (Partner, Beta usw. werden still vergeben)
@@ -1476,15 +1488,26 @@ function syncAnnounce() {
 function renderTeam() {
   const d = T.data;
   if (!d) return;
-  const list = d.team.filter((m) => !T.query || `${m.name} ${m.tag}`.toLowerCase().includes(T.query));
+  const q = T.query.replace(/^@/, '');
+  const roleNames = (m) => m.roles.map((k) => role(k)?.name ?? '').join(' ');
+  const list = d.team.filter((m) => (!T.role || m.roles.includes(T.role)) && (!q || `${m.name} ${m.tag} ${roleNames(m)}`.toLowerCase().includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const topKey = (m) => m.roles.find((k) => role(k)?.team);
   const groups = d.roles.filter((r) => r.team).map((r) => [r, list.filter((m) => topKey(m) === r.key)]).filter(([, ms]) => ms.length);
+  // Beim ersten Laden: große Gruppen zu, damit man den Aufbau des Teams auf einen Blick sieht
+  if (!T.seen) { T.seen = true; for (const [r, ms] of groups) if (ms.length > 20) T.closed.add(r.key); }
+  $('#team-count').textContent = T.query || T.role ? `${list.length} von ${d.team.length}` : `${d.team.length} im Team`;
+  // Gruppen zum Auf- und Zuklappen; bei Suche oder Filter immer offen
   $('#team-list').replaceChildren(...(groups.length
-    ? groups.map(([r, ms]) => h('section', { class: 'group' },
-      tint(h('div', { class: 'group-head' }, h('span', { class: 'role-dot', 'aria-hidden': 'true' }),
-        h('span', { class: 'gname' }, r.name), h('span', { class: 'tab-count' }, String(ms.length))), r),
-      ...ms.map(memberRow)))
-    : [empty('users', T.query ? 'Niemand gefunden' : 'Noch kein Team', T.query ? 'Versuche einen anderen Namen.' : 'Vergib rechts die erste Team-Rolle.')]));
+    ? groups.map(([r, ms]) => {
+      const g = h('details', { class: 'group', open: T.closed.has(r.key) && !q && !T.role ? null : '' },
+        h('summary', {}, tint(h('div', { class: 'group-head' }, icon('chevron'), h('span', { class: 'role-dot', 'aria-hidden': 'true' }),
+          h('span', { class: 'gname' }, r.name), h('span', { class: 'tab-count' }, String(ms.length))), r)),
+        ...ms.map(memberRow));
+      g.addEventListener('toggle', () => { if (!q && !T.role) T.closed[g.open ? 'delete' : 'add'](r.key); });
+      return g;
+    })
+    : [empty('users', T.query || T.role ? 'Niemand gefunden' : 'Noch kein Team', T.query || T.role ? 'Versuche einen anderen Namen oder Filter.' : 'Vergib rechts die erste Team-Rolle.')]));
 }
 
 function memberRow(m) {
@@ -1527,18 +1550,15 @@ function removeButton(member, r) {
 
 async function grant(e) {
   e.preventDefault();
-  const text = $('#grant-user').value.trim();
-  const plain = text.toLowerCase().replace(/^@/, '');
-  const p = T.data.people.find((x) => label(x) === text)
-    ?? T.data.people.find((x) => x.name.toLowerCase() === plain || x.tag.toLowerCase() === plain);
-  if (!p) return toast('Mitglied nicht gefunden. Bitte aus der Vorschlagsliste wählen.');
+  const p = T.data.people.find((x) => x.id === T.pick);
+  if (!p) return toast('Bitte zuerst ein Mitglied wählen.');
   const key = $('#grant-role').value;
   const btn = e.submitter;
   btn.disabled = true;
   try {
     const r = await api('/api/team/role', { userId: p.id, role: key, add: true, announce: $('#grant-announce').checked });
     toast(`${p.name} hat jetzt ${role(key).name}.${r.announced ? ' In #team-updates verkündet.' : ''}`);
-    $('#grant-user').value = '';
+    T.pick = null;
     await loadTeam();
   } catch (err) {
     toast(err.message);
