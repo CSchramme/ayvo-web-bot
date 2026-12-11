@@ -1060,3 +1060,12 @@ button.dev-trow:hover { background: rgba(255, 255, 255, 0.04); }
 .nav-help { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 9px 12px; border-radius: 10px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .nav-help:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
 .nav-help .icon { width: 16px; height: 16px; }
+
+/* Ticket groß: füllt das ganze Fenster über Seitenleiste und Kopf, nur der Verlauf */
+.workspace.big {
+  position: fixed; inset: 0; z-index: 60; margin: 0; padding: 16px; background: var(--bg);
+  grid-template-columns: 1fr; height: auto !important; /* !important: #apps-slot .workspace setzt eine feste Höhe */
+}
+.workspace.big .list-panel { display: none; }
+.workspace.big .detail-panel { display: flex; }
+body:has(.workspace.big) { overflow: hidden; }

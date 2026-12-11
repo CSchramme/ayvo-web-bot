@@ -3,6 +3,8 @@
 
 // Linien-Icons (24er Raster, basieren auf Lucide, ISC-Lizenz). Feste Werte, keine Nutzerdaten.
 const ICONS = {
+  expand: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
+  shrink: '<path d="m14 10 7-7"/><path d="M20 10h-6V4"/><path d="m3 21 7-7"/><path d="M4 14h6v6"/>',
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
   next: '<path d="m9 18 6-6-6-6"/>',
   hdd: '<path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01"/><path d="M10 16h.01"/>',
@@ -354,7 +356,22 @@ function select(id) {
   loadDetail(id);
   if (matchMedia('(max-width: 900px)').matches) $('#workspace').scrollIntoView({ block: 'start' });
 }
+// Groß: das offene Ticket füllt das ganze Fenster (Liste und Seitenleiste ausgeblendet), Escape macht es wieder klein
+function setBig(on) {
+  $('#workspace').classList.toggle('big', on);
+  document.querySelectorAll('.big-toggle').forEach((b) => b.replaceWith(bigButton()));
+}
+function bigButton() {
+  const on = $('#workspace').classList.contains('big');
+  const label = on ? 'Wieder klein' : 'Groß anzeigen';
+  return h('button', { class: 'btn btn-icon big-toggle', type: 'button', title: `${label} (Escape: klein)`, 'aria-label': label, 'aria-pressed': String(on), onclick: () => setBig(!on) }, icon(on ? 'shrink' : 'expand'));
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('#workspace')?.classList.contains('big') && !document.querySelector('dialog[open], .emoji-pop:not([hidden])')) setBig(false);
+});
+
 function deselect() {
+  setBig(false);
   S.selected = null;
   const back = VIEW_PATHS[S.kind === 'apply' ? 'apps' : 'support'];
   if (location.pathname.startsWith('/ticket/')) history.replaceState(null, '', back);
@@ -396,6 +413,7 @@ function renderDetail(d) {
         d.status !== 'closed' && h('button', { class: 'btn', type: 'button', title: 'Schließen anfragen: die Person im Ticket fragen, ob ihr Anliegen erledigt ist (wie /close-request)', 'aria-label': 'Schließen anfragen', onclick: (e) => act(d.id, 'close-request', e.currentTarget) }, icon('check'), 'Erledigt?'),
         d.status !== 'closed' && closeButton(d.id),
         // Nebensachen nur als Symbol: so passt alles neben den Titel und der Verlauf bekommt mehr Höhe
+        bigButton(),
         h('a', { class: 'btn btn-icon', href: `/transkript/${d.id}`, target: '_blank', rel: 'noopener', title: 'Transkript ansehen', 'aria-label': 'Transkript ansehen' }, icon('layers')),
         h('a', { class: 'btn btn-icon', href: `/transkript/${d.id}?download`, download: '', title: 'Transkript herunterladen', 'aria-label': 'Transkript herunterladen' }, icon('download')),
         h('a', { class: 'btn btn-icon', href: d.url, target: '_blank', rel: 'noopener noreferrer', title: 'In Discord öffnen', 'aria-label': 'In Discord öffnen' }, icon('external')))),
@@ -761,6 +779,7 @@ function showView(view, history = 'push') {
   $('#view-storage').hidden = view !== 'storage';
   $('#view-legal').hidden = view !== 'legal';
   $('#view-app').hidden = view !== 'app';
+  if (TICKETS) $('#workspace').classList.remove('big'); // z.B. Zurück im Browser: anderer Bereich, Ticket wieder klein
   // Eine Ticket-Ansicht für beide Bereiche: im Support normale Tickets, unter Bewerbungen nur Bewerbungs-Tickets
   if (TICKETS && (view === 'support' || view === 'apps')) {
     const kind = view === 'apps' ? 'apply' : 'ticket';
