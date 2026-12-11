@@ -73,6 +73,11 @@ export const COMMANDS = [
     .addUserOption((o) => o.setName('user').setDescription('Wer soll das Ticket sehen und mitschreiben?').setRequired(true)),
   new SlashCommandBuilder().setName('zuweisen').setDescription('Ticket an jemanden aus dem Team geben, der gerade aktiv ist').setContexts(InteractionContextType.Guild)
     .addUserOption((o) => o.setName('user').setDescription('Nur wer in den letzten 30 Minuten etwas geschrieben hat').setRequired(true)),
+  new SlashCommandBuilder().setName('abwesend').setDescription('Abmelden: in der Zeit bekommst du keine Tickets zugeteilt').setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('bis').setDescription('Letzter Tag, z.B. 20.12.').setRequired(true).setMaxLength(10))
+    .addStringOption((o) => o.setName('ab').setDescription('Optional: erster Tag, z.B. 15.12. Leer: ab sofort').setMaxLength(10))
+    .addStringOption((o) => o.setName('grund').setDescription('Optional, z.B. Urlaub oder Prüfungen. Steht in #team-chat').setMaxLength(200)),
+  new SlashCommandBuilder().setName('wieder-da').setDescription('Abmeldung beenden: du bekommst wieder Tickets zugeteilt').setContexts(InteractionContextType.Guild),
   new SlashCommandBuilder().setName('woran').setDescription('Eintragen, woran du gerade arbeitest, oder sehen, wer woran arbeitet').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('was').setDescription('Leer lassen für die Übersicht').setMaxLength(100)),
   new SlashCommandBuilder().setName('giveaway').setDescription('Giveaways in #giveaways').setContexts(InteractionContextType.Guild)
@@ -110,6 +115,10 @@ export const HELP = [
     add: 'Holt jemanden zusätzlich ins Ticket, zum Beispiel einen Freund der Person oder jemanden aus dem Team. Die Person wird erwähnt und kann ab dann mitlesen und mitschreiben.',
     website: 'Postet wichtige Links (Mitmachen, Bewerben, Wer macht was und alles aus LINKS in config.js) als Karte, mit user:… für eine Person. Geht in jedem Kanal.',
     call: 'Holt Leitung oder Management dazu: Alle mit der gewählten Rolle kommen in den privaten Thread und werden erwähnt. Je Rolle höchstens alle 10 Minuten.',
+  }],
+  ['Abwesenheit', 'Alle im Team', 'In jedem Kanal, die Antwort siehst nur du', {
+    abwesend: 'Meldet dich ab: bis:20.12., optional ab:15.12. und grund:…. In der Zeit teilt der Bot dir keine Tickets zu und du stehst nicht bei /zuweisen, im Team-Panel oder beim Sprach-Support als aktiv. #team-chat bekommt einen kurzen Hinweis. Am Ende des bis-Tages endet die Abmeldung von selbst.',
+    'wieder-da': 'Beendet die Abmeldung vorzeitig, mit Hinweis in #team-chat. Neue Tickets bekommst du wieder, sobald du etwas schreibst.',
   }],
   ['Moderation', 'Moderation, Leitungen, Management (Recht „Mitglieder moderieren“)', 'In jedem Kanal, die Antwort siehst nur du', {
     verwarnung: 'Die Person bekommt eine DM mit dem Grund, #team-moderation ein Protokoll. AutoMod verwarnt automatisch, ebenso wer das Team ohne Grund markiert (ab dem zweiten Mal mit Timeout). Verwarnungen gelten 30 Tage, ab 3 aktiven gibt es automatisch einen Timeout (1 Stunde, ab 5 ein Tag, ab 7 eine Woche).',

@@ -19,6 +19,7 @@ import { onAutoMod, onHoneypot, onJoinRaid, onSpam, onTeamPing, warnCommand } fr
 import { onCount, quickLinks, tbCommand, websiteCommand } from './extras.js';
 import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
+import { awayCommand } from './away.js';
 import { backfillApplications, onTicketMessage } from './triage.js';
 import { betaButton, submitBeta } from './beta.js';
 import { finishDue, giveawayAutocomplete, giveawayCommand, giveawayJoin } from './giveaway.js';
@@ -295,6 +296,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'verwarnung') return await warnCommand(i);
       if (['level', 'rangliste'].includes(i.commandName)) return await levelCommand(i);
       if (i.commandName === 'woran') return await woranCommand(i);
+      if (['abwesend', 'wieder-da'].includes(i.commandName)) return await awayCommand(i);
       if (i.commandName === 'testaufgabe') return await devTaskCommand(i);
       if (i.commandName === 'giveaway') return await giveawayCommand(i);
       if (i.commandName === 'tb') return await tbCommand(i);

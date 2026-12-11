@@ -5,6 +5,7 @@ import {
 } from 'discord.js';
 import { APPLY_PING, CALLS, DEV_ROLES, DEV_TICKET_TYPES, STAFF, TICKET_PING, TICKET_TYPES } from './config.js';
 import { withEmojis } from './posts.js';
+import { awayNow } from './away.js';
 import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
 import { text } from './messages.js';
 import { noteTeamReply, triageTicket } from './triage.js';
@@ -31,12 +32,12 @@ const lastActive = new Map(); // userId -> Zeitpunkt der letzten Nachricht (Disc
 export function noteActivity(member) {
   if (member && !member.user.bot && isStaff(member)) lastActive.set(member.id, Date.now());
 }
-/** Aktive Teammitglieder, die dieses Ticket sehen dürfen (nicht die Person, die es eröffnet hat). */
+/** Aktive Teammitglieder, die dieses Ticket sehen dürfen (nicht die Person, die es eröffnet hat, und nicht, wer sich mit /abwesend abgemeldet hat). */
 export async function activeTeam(guild, t) {
   const since = Date.now() - ACTIVE_MINUTES * 60_000;
   const team = [];
   for (const [id, at] of lastActive) {
-    if (at < since || id === t.user) continue;
+    if (at < since || id === t.user || awayNow(id)) continue;
     const m = await guild.members.fetch(id).catch(() => null);
     if (m && isStaff(m) && visible(ticketScope(m), t)) team.push(m);
   }
