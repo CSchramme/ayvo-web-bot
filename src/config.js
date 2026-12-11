@@ -58,6 +58,7 @@ export const ROLES = [
   { key: 'bots',         name: 'Bots',               color: 0x8B95A5, color2: 0x4B5563, hoist: true, icon: 'automation', perms: [] },
   { key: 'partner',      name: 'Partner',            color: 0xFCD34D, color2: 0xD97706, hoist: true, icon: 'link', perms: [] },
   { key: 'og',           name: 'OG',                 color: 0xFDBA74, color2: 0xEA580C, icon: 'erfolg', perms: [] },
+  { key: 'vip',          name: 'VIP',                color: 0xF0ABFC, color2: 0xC026D3, icon: 'community', perms: [] },
   { key: 'beta',         name: 'Beta-Tester',        color: 0x7DD3FC, color2: 0x0284C7, icon: 'beta', perms: [] },
   { key: 'customer',     name: 'Ayvo Besitzer',      color: 0xCBD5E1, color2: 0x64748B, icon: 'display', perms: [] },
   // Level-Rollen: vergibt das Level-System selbst (nur die höchste erreichte), nie von Hand
