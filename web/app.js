@@ -687,7 +687,7 @@ async function act(id, action, button) {
 }
 
 // ---------- Team-Verwaltung (Founder, Discord Manager, Management, Team-Leitungen) ----------
-const T = { data: null, query: '', role: '', closed: new Set(), pick: null };
+const T = { data: null, query: '', role: '', closed: new Set(), pick: null, awayPick: null };
 const role = (k) => T.data.roles.find((r) => r.key === k);
 const label = (p) => `${p.name} (@${p.tag})`;
 const tint = (el, r) => { el.style.setProperty('--c1', r.color); el.style.setProperty('--c2', r.color2 ?? r.color); return el; };
@@ -748,6 +748,7 @@ function setupTeam() {
   $('#team-role').addEventListener('change', (e) => { T.role = e.target.value; renderTeam(); });
   $('#grant-role').addEventListener('change', syncAnnounce);
   $('#grant').addEventListener('submit', grant);
+  $('#away-form').addEventListener('submit', saveAway);
   $('#server-update').addEventListener('click', serverUpdate);
 }
 
@@ -1641,6 +1642,9 @@ async function loadTeam() {
   if (d.grantable.includes(keep)) sel.value = keep;
   $('#grant').hidden = !d.grantable.length;
   $('#server-card').hidden = !d.canServer;
+  $('#away-form').hidden = !d.canAway;
+  if (d.canAway) renderAwayPick();
+  renderAway();
   syncAnnounce();
   renderTeam();
 }
@@ -1685,9 +1689,68 @@ function renderTeam() {
     : [empty('users', T.query || T.role ? 'Niemand gefunden' : 'Noch kein Team', T.query || T.role ? 'Versuche einen anderen Namen oder Filter.' : 'Vergib rechts die erste Team-Rolle.')]));
 }
 
+// ---------- Abwesend: wer sich abgemeldet hat (oder abgemeldet wurde), mit Formular für Founder, Discord Manager und Admins ----------
+const dayText = (ms) => new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+const awayOf = (id) => T.data?.away?.find((a) => a.id === id);
+function awayChip(a) {
+  return h('span', { class: `away-chip${a.now ? '' : ' later'}`, title: [a.reason && `Grund: ${a.reason}`, a.by && `Eingetragen von ${a.by}`].filter(Boolean).join('\n') || null },
+    icon('clock'), a.now ? `abwesend bis ${dayText(a.until)}` : `ab ${dayText(a.from)} abwesend`);
+}
+function renderAway() {
+  const list = T.data.away ?? [];
+  $('#away-list').replaceChildren(...(list.length ? list.map((a) => {
+    const m = T.data.people.find((p) => p.id === a.id) ?? { name: a.name, tag: '' };
+    return h('div', { class: 'away-row' }, avatar(m, 'xs'),
+      h('div', { class: 'away-main' }, h('strong', {}, a.name),
+        h('span', { class: 'muted small' }, `${a.now ? 'bis' : `${dayText(a.from)} bis`} ${dayText(a.until)}${a.reason ? ` · ${a.reason}` : ''}`)),
+      T.data.canAway && h('button', { class: 'btn btn-sm', type: 'button', title: a.now ? 'Abmeldung beenden, die Person ist wieder da' : 'Geplante Abmeldung löschen', onclick: (e) => endAwayFor(a, e.currentTarget) }, a.now ? 'Wieder da' : 'Löschen'));
+  }) : [h('p', { class: 'muted small' }, 'Gerade ist niemand abgemeldet.')]));
+}
+function renderAwayPick() {
+  const people = T.data.people.filter((p) => T.data.team.some((m) => m.id === p.id)); // nur wer im Team ist
+  const p = people.find((x) => x.id === T.awayPick);
+  $('#away-pick').replaceChildren(personPicker({ people, label: 'Mitglied wählen', cls: 'btn picker-field',
+    content: p ? [avatar(p, 'xs'), h('span', {}, p.name), h('span', { class: 'muted small' }, `@${p.tag}`)] : [icon('search'), h('span', { class: 'muted' }, 'Mitglied suchen')],
+    onPick: (id) => { T.awayPick = id; renderAwayPick(); } }));
+}
+async function saveAway(e) {
+  e.preventDefault();
+  if (!T.awayPick) return toast('Bitte zuerst ein Mitglied wählen.');
+  const btn = e.submitter ?? $('#away-form button[type=submit]');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/team/away', { userId: T.awayPick, from: $('#away-from').value, until: $('#away-until').value, reason: $('#away-reason').value });
+    const name = T.data.people.find((p) => p.id === T.awayPick)?.name;
+    T.data.away = r.away;
+    T.awayPick = null;
+    $('#away-form').reset();
+    renderAwayPick();
+    renderAway();
+    renderTeam();
+    toast(`${name} ist abgemeldet. Hinweis in #team-chat gesendet.`);
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+async function endAwayFor(a, btn) {
+  btn.disabled = true;
+  try {
+    T.data.away = (await api('/api/team/away/end', { userId: a.id })).away;
+    renderAway();
+    renderTeam();
+    toast(a.now ? `${a.name} ist wieder da.` : `Abmeldung von ${a.name} gelöscht.`);
+  } catch (err) {
+    toast(err.message);
+    btn.disabled = false;
+  }
+}
+
 function memberRow(m) {
+  const away = awayOf(m.id);
   return h('div', { class: 'member' }, avatar(m, 'sm'),
-    h('div', { class: 'member-main' }, h('strong', {}, m.name), h('span', { class: 'muted small' }, `@${m.tag}`)),
+    h('div', { class: 'member-main' }, h('strong', {}, m.name), away ? awayChip(away) : h('span', { class: 'muted small' }, `@${m.tag}`)),
     h('div', { class: 'member-roles' }, m.roles.map((k) => roleChip(k, m))));
 }
 

@@ -20,6 +20,7 @@ import { CL, POINT_EMOJIS, UPDATE_TARGETS, changelogCard, postChangelog } from '
 import { runSetup } from './setup.js';
 import { adminSetTeamData, requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
+import { awayList, endAway, setAway } from './away.js';
 import { activeTeam, assign, claim, close, closeRequest, isStaff, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
@@ -146,6 +147,8 @@ async function teamView(guild, me) {
   return {
     membersIntent: !!list,
     canServer: canServer(me),
+    canAway: canAway(me),
+    away: awayList(),
     grantable: grantable(me),
     roles: ROLES.filter((r) => ASSIGNABLE.includes(r.key) && guild.roles.cache.has(state.roles[r.key]))
       .map((r) => ({ key: r.key, name: guild.roles.cache.get(state.roles[r.key]).name, color: hex(r.color), color2: r.color2 ? hex(r.color2) : null, team: TEAM.includes(r.key) })),
@@ -157,6 +160,8 @@ async function teamView(guild, me) {
   };
 }
 const canTeamData = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles);
+// Andere ab- und zurückmelden: wie Teamdaten ändern (Founder, Discord Manager, Discord-Administratoren)
+const canAway = (m) => canServer(m) || m.permissions.has(PermissionFlagsBits.Administrator);
 let setupRunning = false;
 const status = (t) => (t.closedAt ? 'closed' : t.claimedBy ? 'claimed' : 'open');
 const ticketView = (id, t) => ({
@@ -810,6 +815,22 @@ export async function handle(req, res, client, guild) {
     });
     if (b.template) { state.usedTemplates = [...new Set([...(state.usedTemplates ?? []), String(b.template).slice(0, 60)])].slice(-200); save(); }
     return send(res, 200, { url: msg.url, list: state.changelogs });
+  }
+
+  if (path === '/api/team/away' || path === '/api/team/away/end') {
+    if (!canAway(me)) return send(res, 403, { error: 'Andere abmelden dürfen nur Founder, Discord Manager und Administratoren.' });
+    if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const b = await jsonBody(req);
+    if (!/^\d{17,20}$/.test(String(b.userId))) return send(res, 400, { error: 'Ungültige Angaben.' });
+    if (path === '/api/team/away/end') {
+      const err = await endAway(guild, String(b.userId), me);
+      return err ? send(res, 409, { error: err }) : send(res, 200, { away: awayList() });
+    }
+    const member = await guild.members.fetch(String(b.userId)).catch(() => null);
+    if (!member) return send(res, 404, { error: 'Diese Person ist nicht auf dem Server.' });
+    const a = await setAway(member, { from: b.from || null, until: b.until, reason: b.reason }, me);
+    return typeof a === 'string' ? send(res, 400, { error: a }) : send(res, 200, { away: awayList() });
   }
 
   if (path === '/api/team' || path === '/api/team/role' || path === '/api/server/update') {

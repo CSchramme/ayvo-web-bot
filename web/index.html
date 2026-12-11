@@ -155,6 +155,20 @@
             <button class="btn btn-primary" type="submit"><span data-icon="check"></span>Rolle vergeben</button>
             <p class="hint">Du kannst nur Rollen vergeben, die unter deiner eigenen stehen. Leitungen bekommen die Team-Rolle automatisch mit.</p>
           </form>
+          <div id="away-card" class="card form-card">
+            <h2><span data-icon="clock"></span>Abwesend</h2>
+            <div id="away-list" class="away-list"></div>
+            <form id="away-form" class="away-form" hidden>
+              <div class="field"><span>Mitglied</span><div id="away-pick"></div></div>
+              <div class="grid-2 even">
+                <label class="field"><span>Ab <em>leer: sofort</em></span><input id="away-from" type="date"></label>
+                <label class="field"><span>Bis</span><input id="away-until" type="date" required></label>
+              </div>
+              <label class="field"><span>Grund <em>optional, steht in #team-chat</em></span><input id="away-reason" maxlength="200" placeholder="z.B. Urlaub, Prüfungen, krank"></label>
+              <button class="btn" type="submit"><span data-icon="clock"></span>Abmelden</button>
+              <p class="hint">In der Zeit teilt der Bot der Person keine Tickets zu. Selbst geht das mit /abwesend und /wieder-da.</p>
+            </form>
+          </div>
           <div id="server-card" class="card form-card" hidden>
             <h2><span data-icon="refresh"></span>Server</h2>
             <p class="muted small">Übernimmt neue Kanäle, Rollen, Farben und Panels aus der Konfiguration. Es wird nichts gelöscht.</p>
