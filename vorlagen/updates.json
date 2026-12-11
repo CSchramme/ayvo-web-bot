@@ -1,5 +1,14 @@
 [
   {
+    "id": "partner-teamchat-2026-12-11",
+    "title": "Team-Update: Partner im Team-Chat (Team intern)",
+    "version": "Bot 11.12.2026",
+    "new": "Unsere **Partner** können jetzt in #team-chat mitlesen und mitschreiben. Andere Team-Kanäle sehen sie nicht",
+    "improved": "",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-abwesend-2026-12-11",
     "title": "Team-Update: Abmelden, Tickets im Panel, Erste Schritte (Team intern)",
     "version": "Team-Update 11.12.2026",

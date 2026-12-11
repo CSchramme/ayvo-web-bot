@@ -219,7 +219,9 @@ export const CATEGORIES = [
       perms: { everyone: { deny: WRITE }, ...writers('founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead') } },
     { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Neuigkeiten und neue Aufgaben fürs Team, z.B. für die Entwicklung. Founder, Leitungen und Management schreiben hier.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
-    { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team schreiben hier.' },
+    // Partner sehen von der Team-Kategorie nur diesen Kanal und schreiben mit
+    { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team und unsere Partner schreiben hier.',
+      perms: { partner: { allow: [...READ, ...WRITE] } } },
     { key: 'teamVoice', emoji: '🎧', name: 'Team-Besprechung', voice: true },
   ] },
   // Leitung: nur Founder, Discord Manager, Management und die Leitungen (Bot & Website, Social Media, Entwicklung, Moderation, Support)

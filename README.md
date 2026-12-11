@@ -54,7 +54,7 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Support Trainee** | neue Support-Mitglieder in der Einarbeitung | wie Support |
 | **Ayvo Team** | automatisch für alle mit einer Team-Rolle (und den Founder) | keine eigenen Rechte. Der Bot gibt und nimmt sie selbst: sofort bei Vergabe über Bot oder Panel, sonst beim Start, nach `/server update` und alle 10 Minuten |
 | **Bots** | weitere Bots | nur Sortierung in der Mitgliederliste |
-| **Partner** | Partner | Anzeige |
+| **Partner** | Partner | Anzeige, liest und schreibt in #team-chat (sonst nichts aus dem Team-Bereich) |
 | **OG** | wer vom 7.12. bis 14.12.2026 etwas schreibt | Anzeige, vergibt der Bot automatisch (Zeitraum: `OG_WEEK` in `src/config.js`) |
 | **Beta-Tester** | Tester | Zugang zum Beta-Bereich |
 | **Ayvo Besitzer** | Kunden mit Gerät | Anzeige, wird manuell vergeben |
@@ -76,7 +76,7 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-info (Abläufe und Link-Knöpfe, nur der Bot), #team-liste (wer wofür zuständig ist, hält der Bot aktuell), #team-docs (Links und Anleitungen), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat, Team-Besprechung (Voice) |
+| Team | #team-info (Abläufe und Link-Knöpfe, nur der Bot), #team-liste (wer wofür zuständig ist, hält der Bot aktuell), #team-docs (Links und Anleitungen), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat (auch Partner), Team-Besprechung (Voice) |
 | Leitung | Nur Founder, Discord Manager, Management und die Leitungen: #leitung (Chat, Meldungen zur Testphase), #management (ohne die Team-Leitungen), #team-bewerbungen, #team-beschwerden (nur Founder, Discord Manager, Management), #team-beta-anfragen |
 | Protokolle | Ganzes Team liest, nur Bot und Discord schreiben: #team-ticket-log, #team-moderation, #team-hinweise |
 
