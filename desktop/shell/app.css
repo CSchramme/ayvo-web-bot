@@ -18,6 +18,8 @@
   --chrome: linear-gradient(135deg, #ffffff 0%, #d4d7dc 42%, #7f858d 58%, #eef0f2 100%);
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
+/* Hausschrift, gebaut von scripts/build-font.py; nur Großbuchstaben, für Wortmarke und Start */
+@font-face { font-family: "AYVO Standard"; src: url("ayvo-standard.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--bg); color: var(--text); font: 13.5px/1.45 var(--font); -webkit-font-smoothing: antialiased; user-select: none; }
@@ -26,7 +28,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; border-radius: 8px; }
 .icon { width: 18px; height: 18px; flex: none; }
-.wordmark { font-weight: 600; letter-spacing: 0.32em; background: var(--chrome); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wordmark { font-family: "AYVO Standard", var(--font); font-weight: 400; letter-spacing: 0.32em; background: var(--chrome); -webkit-background-clip: text; background-clip: text; color: transparent; }
 body:not([data-state="ready"]) [data-only="ready"] { display: none !important; }
 
 /* ---------- Titelleiste ---------- */
@@ -116,7 +118,60 @@ body[data-state="loading"] #s-loading, body[data-state="login"] #s-login, body[d
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(800px 480px at 20% -10%, rgba(255, 255, 255, 0.06), transparent 60%), radial-gradient(700px 480px at 100% 110%, rgba(157, 180, 204, 0.05), transparent 60%);
 }
-.pulse { height: 64px; opacity: 0.9; }
+
+/* ---------- Start-Animation ---------- */
+.intro { gap: 0; }
+.intro-mark { position: relative; width: 132px; }
+.intro-mark::before { /* Licht hinter dem Logo */
+  content: ""; position: absolute; inset: -90px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(220, 228, 238, 0.16), transparent 70%);
+  opacity: 0; animation: glow-in 1.2s ease-out 0.9s forwards, glow 3.2s ease-in-out 2.1s infinite;
+}
+.intro-mark svg { position: relative; display: block; width: 100%; overflow: visible; }
+.intro-draw {
+  fill: none; stroke: #eef0f3; stroke-width: 2.4; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.55));
+  animation: draw 1.15s cubic-bezier(0.65, 0, 0.35, 1) 0.15s forwards, fade-out 0.6s ease 1.15s forwards;
+}
+.intro-fill { opacity: 0; transform-origin: 225px 200px; animation: fill-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.95s forwards; }
+.intro-sheen { transform-box: view-box; animation: sheen 3.2s cubic-bezier(0.45, 0, 0.25, 1) 1.45s infinite; }
+.intro-word {
+  margin: 30px 0 0; padding-left: 0.5em; font: 400 30px/1 "AYVO Standard", var(--font); letter-spacing: 0.5em; white-space: nowrap;
+  animation: track 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) 1.2s both;
+}
+.intro-word span {
+  display: inline-block; background: var(--chrome); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  opacity: 0; transform: translateY(14px); filter: blur(10px);
+  animation: letter 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) forwards, chrome 3.2s ease-in-out 2.2s infinite;
+}
+.intro-word span:nth-child(1) { animation-delay: 1.25s, 2.2s; }
+.intro-word span:nth-child(2) { animation-delay: 1.33s, 2.28s; }
+.intro-word span:nth-child(3) { animation-delay: 1.41s, 2.36s; }
+.intro-word span:nth-child(4) { animation-delay: 1.49s, 2.44s; }
+.intro-line { /* Ladelinie: wächst auf, dann läuft Licht hindurch, solange es dauert */
+  position: relative; width: 160px; height: 1px; margin-top: 26px; overflow: hidden; background: rgba(255, 255, 255, 0.1);
+  transform: scaleX(0); animation: grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 1.6s forwards;
+}
+.intro-line::after {
+  content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, #eef0f3, transparent);
+  transform: translateX(-100%); animation: slide 1.4s ease-in-out 2.1s infinite;
+}
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fill-in { from { opacity: 0; transform: scale(0.94); filter: blur(6px) brightness(1.8); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes sheen { 0% { transform: translateX(0); } 40%, 100% { transform: translateX(820px); } }
+@keyframes glow-in { to { opacity: 1; } }
+@keyframes glow { 50% { transform: scale(1.12); opacity: 0.6; } }
+@keyframes letter { to { opacity: 1; transform: none; filter: none; } }
+@keyframes chrome { 0% { background-position: 0% 0; } 50% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
+@keyframes track { from { letter-spacing: 1.1em; padding-left: 1.1em; } }
+@keyframes grow { to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .intro *, .intro-mark::before, .intro-line::after { animation: none !important; }
+  .intro-draw { opacity: 0; }
+  .intro-fill, .intro-word span { opacity: 1; transform: none; filter: none; }
+  .intro-line { transform: none; }
+}
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.12); border-top-color: #d4d7dc; animation: spin 0.8s linear infinite; }
 .spinner.small { width: 16px; height: 16px; }
 @keyframes spin { to { transform: rotate(360deg); } }

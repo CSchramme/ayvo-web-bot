@@ -50,7 +50,9 @@ button, input, textarea { font: inherit; color: inherit; }
 .muted { color: var(--muted); }
 .small { font-size: 12.5px; }
 .icon { width: 18px; height: 18px; flex: none; }
-.wordmark { font-weight: 600; letter-spacing: 0.3em; }
+/* AYVO Standard: Hausschrift (scripts/build-font.py), nur Großbuchstaben */
+@font-face { font-family: "AYVO Standard"; src: url("/ayvo-standard.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+.wordmark { font-family: "AYVO Standard", var(--font); font-weight: 400; letter-spacing: 0.3em; }
 
 /* ---------- Buttons ---------- */
 .btn {

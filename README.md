@@ -470,13 +470,15 @@ Eigene Desktop-App für das Team (Electron). Ein Fenster mit eigener Titelleiste
 - **Drive im Explorer**: Laufwerk „AYVO Drive“ unter „Dieser PC“ (WebDAV, `src/dav.js`). Beim ersten Mal fragt Windows einmal nach Admin-Rechten, damit Dateien bis 2 GB gehen (sonst 50 MB).
 - Das Panel blendet in der App Kopfzeile, Seitenleiste und Abmelden aus (Erkennung über `AyvoDesktop/` im User-Agent, Klasse `.desktop` in `web/app.css`).
 
-**Installieren:** `AYVO-Setup-1.0.0.exe` starten. Windows warnt bei der unsignierten Datei („Der Computer wurde durch Windows geschützt“): **Weitere Informationen**, dann **Trotzdem ausführen**. Die App startet danach, **Mit Discord anmelden** öffnet den Browser. Eine alte Fassung mit Edge-Verknüpfungen wird dabei entfernt. Deinstallieren unter Einstellungen > Apps > AYVO entfernt auch Laufwerk und Autostart.
+**Installieren:** `AYVO-Setup-1.1.0.exe` starten. Windows warnt bei der unsignierten Datei („Der Computer wurde durch Windows geschützt“): **Weitere Informationen**, dann **Trotzdem ausführen**. Die App startet danach, **Mit Discord anmelden** öffnet den Browser. Eine alte Fassung mit Edge-Verknüpfungen wird dabei entfernt. Deinstallieren unter Einstellungen > Apps > AYVO entfernt auch Laufwerk und Autostart.
 
 **Anmeldung:** Discord im Browser (`/auth/login?ziel=desktop`), danach Einmal-Code an `127.0.0.1`, die App tauscht ihn bei `/api/desktop` gegen einen App-Schlüssel (30 Tage, bei jedem Start und alle 6 Stunden erneuert, auf dem PC mit Windows verschlüsselt) und eine Panel-Sitzung, die sie als Cookie setzt. Der Server prüft die Rolle bei jeder Anfrage. Alle Schlüssel ungültig machen: `SESSION_SECRET` ändern.
 
 **Updates:** Inhalte, Bereiche und Benachrichtigungen kommen vom Server, dafür reicht Push und Bot-Neustart. Nur Änderungen an der App selbst (`desktop/main.js`, `desktop/shell/`) brauchen einen neuen Installer.
 
-**Bauen:** `cd desktop`, `npm install`, `npm run dist` → `desktop/dist/AYVO-Setup-<version>.exe` (nicht im Git). Vorher `version` in `desktop/package.json` erhöhen, dann installiert sich die neue Fassung über die alte. Symbole: `python desktop/build-icons.py`. Zum Ausprobieren gegen einen anderen Server: `AYVO_BASE=http://... npm start`.
+**Bauen:** `cd desktop`, `npm install`, `npm run dist` → `desktop/dist/AYVO-Setup-<version>.exe` (nicht im Git). Vorher `version` in `desktop/package.json` erhöhen, dann installiert sich die neue Fassung über die alte. Symbole: `python desktop/build-icons.py`.
+
+**Hausschrift AYVO Standard:** eigene Schrift im Stil des Logos (Großbuchstaben, Ziffern, Umlaute, Satzzeichen; klein Geschriebenes erscheint groß). Sie steckt in der Wortmarke im Panel, auf allen Seiten und in der App. Bauen: `pip install fonttools skia-pathops brotli`, dann `python scripts/build-font.py`; das schreibt `assets/fonts/AYVO-Standard.ttf` (zum Installieren unter Windows: Rechtsklick, Installieren) und `ayvo-standard.woff2` (Web unter `/ayvo-standard.woff2`, Kopie in `desktop/shell/`). Zum Ausprobieren gegen einen anderen Server: `AYVO_BASE=http://... npm start`.
 
 ## Beta-Portal (beta.ayvo-home.eu)
 

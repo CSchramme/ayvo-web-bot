@@ -88,7 +88,10 @@ function state(s, data) {
   layout();
 }
 
+let introEnd = 0; // Start-Animation einmal ganz zeigen, auch wenn der Server schneller antwortet
+
 async function ready(r, quiet = false) {
+  if (!quiet) await new Promise((res) => setTimeout(res, Math.max(0, introEnd - Date.now())));
   info = r;
   setToken(r.token);
   // Panel-Sitzung als Cookie für jede Adresse der App (Team, Entwicklung, Drive)
@@ -114,7 +117,7 @@ function createWindow() {
   shellView.setBackgroundColor('#050506');
   win.contentView.addChildView(shellView);
   shellView.webContents.loadFile(path.join(__dirname, 'shell', 'index.html'));
-  shellView.webContents.once('did-finish-load', () => { if (!process.argv.includes('--hidden')) win.show(); connect(); });
+  shellView.webContents.once('did-finish-load', () => { if (!process.argv.includes('--hidden')) { win.show(); introEnd = Date.now() + 2700; } connect(); });
   keys(shellView.webContents);
   win.on('resize', layout);
   win.on('app-command', (_, cmd) => nav(cmd === 'browser-backward' ? 'back' : cmd === 'browser-forward' ? 'forward' : null));
