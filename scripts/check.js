@@ -167,6 +167,24 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.equal((await dav('GET', '/Projekte%20A/N%C3%BCtz.txt')).status, 404);
   assert.deepEqual(Object.values(state.drive.files).filter((f) => f.owner === owner).map((f) => f.name), ['Kopie.txt']);
   srv.close();
+
+  // Ganzer Weg über den Webserver: App-Schlüssel als Basic-Passwort (fing einmal einen Absturz in web.js nicht ab)
+  const { handle } = await import('../src/web.js');
+  const member = { id: '777', roles: { cache: new Map() }, permissions: { has: () => true }, guild: { channels: { cache: new Map() } } };
+  const guild = { members: { fetch: async (id) => (id === '777' ? member : null), cache: new Map() } };
+  const web = createServer((req, res) => handle(req, res, {}, guild).catch((e) => { res.writeHead(500); res.end(e.stack); }));
+  await new Promise((r) => web.listen(0, '127.0.0.1', r));
+  const W = `http://127.0.0.1:${web.address().port}`;
+  const basic = (pw) => ({ Authorization: `Basic ${Buffer.from(`ayvo:${pw}`).toString('base64')}`, Depth: '0' });
+  const okDav = await fetch(`${W}/dav`, { method: 'PROPFIND', headers: basic(newSession('desk:777', Date.now(), 30)) });
+  assert.equal(okDav.status, 207, await okDav.text());
+  assert.equal((await fetch(`${W}/dav`, { method: 'PROPFIND', headers: basic(newSession('777')) })).status, 401, 'Panel-Sitzung darf nicht als App-Schlüssel gelten');
+  assert.equal((await fetch(`${W}/dav`, { method: 'OPTIONS' })).headers.get('dav'), '1, 2');
+  const refresh = await fetch(`${W}/api/desktop`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${newSession('desk:777', Date.now(), 30)}` }, body: '{}' });
+  assert.equal(refresh.status, 200);
+  assert.ok((await refresh.json()).apps.some((x) => x.id === 'drive'));
+  assert.equal((await fetch(`${W}/api/desktop`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"code":"falsch"}' })).status, 401);
+  web.close();
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

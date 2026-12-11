@@ -8,18 +8,21 @@ Add-Type -AssemblyName System.Windows.Forms
 $Dir = Join-Path $env:LOCALAPPDATA 'AYVO'
 $Conf = Join-Path $Dir 'config.json'
 $Menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'AYVO'
+if ($env:AYVO_TEST) { $Dir = $env:AYVO_TEST; $Conf = Join-Path $Dir 'config.json'; $Menu = Join-Path $Dir 'menu' } # Test: eigener Ordner statt Startmenü
 
 # AYVO_TEST: Testlauf ohne Fenster und ohne Browser (scripts/desktop-test.js)
 function Say($text, $icon = 'Information') { if ($env:AYVO_TEST) { Write-Output "SAY: $text"; return }; [void][System.Windows.Forms.MessageBox]::Show($text, 'AYVO', 'OK', $icon) }
+# Windows-Befehle über cmd: so landen ihre Fehlermeldungen nicht als Ausnahme in PowerShell (ErrorActionPreference Stop)
+function Cmd($line) { cmd /c "$line 2>&1" }
 # Schlüssel nur für dieses Windows-Konto lesbar ablegen (DPAPI)
 function Protect($s) { ConvertTo-SecureString $s -AsPlainText -Force | ConvertFrom-SecureString }
 function Unprotect($s) { [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((ConvertTo-SecureString $s))) }
 
 function Remove-Drive($c) {
   if (-not $c.unc) { return }
-  foreach ($l in @(net use 2>$null) -match [regex]::Escape($c.unc)) { if ($l -match '\b([A-Z]:)') { net use $Matches[1] /delete /y 2>&1 | Out-Null } }
-  net use $c.unc /delete /y 2>&1 | Out-Null
-  cmdkey /delete:$($c.host) 2>&1 | Out-Null
+  foreach ($l in @(Cmd 'net use') -match [regex]::Escape($c.unc)) { if ($l -match '\b([A-Z]:)') { Cmd "net use $($Matches[1]) /delete /y" | Out-Null } }
+  Cmd "net use $($c.unc) /delete /y" | Out-Null
+  Cmd "cmdkey /delete:$($c.host)" | Out-Null
   Remove-Item -Force -ErrorAction SilentlyContinue ('HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\MountPoints2\' + ($c.unc -replace '\\', '#'))
 }
 function Clear-All($c) {
@@ -115,7 +118,7 @@ try {
     $ico = Join-Path $Dir "icons\$($app.id).ico"
     try { Invoke-WebRequest "$($info.icons)$($app.id).ico" -UseBasicParsing -OutFile $ico -TimeoutSec 20 } catch {}
     $lnk = Join-Path $Menu "$($app.name).lnk"
-    $keep += $lnk
+    $keep += "$($app.name).lnk"
     $s = $sh.CreateShortcut($lnk)
     if ($app.url -match '^https?://') { $s.TargetPath = $edge; $s.Arguments = "--app=$($app.url)" }
     else { $s.TargetPath = "$env:WINDIR\explorer.exe"; $s.Arguments = $app.url }
@@ -123,16 +126,16 @@ try {
     $s.Description = $app.name
     $s.Save()
   }
-  Get-ChildItem $Menu -Filter *.lnk | Where-Object { $keep -notcontains $_.FullName } | Remove-Item -Force
+  Get-ChildItem $Menu -Filter *.lnk | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Force
 
   # Drive als Netzlaufwerk (WebDAV). Der Schlüssel wird bei jedem Start erneuert, also auch im Anmeldeinfo-Speicher.
   $warn = ''
   if ($prev.unc -and $prev.unc -ne $info.drive.unc) { Remove-Drive $prev }
   if ($info.drive) {
     $d = $info.drive
-    cmdkey /add:$($d.host) /user:ayvo /pass:$($info.token) | Out-Null
-    if (-not (@(net use 2>$null) -match [regex]::Escape($d.unc))) {
-      $out = net use * $d.unc /user:ayvo $info.token /persistent:yes 2>&1
+    Cmd "cmdkey /add:$($d.host) /user:ayvo /pass:$($info.token)" | Out-Null
+    if (-not (@(Cmd 'net use') -match [regex]::Escape($d.unc))) {
+      $out = (Cmd "net use * $($d.unc) /user:ayvo $($info.token) /persistent:yes") -join ' '
       if ($LASTEXITCODE) { $warn = "`n`nDer Drive konnte nicht als Laufwerk verbunden werden ($out). Er ist weiter im Team-Panel erreichbar." }
     }
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\MountPoints2\' + ($d.unc -replace '\\', '#')

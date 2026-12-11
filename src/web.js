@@ -435,7 +435,7 @@ ${groups}
 }
 
 // ---------- Routen ----------
-async function handle(req, res, client, guild) {
+export async function handle(req, res, client, guild) {
   const url = new URL(req.url, PUBLIC_URL);
   const path = url.pathname;
 
@@ -591,10 +591,10 @@ async function handle(req, res, client, guild) {
   const me = session && (await guild.members.fetch(session.id).catch(() => null));
   if (!me || !canPanel(me)) return send(res, 401, { error: 'Nicht angemeldet' });
   // Drive (jeder im Team): Upload kommt roh, nicht als JSON. Der eigene Header X-File-Name erzwingt wie JSON einen Preflight (CSRF-Schutz).
-  const canDrive = isTeam(me) || canDriveAdmin(me);
+  const driveOk = canDrive(me);
   const base = SUB.drive ?? HOSTS.get(host) ?? PUBLIC_URL;
   if (path === '/api/drive/upload' && req.method === 'POST') {
-    if (!canDrive) return send(res, 403, { error: 'Den Drive hat nur das Team.' });
+    if (!driveOk) return send(res, 403, { error: 'Den Drive hat nur das Team.' });
     const [code, out] = await driveUpload(req, me, base);
     return send(res, code, out);
   }
@@ -617,7 +617,7 @@ async function handle(req, res, client, guild) {
     return send(res, code, out);
   }
   const fm = path.match(/^\/api\/drive(?:\/(folder|newfile)|\/([0-9a-f]{18})\/(share|delete|download|rename|move|text|save))?$/);
-  if (fm && !canDrive) return send(res, 403, { error: 'Den Drive hat nur das Team.' });
+  if (fm && !driveOk) return send(res, 403, { error: 'Den Drive hat nur das Team.' });
   if (fm && fm[3] === 'download' && req.method === 'GET') return canFile(me, fm[2]) ? sendFile(res, HEADERS, fm[2]) : send(res, 404, { error: 'Datei nicht gefunden.' });
 
   // CSRF-Schutz zusätzlich zu SameSite: fremde Seiten können kein JSON ohne Preflight senden.
@@ -626,7 +626,7 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canBotWrite(me), msgLimited: !canMessages(me), canApp: canDev(me) || canServer(me), canDrive, canStorage: canDriveAdmin(me),
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canBotWrite(me), msgLimited: !canMessages(me), canApp: canDev(me) || canServer(me), canDrive: driveOk, canStorage: canDriveAdmin(me),
       // Eigene Subdomains: Entwicklung und Drive im Panel leiten dorthin weiter
       devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canLegal: canLegal(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)

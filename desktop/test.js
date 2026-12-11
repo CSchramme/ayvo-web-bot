@@ -1,5 +1,5 @@
 // Test für desktop/sync.ps1 gegen einen Schein-Server (nur unter Windows): Login, Startmenü, Selbst-Update, Rechte-Änderung, Entfernen.
-// Aufruf: node desktop/test.js   (legt kurz Startmenü-Einträge unter AYVO an und entfernt sie wieder; ohne Laufwerk)
+// Aufruf: node desktop/test.js   (arbeitet in einem Temp-Ordner statt im Startmenü; ohne Laufwerk)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
@@ -32,14 +32,13 @@ const base = `http://127.0.0.1:${srv.address().port}`;
 const dir = mkdtempSync(join(tmpdir(), 'ayvo-'));
 const ps1 = join(dir, 'sync.ps1');
 copyFileSync(new URL('sync.ps1', import.meta.url), ps1);
-const menu = join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'AYVO');
+const menu = join(dir, 'menu');
 const run = (...args) => new Promise((resolve) => {
   // asynchron, damit der Schein-Server im selben Prozess antworten kann
   import('node:child_process').then(({ execFile }) => execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
     `[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '${ps1}' -Base ${base} ${args.join(' ')}; exit $LASTEXITCODE`],
-    { env: { ...process.env, AYVO_TEST: '1' }, encoding: 'utf8' }, (err, out) => resolve({ code: err?.code ?? 0, out })));
+    { env: { ...process.env, AYVO_TEST: dir }, encoding: 'utf8' }, (err, out) => resolve({ code: err?.code ?? 0, out })));
 });
-assert.ok(!existsSync(menu), 'AYVO ist auf diesem PC schon eingerichtet; Test würde es überschreiben');
 
 try {
   // 1. Einrichtung: Login über 127.0.0.1, zwei Apps
@@ -47,7 +46,7 @@ try {
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /Angemeldet als Jürgen/);
   assert.deepEqual(readdirSync(menu).sort(), ['AYVO Developers.lnk', 'AYVO Team.lnk']);
-  assert.ok(existsSync(join(process.env.LOCALAPPDATA, 'AYVO', 'icons', 'dev.ico')));
+  assert.ok(existsSync(join(dir, 'icons', 'dev.ico')));
   assert.ok(seen.some((s) => s.includes('"code":  "einmal1"') || s.includes('"code":"einmal1"')), seen.join('\n'));
 
   // 2. Windows-Start: Skript auf dem Server geändert, Developers-Recht weg -> Skript erneuert sich, Eintrag verschwindet
@@ -65,7 +64,7 @@ try {
   const r = await run('-Remove');
   assert.equal(r.code, 0, r.out);
   assert.ok(!existsSync(menu), 'Startmenü-Ordner nicht entfernt');
-  assert.ok(!existsSync(join(process.env.LOCALAPPDATA, 'AYVO', 'config.json')), 'Konfiguration nicht entfernt');
+  assert.ok(!existsSync(join(dir, 'config.json')), 'Konfiguration nicht entfernt');
   srv.close();
 }
 console.log('OK: Desktop-Skript richtet ein, aktualisiert sich und entfernt alles wieder.');
