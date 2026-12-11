@@ -67,6 +67,7 @@
           <p class="nav-label">Funktionen</p>
           <button class="tab" type="button" data-view="giveaways" hidden><span data-icon="gift"></span>Giveaways</button>
           <button class="tab" type="button" data-view="dev" hidden><span data-icon="code"></span>Entwicklung</button>
+          <button class="tab" type="button" data-view="beta" hidden><span data-icon="flask"></span>Beta</button>
           <button class="tab" type="button" data-view="drive" hidden><span data-icon="folder"></span>Drive</button>
           <button class="tab" type="button" data-view="app" hidden><span data-icon="device"></span>App und Geräte</button>
         </div>
@@ -484,6 +485,39 @@
             <h2><span data-icon="layers"></span>Giveaways</h2>
             <div id="gw-list" class="gw-list"></div>
           </div>
+        </div>
+      </section>
+
+      <!-- Beta: Bewerbungen annehmen, Warteliste, ablehnen; Plätze; Beta-Meldungen nur zum Lesen (Lead Developer und die Leitung) -->
+      <section id="view-beta" hidden>
+        <div class="stats storage-stats">
+          <div class="stat card"><span class="stat-label"><span data-icon="inbox"></span>Offen</span><strong id="bt-offen" class="stat-value chrome">–</strong></div>
+          <div class="stat card"><span class="stat-label"><span data-icon="clock"></span>Warteliste</span><strong id="bt-warteliste" class="stat-value chrome">–</strong></div>
+          <div class="stat card"><span class="stat-label"><span data-icon="check"></span>Angenommen</span><strong id="bt-angenommen" class="stat-value chrome">–</strong></div>
+          <div class="stat card"><span class="stat-label"><span data-icon="x"></span>Abgelehnt</span><strong id="bt-abgelehnt" class="stat-value chrome">–</strong></div>
+        </div>
+        <form id="bt-slots-form" class="card form-card" novalidate>
+          <h2><span data-icon="users"></span>Plätze</h2>
+          <p id="bt-slots-text" class="hint"></p>
+          <div class="bt-slots">
+            <label class="field"><span>Plätze in der Beta <em>0 = unbegrenzt</em></span><input id="bt-slots" type="number" min="0" max="10000" step="1"></label>
+            <button class="btn" type="submit"><span data-icon="check"></span>Speichern</button>
+          </div>
+        </form>
+        <div class="card form-card">
+          <h2><span data-icon="flask"></span>Bewerbungen</h2>
+          <p class="hint">Annehmen vergibt die Rolle Beta-Tester. Sind alle Plätze belegt, kommt die Person auf die Warteliste. Den Grund bekommt die Person mit der Direktnachricht.</p>
+          <div class="dev-toolbar">
+            <label class="search"><span data-icon="search"></span><input id="bt-search" type="search" placeholder="Name oder Angaben" aria-label="Beta-Bewerbungen durchsuchen" autocomplete="off"></label>
+            <div id="bt-tabs" class="tabs" role="tablist" aria-label="Status"></div>
+          </div>
+          <div id="bt-list" class="beta-list"></div>
+        </div>
+        <div class="card form-card">
+          <h2><span data-icon="bug"></span>Beta-Meldungen</h2>
+          <p class="hint">Fehler und Ideen aus dem Beta-Portal. Bearbeitet werden sie unter Entwicklung, Beta-Feedback.</p>
+          <div id="bt-report-chips" class="dev-chips"></div>
+          <div id="bt-reports" class="bt-reports"></div>
         </div>
       </section>
 

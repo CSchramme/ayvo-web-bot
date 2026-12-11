@@ -9,7 +9,7 @@ const svg = (name) => {
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 // Symbol je Bereich des Panels (data-view); unbekannte neue Bereiche bekommen ein neutrales Symbol
-const VIEW_ICON = { support: 'ticket', apps: 'idcard', team: 'users', data: 'idcard', updates: 'megaphone', access: 'lock', messages: 'pencil', storage: 'hdd', legal: 'shield', giveaways: 'gift', dev: 'code', drive: 'folder', app: 'device', automod: 'shield', cases: 'layers' };
+const VIEW_ICON = { support: 'ticket', apps: 'idcard', team: 'users', data: 'idcard', updates: 'megaphone', access: 'lock', messages: 'pencil', storage: 'hdd', legal: 'shield', giveaways: 'gift', dev: 'code', drive: 'folder', app: 'device', automod: 'shield', cases: 'layers', beta: 'flask' };
 const KIND_ICON = { t: 'ticket', r: 'inbox', a: 'idcard', d: 'code', b: 'bug' };
 
 let groups = [];

@@ -31,7 +31,8 @@ import { canDrive, desktopCode, driveOf, takeCode } from './desktop.js';
 import { allMessages, esc, plain, transcriptHtml, transcriptName } from './transcript.js';
 import { draftUpdate } from './triage.js';
 import { save, state } from './ui.js';
-import { betaApi } from './betaportal.js';
+import { REPORT_STATUS, betaApi, betaReportsForDev } from './betaportal.js';
+import { betaTeamApi, canDecideBeta } from './beta.js';
 import { voiceStatus } from './voice.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
@@ -100,7 +101,7 @@ const FILES = {
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
   '/': 'web/index.html', '/erste-schritte': 'web/erste-schritte.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
-  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', // eigene Links je Reiter
+  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
@@ -661,7 +662,7 @@ export async function handle(req, res, client, guild) {
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
     return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canBotWrite(me), msgLimited: !canMessages(me), canApp: canDev(me) || canServer(me), canDrive: driveOk, canStorage: canDriveAdmin(me),
       // Eigene Subdomains: Entwicklung und Drive im Panel leiten dorthin weiter
-      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canLegal: canLegal(me),
+      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canLegal: canLegal(me), canBeta: canDecideBeta(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
       emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }
@@ -750,6 +751,14 @@ export async function handle(req, res, client, guild) {
   if (path === '/api/storage') {
     const people = [...guild.members.cache.filter((m) => isTeam(m)).values()];
     const [code, out] = await storageApi(req.method, req.method === 'POST' ? await jsonBody(req) : {}, guild, me, people);
+    return send(res, code, out);
+  }
+
+  // Beta: Bewerbungen, Plätze, Warteliste und Meldungen (Lead Developer und die Leitung, Rechte prüft beta.js)
+  if (path === '/api/beta/team') {
+    const [code, out] = await betaTeamApi(req.method, req.method === 'POST' ? await jsonBody(req) : {}, guild, me);
+    // Meldungen nur zum Lesen, bearbeitet werden sie unter Entwicklung > Beta-Feedback
+    if (code === 200) Object.assign(out, { statuses: REPORT_STATUS, reports: betaReportsForDev().map(({ num, kind, title, status, byName, version, at, updatedAt }) => ({ num, kind, title, status, byName, version, at, updatedAt })) });
     return send(res, code, out);
   }
 

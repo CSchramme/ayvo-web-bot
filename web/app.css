@@ -1081,3 +1081,20 @@ body:has(.workspace.big) { overflow: hidden; }
 .away-chip { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 1px 8px 1px 6px; border-radius: 999px; font-size: 11.5px; color: #f5c46b; background: rgba(245, 196, 107, 0.1); border: 1px solid rgba(245, 196, 107, 0.25); }
 .away-chip.later { color: var(--muted); background: transparent; border-color: var(--line); }
 .away-chip .icon { width: 12px; height: 12px; }
+
+/* Beta: Bewerbungen, Plätze, Meldungen */
+#view-beta:not([hidden]) { display: grid; gap: 16px; }
+#view-beta .stats { margin-bottom: 0; }
+.bt-slots { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.bt-slots .field { width: 200px; }
+#bt-tabs { display: flex; overflow-x: auto; max-width: 100%; }
+#bt-tabs .tab { white-space: nowrap; }
+#bt-list { margin-top: 12px; }
+.bt-answers { display: grid; gap: 6px; font-size: 13.5px; }
+.bt-answers summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.bt-answers h4 { margin: 8px 0 2px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.bt-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; }
+.bt-actions textarea { flex: 1 1 260px; min-height: 38px; resize: vertical; }
+.bt-reports { display: grid; gap: 6px; margin-top: 12px; }
+.bt-report { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.bt-report strong { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }

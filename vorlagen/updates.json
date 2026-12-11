@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-beta-2026-12-11",
+    "title": "Team-Update: Beta-Bereich im Team-Panel (Team intern)",
+    "version": "Team-Update 11.12.2026",
+    "new": "**Reiter Beta im Team-Panel**: Für Lead Developer und die Leitung. Oben steht, wie viele Beta-Bewerbungen offen sind, auf der Warteliste, angenommen und abgelehnt\n**Bewerbungen bearbeiten**: Angaben aus dem Formular ansehen, dann *Annehmen*, *Warteliste* oder *Ablehnen*, gern mit Grund. Annehmen vergibt die Rolle Beta-Tester, die Karte in #team-beta-anfragen zieht mit\n**Begrenzte Plätze und Warteliste**: Im Reiter stellt ihr ein, wie viele Beta-Tester es geben darf. Ist alles voll, kommt man beim Annehmen auf die Warteliste, auch über den Knopf in Discord. Wird ein Platz frei, nehmt die Wartenden der Reihe nach an\n**Beta-Meldungen auf einen Blick**: Fehler und Ideen aus dem Beta-Portal mit Status. Bearbeitet werden sie weiter unter Entwicklung, Beta-Feedback",
+    "improved": "Wer sich für die Beta bewirbt, erfährt jetzt per Direktnachricht genau, wie es weitergeht: Platz auf der Warteliste, Link zum Beta-Portal bei Annahme, Grund und neuer Termin bei Absage. Den Stand seiner Bewerbung sieht man auch beim Knopf *Bewerben* und im Beta-Portal",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "partner-teamchat-2026-12-11",
     "title": "Team-Update: Partner im Team-Chat (Team intern)",
     "version": "Bot 11.12.2026",

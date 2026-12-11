@@ -12,6 +12,7 @@ const ICONS = {
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  flask: '<path d="M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.07-10.13a2 2 0 0 1-.21-.9V2"/><path d="M8.5 2h7M7 16h10"/>',
   bug: '<path d="m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6zM12 20v-9M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   claim: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/>',
@@ -237,6 +238,7 @@ async function boot() {
   if (me.canUpdates) setupUpdates();
   if (me.canDev) setupDev();
   if (me.canGiveaway) setupGiveaways();
+  if (me.canBeta) setupBeta();
   if (me.canMod) setupAutomod();
   if (me.canAccess) setupAccess();
   if (me.canMessages) setupMessages();
@@ -727,6 +729,7 @@ function setupViews(me) {
   $('#views [data-view="app"]').hidden = !me.canApp;
   $('#views [data-view="support"]').hidden = !me.canSupport;
   $('#views [data-view="giveaways"]').hidden = !me.canGiveaway;
+  $('#views [data-view="beta"]').hidden = !me.canBeta;
   $('#views [data-view="automod"]').hidden = !me.canMod;
   $('#views [data-view="cases"]').hidden = !me.canMod;
   // Gruppen ohne sichtbaren Eintrag (z.B. Team für Support) ganz ausblenden
@@ -737,7 +740,7 @@ function setupViews(me) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
   $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
 }
-const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher', legal: '/panel/rechtliches', app: '/panel/app' };
+const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher', legal: '/panel/rechtliches', app: '/panel/app', beta: '/panel/beta' };
 let TICKETS = false; // Ticket-Ansicht eingerichtet (Support oder Bewerbungs-Tickets)
 let APPS_ONLINE = false; // darf Online-Bewerbungen sehen
 let SUBURL = {}; // eigene Subdomains (Entwicklung, Drive): der Reiter im Team-Panel leitet dorthin weiter
@@ -772,6 +775,7 @@ function showView(view, history = 'push') {
   $('#view-dev').hidden = view !== 'dev';
   $('#view-apps').hidden = view !== 'apps';
   $('#view-giveaways').hidden = view !== 'giveaways';
+  $('#view-beta').hidden = view !== 'beta';
   $('#view-automod').hidden = view !== 'automod';
   $('#view-access').hidden = view !== 'access';
   $('#view-cases').hidden = view !== 'cases';
@@ -788,7 +792,7 @@ function showView(view, history = 'push') {
     if (S.kind !== kind) { S.kind = kind; if (S.selected) deselect(); else renderList(); }
   }
   $('#apps-online-head').hidden = !TICKETS || !APPS_ONLINE;
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive', storage: 'Speicher', legal: 'Rechtliches', app: 'App und Geräte' }[view];
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive', storage: 'Speicher', legal: 'Rechtliches', app: 'App und Geräte', beta: 'Beta' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
@@ -803,6 +807,7 @@ function showView(view, history = 'push') {
   if (view === 'legal') loadLegal();
   if (view === 'app') loadApp();
   if (view === 'giveaways') loadGiveaways();
+  if (view === 'beta') loadBeta();
   if (view === 'automod') loadAutomod();
 }
 
@@ -1610,6 +1615,70 @@ async function loadGiveaways() {
       ] : g.cancelled ? [] : [h('button', { class: 'btn', type: 'button', onclick: () => act(g, 'reroll', `Für „${g.prize}“ einen neuen Gewinner ziehen?`) }, icon('refresh'), 'Reroll')]),
       g.url ? h('a', { class: 'btn btn-icon', href: g.url, target: '_blank', rel: 'noopener', title: 'In Discord ansehen', 'aria-label': 'In Discord ansehen' }, icon('external')) : null)))
     : [h('p', { class: 'muted small' }, d.channel ? 'Noch keine Giveaways.' : 'Den Kanal #giveaways gibt es noch nicht. Erst /server update ausführen.')]));
+}
+
+// ---------- Beta: Bewerbungen, Plätze, Warteliste, Meldungen ----------
+const BT = { data: null, tab: 'offen', q: '' };
+const BT_CLS = { offen: 'status-open', warteliste: 'status-claimed', angenommen: 'status-closed', abgelehnt: 'status-closed', new: 'status-open', confirmed: 'status-claimed', doing: 'status-claimed', fixed: 'status-closed', rejected: 'status-closed' };
+function setupBeta() {
+  $('#bt-search').addEventListener('input', (e) => { BT.q = e.target.value.trim().toLowerCase(); renderBeta(); });
+  $('#bt-slots-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { BT.data = await api('/api/beta/team', { slots: Number($('#bt-slots').value || 0) }); toast('Plätze gespeichert.'); renderBeta(); } catch (err) { toast(err.message); }
+  });
+}
+async function loadBeta() {
+  if (!BT.data) loading('#bt-list');
+  try { BT.data = await api('/api/beta/team'); } catch (e) { return toast(e.message); }
+  $('#bt-slots').value = String(BT.data.slots);
+  renderBeta();
+}
+async function betaDecide(a, action, reason) {
+  const ask = { decline: `Bewerbung von ${a.name} ablehnen? Die Person bekommt eine Direktnachricht${reason ? ' mit dem Grund' : ''}.` }[action];
+  if (ask && !confirm(ask)) return;
+  try {
+    BT.data = await api('/api/beta/team', { userId: a.id, action, reason });
+    const r = BT.data.result;
+    const pos = BT.data.apps.find((x) => x.id === a.id)?.pos;
+    toast(`${{ angenommen: 'Angenommen, Rolle Beta-Tester vergeben.', warteliste: action === 'accept' ? `Alle Plätze belegt, darum auf die Warteliste gesetzt (Platz ${pos}).` : `Auf die Warteliste gesetzt (Platz ${pos}).`, abgelehnt: 'Abgelehnt.' }[r.status]}${r.sent ? '' : ' Die Direktnachricht kam nicht an (DMs geschlossen).'}`);
+    renderBeta();
+  } catch (e) { toast(e.message); }
+}
+function renderBeta() {
+  const d = BT.data;
+  if (!d) return;
+  for (const k of Object.keys(d.labels)) $(`#bt-${k}`).textContent = String(d.counts[k]);
+  $('#bt-slots-text').textContent = d.slots
+    ? `${d.testers} von ${d.slots} Plätzen belegt, ${d.free} frei.${d.free && d.counts.warteliste ? ` Auf der Warteliste: ${d.counts.warteliste}. Nimm sie in der Reihenfolge an, wie sie dort stehen.` : ''}`
+    : `${d.testers} Beta-Tester, Plätze unbegrenzt. Mit einer Zahl kommen weitere Bewerbungen auf die Warteliste, sobald alles belegt ist.`;
+  $('#bt-tabs').replaceChildren(...[...Object.entries(d.labels), ['all', 'Alle']].map(([k, label]) => h('button', {
+    class: 'tab', type: 'button', role: 'tab', 'aria-selected': String(BT.tab === k), onclick: () => { BT.tab = k; renderBeta(); },
+  }, label, h('span', { class: 'tab-count' }, String(k === 'all' ? d.apps.length : d.counts[k])))));
+  const list = d.apps.filter((a) => (BT.tab === 'all' || a.status === BT.tab) && (!BT.q || `${a.name} ${a.setup ?? ''} ${a.why ?? ''}`.toLowerCase().includes(BT.q)));
+  $('#bt-list').replaceChildren(...(list.length ? list.map((a) => {
+    const open = a.status === 'offen' || a.status === 'warteliste';
+    const reason = h('textarea', { rows: '1', maxlength: '500', placeholder: 'Grund oder Hinweis an die Person (optional)', 'aria-label': `Grund für ${a.name}` });
+    return h('article', { class: 'card beta-item' },
+      h('div', { class: 'beta-item-head' }, avatar(a), h('strong', {}, a.name),
+        a.pos ? h('span', { class: 'dev-tag' }, `Platz ${a.pos}`) : null,
+        h('span', { class: `status ${BT_CLS[a.status]}` }, d.labels[a.status]),
+        a.url && h('a', { class: 'btn btn-icon', href: a.url, target: '_blank', rel: 'noopener', title: 'In Discord ansehen', 'aria-label': 'In Discord ansehen' }, icon('external'))),
+      h('p', { class: 'muted small' }, [`Beworben ${rel(a.at)}`,
+        a.byName && `${a.status === 'warteliste' ? 'auf die Warteliste gesetzt' : d.labels[a.status].toLowerCase()} von ${a.byName} ${rel(a.decidedAt)}`].filter(Boolean).join(' · ')),
+      a.reason ? h('p', { class: 'beta-note' }, `Grund: ${a.reason}`) : null,
+      a.setup ? h('details', { class: 'bt-answers' }, h('summary', {}, 'Angaben ansehen'),
+        h('h4', {}, 'Setup'), h('p', { class: 'beta-text' }, a.setup), h('h4', {}, 'Warum testen'), h('p', { class: 'beta-text' }, a.why), h('h4', {}, 'Zeit'), h('p', { class: 'beta-text' }, a.time))
+        : h('p', { class: 'muted small' }, 'Ältere Bewerbung: Die Angaben stehen nur in #team-beta-anfragen.'),
+      open ? h('div', { class: 'bt-actions' }, reason,
+        h('button', { class: 'btn btn-primary', type: 'button', onclick: () => betaDecide(a, 'accept', reason.value) }, icon('check'), 'Annehmen'),
+        a.status === 'offen' ? h('button', { class: 'btn', type: 'button', onclick: () => betaDecide(a, 'wait', reason.value) }, icon('clock'), 'Warteliste') : null,
+        h('button', { class: 'btn btn-danger', type: 'button', onclick: () => betaDecide(a, 'decline', reason.value) }, icon('x'), 'Ablehnen')) : null);
+  }) : [empty('flask', 'Keine Bewerbungen', BT.q || BT.tab !== 'all' ? 'Für diesen Filter gibt es nichts.' : 'Bewerbungen aus #beta-bewerbung erscheinen hier.')]));
+  $('#bt-report-chips').replaceChildren(...Object.entries(d.statuses).map(([k, label]) => h('span', { class: `dev-chip ${{ doing: 'doing', confirmed: 'doing', fixed: 'done', rejected: 'done' }[k] ?? ''}` }, h('strong', {}, String(d.reports.filter((r) => r.status === k).length)), label)));
+  $('#bt-reports').replaceChildren(...(d.reports.length ? d.reports.slice(0, 50).map((r) => h('div', { class: 'bt-report' },
+    h('span', { class: 't-num' }, `#${r.num}`), h('span', { class: 'dev-tag' }, r.kind === 'idea' ? 'Idee' : 'Fehler'), h('strong', {}, r.title),
+    h('span', { class: `status ${BT_CLS[r.status]}` }, d.statuses[r.status]), h('span', { class: 'muted small' }, [r.byName, r.version && `Version ${r.version}`, rel(r.updatedAt)].filter(Boolean).join(' · '))))
+    : [h('p', { class: 'muted small' }, 'Noch keine Meldungen aus dem Beta-Portal.')]));
 }
 
 const APP_STATUS = { offen: 'Offen', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' };

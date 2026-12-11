@@ -397,9 +397,11 @@ Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, 
 
 #beta-bewerbung (Kategorie Beta, sehen alle) zeigt nach `/server update` ein Panel mit *Bewerben*-Button. Das Formular fragt nach Setup (Home Assistant, Geräte, Android oder iOS), warum die Person testen will und wie oft sie Zeit hat.
 
-- Die Bewerbung landet in #team-beta-anfragen (Team-Kategorie) mit *Annehmen* und *Ablehnen*. Entscheiden dürfen Lead Developer und alle mit „Rollen verwalten“.
-- Annehmen vergibt die Rolle Beta-Tester (damit sieht die Person #beta-infos und #beta-feedback). Die Person bekommt in beiden Fällen eine Direktnachricht.
-- Pro Person ist immer nur eine Bewerbung offen. Nach einer Absage geht es erst nach `APPLY_COOLDOWN_DAYS` Tagen wieder, wer schon Beta-Tester ist, kann sich nicht bewerben.
+- Die Bewerbung landet in #team-beta-anfragen (Team-Kategorie) mit *Annehmen* und *Ablehnen*. Entscheiden dürfen Lead Developer und alle mit „Rollen verwalten“ (Founder, Discord Manager, Management, Administratoren).
+- Annehmen vergibt die Rolle Beta-Tester (damit sieht die Person #beta-infos und #beta-feedback). Die Person bekommt bei jeder Entscheidung eine Direktnachricht, wie es weitergeht: bei Annahme mit Link zum Beta-Portal, auf der Warteliste mit ihrem Platz, bei Absage ab wann sie sich neu bewerben kann. Ein Grund aus dem Panel steht mit in der Nachricht.
+- **Begrenzte Plätze:** Im Panel stellt man ein, wie viele Beta-Tester es geben darf (0 = unbegrenzt). Belegt ist ein Platz durch die Rolle Beta-Tester. Sind alle belegt, setzt *Annehmen* (auch der Knopf in Discord) die Person auf die **Warteliste**. Wird ein Platz frei (Rolle weg oder mehr Plätze), nimmt das Team die Wartenden in ihrer Reihenfolge an. Automatisches Nachrücken gibt es nicht.
+- Pro Person ist immer nur eine Bewerbung offen. Nach einer Absage geht es erst nach `APPLY_COOLDOWN_DAYS` Tagen wieder, wer schon Beta-Tester ist, kann sich nicht bewerben. Wer nochmal auf *Bewerben* klickt oder sich ohne Rolle im Beta-Portal anmeldet, sieht den Stand seiner Bewerbung (in Prüfung, Platz auf der Warteliste, abgelehnt bis).
+- **Team-Panel, Reiter *Beta*** (`/panel/beta`, Gruppe Funktionen, gleiche Rechte wie oben): Zahlen (offen, Warteliste, angenommen, abgelehnt), belegte und freie Plätze mit Feld für die Zahl der Plätze, alle Bewerbungen mit Filter, Suche und den Angaben aus dem Formular, dazu *Annehmen*, *Warteliste* und *Ablehnen* mit optionalem Grund. Die Karte in #team-beta-anfragen zieht nach. Darunter die Beta-Meldungen aus dem Beta-Portal mit Zahlen je Status, nur zum Lesen (bearbeitet unter Entwicklung, Beta-Feedback). Schnittstelle: `/api/beta/team` (`betaTeamApi` in `src/beta.js`). Bewerbungen von vor diesem Update haben ihre Angaben nur in der Discord-Karte.
 
 ## Aufbau des Team-Panels
 

@@ -205,4 +205,41 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   delete state.tickets.feedT;
 }
 
+// Beta: Plätze, Warteliste, Nachrücken, Grund in der DM, Zahlen im Panel, Rechte
+{
+  const { betaStatusText, betaTeamApi, decideBeta, waitPos } = await import('../src/beta.js');
+  state.roles.beta = '300000000000000001';
+  const testers = new Set();
+  const dms = [];
+  const mk = (id) => ({ id, displayName: `P${id.slice(-1)}`, displayAvatarURL: () => null, roles: { cache: new Map(), add: async () => { testers.add(id); } }, send: async (t) => { dms.push([id, t]); } });
+  const ids = ['100000000000000001', '100000000000000002', '100000000000000003'];
+  const people = Object.fromEntries(ids.map((id) => [id, mk(id)]));
+  const bg = { id: '1', members: { fetch: async (id) => people[id] ?? null, list: async () => null, cache: new Map(Object.entries(people)) },
+    roles: { cache: new Map([[state.roles.beta, { members: { get size() { return testers.size; } } }]]) }, channels: { cache: new Map() } };
+  const lead = { id: '9', user: { id: '9', username: 'lead' }, permissions: { has: () => true }, roles: { cache: new Map() } };
+  const [a, b, c] = ids;
+  for (const id of ids) state.betaApps[id] = { at: Date.now(), status: 'offen', name: 'x', setup: 's', why: 'w', time: 't' };
+  state.betaSlots = 1;
+  assert.equal((await decideBeta(bg, a, 'accept', '', lead.user)).status, 'angenommen');
+  assert.ok(testers.has(a), 'Rolle Beta-Tester fehlt');
+  assert.equal((await decideBeta(bg, b, 'accept', '', lead.user)).status, 'warteliste', 'voll: Annehmen muss auf die Warteliste setzen');
+  assert.equal(waitPos(b), 1);
+  assert.match(betaStatusText(b), /Warteliste.*Platz 1/);
+  assert.match(dms.find(([id]) => id === b)[1], /Platz 1/);
+  assert.match(await decideBeta(bg, b, 'accept', '', lead.user), /belegt/, 'Warteliste darf nicht über die Plätze hinaus');
+  const [code, out] = await betaTeamApi('POST', { userId: c, action: 'decline', reason: 'Gerade nur Android' }, bg, lead);
+  assert.equal(code, 200, out.error);
+  assert.deepEqual(out.counts, { offen: 0, warteliste: 1, angenommen: 1, abgelehnt: 1 });
+  assert.equal(out.free, 0);
+  assert.match(dms.find(([id]) => id === c)[1], /Gerade nur Android/);
+  assert.match(betaStatusText(c), /abgelehnt/);
+  assert.equal(await decideBeta(bg, c, 'accept', '', lead.user), 'Darüber ist schon entschieden.');
+  assert.equal((await betaTeamApi('POST', { slots: 2 }, bg, lead))[1].free, 1);
+  assert.equal((await betaTeamApi('POST', { slots: -1 }, bg, lead))[0], 400);
+  assert.equal((await decideBeta(bg, b, 'accept', '', lead.user)).status, 'angenommen', 'Nachrücken von der Warteliste');
+  assert.equal((await betaTeamApi('GET', {}, bg, { ...lead, permissions: { has: () => false } }))[0], 403, 'ohne Rechte kein Beta-Bereich');
+  for (const id of ids) delete state.betaApps[id];
+  state.betaSlots = 0;
+}
+
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

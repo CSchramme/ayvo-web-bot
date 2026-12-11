@@ -2,6 +2,7 @@
 // Tester melden Fehler und Ideen, sehen ihre Meldungen mit Status, bekannte Fehler und die Beta-Versionen.
 // Die Entwicklung bearbeitet die Meldungen im Entwickler-Dashboard unter „Beta-Feedback“.
 import { addTask, canDev } from './devboard.js';
+import { betaStatusText } from './beta.js';
 import { save, state } from './ui.js';
 
 state.betaReports ??= {}; // Nummer -> { kind, title, text, version, device, status, by, byName, at, updatedAt, note, task }
@@ -15,7 +16,8 @@ export const canBeta = (m) => isTester(m) || canDev(m); // die Entwicklung sieht
 
 /** /api/beta (Sitzung des Portals): GET Übersicht, POST { title, text, kind, version, device } neue Meldung. */
 export function betaApi(method, body, me) {
-  if (!canBeta(me)) return [403, { error: 'Das Beta-Portal ist nur für Beta-Tester. Bewirb dich im Discord in #beta-bewerbung.' }];
+  // Noch kein Tester: sagt, wie es mit der eigenen Bewerbung steht
+  if (!canBeta(me)) return [403, { error: `Das Beta-Portal ist nur für Beta-Tester. ${betaStatusText(me.id) ?? 'Bewirb dich im Discord in #beta-bewerbung.'}` }];
   if (method === 'GET') {
     const all = Object.entries(state.betaReports).map(([num, r]) => ({ num: Number(num), ...r }));
     return [200, {
