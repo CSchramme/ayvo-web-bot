@@ -455,6 +455,27 @@ Optional, beide laufen auf demselben Bot. Je Subdomain:
 
 Beide sind eigene Dashboards: nur der eine Bereich, ohne Seitenleiste, oben ein Knopf zurück ins Team-Panel. Erkannt wird das am Anfang der Adresse (`drive.` bzw. `developers.`). Ohne Eintrag erreicht man beides im Panel unter `/panel/entwicklung` und `/panel/drive`.
 
+## Desktop-Apps für Windows (desktop/)
+
+Ein Installer `AYVO-Setup.exe` für das ganze Team. Er meldet sich mit Discord an und richtet nur die Apps ein, die zur Person passen (gleiche Rechte wie im Panel):
+
+| App | Wer | Was |
+| --- | --- | --- |
+| AYVO Team | alle im Team | Team-Panel als eigenes Fenster |
+| AYVO Drive | alle mit Drive | Laufwerk „AYVO Drive“ im Explorer unter „Dieser PC“ (WebDAV) |
+| AYVO Developers | Entwicklung | Entwickler-Dashboard als eigenes Fenster |
+| AYVO Akten | wer im Panel den Reiter Akten sieht (Mitglieder moderieren oder Freigabe AutoMod) | Akten als eigenes Fenster |
+
+**Installieren:** `AYVO-Setup.exe` starten. Windows zeigt bei der unsignierten Datei „Der Computer wurde durch Windows geschützt“: auf **Weitere Informationen** und **Trotzdem ausführen** klicken. Einmal Admin-Rechte bestätigen (hebt das Windows-Limit fürs Netzlaufwerk von 50 MB auf 2 GB pro Datei; wer ablehnt, hat den Drive mit 50 MB pro Datei). Dann öffnet sich der Browser zur Anmeldung mit Discord. Danach liegen die Apps im Startmenü unter **AYVO**. Deinstallieren unter Einstellungen > Apps > AYVO entfernt Apps, Laufwerk und gespeicherte Anmeldung.
+
+**Updates ohne neue .exe:** Der Installer legt nur `desktop/sync.ps1` ab. Das Skript läuft bei jedem Windows-Start, holt sich zuerst die aktuelle Fassung von `/desktop/sync.ps1` und fragt dann `/api/desktop`, welche Apps die Person hat. Neue Apps (Liste in `src/desktop.js`), neue Symbole (`desktop/icons/`, gebaut mit `python desktop/build-icons.py`), geänderte Rechte und Änderungen am Skript kommen so nach dem Push und Bot-Neustart beim nächsten Windows-Start auf allen PCs an. Wer Rechte verliert, verliert die App; wer nicht mehr im Team ist, verliert alles.
+
+**Anmeldung:** Discord-Login wie im Panel (`/auth/login?ziel=desktop`), danach ein Einmal-Code an `127.0.0.1` auf dem PC, den das Skript gegen einen App-Schlüssel tauscht (30 Tage, bei jedem Windows-Start erneuert, auf dem PC verschlüsselt fürs Windows-Konto). Der Server prüft die Rolle bei jeder Anfrage neu. Alle App-Schlüssel auf einmal ungültig machen: `SESSION_SECRET` ändern (meldet auch alle im Panel ab).
+
+**Drive im Explorer:** WebDAV unter `<DRIVE_URL>/dav` (ohne `DRIVE_URL` unter der Team-Adresse), Benutzer egal, Passwort der App-Schlüssel. Gleiche Dateien und gleiches Limit wie im Panel. Grenzen von Windows: keine Offline-Kopie und keine Sync-Symbole wie bei OneDrive, Dateien werden beim Öffnen ganz geladen, Ordner kopieren innerhalb des Drives geht nicht (Dateien schon). Microsoft hat den WebDAV-Client als veraltet markiert, in Windows 11 ist er weiter enthalten.
+
+**Installer bauen:** Inno Setup 6 (`winget install JRSoftware.InnoSetup`), dann `ISCC desktop\setup.iss`. Ergebnis: `desktop\dist\AYVO-Setup.exe` (nicht im Git). Neu bauen ist nur nötig, wenn sich der Installer selbst ändert, z.B. die Team-Adresse. Test des Skripts gegen einen Schein-Server: `node desktop/test.js`.
+
 ## Beta-Portal (beta.ayvo-home.eu)
 
 Eigene Seite für Beta-Tester, getrennt vom Team-Panel, mit eigenem Discord-Login (Rolle Beta-Tester, die Entwicklung sieht es mit). Tester melden **Fehler oder Ideen** mit Version und Gerät, sehen **ihre Meldungen** mit Status und Antwort der Entwicklung, die **bekannten Fehler** (ohne Namen) und die **Beta-Versionen**: jedes Update, das im Panel unter Updates auch nach #beta-infos geht. Höchstens 10 Meldungen pro Stunde und Person.

@@ -1,5 +1,6 @@
 // Team-Panel: Webserver im selben Prozess wie der Bot. Login über Discord, Zugang nur für Team-Rollen.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
@@ -25,6 +26,8 @@ export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
 import { canDev, devApi, isDevLead } from './devboard.js';
 import { appApi, appAuth, appStatus, deviceAction, deviceList } from './appdata.js';
+import { DAV_METHODS, davHandle } from './dav.js';
+import { canDrive, desktopApps, desktopCode, takeCode } from './desktop.js';
 import { allMessages, esc, plain, transcriptHtml, transcriptName } from './transcript.js';
 import { draftUpdate } from './triage.js';
 import { save, state } from './ui.js';
@@ -52,8 +55,8 @@ const DAY = 86_400_000;
 // ---------- Sitzung: signiertes Cookie, kein Speicher nötig ----------
 const sign = (v) => createHmac('sha256', KEY).update(v).digest('base64url');
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-export function newSession(userId, now = Date.now()) {
-  const data = Buffer.from(JSON.stringify({ id: userId, exp: now + 7 * DAY })).toString('base64url');
+export function newSession(userId, now = Date.now(), days = 7) {
+  const data = Buffer.from(JSON.stringify({ id: userId, exp: now + days * DAY })).toString('base64url');
   return `${data}.${sign(data)}`;
 }
 export function readSession(raw, now = Date.now()) {
@@ -101,9 +104,10 @@ const FILES = {
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
+  '/desktop/sync.ps1': 'desktop/sync.ps1', // Update-Skript der Desktop-Apps, holt sich jeder PC beim Start neu
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
 };
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.ps1': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
 async function file(res, path) {
   let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
   if (path === 'web/landing.html') data = String(data).replaceAll('%SITE%', SITE); // absolute Adressen für canonical und Vorschau
@@ -452,6 +456,14 @@ async function handle(req, res, client, guild) {
     return res.end();
   }
 
+  // WebDAV (Drive im Explorer): Windows fragt vor der Anmeldung mit OPTIONS, welche Methoden es gibt
+  if (req.method === 'OPTIONS') {
+    res.writeHead(200, { ...HEADERS, DAV: '1, 2', 'MS-Author-Via': 'DAV', Allow: DAV_METHODS, 'Content-Length': 0 });
+    return res.end();
+  }
+  const im = path.match(/^\/desktop\/icons\/([a-z]+)\.ico$/);
+  if (req.method === 'GET' && im && existsSync(new URL(`../desktop/icons/${im[1]}.ico`, import.meta.url))) return file(res, `desktop/icons/${im[1]}.ico`);
+
   // Beta-Portal auf eigener Subdomain: die Startseite ist das Portal, nicht das Team-Panel
   const betaHost = SUB.beta && host === new URL(SUB.beta).hostname;
   if (betaHost && req.method === 'GET' && path === '/') return file(res, 'web/beta.html');
@@ -470,9 +482,12 @@ async function handle(req, res, client, guild) {
     // Erstes Zeichen merkt sich das Ziel: a = Bewerbungsformular, d = Teamdaten, p = Team-Panel
     // t<ticket-id>x: Transkript, nach dem Login direkt dorthin
     const ticket = url.searchParams.get('ticket');
+    // k<port>x: Desktop-Installer, nach dem Login zurück an 127.0.0.1:<port> auf dem PC
+    const port = url.searchParams.get('port');
     // b<nr>x: Bewerbung (ohne Nummer: Liste)
     const nr = url.searchParams.get('nr');
-    const goal = url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
+    const goal = url.searchParams.get('ziel') === 'desktop' && /^\d{4,5}$/.test(port ?? '') && port < 65536 ? `k${port}x`
+      : url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
       : url.searchParams.get('ziel') === 'bewerbungen' ? `b${/^\d{1,6}$/.test(nr ?? '') ? nr : ''}x`
       : { bewerben: 'a', teamdaten: 'd', beta: 'e' }[url.searchParams.get('ziel')] ?? 'p';
     const nonce = goal + randomBytes(16).toString('hex');
@@ -484,7 +499,8 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/auth/callback') {
     const code = url.searchParams.get('code');
     const nonce = cookies(req)[C.oauth];
-    const home = nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
+    const home = nonce?.[0] === 'k' ? `http://127.0.0.1:${nonce.slice(1, nonce.indexOf('x'))}/`
+      : nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
       : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', e: betaHost ? '/' : '/beta' }[nonce?.[0]] ?? '/';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, `${home}?fehler=login`);
     const token = await fetch('https://discord.com/api/oauth2/token', {
@@ -497,6 +513,10 @@ async function handle(req, res, client, guild) {
     if (!token.access_token) return redirect(res, `${home}?fehler=login`);
     const user = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` } }).then((r) => r.json());
     const member = user.id && (await guild.members.fetch(user.id).catch(() => null));
+    if (nonce[0] === 'k') { // Desktop-Installer: Einmal-Code an den PC, der ihn gegen den App-Schlüssel tauscht
+      res.setHeader('Set-Cookie', cookie(C.oauth, '', 0));
+      return redirect(res, member && canPanel(member) ? `${home}?code=${desktopCode(member.id)}` : `${home}?fehler=team`);
+    }
     if (nonce[0] === 'e') { // Beta-Portal: eigene Sitzung, öffnet nie das Team-Panel
       if (!member) return redirect(res, `${home}?fehler=server`);
       res.setHeader('Set-Cookie', [cookie(C.beta, newSession(`beta:${member.id}`), 30 * 86_400), cookie(C.oauth, '', 0)]);
@@ -514,6 +534,29 @@ async function handle(req, res, client, guild) {
   if (req.method === 'POST' && path === '/auth/logout') {
     res.setHeader('Set-Cookie', [cookie(C.session, '', 0), cookie(C.apply, '', 0), cookie(C.beta, '', 0)]);
     return send(res, 200, { ok: true });
+  }
+  // Desktop-Apps: Einmal-Code (nach dem Login) oder bisheriger Schlüssel -> neuer Schlüssel (30 Tage) und erlaubte Apps.
+  // Rechte werden jedes Mal neu geprüft; wer nicht mehr im Team ist, bekommt 401 und das Skript entfernt die Apps.
+  if (path === '/api/desktop' && req.method === 'POST') {
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const { code } = await jsonBody(req, 1000);
+    const old = readSession(String(req.headers.authorization ?? '').replace(/^Bearer /i, ''));
+    const id = code ? takeCode(code) : old?.id?.startsWith('desk:') ? old.id.slice(5) : null;
+    const m = id && (await guild.members.fetch(id).catch(() => null));
+    if (!m || !canPanel(m)) return send(res, 401, { error: 'Nicht angemeldet oder nicht im Team.' });
+    return send(res, 200, { name: m.displayName, token: newSession(`desk:${m.id}`, Date.now(), 30), icons: `${PUBLIC_URL}/desktop/icons/`,
+      ...desktopApps(m, { team: PUBLIC_URL, dev: SUB.dev ?? `${PUBLIC_URL}/panel/entwicklung`, drive: SUB.drive ?? PUBLIC_URL }) });
+  }
+  // Drive als Laufwerk im Explorer: Basic-Auth, Passwort ist der App-Schlüssel (Windows lässt Basic nur über https zu)
+  if (path === '/dav' || path.startsWith('/dav/')) {
+    const basic = Buffer.from(String(req.headers.authorization ?? '').replace(/^Basic /i, ''), 'base64').toString();
+    const s = readSession(basic.slice(basic.indexOf(':') + 1));
+    const m = s?.id?.startsWith('desk:') && (await guild.members.fetch(s.id.slice(5)).catch(() => null));
+    if (!m || !canPanel(m) || !canDrive(m)) {
+      res.writeHead(401, { ...HEADERS, 'WWW-Authenticate': 'Basic realm="AYVO Drive", charset="UTF-8"', 'Content-Length': 0 });
+      return res.end();
+    }
+    return davHandle(req, res, m, path, HEADERS, SUB.drive ?? HOSTS.get(host) ?? PUBLIC_URL);
   }
   // Schnittstelle für die Ayvo-App und die Geräte: kein Login, sondern APP_API_KEY (Authorization: Bearer ...)
   if (path.startsWith('/api/app/')) {

@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-desktop-2026-12-11",
+    "title": "Team-Update: Ayvo-Apps für Windows (Team intern)",
+    "version": "Team-Update 11.12.2026",
+    "new": "**Ayvo-Apps für Windows**: ein Installer für das ganze Team. Du meldest dich mit Discord an und bekommst die Apps, die zu deinen Rechten passen\n**AYVO Drive im Explorer**: dein Drive erscheint unter „Dieser PC“ als Laufwerk. Kopieren, umbenennen und Ordner anlegen wie auf der Festplatte\n**AYVO Team**, **AYVO Developers** und **AYVO Akten** als eigene Fenster im Startmenü\nUpdates kommen beim Windows-Start automatisch, ohne neue Installation",
+    "improved": "",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "bot-2026-12-11",
     "title": "Discord-Bot, 11.12.2026",
     "version": "Discord-Bot 11.12.2026",

@@ -131,4 +131,42 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.deepEqual(writable(role), ['general', 'counting', 'setups', 'ideas', 'offtopic', 'honeypot', 'betaFeedback', 'teamChat'], `${role} schreibt zu viel`);
 }
 
+// Drive als WebDAV, so wie der Windows-Explorer fragt: leer anlegen, Inhalt schreiben, Ordner, Umbenennen, Verschieben, Kopieren, Löschen
+{
+  const { createServer } = await import('node:http');
+  const { davHandle } = await import('../src/dav.js');
+  const { desktopCode, takeCode } = await import('../src/desktop.js');
+  const owner = `dav${Date.now()}`; // eigene Ablage je Lauf, falls data/ noch Reste hat
+  const c = desktopCode('42');
+  assert.equal(takeCode(c), '42');
+  assert.equal(takeCode(c), null, 'Einmal-Code doppelt nutzbar');
+  assert.equal(takeCode(desktopCode('42', 0)), null, 'abgelaufener Code');
+  const srv = createServer((req, res) => davHandle(req, res, { id: owner }, new URL(req.url, 'http://x').pathname, {}, 'http://x'));
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const B = `http://127.0.0.1:${srv.address().port}/dav`;
+  const dav = (method, path, init = {}) => fetch(B + path, { method, ...init, headers: { ...init.headers } });
+  assert.equal((await dav('PUT', '/Notiz.txt', { body: '' })).status, 201);
+  assert.equal((await dav('PUT', '/Notiz.txt', { body: 'Hallo Welt' })).status, 204);
+  assert.equal(await (await dav('GET', '/notiz.TXT')).text(), 'Hallo Welt', 'Groß-/Kleinschreibung egal');
+  assert.equal((await dav('MKCOL', '/Projekte%20A')).status, 201);
+  assert.equal((await dav('MKCOL', '/Projekte%20A')).status, 405);
+  assert.equal((await dav('PUT', '/Fehlt/x.txt', { body: 'x' })).status, 409);
+  assert.equal((await dav('MOVE', '/Notiz.txt', { headers: { Destination: `${B}/Projekte%20A/N%C3%BCtz.txt` } })).status, 201);
+  assert.equal((await dav('COPY', '/Projekte%20A/N%C3%BCtz.txt', { headers: { Destination: `${B}/Kopie.txt` } })).status, 201);
+  let list = await (await dav('PROPFIND', '/', { headers: { Depth: '1' } })).text();
+  assert.match(list, /<D:href>\/dav\/Projekte%20A\/<\/D:href>/);
+  assert.match(list, /<D:displayname>Kopie.txt<\/D:displayname>/);
+  assert.doesNotMatch(list, /Notiz/);
+  assert.match(list, /quota-available-bytes/);
+  list = await (await dav('PROPFIND', '/Projekte%20A/', { headers: { Depth: '1' } })).text();
+  assert.match(list, /N%C3%BCtz\.txt<\/D:href>.*<D:getcontentlength>10</s);
+  assert.equal((await dav('PROPPATCH', '/Kopie.txt', { body: '<D:propertyupdate xmlns:D="DAV:" xmlns:Z="urn:schemas-microsoft-com:"><D:set><D:prop><Z:Win32LastModifiedTime>x</Z:Win32LastModifiedTime></D:prop></D:set></D:propertyupdate>' })).status, 207);
+  assert.equal((await dav('LOCK', '/Kopie.txt', { body: '' })).headers.get('lock-token')?.startsWith('<opaquelocktoken:'), true);
+  assert.equal((await dav('MOVE', '/Projekte%20A', { headers: { Destination: `${B}/Projekte%20A/Innen` } })).status, 409, 'Ordner in sich selbst');
+  assert.equal((await dav('DELETE', '/Projekte%20A')).status, 204);
+  assert.equal((await dav('GET', '/Projekte%20A/N%C3%BCtz.txt')).status, 404);
+  assert.deepEqual(Object.values(state.drive.files).filter((f) => f.owner === owner).map((f) => f.name), ['Kopie.txt']);
+  srv.close();
+}
+
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

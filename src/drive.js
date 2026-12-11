@@ -11,22 +11,22 @@ import { PermissionFlagsBits } from 'discord.js';
 import { OWNER_ID, MANAGER_ID } from './config.js';
 import { save, state } from './ui.js';
 
-const DIR = new URL('../data/drive/', import.meta.url);
+export const DIR = new URL('../data/drive/', import.meta.url);
 const GB = 1024 ** 3;
 export const DEFAULT_GB = Number(process.env.DRIVE_DEFAULT_GB) || 5;
-const MAX_FILE = 2 * GB; // eine Datei höchstens 2 GB
+export const MAX_FILE = 2 * GB; // eine Datei höchstens 2 GB
 const MAX_TEXT = 1024 ** 2; // im Editor höchstens 1 MB, größere Dateien nur herunterladen
 // files: id -> { owner, name, size, at, share, folder }; folders: id -> { owner, name, parent, at }; quota: userId -> GB
 state.drive ??= { files: {}, quota: {} };
 state.drive.folders ??= {};
 
 export const canDriveAdmin = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || m.permissions.has(PermissionFlagsBits.ManageGuild);
-const usedBy = (uid) => Object.values(state.drive.files).filter((f) => f.owner === uid).reduce((s, f) => s + f.size, 0);
-const quotaOf = (uid) => (state.drive.quota[uid] ?? DEFAULT_GB) * GB;
+export const usedBy = (uid) => Object.values(state.drive.files).filter((f) => f.owner === uid).reduce((s, f) => s + f.size, 0);
+export const quotaOf = (uid) => (state.drive.quota[uid] ?? DEFAULT_GB) * GB;
 const fileView = (id, f, base) => ({ id, name: f.name, size: f.size, at: f.at, folder: f.folder ?? null, share: f.share ? `${base}/d/${f.share}` : null });
 const gbText = (bytes) => `${(bytes / GB).toFixed(bytes < GB ? 2 : 1).replace('.', ',')} GB`;
 const cleanName = (s) => String(s ?? '').replace(/[\\/\u0000-\u001f"]/g, '_').trim().slice(0, 200);
-const newId = () => randomBytes(9).toString('hex');
+export const newId = () => randomBytes(9).toString('hex');
 // Ordner der Person (null = oberste Ebene der Ablage)
 const ownFolder = (uid, id) => id == null || id === '' ? null : state.drive.folders[id]?.owner === uid ? id : undefined;
 
@@ -42,8 +42,16 @@ export async function driveUpload(req, me, base) {
   // shortcut: zwei gleichzeitige Uploads können zusammen etwas über das Limit gehen; bei Bedarf Platz vorher reservieren
   const free = quotaOf(me.id) - usedBy(me.id);
   if (len > free) return [413, { error: `Nicht genug Platz: noch ${gbText(Math.max(0, free))} frei.` }];
-  await mkdir(DIR, { recursive: true });
   const id = newId();
+  if (!(await storeBody(req, id, len))) return [400, { error: 'Upload abgebrochen. Bitte noch einmal versuchen.' }];
+  state.drive.files[id] = { owner: me.id, name, size: len, at: Date.now(), share: null, folder };
+  save();
+  return [200, fileView(id, state.drive.files[id], base)];
+}
+
+/** Body roh nach data/drive/<id> schreiben, über .part: ein Abbruch hinterlässt keine halbe Datei. false = abgebrochen. */
+export async function storeBody(req, id, len) {
+  await mkdir(DIR, { recursive: true });
   const tmp = new URL(`${id}.part`, DIR);
   let n = 0;
   const count = new Transform({ transform(chunk, _, cb) { n += chunk.length; cb(n > len ? new Error('größer als angegeben') : null, chunk); } });
@@ -52,12 +60,10 @@ export async function driveUpload(req, me, base) {
     if (n !== len) throw new Error('unvollständig');
   } catch {
     await rm(tmp, { force: true });
-    return [400, { error: 'Upload abgebrochen. Bitte noch einmal versuchen.' }];
+    return false;
   }
   await rename(tmp, new URL(id, DIR));
-  state.drive.files[id] = { owner: me.id, name, size: n, at: Date.now(), share: null, folder };
-  save();
-  return [200, fileView(id, state.drive.files[id], base)];
+  return true;
 }
 
 /** Datei als Download senden (immer als Anhang, nie im Browser geöffnet: so kann eine hochgeladene HTML-Datei nichts ausführen). */
