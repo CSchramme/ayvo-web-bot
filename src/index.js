@@ -9,7 +9,7 @@ import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
 import { manageSuggestion, onSuggestion, setSuggestionStatus, suggestionToTask, voteSuggestion } from './suggestions.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
-import { claimTicket, closeCommand, closeTicket, createTicket, keepTicket, noteActivity, openTicket, ticketCommand } from './tickets.js';
+import { claimTicket, closeCommand, closeTicket, createTicket, keepTicket, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { startWeb } from './web.js';
@@ -107,6 +107,7 @@ client.on(Events.MessageCreate, (msg) => {
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) levelMessage(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onCount(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && state.tickets[msg.channelId]) onTicketMessage(msg).catch(console.error); });
+client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && state.tickets[msg.channelId]) onTicketActivity(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onTeamPing(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onSpam(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onHoneypot(msg).catch(console.error); });

@@ -296,6 +296,7 @@ export async function reply(client, id, member, text) {
   await noteTeamReply(thread.guild, id);
   await thread.send(card({ sections: [`**${member.displayName}** · Ayvo Support
 ${withEmojis(text)}`], mentions: { users } }));
+  notifyOwner(thread, t, member.displayName, text).catch(console.error);
   return null;
 }
 
@@ -397,4 +398,32 @@ export async function closeTicket(i) {
   await i.deferUpdate();
   const err = await close(i.client, i.channelId, i.member);
   if (err) await i.followUp(ephemeral(err));
+}
+
+// ---------- DM bei neuer Antwort ----------
+// Wer in den letzten 20 Minuten nicht im eigenen Ticket geschrieben hat, bekommt bei einer Antwort eine DM.
+// Höchstens eine DM pro Ticket alle 20 Minuten. Nur im Speicher: nach einem Neustart gilt die Person als abwesend.
+const AWAY_MS = 20 * 60_000;
+const ownerSeen = new Map(); // Ticket-ID -> Zeitpunkt der letzten Nachricht der Person
+const dmSent = new Map(); // Ticket-ID -> Zeitpunkt der letzten DM
+
+/** Bei jeder Nachricht in einem Ticket: Person schreibt -> merken; Team schreibt (Discord) -> evtl. DM. */
+export async function onTicketActivity(msg) {
+  const t = state.tickets[msg.channelId];
+  if (!t || t.closedAt || msg.system || msg.author.bot) return; // Bot-Nachrichten: Panel-Antworten melden sich selbst über reply()
+  if (msg.author.id === t.user) return void ownerSeen.set(msg.channelId, Date.now());
+  await notifyOwner(msg.channel, t, msg.member?.displayName ?? msg.author.username, msg.content);
+}
+
+export async function notifyOwner(thread, t, from, content = '') {
+  const now = Date.now();
+  if (now - (ownerSeen.get(thread.id) ?? t.createdAt ?? 0) < AWAY_MS || now - (dmSent.get(thread.id) ?? 0) < AWAY_MS) return;
+  dmSent.set(thread.id, now);
+  const user = await thread.client.users.fetch(t.user).catch(() => null);
+  const preview = String(content).replace(/\s+/g, ' ').trim();
+  await user?.send(card({
+    sections: [`### ${em('ticket')} Neue Nachricht in deinem Ticket #${t.num}\n**${from}** hat in „${t.subject ?? 'Ticket'}“ geantwortet.` +
+      (preview ? `\n>>> ${preview.length > 300 ? `${preview.slice(0, 300)} …` : preview}` : '')],
+    rows: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Zum Ticket').setURL(thread.url))],
+  })).catch(() => {}); // DMs geschlossen: nichts zu tun
 }

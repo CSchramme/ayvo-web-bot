@@ -26,14 +26,19 @@ const IMAGE = /^image\//;
 export function tally(s) {
   const up = s.up.length;
   const down = s.down.length;
+  if (s.status) return `${em('status')} Abstimmung beendet: **${up}** ${up === 1 ? 'Stimme' : 'Stimmen'} dafür, **${down}** dagegen`;
   if (!up && !down) return `${em('info')} Noch keine Stimmen. Was hältst du davon?`;
   return `${em('status')} **${up}** dafür · **${down}** dagegen · **${Math.round((up / (up + down)) * 100)} %** Zustimmung`;
 }
-const voteRow = (s) => new ActionRowBuilder().addComponents(
+// Entschieden: statt Dafür/Dagegen steht das Ergebnis (Angenommen, Abgelehnt ...) als Knopf ohne Funktion da
+const voteRow = (s) => (s.status ? new ActionRowBuilder().addComponents(
+  button('idea:decided', STATUS[s.status][0], STATUS[s.status][1], STATUS[s.status][2]).setDisabled(true),
+  button('idea:manage', 'Status', 'einstellungen'),
+) : new ActionRowBuilder().addComponents(
   button('idea:up', `Dafür · ${s.up.length}`, 'dafuer', ButtonStyle.Success),
   button('idea:down', `Dagegen · ${s.down.length}`, 'dagegen', ButtonStyle.Danger),
   button('idea:manage', 'Status', 'einstellungen'), // nur Leitung und Management, prüft der Klick
-);
+));
 
 /** Die Karte eines Vorschlags, immer im aktuellen Aufbau (auch zum Erneuern alter Karten). */
 function suggestionCard(s, avatarUrl) {
@@ -117,6 +122,7 @@ async function toThread(msg, cardId) {
 export async function voteSuggestion(i, dir) {
   const s = state.suggestions[i.message.id];
   if (!s) return i.reply(ephemeral(`${em('info')} Zu diesem Vorschlag gibt es keine Abstimmung mehr.`));
+  if (s.status) return i.reply(ephemeral(`${em('info')} Über Vorschlag #${s.num} ist schon entschieden: ${STATUS[s.status][0]}.`));
   const mine = dir === 'up' ? s.up : s.down;
   const had = mine.includes(i.user.id);
   s.up = s.up.filter((id) => id !== i.user.id);
@@ -186,7 +192,7 @@ export async function setSuggestionStatus(i, arg) {
   save();
   const parts = json.components.filter((c) => c.id !== STATUS_ID);
   if (s.status) parts.splice(parts.findIndex((c) => c.id === TALLY), 0, { type: 10, id: STATUS_ID, content: statusLine(s) });
-  json.components = parts.map((c) => (c.type === 1 ? voteRow(s).toJSON() : c));
+  json.components = parts.map((c) => (c.type === 1 ? voteRow(s).toJSON() : c.id === TALLY ? { ...c, content: tally(s) } : c));
   await card.edit({ components: [json], allowedMentions: { parse: [] } });
   const link = webUrl('/panel/entwicklung');
   if (s.status) await card.thread?.send({ content: `${em(STATUS[status][1])} **${STATUS[status][0]}** (von ${i.member.displayName})${s.task && ['accepted', 'planned'].includes(status) ? `. Daraus wurde Aufgabe #${s.task} für die Entwicklung.` : ''}`, allowedMentions: { parse: [] } }).catch(() => {});
