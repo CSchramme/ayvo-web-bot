@@ -393,6 +393,7 @@ function renderDetail(d) {
         d.status === 'open' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'claim', e.currentTarget) }, icon('claim'), 'Übernehmen'),
         d.status === 'claimed' && h('button', { class: 'btn', type: 'button', onclick: (e) => act(d.id, 'unclaim', e.currentTarget) }, icon('back'), 'Freigeben'),
         d.status !== 'closed' && assignSelect(d),
+        d.status !== 'closed' && h('button', { class: 'btn', type: 'button', title: 'Schließen anfragen: die Person im Ticket fragen, ob ihr Anliegen erledigt ist (wie /close-request)', 'aria-label': 'Schließen anfragen', onclick: (e) => act(d.id, 'close-request', e.currentTarget) }, icon('check'), 'Erledigt?'),
         d.status !== 'closed' && closeButton(d.id),
         // Nebensachen nur als Symbol: so passt alles neben den Titel und der Verlauf bekommt mehr Höhe
         h('a', { class: 'btn btn-icon', href: `/transkript/${d.id}`, target: '_blank', rel: 'noopener', title: 'Transkript ansehen', 'aria-label': 'Transkript ansehen' }, icon('layers')),
@@ -659,7 +660,7 @@ async function act(id, action, button) {
   button.disabled = true;
   try {
     await api(`/api/tickets/${id}/${action}`, {});
-    toast({ claim: 'Ticket übernommen.', unclaim: 'Ticket freigegeben.', close: 'Ticket geschlossen.' }[action]);
+    toast({ claim: 'Ticket übernommen.', unclaim: 'Ticket freigegeben.', close: 'Ticket geschlossen.', 'close-request': 'Frage gesendet: Die Person kann im Ticket mit Ja oder Nein antworten.' }[action]);
     await refresh();
   } catch (e) {
     toast(e.message);

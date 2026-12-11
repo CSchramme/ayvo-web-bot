@@ -343,6 +343,16 @@ Ist dein Anliegen erledigt?`],
   });
 }
 
+/** Team-Panel: dieselbe Frage wie /close-request in den Ticket-Thread schicken. */
+export async function closeRequest(client, id, member) {
+  const t = state.tickets[id];
+  if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
+  const thread = await threadOf(client, id);
+  if (!thread) return 'Der Ticket-Thread ist nicht erreichbar.';
+  await thread.send(closeRequestCard(t, member.displayName, null));
+  return null;
+}
+
 /** "Nein, offen lassen" unter /close-request. */
 export async function keepTicket(i) {
   const t = state.tickets[i.channelId];

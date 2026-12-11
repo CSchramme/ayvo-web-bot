@@ -20,7 +20,7 @@ import { CL, POINT_EMOJIS, UPDATE_TARGETS, changelogCard, postChangelog } from '
 import { runSetup } from './setup.js';
 import { adminSetTeamData, requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
-import { activeTeam, assign, claim, close, isStaff, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
+import { activeTeam, assign, claim, close, closeRequest, isStaff, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
 import { canDev, devApi, isDevLead } from './devboard.js';
@@ -836,7 +836,7 @@ export async function handle(req, res, client, guild) {
     return send(res, 405, { error: 'Nicht erlaubt' });
   }
 
-  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close|assign))?$/);
+  const m = path.match(/^\/api\/tickets\/(\d{17,20})(?:\/(reply|claim|unclaim|close|close-request|assign))?$/);
   if (!m || !state.tickets[m[1]] || !ticketOk(me, state.tickets[m[1]])) return send(res, 404, { error: 'Ticket nicht gefunden' });
   const [, id, action] = m;
   if (req.method === 'GET' && !action) return send(res, 200, await ticketDetail(client, id, me));
@@ -850,7 +850,7 @@ export async function handle(req, res, client, guild) {
   } else if (action === 'assign') {
     err = await assign(client, id, me, String((await jsonBody(req)).userId ?? ''));
   } else {
-    err = await { claim, unclaim, close }[action](client, id, me);
+    err = await { claim, unclaim, close, 'close-request': closeRequest }[action](client, id, me);
   }
   return err ? send(res, 409, { error: err }) : send(res, 200, { ok: true });
 }
