@@ -455,26 +455,25 @@ Optional, beide laufen auf demselben Bot. Je Subdomain:
 
 Beide sind eigene Dashboards: nur der eine Bereich, ohne Seitenleiste, oben ein Knopf zurück ins Team-Panel. Erkannt wird das am Anfang der Adresse (`drive.` bzw. `developers.`). Ohne Eintrag erreicht man beides im Panel unter `/panel/entwicklung` und `/panel/drive`.
 
-## Desktop-Apps für Windows (desktop/)
+## AYVO für Windows (desktop/)
 
-Ein Installer `AYVO-Setup.exe` für das ganze Team. Er meldet sich mit Discord an und richtet nur die Apps ein, die zur Person passen (gleiche Rechte wie im Panel):
+Eigene Desktop-App für das Team (Electron). Ein Fenster mit eigener Titelleiste und Seitenleiste:
 
-| App | Wer | Was |
-| --- | --- | --- |
-| AYVO Team | alle im Team | Team-Panel als eigenes Fenster |
-| AYVO Drive | alle mit Drive | Laufwerk „AYVO Drive“ im Explorer unter „Dieser PC“ (WebDAV) |
-| AYVO Developers | Entwicklung | Entwickler-Dashboard als eigenes Fenster |
-| AYVO Akten | wer im Panel den Reiter Akten sieht (Mitglieder moderieren oder Freigabe AutoMod) | Akten als eigenes Fenster |
+- **Seitenleiste** mit allen Bereichen, gruppiert wie im Panel (Support, Team, Verwaltung, Funktionen, Moderation). Die App liest die Bereiche aus dem Panel, also sieht jede Person genau das, was sie darf. Neue Bereiche im Panel erscheinen ohne neue Installation. Entwicklung und Drive öffnen ihre eigenen Adressen (developers., drive.) im selben Fenster.
+- **Titelleiste**: Zurück, Vor, Neu laden (auch Alt+Pfeil, F5, Maustasten Zurück/Vor), wo man gerade ist, Glocke mit Zähler.
+- **Benachrichtigungen** (Windows-Meldung, Liste hinter der Glocke, roter Punkt am Taskleisten-Symbol): neues Ticket, neue Antwort in einem Ticket, das du bearbeitest, neue Bewerbung, neue Entwickler-Aufgabe oder Aufgabe dir zugewiesen, neue Beta-Meldung. Die App fragt alle 30 Sekunden `/api/desktop/feed` (`desktopFeed` in `src/web.js`). Antworten in Tickets merkt sich der Bot nur seit dem letzten Neustart.
+- **Infobereich**: Schließen lässt AYVO im Hintergrund weiterlaufen (Symbol neben der Uhr), startet mit Windows (abschaltbar).
+- **Profil-Menü** (unten links): Drive im Explorer öffnen, Seite im Browser öffnen, Benachrichtigungen und Autostart an/aus, Abmelden, Beenden.
+- **Drive im Explorer**: Laufwerk „AYVO Drive“ unter „Dieser PC“ (WebDAV, `src/dav.js`). Beim ersten Mal fragt Windows einmal nach Admin-Rechten, damit Dateien bis 2 GB gehen (sonst 50 MB).
+- Das Panel blendet in der App Kopfzeile, Seitenleiste und Abmelden aus (Erkennung über `AyvoDesktop/` im User-Agent, Klasse `.desktop` in `web/app.css`).
 
-**Installieren:** `AYVO-Setup.exe` starten. Windows zeigt bei der unsignierten Datei „Der Computer wurde durch Windows geschützt“: auf **Weitere Informationen** und **Trotzdem ausführen** klicken. Einmal Admin-Rechte bestätigen (hebt das Windows-Limit fürs Netzlaufwerk von 50 MB auf 2 GB pro Datei; wer ablehnt, hat den Drive mit 50 MB pro Datei). Dann öffnet sich der Browser zur Anmeldung mit Discord. Danach liegen die Apps im Startmenü unter **AYVO**. Deinstallieren unter Einstellungen > Apps > AYVO entfernt Apps, Laufwerk und gespeicherte Anmeldung.
+**Installieren:** `AYVO-Setup-1.0.0.exe` starten. Windows warnt bei der unsignierten Datei („Der Computer wurde durch Windows geschützt“): **Weitere Informationen**, dann **Trotzdem ausführen**. Die App startet danach, **Mit Discord anmelden** öffnet den Browser. Eine alte Fassung mit Edge-Verknüpfungen wird dabei entfernt. Deinstallieren unter Einstellungen > Apps > AYVO entfernt auch Laufwerk und Autostart.
 
-**Updates ohne neue .exe:** Der Installer legt nur `desktop/sync.ps1` ab. Das Skript läuft bei jedem Windows-Start, holt sich zuerst die aktuelle Fassung von `/desktop/sync.ps1` und fragt dann `/api/desktop`, welche Apps die Person hat. Neue Apps (Liste in `src/desktop.js`), neue Symbole (`desktop/icons/`, gebaut mit `python desktop/build-icons.py`), geänderte Rechte und Änderungen am Skript kommen so nach dem Push und Bot-Neustart beim nächsten Windows-Start auf allen PCs an. Wer Rechte verliert, verliert die App; wer nicht mehr im Team ist, verliert alles.
+**Anmeldung:** Discord im Browser (`/auth/login?ziel=desktop`), danach Einmal-Code an `127.0.0.1`, die App tauscht ihn bei `/api/desktop` gegen einen App-Schlüssel (30 Tage, bei jedem Start und alle 6 Stunden erneuert, auf dem PC mit Windows verschlüsselt) und eine Panel-Sitzung, die sie als Cookie setzt. Der Server prüft die Rolle bei jeder Anfrage. Alle Schlüssel ungültig machen: `SESSION_SECRET` ändern.
 
-**Anmeldung:** Discord-Login wie im Panel (`/auth/login?ziel=desktop`), danach ein Einmal-Code an `127.0.0.1` auf dem PC, den das Skript gegen einen App-Schlüssel tauscht (30 Tage, bei jedem Windows-Start erneuert, auf dem PC verschlüsselt fürs Windows-Konto). Der Server prüft die Rolle bei jeder Anfrage neu. Alle App-Schlüssel auf einmal ungültig machen: `SESSION_SECRET` ändern (meldet auch alle im Panel ab).
+**Updates:** Inhalte, Bereiche und Benachrichtigungen kommen vom Server, dafür reicht Push und Bot-Neustart. Nur Änderungen an der App selbst (`desktop/main.js`, `desktop/shell/`) brauchen einen neuen Installer.
 
-**Drive im Explorer:** WebDAV unter `<DRIVE_URL>/dav` (ohne `DRIVE_URL` unter der Team-Adresse), Benutzer egal, Passwort der App-Schlüssel. Gleiche Dateien und gleiches Limit wie im Panel. Grenzen von Windows: keine Offline-Kopie und keine Sync-Symbole wie bei OneDrive, Dateien werden beim Öffnen ganz geladen, Ordner kopieren innerhalb des Drives geht nicht (Dateien schon). Microsoft hat den WebDAV-Client als veraltet markiert, in Windows 11 ist er weiter enthalten.
-
-**Installer bauen:** Inno Setup 6 (`winget install JRSoftware.InnoSetup`), dann `ISCC desktop\setup.iss`. Ergebnis: `desktop\dist\AYVO-Setup.exe` (nicht im Git). Neu bauen ist nur nötig, wenn sich der Installer selbst ändert, z.B. die Team-Adresse. Test des Skripts gegen einen Schein-Server: `node desktop/test.js`.
+**Bauen:** `cd desktop`, `npm install`, `npm run dist` → `desktop/dist/AYVO-Setup-<version>.exe` (nicht im Git). Vorher `version` in `desktop/package.json` erhöhen, dann installiert sich die neue Fassung über die alte. Symbole: `python desktop/build-icons.py`. Zum Ausprobieren gegen einen anderen Server: `AYVO_BASE=http://... npm start`.
 
 ## Beta-Portal (beta.ayvo-home.eu)
 

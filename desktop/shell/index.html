@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://cdn.discordapp.com data:; style-src 'self'; script-src 'self'">
+  <title>AYVO</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="icons.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body data-state="loading">
+
+  <!-- Titelleiste: rechts zeichnet Windows Minimieren, Maximieren und Schließen -->
+  <header class="titlebar">
+    <div class="brand"><img src="mark.png" alt=""><span class="wordmark">AYVO</span></div>
+    <div class="navbtns" data-only="ready">
+      <button id="back" class="tb-btn" type="button" title="Zurück (Alt+Pfeil links)" aria-label="Zurück" data-icon="back" disabled></button>
+      <button id="forward" class="tb-btn" type="button" title="Vor (Alt+Pfeil rechts)" aria-label="Vor" data-icon="next" disabled></button>
+      <button id="reload" class="tb-btn" type="button" title="Neu laden (F5)" aria-label="Neu laden" data-icon="refresh"></button>
+    </div>
+    <div class="crumb" data-only="ready"><span id="crumb-group"></span><strong id="crumb-name"></strong></div>
+    <div class="grow"></div>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <button id="bell" class="tb-btn bell" type="button" title="Benachrichtigungen" aria-label="Benachrichtigungen" aria-expanded="false" data-only="ready"><span data-icon="bell"></span><span id="badge" class="badge" hidden></span></button>
+    <div class="controls-space" aria-hidden="true"></div>
+    <div id="progress" class="progress" aria-hidden="true"></div>
+  </header>
+
+  <!-- Seitenleiste: Bereiche kommen aus dem Team-Panel, also immer passend zu den Rechten -->
+  <aside class="sidebar" data-only="ready">
+    <nav id="nav" class="nav" aria-label="Bereiche">
+      <div class="skeleton"><i></i><i></i><i></i><i></i><i></i></div>
+    </nav>
+    <button id="me" class="me" type="button" title="Profil und Einstellungen" aria-label="Profil und Einstellungen">
+      <img id="me-avatar" class="avatar" alt="">
+      <span class="me-text"><strong id="me-name"></strong><span id="me-role"></span></span>
+      <span data-icon="more"></span>
+    </button>
+  </aside>
+
+  <!-- Bühne: liegt hinter dem Inhalt. Zeigt Laden, Anmeldung und Verbindungsfehler -->
+  <main class="stage">
+    <section id="s-loading" class="center"><img class="pulse" src="mark.png" alt=""><div class="spinner" aria-label="Wird geladen"></div></section>
+
+    <section id="s-login" class="center">
+      <div class="card">
+        <img class="card-mark" src="mark.png" alt="">
+        <h1 class="wordmark big">AYVO</h1>
+        <p class="lead">Die App des Ayvo-Teams</p>
+        <button id="login" class="btn primary" type="button"><span data-icon="login"></span>Mit Discord anmelden</button>
+        <div id="login-wait" class="wait" hidden>
+          <div class="spinner small"></div>
+          <p>Bitte im Browser bei Discord bestätigen.</p>
+          <button id="login-cancel" class="btn ghost" type="button">Abbrechen</button>
+        </div>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <p class="fine">Nur für das Ayvo-Team. Die Anmeldung läuft im Browser über Discord, AYVO sieht dabei weder dein Passwort noch deine Nachrichten.</p>
+      </div>
+    </section>
+
+    <section id="s-offline" class="center">
+      <div class="card">
+        <span class="card-icon" data-icon="offline"></span>
+        <h2>Keine Verbindung</h2>
+        <p class="lead">Der Ayvo-Server ist gerade nicht erreichbar. Prüfe deine Internetverbindung.</p>
+        <button id="retry" class="btn primary" type="button"><span data-icon="refresh"></span>Erneut versuchen</button>
+      </div>
+    </section>
+
+    <section id="s-ready" class="center"><div class="spinner"></div></section>
+  </main>
+
+  <!-- Benachrichtigungen: schiebt den Inhalt zur Seite -->
+  <aside id="drawer" class="drawer" aria-label="Benachrichtigungen" hidden>
+    <header class="drawer-head">
+      <h2>Benachrichtigungen</h2>
+      <button id="read-all" class="btn ghost small" type="button">Alle gelesen</button>
+      <button id="drawer-close" class="tb-btn" type="button" aria-label="Schließen" title="Schließen" data-icon="x"></button>
+    </header>
+    <ol id="feed" class="feed"></ol>
+    <div id="feed-empty" class="empty" hidden>
+      <span data-icon="check"></span>
+      <p><strong>Alles erledigt</strong>Neue Tickets, Antworten, Bewerbungen und Aufgaben erscheinen hier.</p>
+    </div>
+  </aside>
+</body>
+</html>

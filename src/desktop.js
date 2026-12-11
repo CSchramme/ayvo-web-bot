@@ -1,9 +1,6 @@
-// Desktop-Apps für Windows (Installer und Update-Skript in desktop/). Login über Discord wie im Panel, danach ein
-// App-Schlüssel statt Browser-Cookie. Das Skript fragt bei jedem Windows-Start hier nach, welche Apps die Person hat:
-// neue Apps, geänderte Rechte und ein neues Skript kommen so ohne neue .exe an.
+// Desktop-App AYVO für Windows (desktop/). Login über Discord wie im Panel, danach ein App-Schlüssel statt Browser-Cookie.
+// Die App holt damit bei jedem Start eine Panel-Sitzung, das Laufwerk für den Drive und die Benachrichtigungen.
 import { randomBytes } from 'node:crypto';
-import { canMod } from './automod.js';
-import { canDev } from './devboard.js';
 import { canDriveAdmin } from './drive.js';
 import { isTeam } from './teamdata.js';
 
@@ -23,18 +20,9 @@ export function takeCode(code, now = Date.now()) {
   return v && v.exp > now ? v.id : null;
 }
 
-/** Laufwerk und Apps einer Person. urls: { team, dev, drive } (drive = Adresse, unter der /dav läuft). */
-export function desktopApps(m, urls) {
-  const d = new URL(urls.drive);
-  const unc = `\\\\${d.hostname}${d.protocol === 'https:' ? '@SSL' : ''}${d.port ? `@${d.port}` : ''}\\dav`;
-  return {
-    drive: canDrive(m) ? { unc, host: d.hostname } : null,
-    // url mit https: öffnet als App-Fenster, sonst im Explorer
-    apps: [
-      { id: 'team', name: 'AYVO Team', url: urls.team },
-      canDrive(m) && { id: 'drive', name: 'AYVO Drive', url: unc },
-      canDev(m) && { id: 'dev', name: 'AYVO Developers', url: urls.dev },
-      canMod(m) && { id: 'cases', name: 'AYVO Akten', url: `${urls.team}/panel/akten` },
-    ].filter(Boolean),
-  };
+/** Laufwerk für den Drive im Explorer (WebDAV unter <url>/dav), null ohne Drive-Recht. */
+export function driveOf(m, url) {
+  if (!canDrive(m)) return null;
+  const d = new URL(url);
+  return { unc: `\\\\${d.hostname}${d.protocol === 'https:' ? '@SSL' : ''}${d.port ? `@${d.port}` : ''}\\dav`, host: d.hostname };
 }

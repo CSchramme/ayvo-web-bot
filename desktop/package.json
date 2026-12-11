@@ -1,0 +1,49 @@
+{
+  "name": "ayvo-desktop",
+  "productName": "AYVO",
+  "version": "1.0.0",
+  "description": "AYVO für das Team: Team-Panel, Entwicklung, Drive und Akten in einer App",
+  "author": "Ayvo",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "eu.ayvo-home.team",
+    "productName": "AYVO",
+    "copyright": "Ayvo",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "shell/**",
+      "icons/*.ico",
+      "icons/*.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icons/team.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AYVO",
+      "installerIcon": "icons/team.ico",
+      "uninstallerIcon": "icons/team.ico",
+      "uninstallDisplayName": "AYVO",
+      "include": "installer.nsh",
+      "artifactName": "AYVO-Setup-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

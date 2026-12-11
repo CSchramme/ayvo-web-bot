@@ -406,6 +406,8 @@ export async function closeTicket(i) {
 const AWAY_MS = 20 * 60_000;
 const ownerSeen = new Map(); // Ticket-ID -> Zeitpunkt der letzten Nachricht der Person
 const dmSent = new Map(); // Ticket-ID -> Zeitpunkt der letzten DM
+/** Letzte Nachricht der Person im Ticket (für Benachrichtigungen der Desktop-App), nur seit dem letzten Neustart. */
+export const ownerLastAt = (id) => ownerSeen.get(id) ?? 0;
 
 /** Bei jeder Nachricht in einem Ticket: Person schreibt -> merken; Team schreibt (Discord) -> evtl. DM. */
 export async function onTicketActivity(msg) {

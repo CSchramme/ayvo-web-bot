@@ -674,6 +674,10 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 label.btn input[type=file] { display: none; }
 /* drive.… und developers.…: eigenes Dashboard ohne Seitenleiste */
 .solo .sidebar, .solo .nav-toggle { display: none; }
+/* Desktop-App: Navigation, Profil und Abmelden übernimmt das App-Fenster */
+.desktop .topbar, .desktop .sidebar, .desktop .nav-toggle { display: none; }
+.desktop .shell { grid-template-columns: minmax(0, 1fr); }
+.desktop body::after { display: none; }
 .solo .shell { grid-template-columns: minmax(0, 1fr); }
 .storage-stats { grid-template-columns: repeat(4, 1fr); }
 .st-list { display: grid; margin-top: 12px; }

@@ -194,6 +194,8 @@ const SOLO = { drive: 'drive', developers: 'dev' }[location.hostname.split('.')[
 const SOLO_NAME = { drive: 'Drive', dev: 'Developers' }[SOLO];
 
 async function boot() {
+  // In der Desktop-App (AYVO für Windows) hat das Fenster eigene Leisten: Kopf und Seitenleiste des Panels ausblenden
+  if (/\bAyvoDesktop\//.test(navigator.userAgent)) document.documentElement.classList.add('desktop');
   if (SOLO) {
     document.body.classList.add('solo');
     document.title = `Ayvo ${SOLO_NAME}`;

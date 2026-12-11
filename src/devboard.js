@@ -105,7 +105,7 @@ export async function devApi(method, body, guild, me) {
     const n = ++state.taskCount;
     const now = Date.now();
     const assignees = self ? [me.id] : cleanAssignees(body.assignees);
-    const task = { title, text, status: assignees.length ? 'doing' : 'open', assignees, by: me.id, byName: me.displayName, createdAt: now, updatedAt: now, priority: 'medium', due: null, area: '', checks: [] };
+    const task = { title, text, status: assignees.length ? 'doing' : 'open', assignees, assignedAt: Object.fromEntries(assignees.map((id) => [id, now])), by: me.id, byName: me.displayName, createdAt: now, updatedAt: now, priority: 'medium', due: null, area: '', checks: [] };
     const bad = applyExtras(task, body);
     if (bad) { state.taskCount--; return [400, { error: bad }]; }
     state.tasks[n] = task;
@@ -132,7 +132,10 @@ export async function devApi(method, body, guild, me) {
     if (!t.assignees.length && t.status === 'doing') t.status = 'open';
   } else if (body.assignees !== undefined) {
     if (!lead) return [403, { error: 'Zuweisen dürfen nur Lead Developer und die Leitung. Du kannst Aufgaben selbst übernehmen.' }];
+    const before = t.assignees;
     t.assignees = cleanAssignees(body.assignees);
+    t.assignedAt ??= {}; // wann wem zugewiesen: für Benachrichtigungen der Desktop-App
+    for (const id of t.assignees) if (!before.includes(id)) t.assignedAt[id] = Date.now();
   } else if (body.action2 === 'edit' || body.edit === true) {
     // Bearbeiten: Titel, Beschreibung, Priorität, Fälligkeit, Bereich, Unterpunkte (Zuständige und Leitung)
     if (!lead && !mine) return [403, { error: 'Bearbeiten dürfen nur die Zuständigen und die Leitung.' }];

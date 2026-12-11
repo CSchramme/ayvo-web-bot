@@ -1,6 +1,5 @@
 // Team-Panel: Webserver im selben Prozess wie der Bot. Login über Discord, Zugang nur für Team-Rollen.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
@@ -21,13 +20,13 @@ import { CL, POINT_EMOJIS, UPDATE_TARGETS, changelogCard, postChangelog } from '
 import { runSetup } from './setup.js';
 import { adminSetTeamData, requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
-import { activeTeam, assign, claim, close, isStaff, reply, ticketScope, unclaim, visible } from './tickets.js';
+import { activeTeam, assign, claim, close, isStaff, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
 import { canDev, devApi, isDevLead } from './devboard.js';
 import { appApi, appAuth, appStatus, deviceAction, deviceList } from './appdata.js';
 import { DAV_METHODS, davHandle } from './dav.js';
-import { canDrive, desktopApps, desktopCode, takeCode } from './desktop.js';
+import { canDrive, desktopCode, driveOf, takeCode } from './desktop.js';
 import { allMessages, esc, plain, transcriptHtml, transcriptName } from './transcript.js';
 import { draftUpdate } from './triage.js';
 import { save, state } from './ui.js';
@@ -104,10 +103,9 @@ const FILES = {
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
-  '/desktop/sync.ps1': 'desktop/sync.ps1', // Update-Skript der Desktop-Apps, holt sich jeder PC beim Start neu
   '/logo.png': 'assets/mark.png', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
 };
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.ps1': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png' };
 async function file(res, path) {
   let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
   if (path === 'web/landing.html') data = String(data).replaceAll('%SITE%', SITE); // absolute Adressen für canonical und Vorschau
@@ -179,6 +177,29 @@ const canPanel = (m) => isStaff(m) || isTeam(m) || canApps(m) || canDev(m) || an
 // Bewerbungs-Tickets gehören in den Bereich Bewerbungen, alle anderen in Tickets
 const ticketOk = (m, t) => (t.type === 'apply' && canApps(m)) || (canSupport(m) && visible(ticketScope(m), t));
 const canApplyTickets = (m) => ticketOk(m, { type: 'apply' });
+
+/** Benachrichtigungen der Desktop-App seit since (ms): neue Tickets, Antworten in eigenen Tickets, Bewerbungen,
+ *  Entwickler-Aufgaben (neu oder dir zugewiesen) und Beta-Meldungen. area: welcher Bereich der App, path: wohin dort. */
+export function desktopFeed(m, since) {
+  const out = [];
+  const add = (key, at, title, body, area, path) => { if (at > since) out.push({ key, at, title, body: String(body ?? '').slice(0, 140), area, path }); };
+  for (const [id, t] of Object.entries(state.tickets)) {
+    if (t.type === 'apply' || !ticketOk(m, t)) continue;
+    add(`t${id}`, t.createdAt ?? 0, `Neues Ticket #${t.num}`, t.subject ?? TICKET_TYPES[t.type]?.label, 'team', `/ticket/${t.num}`);
+    if (t.claimedBy === m.id && !t.closedAt) add(`r${id}:${ownerLastAt(id)}`, ownerLastAt(id), `Neue Antwort in Ticket #${t.num}`, t.subject, 'team', `/ticket/${t.num}`);
+  }
+  if (canApps(m)) for (const d of Object.values(applicationDocs())) add(`a${d.num}`, d.at, 'Neue Bewerbung', `${d.name}, ${d.position}`, 'team', '/panel/bewerbungen');
+  if (canDev(m)) {
+    for (const [n, t] of Object.entries(state.tasks)) {
+      if (t.by === m.id) continue;
+      const mine = t.assignedAt?.[m.id] ?? 0;
+      if (mine > since) add(`d${n}:${mine}`, mine, `Aufgabe #${n} ist dir zugewiesen`, t.title, 'dev', '');
+      else if (!(t.assignees.length === 1 && t.assignees[0] === t.by)) add(`d${n}`, t.createdAt, `Neue Aufgabe #${n}`, t.title, 'dev', ''); // „Ich arbeite gerade an …“ nicht melden
+    }
+    for (const [n, r] of Object.entries(state.betaReports)) add(`b${n}`, r.at, r.kind === 'bug' ? 'Neuer Fehler aus der Beta' : 'Neue Idee aus der Beta', r.title, 'dev', '');
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 50);
+}
 
 function ticketApplication(id, me) {
   if (!canApps(me)) return null;
@@ -461,8 +482,6 @@ export async function handle(req, res, client, guild) {
     res.writeHead(200, { ...HEADERS, DAV: '1, 2', 'MS-Author-Via': 'DAV', Allow: DAV_METHODS, 'Content-Length': 0 });
     return res.end();
   }
-  const im = path.match(/^\/desktop\/icons\/([a-z]+)\.ico$/);
-  if (req.method === 'GET' && im && existsSync(new URL(`../desktop/icons/${im[1]}.ico`, import.meta.url))) return file(res, `desktop/icons/${im[1]}.ico`);
 
   // Beta-Portal auf eigener Subdomain: die Startseite ist das Portal, nicht das Team-Panel
   const betaHost = SUB.beta && host === new URL(SUB.beta).hostname;
@@ -544,8 +563,17 @@ export async function handle(req, res, client, guild) {
     const id = code ? takeCode(code) : old?.id?.startsWith('desk:') ? old.id.slice(5) : null;
     const m = id && (await guild.members.fetch(id).catch(() => null));
     if (!m || !canPanel(m)) return send(res, 401, { error: 'Nicht angemeldet oder nicht im Team.' });
-    return send(res, 200, { name: m.displayName, token: newSession(`desk:${m.id}`, Date.now(), 30), icons: `${PUBLIC_URL}/desktop/icons/`,
-      ...desktopApps(m, { team: PUBLIC_URL, dev: SUB.dev ?? `${PUBLIC_URL}/panel/entwicklung`, drive: SUB.drive ?? PUBLIC_URL }) });
+    // session: Panel-Sitzung, die die App als Cookie für jede Adresse in areas setzt (eigene Adressen für Entwicklung und Drive)
+    return send(res, 200, { name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), token: newSession(`desk:${m.id}`, Date.now(), 30),
+      session: { name: C.session, value: newSession(m.id) }, areas: { team: PUBLIC_URL, dev: SUB.dev ?? null, drive: SUB.drive ?? null },
+      drive: driveOf(m, SUB.drive ?? PUBLIC_URL) });
+  }
+  if (path === '/api/desktop/feed' && req.method === 'GET') {
+    const s = readSession(String(req.headers.authorization ?? '').replace(/^Bearer /i, ''));
+    const m = s?.id?.startsWith('desk:') && (await guild.members.fetch(s.id.slice(5)).catch(() => null));
+    if (!m || !canPanel(m)) return send(res, 401, { error: 'Nicht angemeldet oder nicht im Team.' });
+    const since = Math.max(Number(url.searchParams.get('since')) || 0, Date.now() - 7 * DAY);
+    return send(res, 200, { now: Date.now(), items: desktopFeed(m, since) });
   }
   // Drive als Laufwerk im Explorer: Basic-Auth, Passwort ist der App-Schlüssel (Windows lässt Basic nur über https zu)
   if (path === '/dav' || path.startsWith('/dav/')) {

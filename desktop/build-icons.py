@@ -1,5 +1,5 @@
 # Symbole der Desktop-Apps: Ayvo-Logo als Kachel, rechts unten ein Abzeichen mit Linien-Icon je App.
-# Aufruf: python desktop/build-icons.py  (schreibt desktop/icons/*.ico; der Server liefert sie unter /desktop/icons/ aus)
+# Aufruf: python desktop/build-icons.py  (schreibt desktop/icons/: .ico für App und Installer, app.png, badge.png)
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -60,4 +60,9 @@ for name, spec in APPS.items():
     if spec:
         badge(img, spec[0], at(spec[1]))
     img.save(ROOT / 'icons' / f'{name}.ico', sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+# App-Bild für Windows-Benachrichtigungen und Zähler-Punkt für das Taskleisten-Symbol
+tile().resize((256, 256), Image.LANCZOS).save(ROOT / 'icons' / 'app.png')
+dot = Image.new('RGBA', (64, 64))
+ImageDraw.Draw(dot).ellipse([2, 2, 61, 61], fill=(229, 72, 77), outline=(5, 5, 6), width=5)
+dot.resize((16, 16), Image.LANCZOS).save(ROOT / 'icons' / 'badge.png')
 print('Symbole geschrieben:', ', '.join(APPS))

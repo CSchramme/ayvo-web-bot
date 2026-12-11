@@ -170,7 +170,7 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
 
   // Ganzer Weg über den Webserver: App-Schlüssel als Basic-Passwort (fing einmal einen Absturz in web.js nicht ab)
   const { handle } = await import('../src/web.js');
-  const member = { id: '777', roles: { cache: new Map() }, permissions: { has: () => true }, guild: { channels: { cache: new Map() } } };
+  const member = { id: '777', displayName: 'Test', displayAvatarURL: () => '', roles: { cache: new Map() }, permissions: { has: () => true }, guild: { channels: { cache: new Map() } } };
   const guild = { members: { fetch: async (id) => (id === '777' ? member : null), cache: new Map() } };
   const web = createServer((req, res) => handle(req, res, {}, guild).catch((e) => { res.writeHead(500); res.end(e.stack); }));
   await new Promise((r) => web.listen(0, '127.0.0.1', r));
@@ -182,9 +182,27 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.equal((await fetch(`${W}/dav`, { method: 'OPTIONS' })).headers.get('dav'), '1, 2');
   const refresh = await fetch(`${W}/api/desktop`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${newSession('desk:777', Date.now(), 30)}` }, body: '{}' });
   assert.equal(refresh.status, 200);
-  assert.ok((await refresh.json()).apps.some((x) => x.id === 'drive'));
+  const desk = await refresh.json();
+  assert.equal(desk.drive.unc, '\\\\localhost@3000\\dav');
+  assert.ok(desk.session.value && desk.token.length > 50);
   assert.equal((await fetch(`${W}/api/desktop`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"code":"falsch"}' })).status, 401);
   web.close();
+
+  // Benachrichtigungen der Desktop-App: nur Neues seit since, eigene Aufgaben nicht, „Ich arbeite gerade an“ nicht
+  const { desktopFeed } = await import('../src/web.js');
+  const t0 = Date.now();
+  state.tickets.feedT = { num: 901, type: Object.keys((await import('../src/config.js')).TICKET_TYPES)[0], subject: 'Licht geht nicht', user: '5', createdAt: t0 + 5 };
+  state.tasks[9001] = { title: 'Neue Aufgabe', assignees: [], by: '1', createdAt: t0 + 5 };
+  state.tasks[9002] = { title: 'Selbst', assignees: ['2'], by: '2', createdAt: t0 + 5 };
+  state.tasks[9003] = { title: 'Meine eigene', assignees: [], by: '777', createdAt: t0 + 5 };
+  state.tasks[9004] = { title: 'Alt, jetzt mir', assignees: ['777'], assignedAt: { 777: t0 + 6 }, by: '1', createdAt: t0 - 9e6 };
+  const keys = desktopFeed(member, t0).map((i) => i.key);
+  assert.ok(keys.includes('tfeedT'), `Ticket fehlt: ${keys}`);
+  assert.ok(keys.includes('d9001') && keys.includes(`d9004:${t0 + 6}`), `Aufgaben: ${keys}`);
+  assert.ok(!keys.some((k) => /^d900[23]/.test(k)), `zu viel gemeldet: ${keys}`);
+  assert.equal(desktopFeed(member, t0 + 10).length, 0, 'Altes erneut gemeldet');
+  for (const k of [9001, 9002, 9003, 9004]) delete state.tasks[k];
+  delete state.tickets.feedT;
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');
