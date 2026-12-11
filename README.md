@@ -291,9 +291,25 @@ Stammdaten aller Teammitglieder, damit die Teamliste aktuell ist.
 
 Wer dem Server beitritt, bekommt in #kommen-und-gehen eine Karte mit Profilbild, Hinweis auf #regeln und Mitgliedsnummer. Wer geht, bekommt einen kurzen Abschied mit der neuen Mitgliederzahl. Niemand wird dabei gepingt, Bots werden übergangen. Braucht den *Server Members Intent*.
 
+## App und Geräte (Team-Panel, Reiter *App und Geräte*)
+
+Die Ayvo-App und die Ayvo-Geräte melden Live-Daten an den Bot. Das Team (Entwicklung, Founder, Discord Manager) sieht unter `/panel/app`: Live-Nutzer (Meldung in den letzten 5 Minuten), heute aktive Installationen, Versionen im Einsatz, Abstürze, Fehler, KI-Antworten mit Fehlerquote, das letzte Ergebnis des Sicherheitschecks und den Verlauf der letzten 14 Tage. Darunter die **Geräteverwaltung**: Suche nach Seriennummer, Modell oder Version; je Gerät Online-Status, Software-Version, Garantie (Standard 24 Monate ab Anmeldung, änderbar), Notiz und die Befehle **Neustart**, **Software-Update** (optional mit Zielversion) und **Zurücksetzen**. Befehle schicken nur Lead Developer, wer „Rollen verwalten“ hat, Founder und Discord Manager.
+
+**Einrichten:** In der `.env` `APP_API_KEY=` auf einen langen Zufallswert setzen (z.B. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) und denselben Wert in die App bzw. Geräte-Firmware eintragen. Ohne Schlüssel ist die Schnittstelle aus.
+
+**App-Schnittstelle** (für die Entwickler der App). Jede Anfrage mit `Authorization: Bearer <APP_API_KEY>`, POST mit `Content-Type: application/json`:
+
+| Anfrage | Inhalt | Wann |
+|---|---|---|
+| `POST /api/app/heartbeat` | `{ install, version, platform }` | alle 1–2 Minuten, solange die App offen ist. `install`: zufällige ID (8–64 Zeichen), einmal pro Installation erzeugt. `platform`: ios, android, web, windows, mac, linux, other |
+| `POST /api/app/event` | `{ type, ok, version, message }` | `type`: `crash`, `error`, `ai` (jede KI-Antwort, `ok: false` bei Fehler), `security` (Ergebnis des Sicherheitschecks). `message` höchstens 300 Zeichen, **keine** Nutzerdaten, Fragen oder Antworten |
+| `POST /api/app/device` | `{ serial, model, version }` | Gerät bei der Einrichtung und danach regelmäßig. Antwort enthält `pending` (Zahl offener Befehle) |
+| `GET /api/app/device/<serial>/commands` | | Gerät holt offene Befehle: `{ commands: [{ id, type, version }] }`, `type` ist `restart`, `update` oder `reset`. Jeder Befehl kommt genau einmal |
+| `POST /api/app/device/<serial>/commands/<id>` | `{ ok, message, version }` | Gerät meldet das Ergebnis; bei `update` mit der neuen `version` |
+
 ## Vorschläge
 
-Wer in #vorschläge schreibt, dessen Nachricht macht der Bot zu einer Karte „Vorschlag #N“ mit Profilbild, Text und den Buttons **Dafür** und **Dagegen** (mit Zahl). Darunter steht der Stand mit Zustimmung in Prozent.
+Wer in #vorschläge schreibt, dessen Nachricht macht der Bot zu einer Karte „Vorschlag #N“ mit Profilbild, Text und den Buttons **Dafür** und **Dagegen** (mit Zahl). Darunter steht der Stand mit Zustimmung in Prozent. Sobald die Leitung einen Status setzt (Angenommen, Abgelehnt ...), ist die Abstimmung beendet: statt Dafür/Dagegen steht dann das Ergebnis auf der Karte.
 
 - Pro Person eine Stimme. Nochmal klicken nimmt sie zurück, die andere Seite wechselt sie.
 - Zu jedem Vorschlag öffnet der Bot einen Thread zur Diskussion. Angehängte Bilder landen dort.

@@ -40,6 +40,7 @@ const ICONS = {
   megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
   plus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/>',
   add: '<path d="M12 5v14M5 12h14"/>',
+  device: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
   trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   minus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
@@ -238,6 +239,7 @@ async function boot() {
   if (me.canDrive) setupDrive();
   if (me.canStorage) $('#st-search').addEventListener('input', renderStorage);
   if (me.canLegal) setupLegal();
+  if (me.canApp) setupApp();
   APPS_ONLINE = me.canApps;
   const start = sessionStorage.getItem('ayvo-view');
   sessionStorage.removeItem('ayvo-view');
@@ -701,6 +703,7 @@ function setupViews(me) {
   $('#views [data-view="drive"]').hidden = !me.canDrive;
   $('#views [data-view="storage"]').hidden = !me.canStorage;
   $('#views [data-view="legal"]').hidden = !me.canLegal;
+  $('#views [data-view="app"]').hidden = !me.canApp;
   $('#views [data-view="support"]').hidden = !me.canSupport;
   $('#views [data-view="giveaways"]').hidden = !me.canGiveaway;
   $('#views [data-view="automod"]').hidden = !me.canMod;
@@ -713,7 +716,7 @@ function setupViews(me) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
   $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
 }
-const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher', legal: '/panel/rechtliches' };
+const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher', legal: '/panel/rechtliches', app: '/panel/app' };
 let TICKETS = false; // Ticket-Ansicht eingerichtet (Support oder Bewerbungs-Tickets)
 let APPS_ONLINE = false; // darf Online-Bewerbungen sehen
 let SUBURL = {}; // eigene Subdomains (Entwicklung, Drive): der Reiter im Team-Panel leitet dorthin weiter
@@ -754,6 +757,7 @@ function showView(view, history = 'push') {
   $('#view-drive').hidden = view !== 'drive';
   $('#view-storage').hidden = view !== 'storage';
   $('#view-legal').hidden = view !== 'legal';
+  $('#view-app').hidden = view !== 'app';
   // Eine Ticket-Ansicht für beide Bereiche: im Support normale Tickets, unter Bewerbungen nur Bewerbungs-Tickets
   if (TICKETS && (view === 'support' || view === 'apps')) {
     const kind = view === 'apps' ? 'apply' : 'ticket';
@@ -761,7 +765,7 @@ function showView(view, history = 'push') {
     if (S.kind !== kind) { S.kind = kind; if (S.selected) deselect(); else renderList(); }
   }
   $('#apps-online-head').hidden = !TICKETS || !APPS_ONLINE;
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive', storage: 'Speicher', legal: 'Rechtliches' }[view];
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive', storage: 'Speicher', legal: 'Rechtliches', app: 'App und Geräte' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
@@ -774,6 +778,7 @@ function showView(view, history = 'push') {
   if (view === 'drive') loadDrive();
   if (view === 'storage') loadStorage();
   if (view === 'legal') loadLegal();
+  if (view === 'app') loadApp();
   if (view === 'giveaways') loadGiveaways();
   if (view === 'automod') loadAutomod();
 }
@@ -1098,6 +1103,121 @@ function renderStorage() {
       h('label', { class: 'st-gb', role: 'cell' }, input, h('span', { class: 'muted small' }, 'GB')),
       saveBtn);
   }) : [empty('users', 'Niemand gefunden', 'Im Team gibt es niemanden mit diesem Namen.')]));
+}
+
+// ---------- App und Geräte ----------
+const AP = { status: null, devices: null, open: null, timer: null, search: null };
+const TYPE_LABEL = { crash: 'Absturz', error: 'Fehler', ai: 'KI-Fehler', security: 'Sicherheitscheck fehlgeschlagen' };
+const CMD_STATUS = { pending: 'Wartet auf das Gerät', sent: 'Vom Gerät abgeholt', done: 'Erledigt', failed: 'Fehlgeschlagen', cancelled: 'Zurückgezogen' };
+function setupApp() {
+  $('#ap-dev-search').addEventListener('input', () => { clearTimeout(AP.search); AP.search = setTimeout(loadDevices, 250); });
+  $('#ap-dev-add').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const d = await api('/api/devices', { action: 'add', serial: $('#ap-dev-serial').value, model: $('#ap-dev-model').value });
+      toast(`Gerät ${d.serial} angelegt.`);
+      $('#ap-dev-serial').value = $('#ap-dev-model').value = '';
+      AP.open = d.serial; $('#ap-dev-search').value = d.serial; loadDevices();
+    } catch (err) { toast(err.message); }
+  });
+}
+async function loadApp() {
+  if (!AP.status) loading('#ap-days', '#ap-devices');
+  clearTimeout(AP.timer);
+  try { AP.status = await api('/api/appstatus'); renderAppStatus(); } catch (e) { return toast(e.message); }
+  loadDevices();
+  // Live-Zahlen aktualisieren sich, solange der Reiter offen ist
+  AP.timer = setTimeout(() => { if (!$('#view-app').hidden) loadApp(); }, 30_000);
+}
+function renderAppStatus() {
+  const d = AP.status;
+  const today = d.days.at(-1) ?? {};
+  $('#ap-setup').hidden = d.configured;
+  $('#ap-live').textContent = d.live;
+  $('#ap-today').textContent = d.today;
+  $('#ap-crash').textContent = today.crash ?? 0;
+  $('#ap-ai').textContent = `${today.ai ?? 0}${today.aiErr ? ` (${today.aiErr} Fehler)` : ''}`;
+  const s = d.security;
+  $('#ap-security').replaceChildren(s
+    ? h('div', { class: `ap-sec ${s.ok ? 'ok' : 'bad'}` }, icon(s.ok ? 'check' : 'x'), h('div', {}, h('strong', {}, s.ok ? 'Bestanden' : 'Fehlgeschlagen'),
+      h('span', { class: 'muted small' }, 'Zuletzt ', time(s.at), ` · Version ${s.version}${s.message ? ` · ${s.message}` : ''}`)))
+    : h('p', { class: 'muted small' }, 'Die App hat noch keinen Sicherheitscheck gemeldet.'));
+  const total = d.versions.reduce((n, [, c]) => n + c, 0);
+  $('#ap-versions').replaceChildren(...(d.versions.length ? d.versions.map(([v, c]) => h('div', { class: 'ap-ver' },
+    h('span', {}, `Version ${v}`, v === d.newest ? h('span', { class: 'badge' }, 'neueste') : ''),
+    h('progress', { max: String(total), value: String(c) }), h('span', { class: 'muted small' }, `${c} ${d.live ? 'live' : 'heute'}`)))
+    : [h('p', { class: 'muted small' }, 'Noch keine Daten.')]));
+  const max = Math.max(1, ...d.days.map((x) => x.ai ?? 0));
+  const dayName = (k) => new Date(`${k}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  $('#ap-days').replaceChildren(
+    h('div', { class: 'ap-day ap-day-head', role: 'row' }, ...['Tag', 'KI-Antworten', 'Abstürze', 'Fehler', 'Checks'].map((t) => h('span', { role: 'columnheader' }, t))),
+    ...d.days.slice().reverse().map((x) => h('div', { class: 'ap-day', role: 'row' },
+      h('span', { role: 'cell' }, dayName(x.day)),
+      h('span', { role: 'cell', class: 'ap-bar' }, h('i', { style: `width:${((x.ai ?? 0) / max) * 100}%` }), h('b', {}, String(x.ai ?? 0)), x.aiErr ? h('em', {}, ` ${x.aiErr} Fehler`) : ''),
+      h('span', { role: 'cell', class: x.crash ? 'ap-warn' : '' }, String(x.crash ?? 0)),
+      h('span', { role: 'cell', class: x.error ? 'ap-warn' : '' }, String(x.error ?? 0)),
+      h('span', { role: 'cell', class: x.securityFail ? 'ap-warn' : '' }, x.security ? `${x.security - (x.securityFail ?? 0)}/${x.security}` : '–'))));
+  $('#ap-events').replaceChildren(...(d.events.length ? d.events.map((e) => h('div', { class: 'ap-event' },
+    h('span', { class: 'badge' }, TYPE_LABEL[e.type] ?? e.type), h('span', { class: 'ap-ev-msg' }, e.message || 'ohne Beschreibung'),
+    h('span', { class: 'muted small' }, `Version ${e.version} · `, time(e.at))))
+    : [empty('check', 'Keine Abstürze oder Fehler', 'Sobald die App etwas meldet, steht es hier.')]));
+}
+async function loadDevices() {
+  try { AP.devices = await api(`/api/devices?q=${encodeURIComponent($('#ap-dev-search').value)}`); } catch (e) { return toast(e.message); }
+  renderDevices();
+}
+function warranty(t) {
+  const days = Math.ceil((t - Date.now()) / 86400e3);
+  const date = new Date(t).toLocaleDateString('de-DE', { dateStyle: 'medium' });
+  if (days < 0) return [`abgelaufen seit ${date}`, 'ap-warn'];
+  const left = days >= 60 ? `noch ${Math.round(days / 30.4)} Monate` : `noch ${days} ${days === 1 ? 'Tag' : 'Tage'}`;
+  return [`bis ${date} (${left})`, days < 30 ? 'ap-warn' : ''];
+}
+function renderDevices() {
+  const d = AP.devices;
+  if (!d.devices.length) return $('#ap-devices').replaceChildren(empty('device', d.total ? 'Kein Gerät gefunden' : 'Noch keine Geräte', d.total ? 'Zu dieser Suche passt keine Seriennummer.' : 'Geräte erscheinen hier, sobald sie sich anmelden oder du eines anlegst.'));
+  $('#ap-devices').replaceChildren(...d.devices.map((x) => {
+    const open = AP.open === x.serial;
+    const [wText, wClass] = warranty(x.warrantyUntil);
+    const head = h('button', { class: 'ap-dev-row', type: 'button', 'aria-expanded': String(open), onclick: () => { AP.open = open ? null : x.serial; renderDevices(); } },
+      h('span', { class: `ap-dot ${x.online ? 'on' : ''}`, title: x.online ? 'Online' : 'Offline' }),
+      h('strong', { class: 'ap-serial' }, x.serial),
+      h('span', { class: 'muted' }, x.model || 'Modell unbekannt'),
+      h('span', {}, x.version ? `Software ${x.version}` : 'Version unbekannt'),
+      h('span', { class: `small ${wClass}` }, `Garantie ${wText}`),
+      icon(open ? 'sort' : 'chevron'));
+    return h('div', { class: `ap-dev ${open ? 'open' : ''}` }, head, open ? deviceDetail(x, d) : '');
+  }));
+}
+function deviceDetail(x, d) {
+  const run = async (body, done) => {
+    try { const n = await api('/api/devices', { serial: x.serial, ...body }); Object.assign(x, n); toast(done); renderDevices(); } catch (err) { toast(err.message); }
+  };
+  const ver = h('input', { class: 'ap-input', placeholder: 'Zielversion (leer = neueste)', 'aria-label': 'Zielversion für das Update', autocomplete: 'off' });
+  const until = h('input', { type: 'date', value: new Date(x.warrantyUntil).toISOString().slice(0, 10), 'aria-label': 'Garantie bis' });
+  const note = h('textarea', { rows: '2', maxlength: '500', placeholder: 'Notiz (z.B. Austauschgerät, Kunde hat Ticket #0042)', 'aria-label': 'Notiz' }, x.note ?? '');
+  return h('div', { class: 'ap-dev-detail' },
+    h('div', { class: 'ap-facts' },
+      h('span', {}, h('span', { class: 'muted small' }, 'Status'), x.online ? 'Online' : 'Offline'),
+      h('span', {}, h('span', { class: 'muted small' }, 'Zuletzt gemeldet'), time(x.lastSeen)),
+      h('span', {}, h('span', { class: 'muted small' }, 'Erstmals gesehen'), time(x.firstSeen)),
+      h('span', {}, h('span', { class: 'muted small' }, 'Software'), x.version || 'unbekannt')),
+    d.canCommand ? h('div', { class: 'ap-cmds' },
+      h('button', { class: 'btn', type: 'button', onclick: () => confirm(`Gerät ${x.serial} neu starten?`) && run({ action: 'command', type: 'restart' }, 'Neustart geschickt.') }, icon('refresh'), 'Neustart'),
+      h('span', { class: 'ap-upd' }, ver, h('button', { class: 'btn', type: 'button', onclick: () => confirm(`Software-Update an ${x.serial} schicken?`) && run({ action: 'command', type: 'update', version: ver.value.trim() }, 'Software-Update geschickt.') }, icon('download'), 'Software-Update')),
+      h('button', { class: 'btn btn-danger', type: 'button', onclick: () => confirm(`Gerät ${x.serial} wirklich auf Werkseinstellungen zurücksetzen? Alle Einstellungen auf dem Gerät gehen verloren.`) && run({ action: 'command', type: 'reset' }, 'Zurücksetzen geschickt.') }, icon('trash'), 'Zurücksetzen'))
+      : h('p', { class: 'muted small' }, 'Befehle an Geräte schicken Lead Developer und die Leitung.'),
+    h('form', { class: 'ap-edit', onsubmit: (e) => { e.preventDefault(); run({ action: 'edit', warrantyUntil: until.value, note: note.value }, 'Gespeichert.'); } },
+      h('label', { class: 'field' }, h('span', {}, 'Garantie bis'), until),
+      h('label', { class: 'field' }, h('span', {}, 'Notiz'), note),
+      h('button', { class: 'btn', type: 'submit' }, icon('check'), 'Speichern')),
+    h('div', { class: 'ap-history' }, h('span', { class: 'muted small' }, 'Befehle'),
+      ...(x.commands.length ? x.commands.map((c) => h('div', { class: 'ap-cmd' },
+        h('strong', {}, d.commands[c.type] ?? c.type, c.version ? ` auf ${c.version}` : ''),
+        h('span', { class: `small ${c.status === 'failed' ? 'ap-warn' : 'muted'}` }, CMD_STATUS[c.status] ?? c.status, c.result ? `: ${c.result}` : ''),
+        h('span', { class: 'muted small' }, `${c.by} · `, time(c.at)),
+        c.status === 'pending' && d.canCommand ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => run({ action: 'cancel', id: c.id }, 'Befehl zurückgezogen.') }, 'Zurückziehen') : ''))
+      : [h('p', { class: 'muted small' }, 'Noch keine Befehle.')])));
 }
 
 // ---------- Rechtliches: Verträge und Erklärungen pro Person (nur LEGAL_IDS) ----------

@@ -1,5 +1,14 @@
 [
   {
+    "id": "bot-2026-12-11",
+    "title": "Discord-Bot, 11.12.2026",
+    "version": "Discord-Bot 11.12.2026",
+    "new": "Du bekommst eine **DM**, wenn in deinem Ticket jemand antwortet und du seit 20 Minuten nicht mehr im Ticket geschrieben hast. So verpasst du keine Antwort vom Support",
+    "improved": "Vorschläge: Sobald entschieden ist, steht auf der Karte **Angenommen** oder **Abgelehnt** statt der Abstimmungsknöpfe",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-drive-dev-2026-12-10",
     "title": "Team-Update: Drive, Developers und Team-Panel (Team intern)",
     "version": "Team-Update 10.12.2026",

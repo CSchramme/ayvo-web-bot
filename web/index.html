@@ -68,6 +68,7 @@
           <button class="tab" type="button" data-view="giveaways" hidden><span data-icon="gift"></span>Giveaways</button>
           <button class="tab" type="button" data-view="dev" hidden><span data-icon="code"></span>Entwicklung</button>
           <button class="tab" type="button" data-view="drive" hidden><span data-icon="folder"></span>Drive</button>
+          <button class="tab" type="button" data-view="app" hidden><span data-icon="device"></span>App und Geräte</button>
         </div>
         <div class="nav-group">
           <p class="nav-label">Moderation</p>
@@ -303,6 +304,46 @@
           <p class="hint">Leer lassen heißt Standard. 0 sperrt neue Uploads, vorhandene Dateien bleiben. Die Dateien selbst siehst du hier nicht, nur wie viel Platz sie brauchen. Liegt „Zugesagt“ deutlich über „Frei auf dem Server“, kann der Speicher knapp werden.</p>
           <label class="search"><span data-icon="search"></span><input id="st-search" type="search" placeholder="Person suchen" aria-label="Person suchen" autocomplete="off"></label>
           <div id="st-list" class="st-list" role="table" aria-label="Speicher pro Person"></div>
+        </div>
+      </section>
+
+      <!-- App und Geräte: Live-Daten der Ayvo-App und Geräteverwaltung (Entwicklung und Leitung) -->
+      <section id="view-app" hidden>
+        <p id="ap-setup" class="hint card ap-setup" hidden>Die App-Schnittstelle ist noch nicht eingerichtet: In der .env auf dem Server fehlt <code>APP_API_KEY</code>. Ohne Schlüssel kommen hier keine Live-Daten an. Wie die App sich meldet, steht in der README unter „App-Schnittstelle“.</p>
+        <div class="stats storage-stats">
+          <div class="stat card"><span class="stat-label">Live-Nutzer</span><strong id="ap-live" class="stat-value">–</strong></div>
+          <div class="stat card"><span class="stat-label">Heute aktiv</span><strong id="ap-today" class="stat-value">–</strong></div>
+          <div class="stat card"><span class="stat-label">Abstürze heute</span><strong id="ap-crash" class="stat-value">–</strong></div>
+          <div class="stat card"><span class="stat-label">KI-Antworten heute</span><strong id="ap-ai" class="stat-value">–</strong></div>
+        </div>
+        <div class="ap-grid">
+          <div class="card form-card">
+            <h2><span data-icon="shield"></span>Sicherheitscheck</h2>
+            <div id="ap-security"></div>
+            <h2 class="ap-sub"><span data-icon="layers"></span>Versionen im Einsatz</h2>
+            <div id="ap-versions"></div>
+          </div>
+          <div class="card form-card">
+            <h2><span data-icon="trend"></span>Letzte 14 Tage</h2>
+            <div id="ap-days" class="ap-days" role="table" aria-label="Verlauf der letzten 14 Tage"></div>
+          </div>
+        </div>
+        <div class="card form-card">
+          <h2><span data-icon="bug"></span>Letzte Abstürze und Fehler</h2>
+          <div id="ap-events" class="ap-events"></div>
+        </div>
+        <div class="card form-card">
+          <h2><span data-icon="device"></span>Geräte</h2>
+          <p class="hint">Suche nach Seriennummer, Modell oder Software-Version. Geräte melden sich bei der Einrichtung selbst an, du kannst sie auch von Hand anlegen. Befehle (Neustart, Software-Update, Zurücksetzen) holt das Gerät beim nächsten Kontakt ab; schicken dürfen sie Lead Developer und die Leitung.</p>
+          <div class="ap-dev-head">
+            <label class="search"><span data-icon="search"></span><input id="ap-dev-search" type="search" placeholder="Seriennummer suchen" aria-label="Seriennummer suchen" autocomplete="off"></label>
+            <form id="ap-dev-add" class="ap-dev-add">
+              <input class="ap-input" id="ap-dev-serial" placeholder="Seriennummer" aria-label="Seriennummer für neues Gerät" autocomplete="off" required>
+              <input class="ap-input" id="ap-dev-model" placeholder="Modell (optional)" aria-label="Modell" autocomplete="off">
+              <button class="btn" type="submit"><span data-icon="add"></span>Gerät anlegen</button>
+            </form>
+          </div>
+          <div id="ap-devices" class="ap-devices"></div>
         </div>
       </section>
 

@@ -23,7 +23,8 @@ import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { activeTeam, assign, claim, close, isStaff, reply, ticketScope, unclaim, visible } from './tickets.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
-import { canDev, devApi } from './devboard.js';
+import { canDev, devApi, isDevLead } from './devboard.js';
+import { appApi, appAuth, appStatus, deviceAction, deviceList } from './appdata.js';
 import { allMessages, esc, plain, transcriptHtml, transcriptName } from './transcript.js';
 import { draftUpdate } from './triage.js';
 import { save, state } from './ui.js';
@@ -96,7 +97,7 @@ const FILES = {
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
   '/': 'web/index.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
-  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', // eigene Links je Reiter
+  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
@@ -514,6 +515,14 @@ async function handle(req, res, client, guild) {
     res.setHeader('Set-Cookie', [cookie(C.session, '', 0), cookie(C.apply, '', 0), cookie(C.beta, '', 0)]);
     return send(res, 200, { ok: true });
   }
+  // Schnittstelle für die Ayvo-App und die Geräte: kein Login, sondern APP_API_KEY (Authorization: Bearer ...)
+  if (path.startsWith('/api/app/')) {
+    const denied = appAuth(req);
+    if (denied) return send(res, ...denied);
+    if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const [code, out] = appApi(req.method, path.slice(8), req.method === 'POST' ? await jsonBody(req, 4_000) : {});
+    return send(res, code, out);
+  }
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
   if (path === '/api/teamdata') return teamDataApi(req, res, guild);
   if (path === '/api/beta') { // Beta-Portal: eigene Sitzung, Rolle wird bei jeder Anfrage neu geprüft
@@ -574,7 +583,7 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
-    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canBotWrite(me), msgLimited: !canMessages(me), canDrive, canStorage: canDriveAdmin(me),
+    return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canBotWrite(me), msgLimited: !canMessages(me), canApp: canDev(me) || canServer(me), canDrive, canStorage: canDriveAdmin(me),
       // Eigene Subdomains: Entwicklung und Drive im Panel leiten dorthin weiter
       devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canLegal: canLegal(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
@@ -589,6 +598,16 @@ async function handle(req, res, client, guild) {
   if (req.method === 'GET' && path === '/api/overview') {
     if (!canSupport(me) && !canApplyTickets(me)) return send(res, 403, { error: 'Tickets sieht nur das Team.' });
     return send(res, 200, overview(guild, me));
+  }
+
+  // App-Status und Geräte: Entwicklung und Leitung. Befehle an Geräte nur Lead Developer, „Rollen verwalten“, Founder und Discord Manager.
+  if (path === '/api/appstatus' || path === '/api/devices') {
+    if (!canDev(me) && !canServer(me)) return send(res, 403, { error: 'App-Daten sieht nur die Entwicklung und die Leitung.' });
+    if (path === '/api/appstatus' && req.method === 'GET') return send(res, 200, appStatus());
+    if (req.method === 'GET') return send(res, 200, { ...deviceList(url.searchParams.get('q') ?? ''), canCommand: isDevLead(me) || canServer(me) });
+    if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const [code, out] = deviceAction(await jsonBody(req), me, isDevLead(me) || canServer(me));
+    return send(res, code, out);
   }
 
   // Rechte: wer im Panel zusätzlich was darf (nur Founder und Discord Manager)
