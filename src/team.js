@@ -1,7 +1,7 @@
 // Team-Rollen vergeben und entziehen. Gemeinsam für /teamupdate und das Team-Panel, damit überall dieselben Regeln gelten.
 import { ChannelType, escapeMarkdown, PermissionFlagsBits as P } from 'discord.js';
 import { ASSIGNABLE, STAFF, TEAMS, TEAM_KEYS } from './config.js';
-import { dropTeamData, syncNick } from './teamdata.js';
+import { dropTeamData, nickOf, syncNick } from './teamdata.js';
 import { noteTrainee } from './trainees.js';
 import { card, em, state } from './ui.js';
 
@@ -69,9 +69,9 @@ export async function syncTeamRole(member) {
   if (!id || member.user.bot) return;
   noteTrainee(member);
   const should = TEAM_KEYS.some((k) => member.roles.cache.has(state.roles[k]));
-  const first = state.teamData[member.id]?.firstName;
+  const first = nickOf(state.teamData[member.id]);
   if (!should) { // Teamdaten (und den Vornamen als Nickname) nur, solange jemand im Team ist
-    if (first && member.nickname === first.slice(0, 32) && member.manageable) await member.setNickname(null, 'Nicht mehr im Team').catch(console.error);
+    if (first && member.nickname === first && member.manageable) await member.setNickname(null, 'Nicht mehr im Team').catch(console.error);
     dropTeamData(member.id);
   } else await syncNick(member).catch(console.error);
   if (should === member.roles.cache.has(id)) return;

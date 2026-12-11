@@ -202,8 +202,11 @@
               <label class="field"><span>Alter</span><input id="df-age" type="number" min="13" max="99" step="1"></label>
             </div>
             <label class="field"><span>Verfügbarkeit</span><input id="df-avail" maxlength="120" placeholder="z.B. abends unter der Woche, ca. 5 Stunden" autocomplete="off"></label>
-            <label class="field"><span>Sprachen <em>optional</em></span><input id="df-lang" maxlength="100" placeholder="z.B. Deutsch, Englisch" autocomplete="off"></label>
-            <p class="hint">Der Vorname wird auf dem Server als Nickname gesetzt. Der Status (geprüft oder nicht bestätigt) bleibt, wie er ist.</p>
+            <div class="grid-2 even">
+              <label class="field"><span>Sprachen <em>optional</em></span><input id="df-lang" maxlength="100" placeholder="z.B. Deutsch, Englisch" autocomplete="off"></label>
+              <label class="field"><span>Nickname auf dem Server <em>leer = Vorname</em></span><input id="df-nick" maxlength="32" autocomplete="off"></label>
+            </div>
+            <p class="hint">Der Nickname wird auf dem Server gesetzt und bleibt, auch wenn die Person ihre Teamdaten später selbst ändert. Der Status (geprüft oder nicht bestätigt) bleibt, wie er ist.</p>
             <div class="update-actions"><button id="df-cancel" class="btn" type="button">Abbrechen</button><button id="df-save" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
           </form>
         </dialog>

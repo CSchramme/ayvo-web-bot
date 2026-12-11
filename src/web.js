@@ -649,8 +649,10 @@ async function handle(req, res, client, guild) {
       if (!member) return send(res, 404, { error: 'Diese Person ist nicht auf dem Server.' });
       const err = adminSetTeamData(member, b);
       if (err) return send(res, 400, { error: err });
-      syncNick(member).catch(console.error); // Vorname bleibt Nickname
-      return send(res, 200, await teamDataRows(guild));
+      await syncNick(member).catch(console.error); // eigener Nick oder Vorname
+      // Owner und Rollen über dem Bot kann Discord nicht umbenennen
+      const warning = member.manageable ? null : `Gespeichert, aber den Nickname von ${member.displayName} darf der Bot nicht ändern (Server-Owner oder Rolle über dem Bot).`;
+      return send(res, 200, { ...(await teamDataRows(guild)), warning });
     }
     if (req.method === 'GET' && path === '/api/team/data.csv') {
       res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store',

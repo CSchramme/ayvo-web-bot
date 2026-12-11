@@ -5,7 +5,10 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionF
 import { ROLES, TEAM_KEYS } from './config.js';
 import { card, em, save, state, webUrl } from './ui.js';
 
-state.teamData ??= {}; // userId -> { firstName, lastName, age, availability, languages, since, at, checked }
+state.teamData ??= {}; // userId -> { firstName, lastName, age, availability, languages, nick, since, at, checked }
+
+/** Nickname auf dem Server: eigener Nick, wenn die Leitung einen gesetzt hat, sonst der Vorname. */
+export const nickOf = (d) => (d?.nick || d?.firstName)?.slice(0, 32);
 
 export const isTeam = (member) => TEAM_KEYS.some((k) => member.roles.cache.has(state.roles[k]));
 
@@ -48,7 +51,7 @@ export function saveTeamData(member, body) {
   const data = validateTeamData(body);
   if (typeof data === 'string') return data;
   const old = state.teamData[member.id];
-  state.teamData[member.id] = { ...data, since: old?.since ?? Date.now(), at: Date.now(), checked: true };
+  state.teamData[member.id] = { ...data, nick: old?.nick, since: old?.since ?? Date.now(), at: Date.now(), checked: true };
   save();
   return null;
 }
@@ -58,8 +61,10 @@ export function adminSetTeamData(member, body) {
   if (!isTeam(member)) return 'Diese Person ist nicht im Team.';
   const data = validateTeamData(body, false);
   if (typeof data === 'string') return data.replace('deinen Vornamen', 'den Vornamen').replace('wann und wie viel du fürs Team da bist', 'wann und wie viel die Person fürs Team da ist');
+  const nick = String(body?.nick ?? '').trim().replace(/\s+/g, ' ');
+  if (nick && (nick.length < 2 || nick.length > 32)) return 'Der Nickname muss 2 bis 32 Zeichen haben (leer lassen heißt Vorname).';
   const old = state.teamData[member.id];
-  state.teamData[member.id] = { ...data, since: old?.since ?? Date.now(), at: Date.now(), checked: old?.checked ?? false };
+  state.teamData[member.id] = { ...data, nick: nick || undefined, since: old?.since ?? Date.now(), at: Date.now(), checked: old?.checked ?? false };
   save();
   return null;
 }
@@ -77,7 +82,7 @@ export function seedTeamData(userId, a) {
 /** Teammitglieder heißen auf dem Server immer mit Vornamen (auch vor der Bestätigung, dann aus der Bewerbung).
  *  Den Server-Owner und Rollen über dem Bot kann Discord nicht umbenennen. */
 export async function syncNick(member) {
-  const name = state.teamData[member.id]?.firstName?.slice(0, 32);
+  const name = nickOf(state.teamData[member.id]);
   if (!name || member.nickname === name || !member.manageable) return;
   await member.setNickname(name, 'Teamdaten: Vorname als Nickname');
 }
@@ -120,7 +125,7 @@ export async function teamDataRows(guild) {
         role: r && { name: guild.roles.cache.get(state.roles[r.key])?.name ?? r.name, color: hex(r.color), color2: r.color2 ? hex(r.color2) : null, rank: ROLES.indexOf(r) },
         status: status(d),
         firstName: d?.firstName ?? '', lastName: d?.lastName ?? '', age: d?.age ?? null,
-        availability: d?.availability ?? '', languages: d?.languages ?? '', since: d?.since ?? null, at: d?.at ?? null,
+        availability: d?.availability ?? '', languages: d?.languages ?? '', nick: d?.nick ?? '', since: d?.since ?? null, at: d?.at ?? null,
       };
     }),
   };

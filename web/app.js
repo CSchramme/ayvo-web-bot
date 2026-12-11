@@ -1774,10 +1774,10 @@ function setupData() {
     $('#df-save').disabled = true;
     try {
       const rows = await api('/api/team/data/edit', { userId: D.edit.id, firstName: $('#df-first').value, lastName: $('#df-last').value,
-        age: $('#df-age').value, availability: $('#df-avail').value, languages: $('#df-lang').value });
+        age: $('#df-age').value, availability: $('#df-avail').value, languages: $('#df-lang').value, nick: $('#df-nick').value });
       D.data = { ...D.data, ...rows };
       $('#data-dialog').close();
-      toast(`Teamdaten von ${D.edit.name} gespeichert.`);
+      toast(rows.warning ?? `Teamdaten von ${D.edit.name} gespeichert.`);
       renderData();
     } catch (err) { toast(err.message); } finally { $('#df-save').disabled = false; }
   });
@@ -1786,7 +1786,8 @@ function editData(r) {
   D.edit = r;
   $('#data-form-title').textContent = `Teamdaten von ${r.name} ändern`;
   $('#df-first').value = r.firstName; $('#df-last').value = r.lastName; $('#df-age').value = r.age ?? '';
-  $('#df-avail').value = r.availability; $('#df-lang').value = r.languages;
+  $('#df-avail').value = r.availability; $('#df-lang').value = r.languages; $('#df-nick').value = r.nick ?? '';
+  $('#df-nick').placeholder = r.firstName || 'Vorname';
   $('#data-dialog').showModal();
   $('#df-first').focus();
 }
