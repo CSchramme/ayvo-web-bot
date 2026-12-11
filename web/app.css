@@ -1057,3 +1057,6 @@ button.dev-trow:hover { background: rgba(255, 255, 255, 0.04); }
   .ap-day { grid-template-columns: 90px minmax(0, 1fr) 50px 44px 44px; }
 }
 .data-table td.data-act { width: 1%; padding: 4px 8px; }
+.nav-help { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 9px 12px; border-radius: 10px; color: var(--muted); font-size: 13px; text-decoration: none; }
+.nav-help:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+.nav-help .icon { width: 16px; height: 16px; }

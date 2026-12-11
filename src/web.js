@@ -97,7 +97,7 @@ function redirect(res, location) {
 }
 const FILES = {
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
-  '/': 'web/index.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
+  '/': 'web/index.html', '/erste-schritte': 'web/erste-schritte.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',

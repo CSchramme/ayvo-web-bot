@@ -219,6 +219,8 @@ Lead Developer und alle mit *Rollen verwalten* legen Aufgaben an (Titel, Beschre
 
 `npm run check` meldet einen Befehl ohne Erklärung oder eine Team-Rolle ohne Zuständigkeit.
 
+**Erste Schritte im Team** (`/erste-schritte`, `web/erste-schritte.html`): Anleitung für neue Teammitglieder (erste Woche, Werkzeuge, Kanäle, Ticket-Ablauf, nach Rolle, Regeln, Hilfe). Verlinkt unten in der Seitenleiste des Panels und als Knopf in #team-info und #team-docs. Bei neuen Abläufen hier mitpflegen.
+
 ## Team-Panel (Webseite)
 
 Läuft im selben Prozess wie der Bot unter `https://deine-adresse/panel` (Button *Team-Login* auf der Startseite). Das Team meldet sich mit Discord an. Zugang hat, wer im Server Tickets verwalten darf (Support, Moderator, Developer, Management, Discord Manager, Founder). Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.

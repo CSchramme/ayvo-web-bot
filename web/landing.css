@@ -186,3 +186,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .legal-toc { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 20px 0 8px; font-size: 13px; }
 .legal-toc a { color: var(--muted); text-decoration: none; }
 .legal-toc a:hover { color: var(--text); }
+
+/* Erste Schritte im Team */
+.legal-page .cmd-group ol { padding-left: 22px; display: grid; gap: 8px; }
+.start-page .section-lead { margin-bottom: 8px; }

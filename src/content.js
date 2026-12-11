@@ -157,6 +157,7 @@ export function teamLinksPanel() {
     ['Entwickler-Dashboard', dev, 'chip', 'Aufgaben und wer woran arbeitet'],
     ...(drive ? [['Drive', drive, 'display', 'Dateien des Teams']] : []),
     ['Website', webUrl('/mitmachen'), 'community', 'Öffentliche Seite des Teams, ohne Anmeldung'],
+    ['Erste Schritte', webUrl('/erste-schritte'), 'pfeil', 'Für Neue im Team: erste Woche, Werkzeuge, Tickets'],
     ['Wer macht was', webUrl('/befehle'), 'info', 'Zuständigkeiten und alle Bot-Befehle'],
     ['Teamdaten', webUrl('/teamdaten'), 'regeln', 'Deine Angaben fürs Team prüfen'],
     ['Bewerbungsformular', webUrl('/bewerben'), 'link', 'Für Leute, die ins Team wollen'],

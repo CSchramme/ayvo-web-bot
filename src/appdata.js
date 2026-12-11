@@ -43,6 +43,10 @@ function prune() {
   for (const d of Object.keys(A.days)) if (d < cut) delete A.days[d];
   if (A.events.length > MAX_EVENTS) A.events.splice(0, A.events.length - MAX_EVENTS);
 }
+// Lebenszeichen und Events kommen bei vielen App-Nutzern mehrmals pro Sekunde. save() schreibt den ganzen Zustand neu
+// und hält dabei den Bot an, darum hier höchstens einmal pro Minute. Bei einem Absturz fehlt schlimmstenfalls eine Minute Statistik.
+let saveTimer = null;
+const saveLater = () => { saveTimer ??= setTimeout(() => { saveTimer = null; prune(); save(); }, 60_000).unref(); };
 const count = (k, n = 1) => { const d = (A.days[day()] ??= {}); d[k] = (d[k] ?? 0) + n; };
 const device = (serial) => A.devices[serial.toUpperCase()];
 
@@ -51,7 +55,7 @@ export function appApi(method, path, b = {}) {
   if (method === 'POST' && path === '/heartbeat') {
     if (!okId(b.install, /^[A-Za-z0-9-]{8,64}$/)) return [400, { error: 'install fehlt oder ungültig.' }];
     A.live[b.install] = { at: Date.now(), version: okId(b.version, VERSION) ? b.version : '?', platform: PLATFORMS.includes(b.platform) ? b.platform : 'other' };
-    prune(); save();
+    saveLater();
     return [200, { ok: true }];
   }
   if (method === 'POST' && path === '/event') {
@@ -63,7 +67,8 @@ export function appApi(method, path, b = {}) {
     if (b.type === 'ai') { count('ai'); if (failed) count('aiErr'); }
     if (b.type === 'security') { count('security'); if (failed) count('securityFail'); A.security = { at: Date.now(), ok: !failed, message: clip(b.message, 300), version }; }
     if (b.type === 'crash' || b.type === 'error' || failed) A.events.push({ at: Date.now(), type: b.type, version, message: clip(b.message, 300) });
-    prune(); save();
+    if (A.events.length > MAX_EVENTS * 2) prune(); // Liste nicht bis zum nächsten Speichern unbegrenzt wachsen lassen
+    saveLater();
     return [200, { ok: true }];
   }
   // Gerät meldet sich an (bei der Einrichtung) und danach regelmäßig mit seiner Software-Version
@@ -107,7 +112,7 @@ export function appStatus() {
   const now = Date.now();
   const all = Object.values(A.live);
   const live = all.filter((x) => now - x.at < LIVE_MS);
-  const tally = (list, key) => Object.entries(list.reduce((m, x) => ({ ...m, [x[key]]: (m[x[key]] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
+  const tally = (list, key) => { const m = new Map(); for (const x of list) m.set(x[key], (m.get(x[key]) ?? 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); };
   const days = [];
   for (let i = 13; i >= 0; i--) { const d = day(now - i * 86400e3); days.push({ day: d, ...A.days[d] }); }
   const sum = (k, n) => days.slice(-n).reduce((s, d) => s + (d[k] ?? 0), 0);
