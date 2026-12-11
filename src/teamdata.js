@@ -21,7 +21,7 @@ const text = (v, min, max) => {
 };
 
 /** Rückgabe: Fehlertext oder die bereinigten Angaben. */
-export function validateTeamData(b) {
+export function validateTeamData(b, needConsent = true) {
   const age = Number(b?.age);
   const data = {
     firstName: text(b?.firstName, 2, 40),
@@ -38,7 +38,7 @@ export function validateTeamData(b) {
     languages: 'Die Angabe zu Sprachen ist zu lang (höchstens 100 Zeichen).',
   };
   for (const [k, msg] of Object.entries(missing)) if (data[k] === null) return msg;
-  if (b?.consent !== true) return 'Bitte bestätige die Einwilligung zur Speicherung deiner Angaben.';
+  if (needConsent && b?.consent !== true) return 'Bitte bestätige die Einwilligung zur Speicherung deiner Angaben.';
   return data;
 }
 
@@ -49,6 +49,17 @@ export function saveTeamData(member, body) {
   if (typeof data === 'string') return data;
   const old = state.teamData[member.id];
   state.teamData[member.id] = { ...data, since: old?.since ?? Date.now(), at: Date.now(), checked: true };
+  save();
+  return null;
+}
+
+/** Admin ändert die Angaben einer Person im Team-Panel. Der Status (geprüft oder nicht) bleibt, wie er war. */
+export function adminSetTeamData(member, body) {
+  if (!isTeam(member)) return 'Diese Person ist nicht im Team.';
+  const data = validateTeamData(body, false);
+  if (typeof data === 'string') return data.replace('deinen Vornamen', 'den Vornamen').replace('wann und wie viel du fürs Team da bist', 'wann und wie viel die Person fürs Team da ist');
+  const old = state.teamData[member.id];
+  state.teamData[member.id] = { ...data, since: old?.since ?? Date.now(), at: Date.now(), checked: old?.checked ?? false };
   save();
   return null;
 }

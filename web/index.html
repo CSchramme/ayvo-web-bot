@@ -193,6 +193,20 @@
           </div>
           <p class="muted small data-foot">Diese Angaben sind vertraulich. Wer das Team verlässt, dessen Daten löscht der Bot automatisch.</p>
         </div>
+        <dialog id="data-dialog" class="drive-dialog task-dialog">
+          <form id="data-form" method="dialog" class="form-card" novalidate>
+            <h2 id="data-form-title">Teamdaten ändern</h2>
+            <div class="grid-3">
+              <label class="field"><span>Vorname</span><input id="df-first" maxlength="40" autocomplete="off"></label>
+              <label class="field"><span>Nachname <em>optional</em></span><input id="df-last" maxlength="60" autocomplete="off"></label>
+              <label class="field"><span>Alter</span><input id="df-age" type="number" min="13" max="99" step="1"></label>
+            </div>
+            <label class="field"><span>Verfügbarkeit</span><input id="df-avail" maxlength="120" placeholder="z.B. abends unter der Woche, ca. 5 Stunden" autocomplete="off"></label>
+            <label class="field"><span>Sprachen <em>optional</em></span><input id="df-lang" maxlength="100" placeholder="z.B. Deutsch, Englisch" autocomplete="off"></label>
+            <p class="hint">Der Vorname wird auf dem Server als Nickname gesetzt. Der Status (geprüft oder nicht bestätigt) bleibt, wie er ist.</p>
+            <div class="update-actions"><button id="df-cancel" class="btn" type="button">Abbrechen</button><button id="df-save" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button></div>
+          </form>
+        </dialog>
       </section>
 
       <!-- Updates: Changelog in #updates, nur Founder, Discord Manager und Management -->

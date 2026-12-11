@@ -1755,7 +1755,7 @@ const COLS = [ // [Schlüssel, Überschrift, Sortierwert]
   ['since', 'Im Team seit', (r) => r.since ?? Infinity],
   ['status', 'Status', (r) => ({ missing: 0, unchecked: 1, checked: 2 })[r.status]],
 ];
-const D = { data: null, filter: 'all', role: '', query: '', sort: 'role', dir: 1, armed: null };
+const D = { data: null, filter: 'all', role: '', query: '', sort: 'role', dir: 1, armed: null, edit: null };
 
 function setupData() {
   $('#views [data-view="data"]').hidden = false;
@@ -1768,6 +1768,27 @@ function setupData() {
   $('#data-search').addEventListener('input', (e) => { D.query = e.target.value.trim().toLowerCase(); renderData(); });
   $('#data-role').addEventListener('change', (e) => { D.role = e.target.value; renderData(); });
   $('#data-request').addEventListener('click', requestData);
+  $('#df-cancel').addEventListener('click', () => $('#data-dialog').close());
+  $('#data-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#df-save').disabled = true;
+    try {
+      const rows = await api('/api/team/data/edit', { userId: D.edit.id, firstName: $('#df-first').value, lastName: $('#df-last').value,
+        age: $('#df-age').value, availability: $('#df-avail').value, languages: $('#df-lang').value });
+      D.data = { ...D.data, ...rows };
+      $('#data-dialog').close();
+      toast(`Teamdaten von ${D.edit.name} gespeichert.`);
+      renderData();
+    } catch (err) { toast(err.message); } finally { $('#df-save').disabled = false; }
+  });
+}
+function editData(r) {
+  D.edit = r;
+  $('#data-form-title').textContent = `Teamdaten von ${r.name} ändern`;
+  $('#df-first').value = r.firstName; $('#df-last').value = r.lastName; $('#df-age').value = r.age ?? '';
+  $('#df-avail').value = r.availability; $('#df-lang').value = r.languages;
+  $('#data-dialog').showModal();
+  $('#df-first').focus();
 }
 
 async function loadData() {
@@ -1778,6 +1799,8 @@ async function loadData() {
   sel.replaceChildren(h('option', { value: '' }, 'Alle Rollen'), ...roles.map((r) => h('option', { value: r.name }, r.name)));
   if (!roles.some((r) => r.name === D.role)) D.role = '';
   sel.value = D.role;
+  $('#data-act-th')?.remove(); // Spalte für den Bearbeiten-Knopf, nur wer ändern darf
+  if (D.data.canEdit) $('#data-cols').append(h('th', { id: 'data-act-th', scope: 'col', 'aria-label': 'Ändern' }));
   $('#data-hint').hidden = D.data.complete;
   $('#data-hint').textContent = 'Die Liste zeigt nur Teammitglieder, die der Bot gerade kennt. Für alle im Discord Developer Portal unter Bot den „Server Members Intent“ einschalten.';
   renderData();
@@ -1817,7 +1840,8 @@ function dataRow(r) {
     h('td', { class: 'wrap' }, dash(r.languages)),
     h('td', {}, r.since ? h('span', { title: abs(r.since) }, new Date(r.since).toLocaleDateString('de-DE')) : dash()),
     h('td', {}, h('span', { class: `dstatus dstatus-${r.status}`, title: r.status === 'checked' ? `Geprüft am ${abs(r.at)}` : null },
-      DSTATUS[r.status], r.status === 'checked' && h('span', { class: 'dim' }, ` · ${rel(r.at)}`))));
+      DSTATUS[r.status], r.status === 'checked' && h('span', { class: 'dim' }, ` · ${rel(r.at)}`))),
+    D.data.canEdit && h('td', { class: 'data-act' }, h('button', { class: 'icon-btn data-edit', type: 'button', title: 'Teamdaten ändern', 'aria-label': `Teamdaten von ${r.name} ändern`, onclick: () => editData(r) }, icon('pencil'))));
 }
 
 // Pingt @Ayvo Team in #team-news, darum zweiter Klick zur Bestätigung

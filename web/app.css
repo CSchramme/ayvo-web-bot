@@ -1052,3 +1052,4 @@ button.dev-trow:hover { background: rgba(255, 255, 255, 0.04); }
   .ap-edit, .ap-cmd { grid-template-columns: 1fr; }
   .ap-day { grid-template-columns: 90px minmax(0, 1fr) 50px 44px 44px; }
 }
+.data-table td.data-act { width: 1%; padding: 4px 8px; }

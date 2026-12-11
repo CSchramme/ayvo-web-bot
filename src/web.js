@@ -18,7 +18,7 @@ import { applicationPdf, ndaPdf } from './pdf.js';
 import { APPLY_POSITIONS, APPLY_VIBE, APPLY_VIEWERS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, POINT_EMOJIS, UPDATE_TARGETS, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
-import { requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
+import { adminSetTeamData, requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { activeTeam, assign, claim, close, isStaff, reply, ticketScope, unclaim, visible } from './tickets.js';
 export { ticketScope };
@@ -638,7 +638,20 @@ async function handle(req, res, client, guild) {
   // Teamdaten (Vorname, Alter ...): nur mit "Rollen verwalten", wie /teamdaten liste
   if (path.startsWith('/api/team/data')) {
     if (!canTeamData(me)) return send(res, 403, { error: 'Teamdaten sehen nur Founder, Discord Manager und Management.' });
-    if (req.method === 'GET' && path === '/api/team/data') return send(res, 200, await teamDataRows(guild));
+    // Ändern dürfen nur Discord-Administratoren, Founder und Discord Manager (ansehen alle mit „Rollen verwalten“)
+    const canEditData = canServer(me) || me.permissions.has(PermissionFlagsBits.Administrator);
+    if (req.method === 'GET' && path === '/api/team/data') return send(res, 200, { ...(await teamDataRows(guild)), canEdit: canEditData });
+    if (req.method === 'POST' && path === '/api/team/data/edit') {
+      if (!canEditData) return send(res, 403, { error: 'Teamdaten ändern nur Administratoren, Founder und Discord Manager.' });
+      if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+      const b = await jsonBody(req);
+      const member = /^\d{17,20}$/.test(String(b.userId)) && (await guild.members.fetch(String(b.userId)).catch(() => null));
+      if (!member) return send(res, 404, { error: 'Diese Person ist nicht auf dem Server.' });
+      const err = adminSetTeamData(member, b);
+      if (err) return send(res, 400, { error: err });
+      syncNick(member).catch(console.error); // Vorname bleibt Nickname
+      return send(res, 200, await teamDataRows(guild));
+    }
     if (req.method === 'GET' && path === '/api/team/data.csv') {
       res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store',
         'Content-Disposition': `attachment; filename="Ayvo-Teamdaten-${new Date().toISOString().slice(0, 10)}.csv"` });
