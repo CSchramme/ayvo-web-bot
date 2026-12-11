@@ -646,6 +646,14 @@
             <div id="dev-people" class="card dev-ttable" role="table" aria-label="Entwickler-Team"></div>
           </div>
         </div>
+        <dialog id="task-view" class="drive-dialog task-dialog" aria-labelledby="tv-title">
+          <div class="form-card task-view">
+            <div class="tv-head"><h2 id="tv-title"></h2><button id="tv-close" class="icon-btn" type="button" aria-label="Schließen"><span data-icon="x"></span></button></div>
+            <div id="tv-meta" class="tv-meta"></div>
+            <div id="tv-body" class="tv-body"></div>
+            <div id="tv-actions" class="update-actions"></div>
+          </div>
+        </dialog>
         <dialog id="task-dialog" class="drive-dialog task-dialog">
           <form id="dev-form" method="dialog" class="form-card" novalidate>
             <h2 id="dev-form-title">Neue Aufgabe</h2>

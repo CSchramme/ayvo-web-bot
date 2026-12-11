@@ -33,6 +33,7 @@ const ICONS = {
   clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
   ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 17v2M13 11v2"/>',
   check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  dot: '<circle cx="12" cy="12" r="10"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   userplus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
   refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
@@ -2164,6 +2165,7 @@ function setupDev() {
   $('#dev-f-prio').addEventListener('change', (e) => { DV.prio = e.target.value; renderDev(); });
   $('#dev-new').addEventListener('click', () => openTask(null));
   $('#dev-cancel').addEventListener('click', () => $('#task-dialog').close());
+  $('#tv-close').addEventListener('click', () => $('#task-view').close());
   $('#dev-check-add').addEventListener('click', () => { $('#dev-checks').append(checkRow({ text: '', done: false })); $('#dev-checks').lastChild.querySelector('input[type=text]').focus(); });
   $('#dev-form').addEventListener('submit', saveTask);
   const move = (n) => { const m = DV.month; DV.month = new Date(m.getFullYear(), m.getMonth() + n, 1); renderDev(); };
@@ -2186,6 +2188,36 @@ function checkRow(c) {
     h('input', { type: 'checkbox', checked: c.done, 'aria-label': 'Erledigt' }),
     h('input', { type: 'text', maxlength: '200', value: c.text, placeholder: 'Unterpunkt', 'aria-label': 'Unterpunkt' }),
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Unterpunkt entfernen', onclick: (e) => e.currentTarget.parentElement.remove() }, icon('x')));
+}
+// Aufgabe ansehen: alles lesen (Beschreibung, Unterpunkte, wer, bis wann), bevor man sie übernimmt
+function viewTask(t) {
+  const d = DV.data;
+  const mine = t.assignees.includes(d.me);
+  const isDev = d.devs.some((x) => x.id === d.me);
+  const name = (id) => d.devs.find((x) => x.id === id);
+  const row = (label, ...value) => h('div', { class: 'tv-row' }, h('span', { class: 'muted small' }, label), h('div', {}, ...value));
+  const done = t.checks.filter((c) => c.done).length;
+  $('#tv-title').replaceChildren(h('span', { class: 'muted' }, `#${t.id} `), t.title);
+  $('#tv-meta').replaceChildren(...[
+    h('span', { class: `dev-status st-${t.status}` }, TASK[t.status]),
+    h('span', { class: `dev-prio prio-${t.priority}` }, PRIO[t.priority]),
+    t.area && h('span', { class: 'dev-tag' }, t.area)].filter(Boolean)); // replaceChildren nimmt false wörtlich
+  $('#tv-body').replaceChildren(...[
+    t.text ? h('p', { class: 'tv-text' }, t.text) : h('p', { class: 'muted' }, 'Keine Beschreibung.'),
+    t.checks.length > 0 && h('div', { class: 'tv-checks' }, h('span', { class: 'muted small' }, `Unterpunkte (${done}/${t.checks.length} erledigt)`),
+      h('ul', {}, ...t.checks.map((c) => h('li', { class: c.done ? 'is-done' : '' }, icon(c.done ? 'check' : 'dot'), c.text)))),
+    row('Zuständig', ...(t.assignees.length ? t.assignees.map((id) => h('span', { class: 'dev-person-chip' }, name(id) ? avatar(name(id)) : null, name(id)?.name ?? 'Ehemalig')) : [h('span', { class: 'muted' }, 'Noch niemand')])),
+    row('Fällig', h('span', { class: overdue(t) ? 'late' : '' }, dueText(t.due))),
+    row('Angelegt', `${new Date(t.createdAt).toLocaleDateString('de-DE')}${t.byName ? ` von ${t.byName}` : ''}`)].filter(Boolean));
+  const take = isDev && !mine && t.status !== 'done';
+  $('#tv-actions').replaceChildren(...[
+    h('button', { class: 'btn', type: 'button', onclick: () => $('#task-view').close() }, 'Schließen'),
+    (d.lead || mine) && h('button', { class: 'btn', type: 'button', onclick: () => { $('#task-view').close(); openTask(t); } }, icon('pencil'), 'Bearbeiten'),
+    take && h('button', { class: 'btn btn-primary', type: 'button', onclick: async (e) => {
+      e.currentTarget.disabled = true;
+      if (await devAction({ action: 'update', id: t.id, take: true })) { $('#task-view').close(); toast(`Du arbeitest jetzt an #${t.id}.`); } else e.currentTarget.disabled = false;
+    } }, icon('claim'), 'Übernehmen')].filter(Boolean));
+  $('#task-view').showModal();
 }
 function openTask(t) {
   const d = DV.data;
@@ -2276,7 +2308,7 @@ function renderDevDash(d) {
     h('div', { class: 'dev-load-row' }, avatar(p), h('strong', {}, p.name), h('span', { class: 'muted small' }, `${n} offen`))),
     load.length > LOAD_MAX && h('button', { class: 'dev-more linkish', type: 'button', onclick: () => { DV.mode = 'team'; renderDev(); } }, `Alle ${load.length} ansehen`, icon('next'))].filter(Boolean)
     : [h('p', { class: 'muted small' }, 'Noch niemand mit Entwickler-Rolle.')]));
-  $('#dev-overdue').replaceChildren(...(late.length ? late.slice(0, 6).map((t) => h('button', { class: 'dev-line linkish', type: 'button', onclick: () => openTaskIf(t) },
+  $('#dev-overdue').replaceChildren(...(late.length ? late.slice(0, 6).map((t) => h('button', { class: 'dev-line linkish', type: 'button', onclick: () => viewTask(t) },
     h('strong', {}, t.title), h('span', { class: 'late small' }, dueText(t.due)))) : [h('p', { class: 'muted small' }, 'Nichts überfällig.')]));
   $('#dev-latest').replaceChildren(...(d.latest ? [h('div', { class: 'dev-version' }, h('span', { class: 'dev-pill' }, d.latest.version || 'Update'),
     h('span', { class: 'muted small' }, new Date(d.latest.at).toLocaleDateString('de-DE'))), h('p', { class: 'muted small' }, `von ${d.latest.by}${d.latest.channels?.length ? ` in #${d.latest.channels.join(', #')}` : ''}`),
@@ -2287,7 +2319,6 @@ function renderDevDash(d) {
     h('strong', {}, e.name), h('span', { class: 'muted small' }, new Date(e.start).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))))
     : [h('p', { class: 'muted small' }, 'Keine Termine. Mit /tb plant ihr eine Teambesprechung.')]));
 }
-const openTaskIf = (t) => { const d = DV.data; if (d.lead || t.assignees.includes(d.me)) openTask(t); else { DV.mode = 'tasks'; DV.query = String(t.title).toLowerCase(); $('#dev-search').value = t.title; renderDev(); } };
 
 function renderDevTasks(d, isDev) {
   const name = (id) => d.devs.find((x) => x.id === id);
@@ -2311,7 +2342,7 @@ function renderDevTasks(d, isDev) {
     const done = t.checks.filter((c) => c.done).length;
     return h('div', { class: `dev-row${overdue(t) ? ' is-late' : ''}`, role: 'row' },
       h('div', { class: 'dev-task', role: 'cell' },
-        h('button', { class: 'linkish dev-title', type: 'button', onclick: () => (canEdit ? openTask(t) : null), disabled: !canEdit }, h('span', { class: 'muted' }, `#${t.id} `), t.title),
+        h('button', { class: 'linkish dev-title', type: 'button', title: 'Ansehen', onclick: () => viewTask(t) }, h('span', { class: 'muted' }, `#${t.id} `), t.title),
         h('div', { class: 'dev-tags' }, t.area && h('span', { class: 'dev-tag' }, t.area),
           t.checks.length > 0 && h('span', { class: `dev-tag${done === t.checks.length ? ' ok' : ''}` }, `${done}/${t.checks.length}`),
           t.text && h('span', { class: 'muted small dev-desc' }, t.text))),
@@ -2326,7 +2357,7 @@ function renderDevTasks(d, isDev) {
           onPick: (id) => devAction({ action: 'update', id: t.id, assignees: [...t.assignees, id] }) })),
       h('span', { class: `small ${overdue(t) ? 'late' : 'muted'}`, role: 'cell' }, dueText(t.due)),
       h('div', { class: 'dev-actions', role: 'cell' },
-        isDev && !mine && t.status !== 'done' && h('button', { class: 'icon-btn', type: 'button', title: 'Übernehmen', 'aria-label': 'Übernehmen', onclick: () => devAction({ action: 'update', id: t.id, take: true }) }, icon('claim')),
+        isDev && !mine && t.status !== 'done' && h('button', { class: 'icon-btn', type: 'button', title: 'Ansehen und übernehmen', 'aria-label': 'Übernehmen', onclick: () => viewTask(t) }, icon('claim')),
         mine && h('button', { class: 'icon-btn', type: 'button', title: 'Abgeben', 'aria-label': 'Abgeben', onclick: () => devAction({ action: 'update', id: t.id, take: false }) }, icon('logout')),
         canEdit && h('button', { class: 'icon-btn', type: 'button', title: 'Bearbeiten', 'aria-label': 'Bearbeiten', onclick: () => openTask(t) }, icon('pencil')),
         d.lead && h('button', { class: 'icon-btn', type: 'button', title: 'Löschen', 'aria-label': 'Löschen', onclick: () => confirm(`Aufgabe #${t.id} „${t.title}“ löschen?`) && devAction({ action: 'delete', id: t.id }) }, icon('trash'))));
@@ -2359,7 +2390,7 @@ function renderCalendar(d) {
   $('#cal-day').replaceChildren(devLabel(new Date(`${DV.day}T12:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })),
     ...(list.length ? list.map((x) => (x.event ? h('a', { class: 'dev-line', href: x.event.url, target: '_blank', rel: 'noopener noreferrer' }, h('strong', {}, x.label),
       h('span', { class: 'muted small' }, new Date(x.event.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })))
-      : h('button', { class: 'dev-line linkish', type: 'button', onclick: () => openTaskIf(x.task) }, h('strong', {}, `#${x.task.id} ${x.label}`), h('span', { class: `small ${x.cls === 'late' ? 'late' : 'muted'}` }, TASK[x.task.status]))))
+      : h('button', { class: 'dev-line linkish', type: 'button', onclick: () => viewTask(x.task) }, h('strong', {}, `#${x.task.id} ${x.label}`), h('span', { class: `small ${x.cls === 'late' ? 'late' : 'muted'}` }, TASK[x.task.status]))))
       : [h('p', { class: 'muted small' }, 'Nichts an diesem Tag.')]));
 }
 
