@@ -27,7 +27,11 @@
   <link rel="stylesheet" href="/landing.css">
   <script src="/landing.js" defer></script>
 </head>
-<body class="landing">
+<body class="landing home">
+  <!-- Intro: die Ayvo-Augen schauen sich um, dann kommt die Seite. Läuft nur mit CSS, einmal pro Sitzung (landing.js), nicht bei „Bewegung reduzieren“ -->
+  <div class="intro" aria-hidden="true"><span class="eyes intro-eyes" aria-hidden="true"><i></i><i></i></span></div>
+  <!-- Bewegtes Licht im Hintergrund (nur Deko) -->
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
 
   <header class="topbar">
     <a class="brand" href="#" aria-label="Ayvo, nach oben">
@@ -47,7 +51,7 @@
     <section class="hero">
       <div class="hero-text">
         <p class="eyebrow">Home Assistant · Lokal und Cloud</p>
-        <h1>Dein Zuhause,<br><span class="chrome">auf einen Blick.</span></h1>
+        <h1><span class="line"><span>Dein Zuhause,</span></span><span class="line"><span class="chrome sheen">auf einen Blick.</span></span></h1>
         <p class="hero-lead">Ayvo ist die ruhige Oberfläche für Home Assistant: Licht, Klima, Energie und Automatisierung an einem Ort, zu Hause im eigenen Netz oder unterwegs über die Cloud. Hier triffst du die Community und das Team dahinter.</p>
         <div class="hero-actions">
           <a class="btn btn-primary btn-xl invite" href="#community" data-invite><span data-icon="message"></span>Discord beitreten</a>
@@ -57,11 +61,12 @@
       </div>
 
       <!-- Beispielansicht des Displays zum Ausprobieren (nur auf der Seite, schaltet nichts Echtes) -->
+      <div class="device-wrap">
       <div class="device" role="group" aria-label="Ayvo zum Ausprobieren: Szene wählen oder Räume an- und ausschalten">
         <div class="screen">
           <div class="screen-top">
             <div><div id="clock" class="clock">18:42</div><div id="date" class="date">Montag, 7. Dezember</div></div>
-            <span class="local"><span class="pulse"></span>Lokal verbunden</span>
+            <span class="eyes screen-eyes" aria-hidden="true"><i></i><i></i></span>
           </div>
           <div class="scenes">
             <button type="button" data-scene="abend" class="on" aria-pressed="true">Abend</button>
@@ -75,7 +80,9 @@
             <button type="button" class="tile on" data-room="schlafzimmer" aria-pressed="true"><span data-icon="bulb"></span><b>Schlafzimmer</b><small>18,4 ° · Licht 20 %</small></button>
             <button type="button" class="tile on" data-room="flur" aria-pressed="true"><span data-icon="bulb"></span><b>Flur</b><small>20,1 ° · Licht 40 %</small></button>
           </div>
+          <p id="assist" class="assist">Guten Abend. Das Wohnzimmer ist gemütlich gedimmt.</p>
         </div>
+      </div>
       </div>
     </section>
 
@@ -121,6 +128,7 @@
     <!-- Team -->
     <section id="team" class="section">
       <div class="join card">
+        <span class="eyes peek" aria-hidden="true"><i></i><i></i></span>
         <div class="join-text">
           <p class="eyebrow">Team</p>
           <h2>Werde Teil des Ayvo Teams</h2>
@@ -136,6 +144,20 @@
       </div>
     </section>
   </main>
+
+  <!-- Ayvo Assistent: feste Antworten aus den Infos dieser Seite (keine KI, schickt nichts an einen Server) -->
+  <div class="assistant">
+    <div id="assistant-panel" class="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title" hidden>
+      <div class="assistant-head">
+        <span class="eyes" aria-hidden="true"><i></i><i></i></span>
+        <div><b id="assistant-title">Ayvo Assistent</b><small>Fragen rund um Ayvo, Discord und das Team</small></div>
+        <button type="button" class="assistant-close" aria-label="Assistent schließen"><span data-icon="x"></span></button>
+      </div>
+      <div id="assistant-log" class="assistant-log"></div>
+      <div id="assistant-chips" class="assistant-chips" aria-label="Fragen"></div>
+    </div>
+    <button type="button" class="assistant-btn" aria-expanded="false" aria-controls="assistant-panel" aria-label="Ayvo Assistent öffnen"><span class="eyes" aria-hidden="true"><i></i><i></i></span></button>
+  </div>
 
   <footer class="footer">
     <div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>

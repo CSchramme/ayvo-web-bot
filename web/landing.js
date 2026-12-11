@@ -21,6 +21,7 @@ const ICONS = {
   buoy: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24"/>',
   bell: '<path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/>',
   flask: '<path d="M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55A1 1 0 0 0 5.62 22h12.76a1 1 0 0 0 .9-1.45l-5.07-10.12a2 2 0 0 1-.21-.9V2M8.5 2h7M7 16h10"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
   home: '<path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
 };
 function icon(name) {
@@ -51,9 +52,78 @@ const SCENES = {
 };
 const light = { ...SCENES.abend };
 const lastOn = {};
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const home = document.body.classList.contains('home');
+
+// Intro mit den Augen: einmal pro Sitzung, nicht bei Sprunglinks (#team); Klick oder Taste überspringt
+let introLeft = 0;
+if (home) {
+  let seen = false;
+  try { seen = sessionStorage.getItem('ayvo-intro') === '1'; sessionStorage.setItem('ayvo-intro', '1'); } catch { /* privater Modus */ }
+  const skip = () => document.body.classList.add('seen');
+  if (seen || location.hash || calm) skip();
+  else introLeft = 2400;
+  document.querySelector('.intro')?.addEventListener('click', skip);
+  addEventListener('keydown', skip, { once: true });
+}
+
+// ---------- Ayvo-Augen: blinzeln von selbst, schauen zur Maus, lachen bei Freude ----------
+const eyes = [...document.querySelectorAll('.eyes:not(.intro-eyes)')];
+const blink = (el) => { el.classList.add('blink'); setTimeout(() => el.classList.remove('blink'), 130); };
+const laugh = (el, ms = 1300) => {
+  if (!el) return;
+  el.classList.add('happy');
+  clearTimeout(el.happyTimer);
+  el.happyTimer = setTimeout(() => el.classList.remove('happy'), ms);
+};
+const look = (el, x, y) => { el.style.setProperty('--lx', `${x.toFixed(1)}px`); el.style.setProperty('--ly', `${y.toFixed(1)}px`); };
+if (!calm) {
+  const blinkLoop = (el) => setTimeout(() => {
+    if (!el.classList.contains('happy') && !document.hidden) {
+      blink(el);
+      if (Math.random() < 0.25) setTimeout(() => blink(el), 260); // manchmal doppelt
+    }
+    blinkLoop(el);
+  }, 2200 + Math.random() * 4200);
+  eyes.forEach(blinkLoop);
+  let px = null;
+  let queued = false;
+  let lastMove = 0;
+  const aim = () => {
+    queued = false;
+    for (const el of eyes) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
+      const max = r.height * 0.24;
+      const dx = px.x - (r.left + r.width / 2);
+      const dy = px.y - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy) || 1;
+      const k = Math.min(1, d / 260) * max;
+      look(el, (dx / d) * k * 1.3, (dy / d) * k * 0.7);
+    }
+  };
+  addEventListener('pointermove', (e) => {
+    px = { x: e.clientX, y: e.clientY };
+    lastMove = Date.now();
+    if (!queued) { queued = true; requestAnimationFrame(aim); }
+  }, { passive: true });
+  // Ohne Maus (Handy) oder wenn sie still steht: ab und zu ein Blick zur Seite
+  setInterval(() => {
+    if (Date.now() - lastMove < 4000 || document.hidden) return;
+    for (const el of eyes) {
+      const m = el.getBoundingClientRect().height * 0.24;
+      if (Math.random() < 0.5) look(el, (Math.random() * 2 - 1) * m * 1.3, (Math.random() * 2 - 1) * m * 0.5);
+    }
+  }, 2600);
+}
+document.querySelector('.join')?.addEventListener('pointerenter', () => laugh(document.querySelector('.peek')));
 function renderDevice() {
+  const levels = Object.values(light);
+  // Schein hinter dem Gerät: je mehr Licht an ist, desto wärmer leuchtet es
+  document.querySelector('.device-wrap')?.style.setProperty('--glow', (0.12 + 0.88 * levels.reduce((s, v) => s + v, 0) / (levels.length * 100) * 1.6).toFixed(2));
   document.querySelectorAll('[data-room]').forEach((b) => {
     const v = light[b.dataset.room];
+    b.style.setProperty('--lvl', (v / 100).toFixed(2));
     b.classList.toggle('on', v > 0);
     b.setAttribute('aria-pressed', String(v > 0));
     b.querySelector('small').textContent = `${ROOMS[b.dataset.room]} · ${v ? `Licht ${v} %` : 'Licht aus'}`;
@@ -64,20 +134,36 @@ function renderDevice() {
     b.setAttribute('aria-pressed', String(on));
   });
 }
-document.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => {
-  Object.assign(light, SCENES[b.dataset.scene]);
-  renderDevice();
-}));
+const SAY = {
+  abend: 'Abendlicht an. Das Wohnzimmer ist gemütlich gedimmt.',
+  morgen: 'Guten Morgen. Küche hell, Flur an.',
+  kino: 'Kino-Modus. Ich dimme alles für dich, viel Spaß.',
+  aus: 'Alles aus. Gute Nacht.',
+};
+const screenEyes = document.querySelector('.screen-eyes');
+function say(text) {
+  const p = document.getElementById('assist');
+  if (!p || p.textContent === text) return;
+  p.classList.add('swap');
+  setTimeout(() => { p.textContent = text; p.classList.remove('swap'); }, calm ? 0 : 220);
+}
+const setScene = (name) => { Object.assign(light, SCENES[name]); renderDevice(); say(SAY[name]); laugh(screenEyes, 1100); };
+document.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => setScene(b.dataset.scene)));
+renderDevice();
 document.querySelectorAll('[data-room]').forEach((b) => b.addEventListener('click', () => {
   const room = b.dataset.room;
   if (light[room]) lastOn[room] = light[room];
   light[room] = light[room] ? 0 : lastOn[room] ?? 80;
   renderDevice();
+  say(`${b.querySelector('b').textContent}: Licht ${light[room] ? `an, ${light[room]} %` : 'aus'}.`);
+  if (light[room]) laugh(screenEyes, 800); else blink(screenEyes);
 }));
 
+let invite = null;
 fetch('/api/public').then((r) => (r.ok ? r.json() : null)).then((p) => {
   if (!p) return;
   if (p.invite) {
+    invite = p.invite;
     document.querySelectorAll('[data-invite]').forEach((a) => {
       a.href = p.invite;
       a.target = '_blank';
@@ -85,7 +171,160 @@ fetch('/api/public').then((r) => (r.ok ? r.json() : null)).then((p) => {
     });
   }
   if (p.members) {
-    byId('members-text').textContent = `${p.members.toLocaleString('de-DE')} Mitglieder auf Discord`;
+    const show = (n) => { byId('members-text').textContent = `${Math.round(n).toLocaleString('de-DE')} Mitglieder auf Discord`; };
     byId('members').hidden = false;
+    if (calm || !home) return show(p.members);
+    const t0 = performance.now() + introLeft;
+    const step = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / 1400)); show(p.members * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
   }
 }).catch(() => {});
+
+// ---------- Bewegung auf der Startseite (nicht bei „Bewegung reduzieren“) ----------
+if (home && !calm) {
+  document.documentElement.classList.add('motion');
+
+  // Beim Scrollen hereingleiten, Geschwister gestaffelt
+  const reveal = [...document.querySelectorAll('#ayvo > .eyebrow, #ayvo > h2, .features > *, #community > div > *, .perks > li, .join-text > *, .steps > li, .join > .btn')];
+  reveal.forEach((el) => {
+    el.dataset.reveal = '';
+    el.style.setProperty('--d', `${Math.min(6, [...el.parentElement.children].indexOf(el)) * 90}ms`);
+  });
+  const io = new IntersectionObserver((list) => list.forEach((e) => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('in');
+    io.unobserve(e.target);
+  }), { threshold: 0.15, rootMargin: '0px 0px -6% 0px' });
+  [...reveal, ...document.querySelectorAll('.steps')].forEach((el) => io.observe(el));
+
+  // Das Display führt sich selbst vor, bis jemand es anfasst (und nur, solange man es sieht)
+  const device = document.querySelector('.device');
+  let seen = false;
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(device);
+  const order = ['kino', 'morgen', 'aus', 'abend'];
+  let n = 0;
+  const demo = setInterval(() => { if (seen && !document.hidden) setScene(order[n++ % order.length]); }, 4200);
+  ['pointerdown', 'keydown'].forEach((ev) => device.addEventListener(ev, () => clearInterval(demo), { once: true }));
+
+  // Nur mit Maus: Licht folgt dem Zeiger, das Display neigt sich, Karten bekommen einen Lichtkegel
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    const aurora = document.querySelector('.aurora');
+    const hero = document.querySelector('.hero');
+    const screen = document.querySelector('.screen');
+    const cur = { x: innerWidth / 2, y: innerHeight / 3, rx: 0, ry: 0 };
+    const goal = { ...cur };
+    let raf = 0;
+    const loop = () => {
+      let moving = false;
+      for (const k of Object.keys(cur)) {
+        const d = goal[k] - cur[k];
+        cur[k] += d * 0.12;
+        if (Math.abs(d) > 0.01) moving = true;
+      }
+      aurora.style.setProperty('--mx', `${cur.x}px`);
+      aurora.style.setProperty('--my', `${cur.y}px`);
+      device.style.setProperty('--rx', `${cur.rx.toFixed(2)}deg`);
+      device.style.setProperty('--ry', `${cur.ry.toFixed(2)}deg`);
+      raf = moving ? requestAnimationFrame(loop) : 0;
+    };
+    const kick = () => { raf ||= requestAnimationFrame(loop); };
+    addEventListener('pointermove', (e) => {
+      aurora.classList.add('follow');
+      Object.assign(goal, { x: e.clientX, y: e.clientY });
+      kick();
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => aurora.classList.remove('follow'));
+    hero.addEventListener('pointermove', (e) => {
+      const r = device.getBoundingClientRect();
+      const dx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / r.width));
+      const dy = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / r.height));
+      Object.assign(goal, { ry: dx * 9, rx: -dy * 7 });
+      screen.style.setProperty('--gx', `${((e.clientX - r.left) / r.width) * 100}%`);
+      screen.style.setProperty('--gy', `${((e.clientY - r.top) / r.height) * 100}%`);
+      kick();
+    });
+    hero.addEventListener('pointerleave', () => { Object.assign(goal, { rx: 0, ry: 0 }); kick(); });
+    document.querySelectorAll('.feature, .perks li, .join').forEach((c) => {
+      c.classList.add('spot');
+      c.addEventListener('pointermove', (e) => {
+        const r = c.getBoundingClientRect();
+        c.style.setProperty('--px', `${e.clientX - r.left}px`);
+        c.style.setProperty('--py', `${e.clientY - r.top}px`);
+      });
+    });
+  }
+}
+
+// ---------- Ayvo Assistent: feste Antworten aus den Infos dieser Seite, nichts geht an einen Server ----------
+const QA = [
+  ['Was ist Ayvo?', 'Ayvo ist eine ruhige Oberfläche für Home Assistant: Licht, Klima, Energie und Automationen an einem Ort. Zu Hause direkt im eigenen Netz, unterwegs über die Cloud.'],
+  ['Wie komme ich auf den Discord?', 'Über „Discord beitreten“ hier auf der Seite. Dort gibt es Support, Updates als Erstes, das Beta-Programm und viele Setups zum Anschauen.', ['Discord beitreten', 'invite']],
+  ['Ich brauche Hilfe', 'Auf unserem Discord öffnest du ein Ticket, dann meldet sich das Team bei dir. Du kannst auch in den Sprach-Support gehen und direkt mit jemandem reden.', ['Zum Discord', 'invite']],
+  ['Kann ich mitmachen?', 'Sehr gern. Wir suchen Leute für Support, Moderation, Developer und Robotik. Mit Discord anmelden, kurzes Formular ausfüllen, die Antwort kommt in einem privaten Ticket.', ['Jetzt bewerben', '/bewerben']],
+  ['Gibt es eine Beta?', 'Ja. Im Beta-Programm testest du neue Funktionen vorab und gestaltest sie mit deinem Feedback mit. Wie du reinkommst, erfährst du auf dem Discord.', ['Zum Discord', 'invite']],
+];
+const panel = document.getElementById('assistant-panel');
+if (panel) {
+  const btn = document.querySelector('.assistant-btn');
+  const log = document.getElementById('assistant-log');
+  const chips = document.getElementById('assistant-chips');
+  const headEyes = panel.querySelector('.eyes');
+  const asked = new Set();
+  const bubble = (who, text, link) => {
+    const m = document.createElement('div');
+    m.className = `chat-msg ${who}`;
+    m.textContent = text;
+    if (link) {
+      const a = document.createElement('a');
+      a.textContent = link[0];
+      a.href = link[1] === 'invite' ? invite ?? '#community' : link[1];
+      if (link[1] === 'invite' && invite) { a.target = '_blank'; a.rel = 'noopener'; }
+      m.append(document.createElement('br'), a);
+    }
+    log.append(m);
+    log.scrollTop = log.scrollHeight;
+    return m;
+  };
+  const renderChips = () => {
+    const left = QA.filter(([q]) => !asked.has(q));
+    chips.replaceChildren(...left.map(([q, a, link]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = q;
+      b.addEventListener('click', () => ask(q, a, link));
+      return b;
+    }));
+    if (!left.length) bubble('bot', 'Mehr erzählen wir dir gern auf dem Discord.', ['Discord beitreten', 'invite']);
+  };
+  const ask = (q, a, link) => {
+    asked.add(q);
+    chips.replaceChildren();
+    bubble('me', q);
+    const typing = bubble('bot typing', '');
+    typing.append(...[0, 1, 2].map(() => document.createElement('span')));
+    blink(headEyes);
+    setTimeout(() => {
+      typing.remove();
+      bubble('bot', a, link);
+      laugh(headEyes, 1000);
+      renderChips();
+      chips.querySelector('button')?.focus({ preventScroll: true });
+    }, calm ? 0 : 700);
+  };
+  const open = (on) => {
+    panel.hidden = !on;
+    btn.setAttribute('aria-expanded', String(on));
+    btn.setAttribute('aria-label', on ? 'Ayvo Assistent schließen' : 'Ayvo Assistent öffnen');
+    if (on && !log.childElementCount) {
+      bubble('bot', 'Hi, ich bin der Ayvo Assistent. Was möchtest du wissen?');
+      renderChips();
+      laugh(headEyes);
+    }
+    if (on) chips.querySelector('button')?.focus({ preventScroll: true });
+    else btn.focus({ preventScroll: true });
+  };
+  btn.addEventListener('click', () => open(panel.hidden));
+  btn.addEventListener('pointerenter', () => laugh(btn.querySelector('.eyes'), 900));
+  panel.querySelector('.assistant-close').addEventListener('click', () => open(false));
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+}

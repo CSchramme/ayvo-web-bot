@@ -36,8 +36,6 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   background: radial-gradient(120% 90% at 0% 0%, #1d2025, #0a0b0d 70%); border: 1px solid rgba(255, 255, 255, 0.06);
 }
 .screen-top { display: flex; justify-content: space-between; align-items: flex-start; }
-.local { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-.local .pulse { width: 6px; height: 6px; }
 .scenes { display: flex; gap: 8px; flex-wrap: wrap; }
 .scenes button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: transparent; font-family: inherit; font-size: 12px; cursor: pointer; transition: color .2s, background .2s, border-color .2s; }
 .scenes button:hover { color: #fff; border-color: rgba(255, 255, 255, 0.22); }
@@ -137,6 +135,199 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   html { scroll-behavior: auto; }
   .pulse { animation: none; }
   .feature, .feature:hover { transition: none; transform: none; }
+}
+
+/* ---------- Bewegung auf der Startseite ----------
+   Einstieg oben läuft rein mit CSS (auch ohne JS). Alles, was erst beim Scrollen erscheint, braucht die Klasse .motion,
+   die landing.js nur setzt, wenn niemand „Bewegung reduzieren“ eingestellt hat. Animiert werden nur transform, translate und opacity. */
+:root { --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1); --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1); }
+
+/* Hintergrundlicht: drei langsam treibende Lichtflecken und einer, der der Maus folgt */
+.aurora { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.aurora i, .aurora b { position: absolute; border-radius: 50%; will-change: transform; }
+.aurora i:nth-child(1) { width: 60vmax; height: 60vmax; left: -12vmax; top: -22vmax; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.075), transparent); animation: drift1 26s ease-in-out infinite alternate; }
+.aurora i:nth-child(2) { width: 52vmax; height: 52vmax; right: -16vmax; top: 8vmax; background: radial-gradient(closest-side, rgba(150, 176, 205, 0.08), transparent); animation: drift2 32s ease-in-out infinite alternate; }
+.aurora i:nth-child(3) { width: 44vmax; height: 44vmax; left: 30vw; bottom: -26vmax; background: radial-gradient(closest-side, rgba(255, 196, 128, 0.045), transparent); animation: drift3 38s ease-in-out infinite alternate; }
+.aurora b { width: 520px; height: 520px; left: -260px; top: -260px; opacity: 0; transition: opacity 0.6s;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.05), transparent); transform: translate3d(var(--mx, 50vw), var(--my, 30vh), 0); }
+.aurora.follow b { opacity: 1; }
+@keyframes drift1 { to { transform: translate3d(14vw, 10vh, 0) scale(1.15); } }
+@keyframes drift2 { to { transform: translate3d(-18vw, 14vh, 0) scale(0.9); } }
+@keyframes drift3 { to { transform: translate3d(-12vw, -16vh, 0) scale(1.2); } }
+/* feines Raster hinter dem Einstieg, zum Rand hin ausgeblendet */
+body.home { overflow-x: clip; } /* Raster und Schein ragen seitlich hinaus: keine waagerechte Scrollleiste */
+.home .hero { position: relative; }
+.home .hero::before {
+  content: ""; position: absolute; top: -64px; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); z-index: -1; pointer-events: none;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 56px 56px; background-position: center top;
+  -webkit-mask-image: radial-gradient(60% 70% at 50% 35%, #000 20%, transparent 75%); mask-image: radial-gradient(60% 70% at 50% 35%, #000 20%, transparent 75%);
+}
+.home .hero h1 .line { display: block; overflow: hidden; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+.home .hero h1 .line > span { display: inline-block; }
+/* Chromglanz, der über „auf einen Blick.“ wandert */
+.sheen { background: linear-gradient(100deg, #eef0f2 0%, #9aa0a8 30%, #ffffff 45%, #8d939b 55%, #d4d7dc 70%, #eef0f2 100%); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; }
+
+/* Display: Licht der Räume leuchtet warm, der Schein hinter dem Gerät folgt der Helligkeit */
+.device-wrap { position: relative; justify-self: center; width: min(500px, 100%); }
+.device-wrap::before {
+  content: ""; position: absolute; inset: -18% -22%; z-index: -1; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 196, 120, 0.16), rgba(255, 196, 120, 0.05) 55%, transparent);
+  opacity: var(--glow, 0.6); transition: opacity 1.2s ease;
+}
+.device { width: 100%; transform: perspective(1400px) rotateY(calc(-9deg + var(--ry, 0deg))) rotateX(calc(3deg + var(--rx, 0deg))); }
+.screen { position: relative; overflow: hidden; }
+.screen::after { /* Spiegelung, wandert mit der Maus */
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(420px circle at var(--gx, 20%) var(--gy, 0%), rgba(255, 255, 255, 0.07), transparent 60%);
+}
+.tile { position: relative; overflow: hidden; }
+.tile::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(255, 200, 130, 0.22), transparent 65%);
+  opacity: var(--lvl, 0); transition: opacity 0.7s ease;
+}
+.tile > * { position: relative; }
+.tile .icon { transition: color 0.4s, filter 0.4s; }
+.tile.on .icon { color: #ffd59a; filter: drop-shadow(0 0 6px rgba(255, 200, 130, 0.55)); }
+
+/* Karten: Lichtkegel unter der Maus */
+.spot { position: relative; }
+.spot::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.35s;
+  background: radial-gradient(280px circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, 0.08), transparent 70%);
+}
+.spot:hover::after { opacity: 1; }
+.steps { position: relative; }
+.steps::before { content: ""; position: absolute; left: 16.5px; top: 30px; bottom: 30px; width: 1px; background: var(--line-strong); transform-origin: top; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Einstieg: Zeilen gleiten aus einer Maske, der Rest schwebt gestaffelt herein */
+  .home { --intro: 2.35s; }
+  .home.seen { --intro: 0s; }
+  .home .hero h1 .line > span { animation: line-up 1.1s var(--ease-out) var(--intro) both; }
+  .home .hero h1 .line:nth-child(2) > span { animation-delay: calc(var(--intro) + 0.12s); }
+  .home .hero .eyebrow { animation: rise 0.9s var(--ease-out) var(--intro) both; }
+  .home .hero-lead { animation: rise 0.9s var(--ease-out) calc(var(--intro) + 0.28s) both; }
+  .home .hero-actions { animation: rise 0.9s var(--ease-out) calc(var(--intro) + 0.4s) both; }
+  .home .hero-meta { animation: rise 0.9s var(--ease-out) calc(var(--intro) + 0.55s) both; }
+  .home .device-wrap { animation: device-in 1.4s var(--ease-out) calc(var(--intro) + 0.2s) both; }
+  .home .device { animation: float 7s ease-in-out calc(var(--intro) + 1.6s) infinite; }
+  .home .tile { animation: rise 0.7s var(--ease-out) calc(var(--intro) + 0.7s + var(--n, 0) * 80ms) both; }
+  .home .tile:nth-child(2) { --n: 1; }
+  .home .tile:nth-child(3) { --n: 2; }
+  .home .tile:nth-child(4) { --n: 3; }
+  .sheen { animation: sheen 7s ease-in-out calc(var(--intro) + 1.2s) infinite; }
+  .home .topbar { animation: fade 0.8s ease calc(var(--intro) - 0.2s) both; }
+  .home .assistant { animation: rise 0.8s var(--ease-spring) calc(var(--intro) + 1.4s) both; }
+
+  /* Intro: Augen ploppen auf, schauen links, rechts, blinzeln und ziehen sich zurück, dann blendet das Schwarz aus */
+  .home .intro { display: grid; place-items: center; position: fixed; inset: 0; z-index: 100; background: #000; cursor: pointer;
+    animation: intro-out 0.6s ease 2s forwards; }
+  .home.seen .intro { display: none; }
+  .intro .intro-eyes { --eh: clamp(64px, 11vw, 140px); animation: intro-look 2.5s var(--ease-out) both; }
+  .intro-eyes i { animation: intro-blink 2.5s linear both; box-shadow: 0 0 calc(var(--eh) * 0.5) rgba(255, 255, 255, 0.35); }
+  @keyframes intro-out { to { opacity: 0; visibility: hidden; } }
+  @keyframes intro-look {
+    0% { opacity: 0; transform: scale(0.25); }
+    10% { opacity: 1; transform: scale(1.06); }
+    16%, 24% { transform: none; }
+    32%, 42% { transform: translateX(-34%); }
+    52%, 62% { transform: translateX(34%); }
+    70%, 82% { transform: none; opacity: 1; }
+    100% { transform: translateY(-6vh) scale(0.35); opacity: 0; }
+  }
+  @keyframes intro-blink { 0%, 73%, 81%, 100% { transform: none; } 76%, 78% { transform: scaleY(0.1); } }
+  @keyframes line-up { from { transform: translateY(105%); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(22px); } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes device-in { from { opacity: 0; transform: translateY(60px) scale(0.94); } }
+  @keyframes float { 50% { translate: 0 -10px; } }
+  @keyframes sheen { 0%, 35% { background-position: 100% 0; } 65%, 100% { background-position: 0% 0; } }
+
+  /* Beim Scrollen: Abschnitte und Karten gleiten herein (translate, damit Hover-Effekte mit transform frei bleiben) */
+  .motion [data-reveal] { opacity: 0; translate: 0 32px; }
+  .motion [data-reveal].in {
+    opacity: 1; translate: none;
+    transition: opacity 0.9s var(--ease-out) var(--d, 0ms), translate 0.9s var(--ease-out) var(--d, 0ms), border-color 0.2s, transform 0.25s var(--ease-out);
+  }
+  .motion .feature:hover, .motion .perks li:hover { transform: translateY(-4px); }
+  .motion .steps::before { transform: scaleY(0); transition: transform 1.4s var(--ease-out) 0.3s; }
+  .motion .steps.in::before { transform: none; }
+  .motion .steps li::before { transform: scale(0); transition: transform 0.6s var(--ease-spring) var(--d, 0ms); }
+  .motion .steps li.in::before { transform: none; }
+  .motion .feature-icon { transition: transform 0.4s var(--ease-spring), background 0.3s; }
+  .motion .feature:hover .feature-icon { transform: rotate(-6deg) scale(1.08); background: rgba(255, 255, 255, 0.1); }
+  .home .btn-primary.btn-xl { position: relative; overflow: hidden; }
+  .home .btn-primary.btn-xl::after { /* Lichtstreif über die Hauptknöpfe */
+    content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%) skewX(-20deg);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent); animation: glint 6s ease-in-out 2.4s infinite;
+  }
+  @keyframes glint { 0% { transform: translateX(-120%) skewX(-20deg); } 18%, 100% { transform: translateX(220%) skewX(-20deg); } }
+}
+@media (prefers-reduced-motion: reduce) { .aurora i { animation: none; } }
+@media (max-width: 960px) { .device { transform: none; } }
+
+/* ---------- Ayvo-Augen (wie im Lach-Video): zwei Kapseln, die blinzeln, schauen und lachen ---------- */
+.intro { display: none; }
+.eyes { --eh: 24px; display: inline-flex; align-items: center; gap: calc(var(--eh) * 0.77); height: var(--eh); flex: none;
+  translate: var(--lx, 0px) var(--ly, 0px); transition: translate 0.35s var(--ease-out); }
+.eyes i { display: block; width: calc(var(--eh) * 0.36); height: var(--eh); border-radius: 999px; background: #fff; transition: transform 0.08s ease-in; }
+.eyes.blink i { transform: scaleY(0.1); }
+.eyes.happy i { /* Lachen: Bögen statt Kapseln */
+  width: calc(var(--eh) * 0.62); height: calc(var(--eh) * 0.42); background: transparent; transform: translateY(-15%);
+  border: calc(var(--eh) * 0.16) solid #fff; border-bottom: 0; border-radius: 999px 999px 0 0;
+}
+.screen-eyes { --eh: 26px; margin: 6px 6px 0 0; filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.35)); }
+.assist { margin: -4px 0 0; min-height: 1.5em; color: var(--text-2); font-size: 12.5px; transition: opacity 0.25s; }
+.assist.swap { opacity: 0; }
+.join { position: relative; }
+.peek { --eh: 22px; position: absolute; top: 20px; right: 24px; opacity: 0.9; }
+
+/* Assistent unten rechts */
+.assistant { position: fixed; right: 22px; bottom: 22px; z-index: 50; display: grid; justify-items: end; gap: 12px; }
+.assistant-btn {
+  width: 62px; height: 62px; border-radius: 22px; display: grid; place-items: center; cursor: pointer;
+  background: radial-gradient(120% 120% at 30% 20%, #26292e, #0a0b0d 70%); border: 1px solid var(--line-strong);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1); transition: transform 0.3s var(--ease-spring), border-color 0.2s;
+}
+.assistant-btn .eyes { --eh: 22px; }
+.assistant-btn:hover { transform: translateY(-3px) scale(1.04); border-color: rgba(255, 255, 255, 0.3); }
+.assistant-btn:focus-visible, .assistant-close:focus-visible, .assistant-chips button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.assistant-panel {
+  width: min(370px, calc(100vw - 32px)); max-height: min(540px, calc(100vh - 130px)); display: flex; flex-direction: column;
+  border-radius: 20px; border: 1px solid var(--line-strong); background: rgba(12, 13, 16, 0.92); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); overflow: hidden; transform-origin: bottom right;
+}
+.assistant-panel:not([hidden]) { animation: panel-in 0.35s var(--ease-spring); }
+@keyframes panel-in { from { opacity: 0; transform: translateY(12px) scale(0.94); } }
+.assistant-head { display: flex; align-items: center; gap: 14px; padding: 16px 16px 14px 20px; border-bottom: 1px solid var(--line); }
+.assistant-head .eyes { --eh: 20px; }
+.assistant-head > div { display: grid; flex: 1; min-width: 0; }
+.assistant-head small { color: var(--muted); font-size: 12px; }
+.assistant-close { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.assistant-close:hover { color: #fff; border-color: var(--line-strong); }
+.assistant-close .icon { width: 16px; height: 16px; }
+.assistant-log { flex: 1; overflow-y: auto; padding: 16px; display: grid; gap: 10px; align-content: start; }
+.chat-msg { max-width: 88%; padding: 10px 14px; border-radius: 16px; font-size: 13.5px; line-height: 1.55; animation: rise 0.35s var(--ease-out) both; }
+.chat-msg.bot { justify-self: start; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); border-bottom-left-radius: 6px; color: var(--text-2); }
+.chat-msg.me { justify-self: end; background: var(--chrome); color: #0b0c0e; font-weight: 600; border-bottom-right-radius: 6px; }
+.chat-msg a { color: #fff; font-weight: 600; }
+.chat-msg.typing { display: flex; gap: 5px; padding: 14px; }
+.chat-msg.typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: dot 1s ease-in-out infinite; }
+.chat-msg.typing span:nth-child(2) { animation-delay: 0.15s; }
+.chat-msg.typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot { 50% { transform: translateY(-4px); opacity: 0.4; } }
+.assistant-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px; }
+.assistant-chips button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; transition: color 0.2s, border-color 0.2s, background 0.2s; }
+.assistant-chips button:hover { color: #fff; border-color: rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.05); }
+@media (max-width: 640px) {
+  .assistant { right: 14px; bottom: 14px; }
+  .peek { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eyes, .eyes i { transition: none; }
+  .assistant-panel:not([hidden]), .chat-msg { animation: none; }
 }
 
 /* ---------- /befehle ---------- */
