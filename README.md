@@ -405,7 +405,7 @@ Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, 
 
 ## Aufbau des Team-Panels
 
-Links eine Seitenleiste mit allen Bereichen, gruppiert in *Support* (Tickets, Bewerbungen), *Team* (Team, Teamdaten, Updates), *Funktionen* (Giveaways, Entwicklung) und *Moderation* (AutoMod). Jeder sieht nur, wofür er Rechte hat, leere Gruppen werden ausgeblendet. Auf dem Handy gibt es unten eine Leiste wie in einer App: die ersten drei Bereiche, die man sehen darf, und *Menü* für den Rest (öffnet die Seitenleiste). Ein offenes Ticket füllt dort den ganzen Bildschirm, die Knöpfe im Ticket-Kopf wischt man seitlich, die Menüs in Drive, Entwicklung und Beta ebenso. Jeder Bereich hat einen eigenen Link (`/panel/team`, `/panel/giveaways` …).
+Links eine Seitenleiste mit allen Bereichen, gruppiert in *Support* (Tickets, Bewerbungen), *Team* (Team, Teamdaten, Updates), *Funktionen* (Giveaways, Entwicklung) und *Moderation* (AutoMod). Jeder sieht nur, wofür er Rechte hat, leere Gruppen werden ausgeblendet. Auf dem Handy gibt es unten eine Leiste wie in einer App: die ersten drei Bereiche, die man sehen darf, und *Menü* für den Rest (öffnet die Seitenleiste). Ein offenes Ticket füllt dort den ganzen Bildschirm, die Knöpfe im Ticket-Kopf wischt man seitlich, die Menüs in Drive, Entwicklung und Beta ebenso. Auf developers. und drive. sitzt das Bereichsmenü hinter dem Hamburger oben links. Auf dem iPhone (als App vom Startbildschirm) reicht die obere Leiste unter Notch und Dynamic Island, die Inhalte bleiben in der sicheren Zone. Jeder Bereich hat einen eigenen Link (`/panel/team`, `/panel/giveaways` …).
 
 ## AutoMod im Team-Panel
 

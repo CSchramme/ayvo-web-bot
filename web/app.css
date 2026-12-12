@@ -121,8 +121,11 @@ button, input, textarea { font: inherit; color: inherit; }
 .fine { margin: 22px 0 0; color: var(--dim); font-size: 12px; line-height: 1.6; }
 
 /* ---------- Kopfzeile ---------- */
+/* iPhone mit Notch oder Dynamic Island: Als App vom Startbildschirm reicht die Seite bis ganz oben (Statusleiste durchsichtig),
+   die obere Leiste wird um die sichere Zone höher. Im Browser ist die Zone 0. */
+:root { --safe-t: env(safe-area-inset-top, 0px); --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); --bar: calc(64px + var(--safe-t)); }
 .topbar {
-  position: sticky; top: 0; z-index: 10; height: 64px; padding: 0 32px;
+  position: sticky; top: 0; z-index: 10; height: var(--bar); padding: var(--safe-t) max(32px, var(--safe-r)) 0 max(32px, var(--safe-l));
   display: flex; align-items: center; justify-content: space-between;
   background: rgba(5, 5, 6, 0.72); border-bottom: 1px solid var(--line);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
@@ -499,7 +502,7 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
   .voice { grid-column: 1 / -1; }
 }
 @media (max-width: 900px) {
-  .topbar, .content { padding-left: 16px; padding-right: 16px; }
+  .topbar, .content { padding-left: max(16px, var(--safe-l)); padding-right: max(16px, var(--safe-r)); }
   .me-text { display: none; }
   .tabs { grid-template-columns: repeat(2, 1fr); }
   .stats { grid-template-columns: repeat(2, 1fr); }
@@ -563,7 +566,7 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 
 /* ---------- Seitenleiste (Dashboard) ---------- */
 .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: start; }
-.sidebar { position: sticky; top: 64px; height: calc(100vh - 64px); overflow-y: auto; padding: 24px 14px; border-right: 1px solid var(--line); }
+.sidebar { position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto; padding: 24px 14px; border-right: 1px solid var(--line); }
 .side-nav { display: grid; gap: 20px; }
 .nav-group { display: grid; gap: 2px; }
 .nav-group[hidden], .side-nav .tab[hidden] { display: none; }
@@ -576,10 +579,10 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
   .shell { grid-template-columns: 1fr; }
   .nav-toggle { display: inline-flex; margin-right: 4px; }
   /* Menü klappt unter der oberen Leiste auf, der Rest bleibt abgedunkelt dahinter */
-  .sidebar { display: none; position: fixed; top: 64px; left: 0; bottom: 0; z-index: 20; width: min(280px, 85vw); height: auto;
+  .sidebar { display: none; position: fixed; top: var(--bar); left: 0; bottom: 0; z-index: 20; width: min(280px, 85vw); height: auto;
     background: var(--bg, #050506); border-right: 1px solid var(--line); padding: 20px 14px; overflow-y: auto; }
   .shell.nav-open .sidebar { display: block; }
-  .shell.nav-open::before { content: ''; position: fixed; inset: 64px 0 0 0; z-index: 15; background: rgba(0, 0, 0, 0.55); }
+  .shell.nav-open::before { content: ''; position: fixed; inset: var(--bar) 0 0 0; z-index: 15; background: rgba(0, 0, 0, 0.55); }
 }
 
 /* Giveaways */
@@ -619,7 +622,7 @@ th[aria-sort="descending"] .icon { transform: rotate(180deg); }
 .msg-blocks { display: grid; gap: 10px; }
 /* Drive wie Google Drive: links Navigation und Speicher, rechts die Ablage */
 .drive:not([hidden]) { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; }
-.drive-side { display: grid; gap: 18px; padding: 16px; position: sticky; top: 80px; }
+.drive-side { display: grid; gap: 18px; padding: 16px; position: sticky; top: calc(var(--bar) + 16px); }
 .drive-new { display: grid; gap: 8px; }
 .drive-new .btn { justify-content: center; }
 .drive-nav { display: grid; gap: 2px; }
@@ -1164,7 +1167,7 @@ body:has(.workspace.big) { overflow: hidden; }
   .mail-admin { grid-template-columns: 1fr; }
   .mail-row { grid-template-columns: minmax(0, 1fr) auto; }
   .mail-subject { grid-column: 1 / -1; grid-row: 2; }
-  .mail-compose { right: 0; width: 100vw; height: 100dvh; border-radius: 0; grid-template-rows: auto auto auto auto auto auto 1fr auto; }
+  .mail-compose { right: 0; width: 100vw; height: 100dvh; padding-top: calc(14px + var(--safe-t)); border-radius: 0; grid-template-rows: auto auto auto auto auto auto 1fr auto; }
 }
 
 /* ---------- Glocke: Benachrichtigungen auf allen Team-Seiten (web/notify.js) ---------- */
@@ -1174,7 +1177,7 @@ body:has(.workspace.big) { overflow: hidden; }
   display: grid; place-items: center; font-size: 10px; font-weight: 700; line-height: 1; color: #050506; background: var(--chrome);
 }
 .notify-panel {
-  position: fixed; top: 60px; right: 24px; z-index: 60; width: min(380px, calc(100vw - 24px)); max-height: min(560px, calc(100vh - 80px));
+  position: fixed; top: calc(var(--bar) - 4px); right: 24px; z-index: 60; width: min(380px, calc(100vw - 24px)); max-height: min(560px, calc(100vh - var(--bar) - 16px));
   display: flex; flex-direction: column; background: var(--raise); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
 }
 .notify-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
@@ -1221,7 +1224,7 @@ body:has(.workspace.big) { overflow: hidden; }
 
   /* Offenes Ticket füllt den Bildschirm unter der oberen Leiste, Zurück führt zur Liste */
   .workspace.has-selection {
-    position: fixed; inset: 64px 0 0; z-index: 30; margin: 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    position: fixed; inset: var(--bar) 0 0; z-index: 30; margin: 0; padding: 8px max(8px, var(--safe-r)) calc(8px + env(safe-area-inset-bottom)) max(8px, var(--safe-l));
     background: var(--bg); height: auto !important; /* !important: #apps-slot .workspace setzt eine feste Höhe */
   }
   .workspace.has-selection .detail-panel { min-height: 0; }
@@ -1242,6 +1245,19 @@ body:has(.workspace.big) { overflow: hidden; }
   .drive-nav::-webkit-scrollbar { display: none; }
   .drive-nav .tab { flex: none; width: auto; }
 
+  /* developers. und drive.: das Bereichsmenü sitzt hinter dem Hamburger oben links, wie im Team-Panel */
+  .solo .nav-toggle { display: inline-flex; }
+  .solo .drive-side { display: none; }
+  .solo .shell.nav-open .drive:not([hidden]) > .drive-side {
+    display: grid; align-content: start; position: fixed; top: var(--bar); left: 0; bottom: 0; z-index: 20; width: min(280px, 85vw);
+    margin: 0; border-radius: 0; border: 0; border-right: 1px solid var(--line); background: var(--bg, #050506); overflow-y: auto;
+    padding: 20px max(14px, var(--safe-l)) calc(20px + env(safe-area-inset-bottom)) 14px;
+  }
+  .solo .drive-nav { display: grid; overflow: visible; margin: 0; padding: 0; }
+  .solo .drive-nav .tab { width: 100%; }
+  .to-team-label { display: none; } /* oben rechts nur das Symbol, sonst passt die Leiste nicht */
+  .to-team { padding: 8px 10px; }
+
   /* Größere Tippflächen */
   .icon-btn { min-width: 40px; min-height: 40px; }
   input:not([type=checkbox]):not([type=radio]), textarea { font-size: 16px; } /* iPhone zoomt sonst beim Tippen hinein */
@@ -1251,4 +1267,10 @@ body:has(.workspace.big) { overflow: hidden; }
   .dev-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; }
   .dev-row > :nth-child(2) { grid-column: 1; grid-row: 2; justify-self: start; }
   .dev-row > .dev-actions { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+/* Schmale Handys: oben links Bildmarke und Bereich (Team, Developers …), der Schriftzug weicht für Glocke, Profil und Abmelden */
+@media (max-width: 420px) {
+  .topbar .wordmark, .topbar .brand-sep { display: none; }
+  .brand { gap: 10px; }
+  .me { gap: 8px; }
 }

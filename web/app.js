@@ -704,7 +704,7 @@ function bootSolo(me) {
     showLogin();
   });
   // Zurück ins Team-Panel: team.<gleiche Domain>
-  $('.me').prepend(h('a', { class: 'btn', href: `${location.protocol}//${location.hostname.replace(/^[^.]+/, 'team')}/` }, icon('external'), 'Team-Panel'));
+  $('.me').prepend(h('a', { class: 'btn to-team', href: `${location.protocol}//${location.hostname.replace(/^[^.]+/, 'team')}/`, title: 'Zum Team-Panel', 'aria-label': 'Zum Team-Panel' }, icon('external'), h('span', { class: 'to-team-label' }, 'Team-Panel')));
   if (!ok) {
     $('#page-title').textContent = SOLO_NAME;
     $('#page-sub').hidden = true;
@@ -713,6 +713,9 @@ function bootSolo(me) {
   }
   HOME = SOLO;
   (SOLO === 'drive' ? setupDrive : setupDev)();
+  // Handy: Bereichsmenü hinter dem Hamburger schließt sich, sobald man etwas darin wählt
+  document.querySelectorAll('.drive-side').forEach((s) => s.addEventListener('click', (e) => { if (e.target.closest('button, a')) navOpen(false); }));
+  $('#nav-toggle').setAttribute('aria-controls', SOLO === 'drive' ? 'view-drive' : 'view-dev');
   showView(SOLO, 'replace');
 }
 
