@@ -34,7 +34,7 @@ async function syncRule(guild, r, old) {
   const data = {
     name: r.name, eventType: AutoModerationRuleEventType.MessageSend, enabled: !state.automodOff.includes(r.name),
     triggerMetadata: r.words ? { keywordFilter: state.automodWords } : r.triggerMetadata,
-    exemptRoles: ['founder', ...STAFF].map((k) => state.roles[k]).filter(Boolean),
+    exemptRoles: ['founder', 'coFounder', ...STAFF].map((k) => state.roles[k]).filter(Boolean),
     actions: [
       { type: Action.BlockMessage, metadata: { customMessage: 'Blockiert von AutoMod. Das gibt eine Verwarnung, siehe #regeln.' } },
       ...(alert ? [{ type: Action.SendAlertMessage, metadata: { channel: alert } }] : []),

@@ -36,6 +36,8 @@ const DEV = [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents, P.Prior
 // Farben: jede Abteilung eine Farbfamilie (alle mit Verlauf, seit Boost-Stufe 3; Leitung kräftiger), abgestimmt auf das dunkle Discord-Design.
 export const ROLES = [
   { key: 'founder',      name: 'Founder',              color: 0xFFFFFF, color2: 0xA7B0BD, hoist: true, icon: 'ayvo', perms: [P.Administrator] },
+  // Co-Founder: gleiche Rechte wie der Founder; bekommt MANAGER_ID automatisch bei /setup
+  { key: 'coFounder',    name: 'Co-Founder',           color: 0xE5E7EB, color2: 0x8B95A5, hoist: true, icon: 'ayvo', perms: [P.Administrator] },
   { key: 'manager',      name: 'Discord Manager',    color: 0x818CF8, color2: 0x6366F1, hoist: true, icon: 'einstellungen', perms: LEAD },
   // Leitet Discord-Bot und Team-Website. Bekommt MANAGER_ID automatisch, kann aber auch weiteren vergeben werden.
   { key: 'botWeb',       name: 'Bot & Website Lead',  color: 0x93C5FD, color2: 0x3B82F6, hoist: true, icon: 'automation', perms: DEV },
@@ -83,7 +85,7 @@ export const TEAMS = [
 // Rollen, die über Bot und Panel vergeben werden können (Mitglied kommt über die Regeln, Pings über #rollen).
 export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && r.key !== 'member').map((r) => r.key);
 export const STAFF = ['manager', 'botWeb', 'management', 'social', 'socialTeam', 'devLead', 'developer', 'devTrial', 'robotLead', 'robotTeam', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
-export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
+export const TEAM_KEYS = ['founder', 'coFounder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
 export const TICKET_PING = ['supportLead', 'support', 'supportTrial', 'moderator']; // neues Ticket: alle davon werden gepingt
@@ -98,6 +100,7 @@ export const PING_TIMEOUT = 60;
 export const DUTIES = [
   ['Leitung', [
     ['founder', 'Gründer von Ayvo. Geschäftliches, Partnerschaften und die letzte Entscheidung.'],
+    ['coFounder', 'Mitgründer von Ayvo. Führt Ayvo zusammen mit dem Founder.'],
     ['manager', 'Server, Rollen, Kanäle und Bot. Ansprechpartner, wenn am Discord etwas nicht stimmt.'],
     ['botWeb', 'Entwickelt und betreibt den Ayvo-Bot und die Team-Website mit Team-Panel. Ansprechpartner bei Fehlern daran.'],
     ['management', 'Organisiert das Team, bearbeitet Teambeschwerden, stimmt die Bereiche untereinander ab.'],
@@ -138,11 +141,11 @@ export const CONTACTS = [
 // Einzelne Personen (Discord-IDs), die zusätzlich alle Bewerbungen sehen und die PDFs herunterladen dürfen (#team-bewerbungen, /bewerbungen)
 export const APPLY_VIEWERS = [];
 // Büro (#rezeption): wer mindestens eine dieser Rollen hat, kann dort besucht werden.
-export const OFFICE = ['founder', 'manager', 'social', 'devLead'];
+export const OFFICE = ['founder', 'coFounder', 'manager', 'social', 'devLead'];
 // Kategorie Robotik: wer sie sieht
-export const ROBOT_SEE = ['founder', 'manager', 'management', 'robotLead', 'robotTeam'];
+export const ROBOT_SEE = ['founder', 'coFounder', 'manager', 'management', 'robotLead', 'robotTeam'];
 // Kategorie Leitung: wer sie sieht
-export const LEADERSHIP = ['founder', 'manager', 'management', 'botWeb', 'social', 'devLead', 'modLead', 'supportLead'];
+export const LEADERSHIP = ['founder', 'coFounder', 'manager', 'management', 'botWeb', 'social', 'devLead', 'modLead', 'supportLead'];
 // /call im Ticket: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
 export const CALLS = [
   ['manager', 'Discord Manager: Server, Rollen, Bot und Discord-Probleme'],
@@ -220,9 +223,9 @@ export const CATEGORIES = [
     { key: 'teamList', emoji: '👥', name: 'team-liste', topic: 'Wer im Team wofür zuständig ist und an wen sich Mitglieder wenden. Der Bot hält die Liste aktuell.',
       perms: { everyone: { deny: WRITE } } },
     { key: 'teamDocs', emoji: '📚', name: 'team-docs', topic: 'Wichtige Links und Dokumente fürs Team. Oben die Links vom Bot, darunter posten Leitungen und Management Anleitungen und Dateien.',
-      perms: { everyone: { deny: WRITE }, ...writers('founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead') } },
+      perms: { everyone: { deny: WRITE }, ...writers('founder', 'coFounder', 'manager', 'management', 'devLead', 'modLead', 'supportLead') } },
     { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Neuigkeiten und neue Aufgaben fürs Team, z.B. für die Entwicklung. Founder, Leitungen und Management schreiben hier, Partner lesen mit.',
-      perms: { everyone: { deny: WRITE }, partner: { allow: READ }, ...Object.fromEntries(['founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
+      perms: { everyone: { deny: WRITE }, partner: { allow: READ }, ...Object.fromEntries(['founder', 'coFounder', 'manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
     // Partner sehen von der Team-Kategorie nur diesen Kanal und schreiben mit
     { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team und unsere Partner schreiben hier.',
       perms: { partner: { allow: [...READ, ...WRITE] } } },

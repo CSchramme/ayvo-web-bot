@@ -13,7 +13,7 @@ const KEY = vaultKey(process.env.VAULT_SECRET);
 const ACTS = { show: 'angezeigt', copy: 'kopiert', create: 'angelegt', edit: 'bearbeitet', pass: 'Passwort geändert' };
 const MAX = { name: 120, user: 200, url: 500, note: 2000, cat: 60, pass: 500 };
 
-export const canVault = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || ['founder', 'manager', 'management'].some((k) => state.roles?.[k] && m.roles.cache.has(state.roles[k]));
+export const canVault = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || ['founder', 'coFounder', 'manager', 'management'].some((k) => state.roles?.[k] && m.roles.cache.has(state.roles[k]));
 
 const view = (id, e) => ({ id, name: e.name, user: e.user, url: e.url, note: e.note, cat: e.cat, by: e.by, at: e.at, edited: e.edited, log: e.log.slice(-50).reverse() });
 const log = (e, me, act) => { e.log.push({ by: me.displayName ?? me.id, at: Date.now(), act: ACTS[act] }); if (e.log.length > 200) e.log.splice(0, e.log.length - 200); };
