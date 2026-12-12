@@ -492,7 +492,7 @@ Einrichten wie die anderen Subdomains: DNS-Eintrag `beta`, Domain beim Hoster, O
 
 ## Webmail (email.ayvo-home.eu)
 
-Webmail für das Team im Stil von Gmail: Posteingang, Gesendet, Entwürfe, Papierkorb, Lesen, Schreiben, Antworten, Allen antworten, Weiterleiten, Suche, Anhänge herunterladen. Anmeldung mit Discord wie im Team-Panel (nur wer ins Panel darf). Jede Person sieht nur die Postfächer, die ihr zugewiesen sind, ein Postfach kann mehreren Personen gehören (z.B. info@).
+Webmail für das Team im Stil von Gmail (im Team-Panel unter Funktionen, Reiter **Mail**, für alle mit Postfach und für die Admins): Posteingang, Gesendet, Entwürfe, Papierkorb, Lesen, Schreiben, Antworten, Allen antworten, Weiterleiten, Suche, Anhänge herunterladen. Anmeldung mit Discord wie im Team-Panel (nur wer ins Panel darf). Jede Person sieht nur die Postfächer, die ihr zugewiesen sind, ein Postfach kann mehreren Personen gehören (z.B. info@).
 
 **Die Postfächer liegen beim Mail-Anbieter** (zurzeit `plk2.pein-gbr.de`, IMAP und SMTP), nicht auf dem Bot-Server: Ein eigener Mailserver geht auf dem Hosting nicht (Port 25, Reverse-DNS, Spam-Ruf). Der Bot spricht IMAP (`imapflow`) zum Lesen und SMTP (`nodemailer`) zum Senden und legt eine Kopie gesendeter Mails in Gesendet ab. Code: `src/mail.js`, Seite `web/mail.html` und `web/mail.js`.
 

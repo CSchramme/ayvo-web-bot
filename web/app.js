@@ -22,6 +22,7 @@ const ICONS = {
   login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
   idcard: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4M14 14h4"/>',
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   sort: '<path d="m18 15-6-6-6 6"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
@@ -231,7 +232,7 @@ async function boot() {
   EMOJIS = (me.emojis ?? []).sort((a, b) => (a.name === 'ayvo' ? -1 : b.name === 'ayvo' ? 1 : a.name.localeCompare(b.name)));
   HOME = me.canSupport ? 'support' : me.canApps || me.canApplyTickets ? 'apps' : me.canDev ? 'dev' : me.canDrive ? 'drive' : 'apps'; // Startbereich je nach Rechten
   if (SOLO) return bootSolo(me);
-  SUBURL = { dev: me.devUrl, drive: me.driveUrl };
+  SUBURL = { dev: me.devUrl, drive: me.driveUrl, mail: me.mailUrl }; // Mail ist immer eine eigene Seite (Subdomain oder /mail)
   for (const [v, u] of Object.entries(SUBURL)) if (u) $(`#views [data-view="${v}"]`).append(icon('external'));
   setupViews(me); // Seitenleiste immer, auch wenn nur Tickets freigegeben sind
   if (me.canTeam) setupTeam();
@@ -725,6 +726,7 @@ function setupViews(me) {
   $('#views [data-view="access"]').hidden = !me.canAccess;
   $('#views [data-view="messages"]').hidden = !me.canMessages;
   $('#views [data-view="drive"]').hidden = !me.canDrive;
+  $('#views [data-view="mail"]').hidden = !me.canMail;
   $('#views [data-view="storage"]').hidden = !me.canStorage;
   $('#views [data-view="legal"]').hidden = !me.canLegal;
   $('#views [data-view="app"]').hidden = !me.canApp;

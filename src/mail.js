@@ -36,6 +36,8 @@ export function unseal(sealed, key = KEY) {
 
 // ---------- Rechte und Grenzen ----------
 export const canMailAdmin = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || m.permissions.has(PermissionFlagsBits.Administrator);
+/** Sieht den Reiter Mail im Panel: hat ein Postfach oder verwaltet die Konten. */
+export const canMail = (m) => canMailAdmin(m) || mine(m).length > 0;
 const mine = (m) => Object.entries(state.mail.accounts).filter(([, a]) => a.owners.includes(m.id));
 const own = (m, id) => { const a = state.mail.accounts[id]; return a?.owners.includes(m.id) ? a : null; };
 
