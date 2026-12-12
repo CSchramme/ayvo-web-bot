@@ -9,6 +9,7 @@ import { simpleParser } from 'mailparser';
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import { MANAGER_ID, OWNER_ID } from './config.js';
+import { teamRole } from './teamdata.js';
 import { save, state } from './ui.js';
 
 state.mail ??= { accounts: {} }; // id -> { address, name, user, pass: verschlüsselt, owners: [discordId], at }
@@ -131,6 +132,19 @@ export async function mailApi(method, sub, b, me, team = []) {
     return [200, { me: { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }) }, admin, ready: ready(),
       accounts: mine(me).map(([id, a]) => ({ id, address: a.address, name: a.name })) }];
   }
+  if (method === 'GET' && sub === '/contacts') { // wie bei Teams: wer im Team welche Adresse hat
+    const byId = new Map(team.map((t) => [t.id, t]));
+    const people = new Map();
+    for (const a of Object.values(state.mail.accounts)) {
+      for (const id of a.owners) {
+        const t = byId.get(id);
+        if (!t) continue;
+        if (!people.has(id)) people.set(id, { id, name: t.displayName, tag: t.user.username, avatar: t.displayAvatarURL({ size: 64 }), role: teamRole(t), me: id === me.id, addresses: [] });
+        people.get(id).addresses.push({ address: a.address, name: a.name, shared: a.owners.length > 1 });
+      }
+    }
+    return [200, { people: [...people.values()].sort((x, y) => x.name.localeCompare(y.name)) }];
+  }
   if (sub.startsWith('/admin')) return admin ? adminApi(method, sub, b, team) : [403, { error: 'Mail-Konten verwalten nur Founder, Discord Manager und Admins.' }];
   if (!ready()) return NOT_READY;
   const acc = own(me, String(b.acc ?? ''));
@@ -226,6 +240,41 @@ async function adminApi(method, sub, b, team) {
   state.mail.accounts[b.id || randomBytes(6).toString('hex')] = acc;
   save();
   return view();
+}
+
+// ---------- Neue Mails für die Benachrichtigungen ----------
+// shortcut: Feed nur im Speicher und Abruf jede Minute; nach einem Neustart meldet er nur, was danach ankommt. IMAP IDLE, wenn es schneller gehen soll.
+const FEED = []; // { key, at, owners, title, body, q }
+const lastUid = {}; // Konto -> höchste bekannte UID im Posteingang
+/** Neue Mails seit dem letzten Abruf merken (beim ersten Abruf je Konto nur den Stand). */
+export async function pollMail(accounts = state.mail.accounts, open = imap, now = Date.now()) {
+  for (const [id, acc] of Object.entries(accounts)) {
+    try {
+      await open(acc, async (client) => {
+        const lock = await client.getMailboxLock('INBOX', { readOnly: true });
+        try {
+          const next = client.mailbox.uidNext;
+          if (lastUid[id] == null || next - 1 < lastUid[id]) { lastUid[id] = next - 1; return; }
+          if (next - 1 === lastUid[id]) return;
+          for await (const m of client.fetch(`${lastUid[id] + 1}:*`, { uid: true, envelope: true, flags: true }, { uid: true })) {
+            if (m.uid <= lastUid[id] || m.flags.has('\\Seen')) continue; // n:* liefert immer mindestens die letzte Mail
+            const from = m.envelope.from?.[0];
+            FEED.push({ key: `m${id}:${m.uid}`, at: now, owners: acc.owners, title: `Neue Mail an ${acc.address}`,
+              body: `${from?.name || from?.address || 'Unbekannt'}: ${m.envelope.subject || '(kein Betreff)'}`, q: `acc=${id}&uid=${m.uid}` });
+          }
+          lastUid[id] = next - 1;
+        } finally { lock.release(); }
+      });
+    } catch (err) { failed(err); }
+  }
+  FEED.splice(0, Math.max(0, FEED.length - 300));
+}
+/** Neue Mails in den Postfächern dieser Person seit since (ms). */
+export const mailFeed = (m, since) => FEED.filter((i) => i.at > since && i.owners.includes(m.id) && state.mail.accounts[i.key.slice(1, i.key.indexOf(':'))]?.owners.includes(m.id));
+export function watchMail() {
+  if (!ready()) return;
+  const tick = () => pollMail().catch(() => {}).finally(() => setTimeout(tick, 60_000).unref()); // nie zwei Abrufe gleichzeitig
+  tick();
 }
 
 /** Rohe Antworten: HTML-Teil einer Mail (abgeschottet im iframe) und Anhänge (immer als Download). */

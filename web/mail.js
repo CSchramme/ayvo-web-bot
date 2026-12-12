@@ -24,6 +24,7 @@ const ICONS = {
   replyAll: '<path d="m12 17-5-5 5-5"/><path d="M22 18v-2a4 4 0 0 0-4-4H7"/><path d="m7 17-5-5 5-5"/>',
   forward: '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>',
   clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  contacts: '<path d="M16 2v2M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2M8 2v2"/><circle cx="12" cy="11" r="3"/><rect x="3" y="4" width="18" height="18" rx="2"/>',
   edit: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>',
 };
 const $ = (s) => document.querySelector(s);
@@ -65,16 +66,17 @@ function when(ts, long = false) {
 const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 const S = { me: null, acc: null, box: 'inbox', page: 0, q: '', draft: null };
-const BOXES = { inbox: 'Posteingang', sent: 'Gesendet', drafts: 'Entwürfe', trash: 'Papierkorb', admin: 'Konten verwalten' };
+const BOXES = { inbox: 'Posteingang', sent: 'Gesendet', drafts: 'Entwürfe', trash: 'Papierkorb', contacts: 'Kontakte', admin: 'Konten verwalten' };
+const PANES = ['list', 'read', 'contacts', 'admin'];
 const account = () => S.me.accounts.find((a) => a.id === S.acc);
 
 // ---------- Ansichten ----------
 function show(pane) {
-  for (const p of ['list', 'read', 'admin']) $(`#pane-${p}`).hidden = p !== pane;
+  for (const p of PANES) $(`#pane-${p}`).hidden = p !== pane;
   $('#notice').hidden = true;
 }
 function notice(ic, title, text) {
-  for (const p of ['list', 'read', 'admin']) $(`#pane-${p}`).hidden = true;
+  for (const p of PANES) $(`#pane-${p}`).hidden = true;
   $('#notice').hidden = false;
   $('#notice').replaceChildren(empty(ic, title, text));
 }
@@ -88,7 +90,7 @@ function pick(box) {
   S.page = 0;
   for (const b of document.querySelectorAll('.beta-nav .tab')) if (b.dataset.box === box) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   navOpen(false);
-  return box === 'admin' ? admin() : list();
+  return box === 'admin' ? admin() : box === 'contacts' ? contacts() : list();
 }
 
 async function list() {
@@ -191,6 +193,26 @@ async function send(e, draft = false) {
       if (S.box === 'sent' || S.box === 'drafts') list();
     }
   } catch (err) { toast(err.message); } finally { btn.disabled = false; }
+}
+
+// ---------- Kontakte: wer im Team welche Adresse hat ----------
+let C = [];
+async function loadContacts() {
+  C = (await api('/contacts')).people;
+  $('#ct-addresses').replaceChildren(...[...new Map(C.flatMap((p) => p.addresses.map((a) => [a.address, `${a.name || p.name}`]))).entries()]
+    .map(([address, label]) => h('option', { value: address }, label)));
+}
+async function contacts() {
+  show('contacts');
+  try { await loadContacts(); } catch (e) { return notice('lock', 'Kontakte nicht verfügbar', e.message); }
+  $('#ct-filter').value = '';
+  $('#ct-list').replaceChildren(...(C.length ? C.map((p) => h('article', { class: 'card mail-contact', 'data-q': [p.name, p.tag, p.role, ...p.addresses.map((a) => a.address)].join(' ').toLowerCase() },
+    h('div', { class: 'mail-contact-head' }, h('img', { class: 'avatar', src: p.avatar, alt: '' }),
+      h('div', {}, h('strong', {}, p.name, p.me ? ' (du)' : ''), h('p', { class: 'muted small' }, p.role ?? 'Team'))),
+    p.addresses.map((a) => h('div', { class: 'mail-contact-addr' },
+      h('span', {}, a.address, a.shared ? h('span', { class: 'muted small' }, ' · geteilt') : null),
+      h('button', { class: 'btn btn-icon', type: 'button', title: `Mail an ${a.address}`, 'aria-label': `Mail an ${a.address} schreiben`, onclick: () => (S.acc ? compose({ to: a.address }) : toast('Dir ist noch kein Postfach zugewiesen.')) }, icon('pen'))))))
+    : [empty('contacts', 'Noch keine Kontakte', 'Sobald Admins Mail-Adressen zuweisen, erscheint hier das Team mit seinen Adressen.')]));
 }
 
 // ---------- Konten verwalten (Admins) ----------
@@ -305,6 +327,10 @@ async function boot() {
   $('#c-draft').addEventListener('click', () => send(null, true));
   $('#acc-form').addEventListener('submit', saveAccount);
   $('#f-cancel').addEventListener('click', () => form(null));
+  $('#ct-filter').addEventListener('input', () => {
+    const q = $('#ct-filter').value.trim().toLowerCase();
+    for (const c of document.querySelectorAll('.mail-contact')) c.hidden = Boolean(q) && !c.dataset.q.includes(q);
+  });
   $('#f-filter').addEventListener('input', () => {
     const q = $('#f-filter').value.trim().toLowerCase();
     for (const l of document.querySelectorAll('.mail-person')) l.hidden = Boolean(q) && !l.dataset.q.includes(q);
@@ -312,6 +338,16 @@ async function boot() {
 
   if (!S.me.ready) return S.me.admin ? pick('admin') : notice('lock', 'Noch nicht eingerichtet', 'Die Webmail ist noch nicht fertig eingerichtet. Bitte melde dich beim Discord Manager.');
   if (!S.acc) return S.me.admin ? pick('admin') : notice('inbox', 'Kein Postfach zugewiesen', 'Dir ist noch keine Mail-Adresse zugewiesen. Bitte melde dich beim Discord Manager.');
+  loadContacts().catch(() => {}); // Vorschläge im Feld An
+  // Aus der Glocke: ?acc=...&uid=... öffnet die neue Mail im Posteingang
+  const link = new URLSearchParams(location.search);
+  if (S.me.accounts.some((a) => a.id === link.get('acc')) && /^\d+$/.test(link.get('uid') ?? '')) {
+    history.replaceState(null, '', location.pathname);
+    S.acc = link.get('acc');
+    sidebar();
+    await pick('inbox');
+    return open(Number(link.get('uid')));
+  }
   pick('inbox');
 }
 boot();

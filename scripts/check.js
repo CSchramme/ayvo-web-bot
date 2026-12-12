@@ -254,7 +254,7 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.equal(addresses('a@b.de, kaputt'), null);
   assert.equal(addresses('a@b.de\r\nBcc: x@y.de'), null, 'Header-Injektion');
   assert.ok(!limited('t', 2, 1000, 0) && !limited('t', 2, 1000, 1) && limited('t', 2, 1000, 2) && !limited('t', 2, 1000, 5000), 'Rate-Limit');
-  const mk = (id, adm = false) => ({ id, displayName: `P${id.slice(-1)}`, user: { username: `p${id.slice(-1)}` }, displayAvatarURL: () => null, permissions: { has: () => adm } });
+  const mk = (id, adm = false) => ({ id, displayName: `P${id.slice(-1)}`, user: { username: `p${id.slice(-1)}` }, displayAvatarURL: () => null, permissions: { has: () => adm }, roles: { cache: new Map() } });
   const [owner, other, adm] = [mk('200000000000000001'), mk('200000000000000002'), mk('200000000000000003', true)];
   state.mail.accounts.test = { address: 'test@ayvo-home.eu', name: 'Test', user: 'test@ayvo-home.eu', pass: sealed, owners: [owner.id], at: 0 };
   const [, mine] = await mailApi('GET', '', {}, owner);
@@ -266,7 +266,26 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.equal(code, 200);
   assert.ok(!JSON.stringify(view).includes(sealed) && !('pass' in view.accounts[0]), 'Passwort in der Antwort');
   assert.equal((await mailApi('GET', '/list', { acc: 'test' }, adm))[0], process.env.MAIL_IMAP_HOST ? 404 : 503, 'Admin liest fremde Post');
+  // Kontakte: jede Person mit ihren Adressen, auch für Leute ohne Admin-Recht
+  const [, ct] = await mailApi('GET', '/contacts', {}, other, [owner, other]);
+  assert.deepEqual(ct.people.map((p) => [p.id, p.addresses[0].address]), [[owner.id, 'test@ayvo-home.eu']]);
+  // Neue Mails: erster Abruf merkt nur den Stand, danach meldet er Neues nur den zugewiesenen Personen
+  const { mailFeed, pollMail } = await import('../src/mail.js');
+  let next = 5;
+  const msgs = [];
+  const fakeOpen = async (_acc, fn) => fn({ mailbox: { get uidNext() { return next; } }, getMailboxLock: async () => ({ release() {} }),
+    async *fetch() { yield* msgs; } });
+  await pollMail(state.mail.accounts, fakeOpen, 1000);
+  assert.equal(mailFeed(owner, 0).length, 0, 'alte Mails beim Start gemeldet');
+  msgs.push({ uid: 4, flags: new Set(), envelope: {} }, { uid: 5, flags: new Set(), envelope: { from: [{ name: 'Max' }], subject: 'Hallo' } }, { uid: 6, flags: new Set(['\\Seen']), envelope: {} });
+  next = 7;
+  await pollMail(state.mail.accounts, fakeOpen, 2000);
+  const feed = mailFeed(owner, 0);
+  assert.deepEqual(feed.map((i) => [i.key, i.body, i.q]), [['mtest:5', 'Max: Hallo', 'acc=test&uid=5']], 'neue Mail fehlt oder gelesene gemeldet');
+  assert.equal(mailFeed(other, 0).length, 0, 'fremde Mail im Feed');
+  assert.equal(mailFeed(owner, 2000).length, 0, 'since wird nicht beachtet');
   delete state.mail.accounts.test;
+  assert.equal(mailFeed(owner, 0).length, 0, 'Feed nach Entfernen des Kontos');
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

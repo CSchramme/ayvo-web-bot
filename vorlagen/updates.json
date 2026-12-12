@@ -4,7 +4,7 @@
     "title": "Team-Update: Ayvo Mail (Team intern)",
     "version": "Team-Update 12.12.2026",
     "new": "**Ayvo Mail**: Eine eigene Webmail fürs Team mit Posteingang, Gesendet, Entwürfe, Papierkorb und Suche. Anmeldung mit Discord wie im Team-Panel\n**Eigene Adressen**: Wer eine Ayvo-Mail-Adresse bekommt, sieht genau die Postfächer, die ihm zugewiesen sind, auch gemeinsame wie info@\n**Schreiben und Antworten**: Neue Mails, Antworten, Allen antworten und Weiterleiten, Entwürfe werden gespeichert, Anhänge lassen sich herunterladen",
-    "improved": "Mails mit Bildern und Gestaltung werden abgeschottet angezeigt: keine Skripte und keine Bilder von fremden Servern, Links öffnen in einem neuen Tab",
+    "improved": "Mails mit Bildern und Gestaltung werden abgeschottet angezeigt: keine Skripte und keine Bilder von fremden Servern, Links öffnen in einem neuen Tab\n**Kontakte** in Ayvo Mail: Wie bei Teams seht ihr, wer im Team welche Adresse hat, und schreibt mit einem Klick. Im Feld An werden Team-Adressen vorgeschlagen\n**Glocke oben rechts** im Team-Panel, im Entwickler-Dashboard, im Drive und in Ayvo Mail: neue Tickets, Bewerbungen, Aufgaben, Beta-Meldungen und neue Mails an einem Ort. Ein Klick bringt euch direkt hin, auch in der Desktop-App kommen neue Mails jetzt an",
     "fixed": "",
     "removed": ""
   },

@@ -466,7 +466,7 @@ Eigene Desktop-App für das Team (Electron). Ein Fenster mit eigener Titelleiste
 
 - **Seitenleiste** mit allen Bereichen, gruppiert wie im Panel (Support, Team, Verwaltung, Funktionen, Moderation). Die App liest die Bereiche aus dem Panel, also sieht jede Person genau das, was sie darf. Neue Bereiche im Panel erscheinen ohne neue Installation. Entwicklung und Drive öffnen ihre eigenen Adressen (developers., drive.) im selben Fenster.
 - **Titelleiste**: Zurück, Vor, Neu laden (auch Alt+Pfeil, F5, Maustasten Zurück/Vor), wo man gerade ist, Glocke mit Zähler.
-- **Benachrichtigungen** (Windows-Meldung, Liste hinter der Glocke, roter Punkt am Taskleisten-Symbol): neues Ticket, neue Antwort in einem Ticket, das du bearbeitest, neue Bewerbung, neue Entwickler-Aufgabe oder Aufgabe dir zugewiesen, neue Beta-Meldung. Die App fragt alle 30 Sekunden `/api/desktop/feed` (`desktopFeed` in `src/web.js`). Antworten in Tickets merkt sich der Bot nur seit dem letzten Neustart.
+- **Benachrichtigungen** (Windows-Meldung, Liste hinter der Glocke, roter Punkt am Taskleisten-Symbol): neues Ticket, neue Antwort in einem Ticket, das du bearbeitest, neue Bewerbung, neue Entwickler-Aufgabe oder Aufgabe dir zugewiesen, neue Beta-Meldung, neue Mail (Webmail). Die App fragt alle 30 Sekunden `/api/desktop/feed` (`desktopFeed` in `src/web.js`). Antworten in Tickets merkt sich der Bot nur seit dem letzten Neustart.
 - **Infobereich**: Schließen lässt AYVO im Hintergrund weiterlaufen (Symbol neben der Uhr), startet mit Windows (abschaltbar).
 - **Profil-Menü** (unten links): Drive im Explorer öffnen, Seite im Browser öffnen, Benachrichtigungen und Autostart an/aus, Abmelden, Beenden.
 - **Drive im Explorer**: Laufwerk „AYVO Drive“ unter „Dieser PC“ (WebDAV, `src/dav.js`). Beim ersten Mal fragt Windows einmal nach Admin-Rechten, damit Dateien bis 2 GB gehen (sonst 50 MB).
@@ -496,6 +496,10 @@ Webmail für das Team im Stil von Gmail: Posteingang, Gesendet, Entwürfe, Papie
 
 **Die Postfächer liegen beim Mail-Anbieter** (zurzeit `plk2.pein-gbr.de`, IMAP und SMTP), nicht auf dem Bot-Server: Ein eigener Mailserver geht auf dem Hosting nicht (Port 25, Reverse-DNS, Spam-Ruf). Der Bot spricht IMAP (`imapflow`) zum Lesen und SMTP (`nodemailer`) zum Senden und legt eine Kopie gesendeter Mails in Gesendet ab. Code: `src/mail.js`, Seite `web/mail.html` und `web/mail.js`.
 
+**Kontakte** (wie bei Teams): Alle aus dem Team, denen eine Adresse zugewiesen ist, mit Bild, Team-Rolle und ihren Adressen (geteilte Postfächer markiert), mit Suche und Knopf zum Schreiben. Im Feld „An“ schlägt der Browser die Team-Adressen vor.
+
+**Neue Mails in der Glocke:** Der Bot schaut jede Minute in den Posteingang jedes Kontos (nur lesend) und meldet neue, ungelesene Mails den zugewiesenen Personen. Nach einem Neustart meldet er nur, was danach ankommt.
+
 **Konten verwalten** (Founder, Discord Manager, Discord-Administratoren): Postfach zuerst beim Anbieter anlegen, dann in der Webmail unter „Konten verwalten“ Adresse, Passwort (und Benutzername, falls nicht die Adresse) eintragen und Personen zuweisen. Beim Speichern meldet sich der Bot einmal beim Mail-Server an, falsche Zugangsdaten werden nicht gespeichert. Admins verwalten nur, fremde Post lesen sie nicht. „Entfernen“ löscht nur Zuweisung und gespeichertes Passwort, nicht das Postfach beim Anbieter.
 
 **Sicherheit:** Passwörter liegen mit `MAIL_SECRET` verschlüsselt (AES-256-GCM) in `data/state.json`, gehen nie an den Browser und landen nie im Log. `MAIL_SECRET` ändern macht alle gespeicherten Passwörter unbrauchbar (dann neu eintragen). Der HTML-Teil einer Mail läuft in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, keine Bilder von außen (Tracking-Pixel), Links öffnen in einem neuen Tab. Höchstens 120 Anfragen pro Minute und 30 gesendete Mails pro Stunde je Person, 20 Empfänger pro Mail.
@@ -507,6 +511,10 @@ Webmail für das Team im Stil von Gmail: Posteingang, Gesendet, Entwürfe, Papie
 4. `.env`: `MAIL_URL`, `MAIL_IMAP_HOST`, `MAIL_SMTP_HOST`, `MAIL_SECRET` (siehe `.env.example`), Bot neu starten. Ohne `MAIL_URL` läuft die Webmail unter `/mail`.
 
 Einschränkungen: Schreiben nur als Text (keine Formatierung), Anhänge senden geht noch nicht, eine neue IMAP-Verbindung pro Klick (etwa eine halbe Sekunde).
+
+## Glocke: Benachrichtigungen auf allen Team-Seiten
+
+Oben rechts im Team-Panel, auf developers. und drive. und in der Webmail sitzt eine Glocke (`web/notify.js`, Daten aus `/api/feed`). Sie zeigt dasselbe wie die Glocke der Desktop-App (`desktopFeed` in `src/web.js`): neue Tickets, Antworten in deinen Tickets, Bewerbungen, Entwickler-Aufgaben, Beta-Meldungen und neue Mails, jeweils der letzten 7 Tage und nur, was du sehen darfst. Ein Klick öffnet die Stelle, neue Mails direkt in der Webmail. Die Zahl an der Glocke zählt, was seit dem letzten Öffnen dazugekommen ist (merkt sich der Browser). Aktualisiert sich alle 30 Sekunden.
 
 ## Vorschläge mit Status
 

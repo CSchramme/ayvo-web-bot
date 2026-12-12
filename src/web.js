@@ -34,7 +34,7 @@ import { save, state } from './ui.js';
 import { REPORT_STATUS, betaApi, betaReportsForDev } from './betaportal.js';
 import { betaTeamApi, canDecideBeta } from './beta.js';
 import { voiceStatus } from './voice.js';
-import { mailApi, mailRaw } from './mail.js';
+import { mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -105,7 +105,7 @@ const FILES = {
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
-  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
+  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
 };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -185,8 +185,8 @@ const canPanel = (m) => isStaff(m) || isTeam(m) || canApps(m) || canDev(m) || an
 const ticketOk = (m, t) => (t.type === 'apply' && canApps(m)) || (canSupport(m) && visible(ticketScope(m), t));
 const canApplyTickets = (m) => ticketOk(m, { type: 'apply' });
 
-/** Benachrichtigungen der Desktop-App seit since (ms): neue Tickets, Antworten in eigenen Tickets, Bewerbungen,
- *  Entwickler-Aufgaben (neu oder dir zugewiesen) und Beta-Meldungen. area: welcher Bereich der App, path: wohin dort. */
+/** Benachrichtigungen (Desktop-App und Glocke im Web) seit since (ms): neue Tickets, Antworten in eigenen Tickets, Bewerbungen,
+ *  Entwickler-Aufgaben (neu oder dir zugewiesen), Beta-Meldungen und neue Mails. area: welcher Bereich der App, path: wohin dort. */
 export function desktopFeed(m, since) {
   const out = [];
   const add = (key, at, title, body, area, path) => { if (at > since) out.push({ key, at, title, body: String(body ?? '').slice(0, 140), area, path }); };
@@ -205,6 +205,7 @@ export function desktopFeed(m, since) {
     }
     for (const [n, r] of Object.entries(state.betaReports)) add(`b${n}`, r.at, r.kind === 'bug' ? 'Neuer Fehler aus der Beta' : 'Neue Idee aus der Beta', r.title, 'dev', '');
   }
+  for (const i of mailFeed(m, since)) add(i.key, i.at, i.title, i.body, 'mail', `${SUB.mail ? '/' : '/mail'}?${i.q}`);
   return out.sort((a, b) => b.at - a.at).slice(0, 50);
 }
 
@@ -575,7 +576,7 @@ export async function handle(req, res, client, guild) {
     if (!m || !canPanel(m)) return send(res, 401, { error: 'Nicht angemeldet oder nicht im Team.' });
     // session: Panel-Sitzung, die die App als Cookie für jede Adresse in areas setzt (eigene Adressen für Entwicklung und Drive)
     return send(res, 200, { name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), token: newSession(`desk:${m.id}`, Date.now(), 30),
-      session: { name: C.session, value: newSession(m.id) }, areas: { team: PUBLIC_URL, dev: SUB.dev ?? null, drive: SUB.drive ?? null },
+      session: { name: C.session, value: newSession(m.id) }, areas: { team: PUBLIC_URL, dev: SUB.dev ?? null, drive: SUB.drive ?? null, mail: SUB.mail ?? null },
       drive: driveOf(m, SUB.drive ?? PUBLIC_URL) });
   }
   if (path === '/api/desktop/feed' && req.method === 'GET') {
@@ -659,7 +660,7 @@ export async function handle(req, res, client, guild) {
   if (path === '/api/mail' || path.startsWith('/api/mail/')) {
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
     const [code, out] = await mailApi(req.method, path.slice(9), req.method === 'POST' ? await jsonBody(req, 1_100_000) : Object.fromEntries(url.searchParams), me,
-      path.startsWith('/api/mail/admin') ? [...(await allMembers(guild)).list ?? guild.members.cache.values()].filter((m) => !m.user.bot && canPanel(m)) : []);
+      path.startsWith('/api/mail/admin') || path === '/api/mail/contacts' ? [...(await allMembers(guild)).list ?? guild.members.cache.values()].filter((m) => !m.user.bot && canPanel(m)) : []);
     return send(res, code, out);
   }
   const fm = path.match(/^\/api\/drive(?:\/(folder|newfile)|\/([0-9a-f]{18})\/(share|delete|download|rename|move|text|save))?$/);
@@ -669,6 +670,12 @@ export async function handle(req, res, client, guild) {
   // CSRF-Schutz zusätzlich zu SameSite: fremde Seiten können kein JSON ohne Preflight senden.
   if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
 
+  // Glocke oben rechts (Panel, Subdomains, Webmail): derselbe Feed wie in der Desktop-App, mit fertigem Link
+  if (req.method === 'GET' && path === '/api/feed') {
+    const since = Math.max(Number(url.searchParams.get('since')) || 0, Date.now() - 7 * DAY);
+    const base = { team: PUBLIC_URL, dev: SUB.dev ?? `${PUBLIC_URL}/panel/entwicklung`, mail: SUB.mail ?? PUBLIC_URL };
+    return send(res, 200, { now: Date.now(), items: desktopFeed(me, since).map((i) => ({ ...i, url: i.path ? `${base[i.area]}${i.path}` : base[i.area] })) });
+  }
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
@@ -900,6 +907,7 @@ export async function handle(req, res, client, guild) {
 export function startWeb(client) {
   if (!process.env.DISCORD_CLIENT_SECRET) return console.log('Team-Panel aus: DISCORD_CLIENT_SECRET fehlt in .env.');
   const guild = client.guilds.cache.get(GUILD_ID);
+  watchMail();
   createServer((req, res) => handle(req, res, client, guild).catch((err) => {
     if (!err.status) console.error(err);
     if (!res.headersSent) send(res, err.status ?? 500, { error: err.status ? err.message : 'Interner Fehler' });
