@@ -450,7 +450,7 @@ Auf dem Handy öffnet der Knopf links oben (drei Striche) die Seitenleiste als M
 
 ## Drive
 
-Jede Person im Team hat eigenen Speicher, Standard 5 GB (`DRIVE_DEFAULT_GB`), Founder und Discord Manager stellen ihn pro Person ein. Dateien liegen auf dem Bot-Server unter `data/drive` (nicht im Git, beim Hoster mitsichern). Eine Datei höchstens 2 GB. **Freigeben** erzeugt einen dauerhaften Link `/d/...`, der ohne Anmeldung lädt, bis die Freigabe aufgehoben oder die Datei gelöscht wird. Downloads kommen immer als Anhang, nie im Browser geöffnet.
+Jede Person im Team hat eigenen Speicher, Standard 5 GB (`DRIVE_DEFAULT_GB`), Founder und Discord Manager stellen ihn pro Person ein. Dateien liegen auf dem Bot-Server unter `data/drive` (nicht im Git, beim Hoster mitsichern). Eine Datei höchstens 2 GB. Dateien über 32 MB lädt das Panel in Stücken hoch (`X-Total`, `X-Offset`, `X-Upload`), weil der nginx des Hosters vor dem Bot nur Anfragen bis etwa 60 MB annimmt (darüber Fehler 413). **Freigeben** erzeugt einen dauerhaften Link `/d/...`, der ohne Anmeldung lädt, bis die Freigabe aufgehoben oder die Datei gelöscht wird. Downloads kommen immer als Anhang, nie im Browser geöffnet.
 
 ## Subdomains developers. und drive.
 
@@ -471,7 +471,7 @@ Eigene Desktop-App für das Team (Electron). Ein Fenster mit eigener Titelleiste
 - **Benachrichtigungen** (Windows-Meldung, Liste hinter der Glocke, roter Punkt am Taskleisten-Symbol): neues Ticket, neue Antwort in einem Ticket, das du bearbeitest, neue Bewerbung, neue Entwickler-Aufgabe oder Aufgabe dir zugewiesen, neue Beta-Meldung, neue Mail (Webmail). Die App fragt alle 30 Sekunden `/api/desktop/feed` (`desktopFeed` in `src/web.js`). Antworten in Tickets merkt sich der Bot nur seit dem letzten Neustart.
 - **Infobereich**: Schließen lässt AYVO im Hintergrund weiterlaufen (Symbol neben der Uhr), startet mit Windows (abschaltbar).
 - **Profil-Menü** (unten links): Drive im Explorer öffnen, Seite im Browser öffnen, Benachrichtigungen und Autostart an/aus, Abmelden, Beenden.
-- **Drive im Explorer**: Laufwerk „AYVO Drive“ unter „Dieser PC“ (WebDAV, `src/dav.js`). Beim ersten Mal fragt Windows einmal nach Admin-Rechten, damit Dateien bis 2 GB gehen (sonst 50 MB).
+- **Drive im Explorer**: Laufwerk „AYVO Drive“ unter „Dieser PC“ (WebDAV, `src/dav.js`). Beim ersten Mal fragt Windows einmal nach Admin-Rechten, damit Dateien bis 2 GB gehen (sonst 50 MB). Achtung: Der Explorer schickt jede Datei in einem Stück, dort gilt deshalb das Limit des Hosters (etwa 60 MB), bis der Hoster es anhebt (`client_max_body_size`). Größere Dateien übers Panel hochladen.
 - Das Panel blendet in der App Kopfzeile, Seitenleiste und Abmelden aus (Erkennung über `AyvoDesktop/` im User-Agent, Klasse `.desktop` in `web/app.css`).
 
 **Installieren:** `AYVO-Setup-1.1.0.exe` starten. Windows warnt bei der unsignierten Datei („Der Computer wurde durch Windows geschützt“): **Weitere Informationen**, dann **Trotzdem ausführen**. Die App startet danach, **Mit Discord anmelden** öffnet den Browser. Eine alte Fassung mit Edge-Verknüpfungen wird dabei entfernt. Deinstallieren unter Einstellungen > Apps > AYVO entfernt auch Laufwerk und Autostart.

@@ -989,21 +989,41 @@ function setupDrive() {
   $('#drive-dialog-cancel').addEventListener('click', () => $('#drive-dialog').close('cancel'));
 }
 
-async function driveUploadAll(files) {
-  const folder = DR.mode === 'mine' ? DR.folder : null;
-  for (const f of files) {
-    $('#drive-status').textContent = `${f.name} wird hochgeladen …`;
+// Große Dateien in Stücken: der nginx des Hosters vor dem Bot nimmt nur Anfragen bis etwa 60 MB an
+const CHUNK = 32 * 1024 ** 2;
+async function driveSend(f, folder) {
+  let upload = null;
+  let off = 0;
+  do {
+    const big = f.size > CHUNK;
     // XHR statt fetch: zeigt den Fortschritt bei großen Dateien
-    const err = await new Promise((done) => {
+    const r = await new Promise((done) => {
       const x = new XMLHttpRequest();
       x.open('POST', '/api/drive/upload');
       x.setRequestHeader('X-File-Name', encodeURIComponent(f.name));
       if (folder) x.setRequestHeader('X-Folder', folder);
-      x.upload.onprogress = (p) => { if (p.lengthComputable) $('#drive-status').textContent = `${f.name}: ${Math.round((p.loaded / p.total) * 100)} %`; };
-      x.onload = () => { let r = {}; try { r = JSON.parse(x.responseText); } catch {} done(x.status === 200 ? null : r.error || `Fehler ${x.status}`); };
-      x.onerror = () => done('Verbindung abgebrochen.');
-      x.send(f);
+      if (big) {
+        x.setRequestHeader('X-Total', String(f.size));
+        x.setRequestHeader('X-Offset', String(off));
+        if (upload) x.setRequestHeader('X-Upload', upload);
+      }
+      x.upload.onprogress = (p) => { if (p.lengthComputable) $('#drive-status').textContent = `${f.name}: ${Math.round(((off + p.loaded) / f.size) * 100)} %`; };
+      x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} done(x.status === 200 ? j : { error: j.error || `Fehler ${x.status}` }); };
+      x.onerror = () => done({ error: 'Verbindung abgebrochen.' });
+      x.send(big ? f.slice(off, off + CHUNK) : f);
     });
+    if (r.error) return r.error;
+    upload = r.upload ?? upload;
+    off += CHUNK;
+  } while (off < f.size);
+  return null;
+}
+
+async function driveUploadAll(files) {
+  const folder = DR.mode === 'mine' ? DR.folder : null;
+  for (const f of files) {
+    $('#drive-status').textContent = `${f.name} wird hochgeladen …`;
+    const err = await driveSend(f, folder);
     if (err) toast(`${f.name}: ${err}`);
   }
   $('#drive-status').textContent = '';

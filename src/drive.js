@@ -38,6 +38,8 @@ export async function driveUpload(req, me, base) {
   if (!name) return [400, { error: 'Dateiname fehlt.' }];
   if (folder === undefined) return [404, { error: 'Ordner nicht gefunden.' }];
   if (!len) return [411, { error: 'Leere Datei oder Größe unbekannt.' }];
+  const total = Number(req.headers['x-total']) || 0;
+  if (total) return chunkUpload(req, me, base, name, folder, len, total);
   if (len > MAX_FILE) return [413, { error: 'Eine Datei darf höchstens 2 GB groß sein.' }];
   // shortcut: zwei gleichzeitige Uploads können zusammen etwas über das Limit gehen; bei Bedarf Platz vorher reservieren
   const free = quotaOf(me.id) - usedBy(me.id);
@@ -49,20 +51,55 @@ export async function driveUpload(req, me, base) {
   return [200, fileView(id, state.drive.files[id], base)];
 }
 
-/** Body roh nach data/drive/<id> schreiben, über .part: ein Abbruch hinterlässt keine halbe Datei. false = abgebrochen. */
-export async function storeBody(req, id, len) {
+// Große Dateien in Stücken: Der nginx des Hosters vor dem Bot nimmt nur Anfragen bis etwa 60 MB an (darüber Fehler 413).
+// X-Total = Gesamtgröße, X-Offset = bisher angekommen; das erste Stück legt den Upload an, die weiteren nennen ihn in X-Upload.
+const UPLOADS = new Map(); // id -> { owner, name, folder, total, got, at }, nur im Speicher: ein Neustart bricht laufende Uploads ab
+const dropUpload = (id) => { UPLOADS.delete(id); return rm(new URL(`${id}.part`, DIR), { force: true }).catch(() => {}); };
+async function chunkUpload(req, me, base, name, folder, len, total) {
+  for (const [k, u] of UPLOADS) if (Date.now() - u.at > 3_600_000) dropUpload(k); // liegen gebliebene Stücke nach einer Stunde weg
+  let id = String(req.headers['x-upload'] ?? '');
+  let u = UPLOADS.get(id);
+  if (!id) {
+    if (total > MAX_FILE) return [413, { error: 'Eine Datei darf höchstens 2 GB groß sein.' }];
+    const free = quotaOf(me.id) - usedBy(me.id);
+    if (total > free) return [413, { error: `Nicht genug Platz: noch ${gbText(Math.max(0, free))} frei.` }];
+    id = newId();
+    u = { owner: me.id, name, folder, total, got: 0, at: Date.now() };
+    UPLOADS.set(id, u);
+  } else if (!u || u.owner !== me.id) return [404, { error: 'Upload nicht gefunden. Bitte noch einmal hochladen.' }];
+  if (Number(req.headers['x-offset']) !== u.got || u.got + len > u.total) {
+    await dropUpload(id);
+    return [409, { error: 'Upload durcheinandergeraten. Bitte noch einmal hochladen.' }];
+  }
+  if (!(await storeBody(req, id, len, true))) {
+    await dropUpload(id);
+    return [400, { error: 'Upload abgebrochen. Bitte noch einmal versuchen.' }];
+  }
+  u.got += len;
+  u.at = Date.now();
+  if (u.got < u.total) return [200, { upload: id, got: u.got }];
+  UPLOADS.delete(id);
+  await rename(new URL(`${id}.part`, DIR), new URL(id, DIR));
+  state.drive.files[id] = { owner: me.id, name: u.name, size: u.total, at: Date.now(), share: null, folder: u.folder };
+  save();
+  return [200, fileView(id, state.drive.files[id], base)];
+}
+
+/** Body roh nach data/drive/<id> schreiben, über .part: ein Abbruch hinterlässt keine halbe Datei. false = abgebrochen.
+ *  part: an <id>.part anhängen und dort lassen (Upload in Stücken), sonst am Ende umbenennen. */
+export async function storeBody(req, id, len, part = false) {
   await mkdir(DIR, { recursive: true });
   const tmp = new URL(`${id}.part`, DIR);
   let n = 0;
   const count = new Transform({ transform(chunk, _, cb) { n += chunk.length; cb(n > len ? new Error('größer als angegeben') : null, chunk); } });
   try {
-    await pipeline(req, count, createWriteStream(tmp));
+    await pipeline(req, count, createWriteStream(tmp, { flags: part ? 'a' : 'w' }));
     if (n !== len) throw new Error('unvollständig');
   } catch {
     await rm(tmp, { force: true });
     return false;
   }
-  await rename(tmp, new URL(id, DIR));
+  if (!part) await rename(tmp, new URL(id, DIR));
   return true;
 }
 
