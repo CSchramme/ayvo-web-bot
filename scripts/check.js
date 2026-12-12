@@ -20,14 +20,14 @@ const chans = CATEGORIES.flatMap((c) => [c, ...c.channels]);
 assert.equal(new Set(chans.map((c) => c.key)).size, chans.length, 'doppelter Kanal-Key');
 for (const c of chans) for (const k of Object.keys(c.perms ?? {})) assert.ok(k === 'everyone' || roleKeys.has(k) || /^[0-9]{17,20}$/.test(k), `${c.key}: unbekannte Rolle ${k}`); // oder Discord-ID einer Person
 for (const k of STAFF) assert.ok(roleKeys.has(k), `STAFF: ${k}`);
-assert.equal(ROLES.filter((r) => r.perms.includes(8n)).length, 1, 'genau eine Rolle mit Administrator');
+assert.deepEqual(ROLES.filter((r) => r.perms.includes(8n)).map((r) => r.key), ['founder', 'coFounder'], 'Administrator nur Founder und Co-Founder');
 for (const k of ['welcome', 'rules', 'news', 'changelog', 'roles', 'general', 'support', 'ticketLog', 'updates', 'waitingRoom', 'catSupport']) {
   assert.ok(chans.some((c) => c.key === k), `Kanal ${k} wird vom Code benötigt`);
 }
 
 // Seite /befehle: jeder Befehl erklärt, jede Team-Rolle mit Zuständigkeit, /call-Texte passen in Discords Auswahl
 assert.deepEqual(HELP.flatMap((g) => Object.keys(g[3])).sort(), COMMANDS.map((c) => c.name).sort(), 'HELP in commands.js: Befehl ohne Erklärung');
-assert.deepEqual(DUTIES.flatMap((d) => d[1].map(([k]) => k)).sort(), [...STAFF, 'founder'].sort(), 'DUTIES in config.js: Team-Rolle fehlt');
+assert.deepEqual(DUTIES.flatMap((d) => d[1].map(([k]) => k)).sort(), [...STAFF, 'founder', 'coFounder'].sort(), 'DUTIES in config.js: Team-Rolle fehlt');
 for (const [k, text] of CALLS) assert.ok(roleKeys.has(k) && text.length <= 100, `CALLS: ${k}`);
 assert.match(commandsHtml(), /Wer ist wofür zuständig/);
 
