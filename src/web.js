@@ -547,7 +547,11 @@ export async function handle(req, res, client, guild) {
     const home = nonce?.[0] === 'k' ? `http://127.0.0.1:${nonce.slice(1, nonce.indexOf('x'))}/`
       : nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
       : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' }[nonce?.[0]] ?? '/';
-    if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, `${home}?fehler=login`);
+    if (!code || !nonce || url.searchParams.get('state') !== nonce) {
+      // Grund in die Konsole (ohne Code/Token): Abbruch bei Discord, fehlendes Cookie (anderer Browser/In-App-Browser) oder abgelaufen
+      console.warn(`Login fehlgeschlagen: ${url.searchParams.get('error') ?? (!code ? 'kein Code' : !nonce ? 'Cookie fehlt (anderer Browser oder älter als 10 Minuten)' : 'state passt nicht')}`);
+      return redirect(res, `${home}?fehler=login`);
+    }
     const token = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
       body: new URLSearchParams({
@@ -555,7 +559,7 @@ export async function handle(req, res, client, guild) {
         grant_type: 'authorization_code', code, redirect_uri: REDIRECT,
       }),
     }).then((r) => r.json());
-    if (!token.access_token) return redirect(res, `${home}?fehler=login`);
+    if (!token.access_token) { console.warn(`Login fehlgeschlagen: Discord-Token ${token.error ?? 'fehlt'} (${token.error_description ?? ''})`); return redirect(res, `${home}?fehler=login`); }
     const user = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` } }).then((r) => r.json());
     const member = user.id && (await guild.members.fetch(user.id).catch(() => null));
     if (nonce[0] === 'k') { // Desktop-Installer: Einmal-Code an den PC, der ihn gegen den App-Schlüssel tauscht
