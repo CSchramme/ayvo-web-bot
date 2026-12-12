@@ -1110,3 +1110,59 @@ body:has(.workspace.big) { overflow: hidden; }
 .bt-reports { display: grid; gap: 6px; margin-top: 12px; }
 .bt-report { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
 .bt-report strong { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+
+/* ---------- Webmail (mail.ayvo-home.eu) ---------- */
+.mail .topbar { gap: 20px; }
+.mail-search { flex: 1; max-width: 560px; }
+.mail-wrap { max-width: 1280px; }
+.mail-compose-btn { width: 100%; margin-bottom: 4px; }
+.mail-acc select { height: 36px; }
+.mail-bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.mail-bar p { margin: 0; flex: 1; }
+.mail-pager, .mail-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.mail-read .mail-bar .mail-actions { margin-left: auto; }
+.mail-rows { list-style: none; margin: 0; padding: 4px; }
+.mail-row {
+  width: 100%; display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) auto; gap: 16px; align-items: center;
+  padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); text-align: left; cursor: pointer;
+}
+.mail-row:hover { background: rgba(255, 255, 255, 0.05); }
+.mail-row.unread { color: var(--text); font-weight: 600; }
+.mail-who, .mail-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-subject { color: var(--text-2); }
+.mail-date { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.mail-read { padding-bottom: 20px; }
+.mail-title { margin: 20px 24px 8px; font-size: 22px; font-weight: 600; }
+.mail-meta { margin: 0 24px 16px; }
+.mail-meta p { margin: 2px 0; }
+.mail-text { margin: 0 24px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; color: var(--text-2); }
+.mail-frame { display: block; width: calc(100% - 48px); height: 70vh; margin: 0 24px; border: 0; border-radius: 10px; background: #fff; }
+.mail-files { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 24px 0; }
+.mail-compose {
+  position: fixed; right: 24px; bottom: 0; z-index: 30; width: min(560px, calc(100vw - 48px)); padding: 14px 16px 16px;
+  display: grid; gap: 6px; border-radius: 14px 14px 0 0; background: var(--raise); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
+}
+.mail-compose-head { display: flex; align-items: center; justify-content: space-between; }
+.mail-compose p { margin: 0; }
+.mail-line { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); padding: 4px 0; font-size: 13px; color: var(--muted); }
+.mail-line input { flex: 1; min-width: 0; height: 32px; border: 0; outline: 0; background: transparent; color: var(--text); }
+.mail-link { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 12.5px; }
+.mail-link:hover { color: var(--text); }
+.mail-compose textarea {
+  min-height: 260px; padding: 10px 0; border: 0; outline: 0; resize: vertical; background: transparent; color: var(--text); line-height: 1.55;
+}
+.mail-admin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.mail-acc-list { display: grid; gap: 12px; }
+.mail-acc-card { padding: 16px 18px; }
+.mail-acc-card p { margin: 6px 0 0; }
+.mail-acc-card .mail-actions { margin-left: auto; }
+.mail-people { display: grid; gap: 2px; max-height: 260px; overflow-y: auto; margin-top: 8px; }
+.mail-person { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; color: var(--text-2); font-weight: 400; font-size: 13px; }
+.mail-person:hover { background: rgba(255, 255, 255, 0.05); }
+@media (max-width: 900px) {
+  .mail .me-text, .mail .brand .wordmark, .mail .brand-sep, .mail .brand-label { display: none; }
+  .mail-admin { grid-template-columns: 1fr; }
+  .mail-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .mail-subject { grid-column: 1 / -1; grid-row: 2; }
+  .mail-compose { right: 0; width: 100vw; height: 100dvh; border-radius: 0; grid-template-rows: auto auto auto auto auto auto 1fr auto; }
+}

@@ -34,13 +34,14 @@ import { save, state } from './ui.js';
 import { REPORT_STATUS, betaApi, betaReportsForDev } from './betaportal.js';
 import { betaTeamApi, canDecideBeta } from './beta.js';
 import { voiceStatus } from './voice.js';
+import { mailApi, mailRaw } from './mail.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 // Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
 // Eigene Subdomains: DEV_URL (Entwickler-Dashboard) und DRIVE_URL (Drive) laufen hier mit, Startseite jeweils der passende Bereich.
-// BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel)
-const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
+// BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel). MAIL_URL: Webmail (src/mail.js)
+const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
 const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean), ...Object.values(SUB)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
@@ -104,7 +105,7 @@ const FILES = {
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
-  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
+  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
 };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -492,7 +493,10 @@ export async function handle(req, res, client, guild) {
   // Beta-Portal auf eigener Subdomain: die Startseite ist das Portal, nicht das Team-Panel
   const betaHost = SUB.beta && host === new URL(SUB.beta).hostname;
   if (betaHost && req.method === 'GET' && path === '/') return file(res, 'web/beta.html');
-  if (betaHost && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
+  // Webmail auf eigener Subdomain: Startseite ist die Webmail, Login wie im Team-Panel
+  const mailHost = SUB.mail && host === new URL(SUB.mail).hostname;
+  if (mailHost && req.method === 'GET' && path === '/') return file(res, 'web/mail.html');
+  if ((betaHost || mailHost) && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
   // Team-Adresse: Panel-Seiten tragen selbst noindex; API und Login sind für Suchmaschinen tabu
   if (req.method === 'GET' && path === '/robots.txt') return text(res, 'User-agent: *\nDisallow: /api/\nDisallow: /auth/\n');
@@ -514,7 +518,7 @@ export async function handle(req, res, client, guild) {
     const goal = url.searchParams.get('ziel') === 'desktop' && /^\d{4,5}$/.test(port ?? '') && port < 65536 ? `k${port}x`
       : url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
       : url.searchParams.get('ziel') === 'bewerbungen' ? `b${/^\d{1,6}$/.test(nr ?? '') ? nr : ''}x`
-      : { bewerben: 'a', teamdaten: 'd', beta: 'e' }[url.searchParams.get('ziel')] ?? 'p';
+      : { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm' }[url.searchParams.get('ziel')] ?? 'p';
     const nonce = goal + randomBytes(16).toString('hex');
     res.setHeader('Set-Cookie', cookie(C.oauth, nonce, 600));
     return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
@@ -526,7 +530,7 @@ export async function handle(req, res, client, guild) {
     const nonce = cookies(req)[C.oauth];
     const home = nonce?.[0] === 'k' ? `http://127.0.0.1:${nonce.slice(1, nonce.indexOf('x'))}/`
       : nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
-      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', e: betaHost ? '/' : '/beta' }[nonce?.[0]] ?? '/';
+      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' }[nonce?.[0]] ?? '/';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) return redirect(res, `${home}?fehler=login`);
     const token = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
@@ -547,14 +551,14 @@ export async function handle(req, res, client, guild) {
       res.setHeader('Set-Cookie', [cookie(C.beta, newSession(`beta:${member.id}`), 30 * 86_400), cookie(C.oauth, '', 0)]);
       return redirect(res, home);
     }
-    if (home !== '/') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
+    if (home !== '/' && nonce[0] !== 'm') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
       if (!member) return redirect(res, `${home}?fehler=server`);
       res.setHeader('Set-Cookie', [cookie(C.apply, newSession(`apply:${member.id}`), 86_400), cookie(C.oauth, '', 0)]);
       return redirect(res, home);
     }
-    if (!member || !canPanel(member)) return redirect(res, '/?fehler=team');
+    if (!member || !canPanel(member)) return redirect(res, `${home}?fehler=team`); // Team-Panel und Webmail (m)
     res.setHeader('Set-Cookie', [cookie(C.session, newSession(member.id), 7 * 86_400), cookie(C.oauth, '', 0)]);
-    return redirect(res, '/');
+    return redirect(res, home);
   }
   if (req.method === 'POST' && path === '/auth/logout') {
     res.setHeader('Set-Cookie', [cookie(C.session, '', 0), cookie(C.apply, '', 0), cookie(C.beta, '', 0)]);
@@ -648,6 +652,14 @@ export async function handle(req, res, client, guild) {
     if (lm[2] === 'download' && req.method === 'GET') return state.legal.docs[lm[1]] ? sendLegal(res, HEADERS, lm[1]) : send(res, 404, { error: 'Dokument nicht gefunden.' });
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
     const [code, out] = await legalApi(req.method, lm[1], lm[2], guild, [...guild.members.cache.filter((m) => isTeam(m)).values()]);
+    return send(res, code, out);
+  }
+  // Webmail: jede Person nur ihre zugewiesenen Postfächer, Konten verwalten nur Admins (Rechte prüft mail.js)
+  if (path === '/api/mail/html' || path === '/api/mail/file') return req.method === 'GET' ? mailRaw(res, HEADERS, me, path.slice(10), url.searchParams) : send(res, 405, { error: 'Nicht erlaubt' });
+  if (path === '/api/mail' || path.startsWith('/api/mail/')) {
+    if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const [code, out] = await mailApi(req.method, path.slice(9), req.method === 'POST' ? await jsonBody(req, 1_100_000) : Object.fromEntries(url.searchParams), me,
+      path.startsWith('/api/mail/admin') ? [...(await allMembers(guild)).list ?? guild.members.cache.values()].filter((m) => !m.user.bot && canPanel(m)) : []);
     return send(res, code, out);
   }
   const fm = path.match(/^\/api\/drive(?:\/(folder|newfile)|\/([0-9a-f]{18})\/(share|delete|download|rename|move|text|save))?$/);

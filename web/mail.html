@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Ayvo Mail</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/mail.js" defer></script>
+</head>
+<body>
+
+  <!-- Anmeldung -->
+  <main id="login" class="login" hidden>
+    <div class="login-card">
+      <img class="login-mark" src="/logo.png" alt="">
+      <h1 class="wordmark chrome">AYVO</h1>
+      <p class="eyebrow">Mail</p>
+      <p id="login-error" class="alert" role="alert" hidden></p>
+      <p class="lead">Die Postfächer des Ayvo-Teams. Du siehst die Adressen, die dir zugewiesen sind.</p>
+      <a class="btn btn-primary btn-lg" href="/auth/login?ziel=mail"><span data-icon="login"></span>Mit Discord anmelden</a>
+      <p class="fine">Nur für das Team auf dem Ayvo-Discord-Server.<br><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
+    </div>
+  </main>
+
+  <div id="app" class="beta mail" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <button id="nav-toggle" class="icon-btn nav-toggle" type="button" aria-label="Menü öffnen" aria-expanded="false" aria-controls="sidebar"><span data-icon="menu"></span></button>
+        <img src="/logo.png" alt="">
+        <span class="wordmark chrome">AYVO</span>
+        <span class="brand-sep" aria-hidden="true"></span>
+        <span class="brand-label">Mail</span>
+      </div>
+      <form id="search" class="search mail-search" role="search">
+        <span data-icon="search"></span>
+        <input id="q" type="search" placeholder="In E-Mails suchen" aria-label="In E-Mails suchen" maxlength="100">
+      </form>
+      <div class="me">
+        <img id="me-avatar" class="avatar" alt="">
+        <div class="me-text"><strong id="me-name"></strong><span id="me-role"></span></div>
+        <button id="logout" class="icon-btn" type="button" aria-label="Abmelden" title="Abmelden"><span data-icon="logout"></span></button>
+      </div>
+    </header>
+
+    <div class="shell">
+    <aside id="sidebar" class="sidebar">
+      <nav class="side-nav beta-nav" aria-label="Postfach">
+        <button id="compose-btn" class="btn btn-primary mail-compose-btn" type="button"><span data-icon="pen"></span>Schreiben</button>
+        <label id="acc-wrap" class="field mail-acc" hidden><span>Postfach</span><select id="acc"></select></label>
+        <div id="boxes" class="nav-group">
+          <p id="acc-label" class="nav-label"></p>
+          <button class="tab" type="button" data-box="inbox"><span data-icon="inbox"></span>Posteingang<span id="unseen" class="tab-count"></span></button>
+          <button class="tab" type="button" data-box="sent"><span data-icon="send"></span>Gesendet</button>
+          <button class="tab" type="button" data-box="drafts"><span data-icon="file"></span>Entwürfe</button>
+          <button class="tab" type="button" data-box="trash"><span data-icon="trash"></span>Papierkorb</button>
+        </div>
+        <div id="admin-nav" class="nav-group" hidden>
+          <p class="nav-label">Verwaltung</p>
+          <button class="tab" type="button" data-box="admin"><span data-icon="users"></span>Konten verwalten</button>
+        </div>
+      </nav>
+    </aside>
+    <main class="content beta-wrap mail-wrap">
+      <section id="notice" class="card beta-card" hidden></section>
+
+      <section id="pane-list" class="card mail-list" hidden>
+        <div class="mail-bar">
+          <button id="refresh" class="btn btn-icon" type="button" title="Aktualisieren" aria-label="Aktualisieren"><span data-icon="refresh"></span></button>
+          <p id="list-info" class="muted small"></p>
+          <div class="mail-pager">
+            <button id="newer" class="btn btn-icon" type="button" title="Neuere" aria-label="Neuere"><span data-icon="left"></span></button>
+            <button id="older" class="btn btn-icon" type="button" title="Ältere" aria-label="Ältere"><span data-icon="right"></span></button>
+          </div>
+        </div>
+        <ul id="rows" class="mail-rows"></ul>
+      </section>
+
+      <section id="pane-read" class="card mail-read" hidden></section>
+
+      <section id="pane-admin" hidden>
+        <div class="mail-admin">
+          <form id="acc-form" class="card form-card beta-card" novalidate>
+            <h2 id="form-title">Konto hinterlegen</h2>
+            <p class="muted small">Das Postfach legst du beim Mail-Anbieter an, hier trägst du die Zugangsdaten ein und weist es zu. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.</p>
+            <label class="field"><span>Adresse</span><input id="f-address" type="email" maxlength="120" placeholder="vorname@ayvo-home.eu" required></label>
+            <div class="grid-2 even">
+              <label class="field"><span>Anzeigename <em>optional</em></span><input id="f-name" maxlength="80" placeholder="z.B. Max vom Ayvo-Team"></label>
+              <label class="field"><span>Benutzername <em>wenn nicht die Adresse</em></span><input id="f-user" maxlength="120" autocomplete="off"></label>
+            </div>
+            <label class="field"><span id="f-pass-label">Passwort</span><input id="f-pass" type="password" maxlength="200" autocomplete="new-password"></label>
+            <fieldset class="field">
+              <legend>Zugewiesen an</legend>
+              <div class="search"><span data-icon="search"></span><input id="f-filter" placeholder="Person suchen" aria-label="Person suchen"></div>
+              <div id="f-people" class="mail-people"></div>
+            </fieldset>
+            <div class="mail-actions">
+              <button id="f-save" class="btn btn-primary" type="submit"><span data-icon="check"></span>Speichern</button>
+              <button id="f-cancel" class="btn" type="button" hidden>Abbrechen</button>
+            </div>
+          </form>
+          <div id="acc-list" class="mail-acc-list"></div>
+        </div>
+      </section>
+    </main>
+    </div>
+
+    <!-- Neue Nachricht -->
+    <form id="compose" class="card mail-compose" novalidate hidden>
+      <div class="mail-compose-head"><strong id="c-title">Neue Nachricht</strong>
+        <button id="c-close" class="icon-btn" type="button" aria-label="Schließen" title="Schließen"><span data-icon="x"></span></button></div>
+      <p id="c-from" class="muted small"></p>
+      <label class="mail-line"><span>An</span><input id="c-to" autocomplete="off"><button id="c-ccbtn" class="mail-link" type="button">Cc/Bcc</button></label>
+      <label class="mail-line" id="c-ccrow" hidden><span>Cc</span><input id="c-cc" autocomplete="off"></label>
+      <label class="mail-line" id="c-bccrow" hidden><span>Bcc</span><input id="c-bcc" autocomplete="off"></label>
+      <label class="mail-line"><span>Betreff</span><input id="c-subject" maxlength="300"></label>
+      <textarea id="c-text" aria-label="Nachricht" maxlength="500000"></textarea>
+      <div class="mail-actions">
+        <button id="c-send" class="btn btn-primary" type="submit"><span data-icon="send"></span>Senden</button>
+        <button id="c-draft" class="btn" type="button"><span data-icon="file"></span>Entwurf speichern</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

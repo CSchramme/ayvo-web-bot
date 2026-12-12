@@ -242,4 +242,31 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   state.betaSlots = 0;
 }
 
+// Webmail: Passwörter verschlüsselt, nie in der Antwort, nur eigene Postfächer, Verwaltung nur für Admins, Grenzen
+{
+  const { addresses, limited, mailApi, seal, unseal } = await import('../src/mail.js');
+  const key = Buffer.alloc(32, 7);
+  const sealed = seal('Geheim-123', key);
+  assert.ok(!sealed.includes('Geheim'), 'Passwort im Klartext');
+  assert.equal(unseal(sealed, key), 'Geheim-123');
+  assert.throws(() => unseal(sealed, Buffer.alloc(32, 8)), 'falscher Schlüssel muss scheitern');
+  assert.deepEqual(addresses('a@ayvo-home.eu, Max <max@example.com>'), ['a@ayvo-home.eu', 'max@example.com']);
+  assert.equal(addresses('a@b.de, kaputt'), null);
+  assert.equal(addresses('a@b.de\r\nBcc: x@y.de'), null, 'Header-Injektion');
+  assert.ok(!limited('t', 2, 1000, 0) && !limited('t', 2, 1000, 1) && limited('t', 2, 1000, 2) && !limited('t', 2, 1000, 5000), 'Rate-Limit');
+  const mk = (id, adm = false) => ({ id, displayName: `P${id.slice(-1)}`, user: { username: `p${id.slice(-1)}` }, displayAvatarURL: () => null, permissions: { has: () => adm } });
+  const [owner, other, adm] = [mk('200000000000000001'), mk('200000000000000002'), mk('200000000000000003', true)];
+  state.mail.accounts.test = { address: 'test@ayvo-home.eu', name: 'Test', user: 'test@ayvo-home.eu', pass: sealed, owners: [owner.id], at: 0 };
+  const [, mine] = await mailApi('GET', '', {}, owner);
+  assert.deepEqual(mine.accounts, [{ id: 'test', address: 'test@ayvo-home.eu', name: 'Test' }]);
+  assert.equal(mine.admin, false);
+  assert.equal((await mailApi('GET', '', {}, other))[1].accounts.length, 0, 'fremdes Postfach sichtbar');
+  assert.equal((await mailApi('GET', '/admin', {}, owner))[0], 403, 'Verwaltung ohne Admin');
+  const [code, view] = await mailApi('GET', '/admin', {}, adm, [owner]);
+  assert.equal(code, 200);
+  assert.ok(!JSON.stringify(view).includes(sealed) && !('pass' in view.accounts[0]), 'Passwort in der Antwort');
+  assert.equal((await mailApi('GET', '/list', { acc: 'test' }, adm))[0], process.env.MAIL_IMAP_HOST ? 404 : 503, 'Admin liest fremde Post');
+  delete state.mail.accounts.test;
+}
+
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

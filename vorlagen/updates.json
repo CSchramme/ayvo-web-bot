@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-webmail-2026-12-12",
+    "title": "Team-Update: Ayvo Mail (Team intern)",
+    "version": "Team-Update 12.12.2026",
+    "new": "**Ayvo Mail**: Eine eigene Webmail fürs Team mit Posteingang, Gesendet, Entwürfe, Papierkorb und Suche. Anmeldung mit Discord wie im Team-Panel\n**Eigene Adressen**: Wer eine Ayvo-Mail-Adresse bekommt, sieht genau die Postfächer, die ihm zugewiesen sind, auch gemeinsame wie info@\n**Schreiben und Antworten**: Neue Mails, Antworten, Allen antworten und Weiterleiten, Entwürfe werden gespeichert, Anhänge lassen sich herunterladen",
+    "improved": "Mails mit Bildern und Gestaltung werden abgeschottet angezeigt: keine Skripte und keine Bilder von fremden Servern, Links öffnen in einem neuen Tab",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-beta-2026-12-11",
     "title": "Team-Update: Beta-Bereich im Team-Panel (Team intern)",
     "version": "Team-Update 11.12.2026",
