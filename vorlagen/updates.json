@@ -1,5 +1,14 @@
 [
   {
+    "id": "og-ende-2026-12-12",
+    "title": "Update: OG-Rolle",
+    "version": "Update 12.12.2026",
+    "new": "",
+    "improved": "",
+    "fixed": "",
+    "removed": "Die Rolle **OG** wird nicht mehr automatisch vergeben. Wer sie schon hat, behält sie"
+  },
+  {
     "id": "team-passwoerter-2026-12-12",
     "title": "Team-Update: Passwort-Tresor im Team-Panel (Management intern)",
     "version": "Team-Update 12.12.2026",

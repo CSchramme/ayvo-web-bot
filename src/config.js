@@ -82,9 +82,6 @@ export const TEAMS = [
 ];
 // Rollen, die über Bot und Panel vergeben werden können (Mitglied kommt über die Regeln, Pings über #rollen).
 export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && r.key !== 'member').map((r) => r.key);
-// Wer in diesem Zeitraum (deutsche Zeit) etwas schreibt, bekommt automatisch die Rolle OG. Ende ist exklusiv.
-export const OG_WEEK = { from: new Date('2026-12-07T00:00:00+01:00'), until: new Date('2026-12-15T00:00:00+01:00') };
-export const isOgWeek = (now = new Date()) => now >= OG_WEEK.from && now < OG_WEEK.until;
 export const STAFF = ['manager', 'botWeb', 'management', 'social', 'socialTeam', 'devLead', 'developer', 'devTrial', 'robotLead', 'robotTeam', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
 export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];

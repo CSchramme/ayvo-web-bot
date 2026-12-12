@@ -55,7 +55,7 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Ayvo Team** | automatisch für alle mit einer Team-Rolle (und den Founder) | keine eigenen Rechte. Der Bot gibt und nimmt sie selbst: sofort bei Vergabe über Bot oder Panel, sonst beim Start, nach `/server update` und alle 10 Minuten |
 | **Bots** | weitere Bots | nur Sortierung in der Mitgliederliste |
 | **Partner** | Partner | Anzeige, liest und schreibt in #team-chat (sonst nichts aus dem Team-Bereich) |
-| **OG** | wer vom 7.12. bis 14.12.2026 etwas schreibt | Anzeige, vergibt der Bot automatisch (Zeitraum: `OG_WEEK` in `src/config.js`) |
+| **OG** | wer in der OG-Woche (ab 7.12.2026) etwas geschrieben hat | Anzeige; der Bot vergibt sie nicht mehr automatisch, Vergabe nur noch von Hand |
 | **Beta-Tester** | Tester | Zugang zum Beta-Bereich |
 | **Ayvo Besitzer** | Kunden mit Gerät | Anzeige, wird manuell vergeben |
 | **Aktiv**, **Stammgast**, **Legende** | Level 5, 15 und 30 im Level-System | Anzeige, vergibt der Bot selbst (nur die höchste erreichte) |

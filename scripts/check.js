@@ -2,7 +2,7 @@
 // Aufruf: npm run check
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
-import { CALLS, CATEGORIES, DUTIES, ROLES, STAFF, TICKET_TYPES, isOgWeek } from '../src/config.js';
+import { CALLS, CATEGORIES, DUTIES, ROLES, STAFF, TICKET_TYPES } from '../src/config.js';
 import { COMMANDS, HELP } from '../src/commands.js';
 import { faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from '../src/content.js';
 import { asset, card, em, state } from '../src/ui.js';
@@ -30,10 +30,6 @@ assert.deepEqual(HELP.flatMap((g) => Object.keys(g[3])).sort(), COMMANDS.map((c)
 assert.deepEqual(DUTIES.flatMap((d) => d[1].map(([k]) => k)).sort(), [...STAFF, 'founder'].sort(), 'DUTIES in config.js: Team-Rolle fehlt');
 for (const [k, text] of CALLS) assert.ok(roleKeys.has(k) && text.length <= 100, `CALLS: ${k}`);
 assert.match(commandsHtml(), /Wer ist wofür zuständig/);
-
-// OG-Woche: 7.12. 00:00 bis 14.12. 23:59 deutscher Zeit
-assert.ok(!isOgWeek(new Date('2026-12-06T22:59:59Z')) && isOgWeek(new Date('2026-12-06T23:00:00Z')), 'OG-Woche Beginn');
-assert.ok(isOgWeek(new Date('2026-12-14T22:59:59Z')) && !isOgWeek(new Date('2026-12-14T23:00:00Z')), 'OG-Woche Ende');
 
 // Alle referenzierten Emojis und Header existieren als Datei
 const emojis = readdirSync(asset('emojis')).map((f) => f.replace(/\.png$/, ''));
