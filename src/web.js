@@ -107,6 +107,7 @@ const FILES = {
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
+  '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
 };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
 async function file(res, path) {
@@ -498,6 +499,17 @@ export async function handle(req, res, client, guild) {
   const mailHost = SUB.mail && host === new URL(SUB.mail).hostname;
   if (mailHost && req.method === 'GET' && path === '/') return file(res, 'web/mail.html');
   if ((betaHost || mailHost) && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
+  // Web-App (PWA): installierbar vom Handy-Startbildschirm, Name je Adresse (Team, Drive, Entwicklung, Mail, Beta)
+  if (req.method === 'GET' && path === '/manifest.webmanifest') {
+    const area = Object.entries(SUB).find(([, u]) => new URL(u).hostname === host)?.[0];
+    const [name, short] = { dev: ['Ayvo Entwicklung', 'Ayvo Dev'], drive: ['Ayvo Drive', 'Ayvo Drive'], beta: ['Ayvo Beta', 'Ayvo Beta'], mail: ['Ayvo Mail', 'Ayvo Mail'] }[area] ?? ['Ayvo Team', 'Ayvo Team'];
+    res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(JSON.stringify({
+      id: '/', name, short_name: short, start_url: '/', scope: '/', display: 'standalone', lang: 'de', background_color: '#050506', theme_color: '#050506',
+      icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
+    }));
+  }
   if (req.method === 'GET' && FILES[path]) return file(res, FILES[path]);
   // Team-Adresse: Panel-Seiten tragen selbst noindex; API und Login sind für Suchmaschinen tabu
   if (req.method === 'GET' && path === '/robots.txt') return text(res, 'User-agent: *\nDisallow: /api/\nDisallow: /auth/\n');

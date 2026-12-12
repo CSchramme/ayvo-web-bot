@@ -175,6 +175,7 @@ body.home { overflow-x: clip; } /* Raster und Schein ragen seitlich hinaus: kein
   background: radial-gradient(closest-side, rgba(255, 196, 120, 0.16), rgba(255, 196, 120, 0.05) 55%, transparent);
   opacity: var(--glow, 0.6); transition: opacity 1.2s ease;
 }
+@media (max-width: 600px) { .device-wrap::before { inset: -12% -4%; } } /* Schein nicht über den Rand: sonst wird die Seite auf dem Handy breiter */
 .device { width: 100%; transform: perspective(1400px) rotateY(calc(-9deg + var(--ry, 0deg))) rotateX(calc(3deg + var(--rx, 0deg))); }
 .screen { position: relative; overflow: hidden; }
 .screen::after { /* Spiegelung, wandert mit der Maus */

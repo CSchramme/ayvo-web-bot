@@ -735,6 +735,7 @@ function setupViews(me) {
   $('#views [data-view="beta"]').hidden = !me.canBeta;
   $('#views [data-view="automod"]').hidden = !me.canMod;
   $('#views [data-view="cases"]').hidden = !me.canMod;
+  renderBottomNav();
   // Gruppen ohne sichtbaren Eintrag (z.B. Team für Support) ganz ausblenden
   document.querySelectorAll('#views .nav-group').forEach((g) => { g.hidden = ![...g.querySelectorAll('.tab')].some((t) => !t.hidden); });
   document.querySelectorAll('#views .tab').forEach((b) => b.addEventListener('click', () => { showView(b.dataset.view); navOpen(false); }));
@@ -765,6 +766,16 @@ function navOpen(open) {
   $('#nav-toggle').setAttribute('aria-label', open ? 'Menü schließen' : 'Menü öffnen');
 }
 
+// Handy: untere Leiste wie in einer App, mit den ersten drei Reitern, die man sehen darf, und „Menü“ für den Rest
+function renderBottomNav() {
+  const view = document.querySelector('#views .tab[aria-current]')?.dataset.view;
+  const tabs = [...document.querySelectorAll('#views .tab')].filter((b) => !b.hidden && !b.closest('[hidden]')).slice(0, 3);
+  const inBar = tabs.some((b) => b.dataset.view === view);
+  $('#bottom-nav').replaceChildren(...tabs.map((b) => h('button', { type: 'button', 'aria-current': b.dataset.view === view ? 'page' : null, onclick: () => { navOpen(false); b.click(); } },
+    b.querySelector('svg')?.cloneNode(true), h('span', {}, b.textContent.trim()))),
+  h('button', { type: 'button', 'aria-current': inBar ? null : 'page', 'aria-controls': 'sidebar', onclick: () => navOpen(!$('.shell').classList.contains('nav-open')) }, icon('menu'), h('span', {}, 'Menü')));
+}
+
 function showView(view, history = 'push') {
   if (!SOLO && SUBURL[view]) return location.assign(SUBURL[view]);
   const tab = $(`#views [data-view="${view}"]`);
@@ -788,6 +799,7 @@ function showView(view, history = 'push') {
   $('#view-legal').hidden = view !== 'legal';
   $('#view-app').hidden = view !== 'app';
   if (TICKETS) $('#workspace').classList.remove('big'); // z.B. Zurück im Browser: anderer Bereich, Ticket wieder klein
+  renderBottomNav();
   // Eine Ticket-Ansicht für beide Bereiche: im Support normale Tickets, unter Bewerbungen nur Bewerbungs-Tickets
   if (TICKETS && (view === 'support' || view === 'apps')) {
     const kind = view === 'apps' ? 'apply' : 'ticket';

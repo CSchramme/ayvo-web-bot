@@ -405,7 +405,7 @@ Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, 
 
 ## Aufbau des Team-Panels
 
-Links eine Seitenleiste mit allen Bereichen, gruppiert in *Support* (Tickets, Bewerbungen), *Team* (Team, Teamdaten, Updates), *Funktionen* (Giveaways, Entwicklung) und *Moderation* (AutoMod). Jeder sieht nur, wofür er Rechte hat, leere Gruppen werden ausgeblendet. Auf dem Handy wird die Seitenleiste zu einer Leiste oben, die man seitlich wischt. Jeder Bereich hat einen eigenen Link (`/panel/team`, `/panel/giveaways` …).
+Links eine Seitenleiste mit allen Bereichen, gruppiert in *Support* (Tickets, Bewerbungen), *Team* (Team, Teamdaten, Updates), *Funktionen* (Giveaways, Entwicklung) und *Moderation* (AutoMod). Jeder sieht nur, wofür er Rechte hat, leere Gruppen werden ausgeblendet. Auf dem Handy gibt es unten eine Leiste wie in einer App: die ersten drei Bereiche, die man sehen darf, und *Menü* für den Rest (öffnet die Seitenleiste). Ein offenes Ticket füllt dort den ganzen Bildschirm, die Knöpfe im Ticket-Kopf wischt man seitlich, die Menüs in Drive, Entwicklung und Beta ebenso. Jeder Bereich hat einen eigenen Link (`/panel/team`, `/panel/giveaways` …).
 
 ## AutoMod im Team-Panel
 
@@ -439,6 +439,8 @@ Unter *Team → Rechte* (`/panel/rechte`, nur Founder und Discord Manager) bekom
 **Tickets und Bewerbungen getrennt:** Der Bereich Tickets zeigt nur Support-Tickets (die Zahlen oben auch). Bewerbungs-Tickets stehen unter *Bewerbungen*, darunter die Online-Bewerbungen mit PDF.
 
 Auf dem Handy öffnet der Knopf links oben (drei Striche) die Seitenleiste als Menü.
+
+**Als App installieren (PWA):** Team-Panel, Drive, Entwicklung, Webmail und Beta-Portal lassen sich vom Handy aus auf den Startbildschirm legen (Android/Chrome: Menü, *App installieren*; iPhone/Safari: Teilen, *Zum Home-Bildschirm*). Sie öffnen sich dann ohne Browserleiste mit Ayvo-Symbol. Das Manifest (`/manifest.webmanifest`) baut `src/web.js` je Adresse mit eigenem Namen, die Symbole liegen in `assets/pwa/`. Ohne Netz geht nichts (kein Service Worker, damit nie eine alte Version aus dem Speicher kommt).
 
 ## Akten, Anti-Spam und Nachrichten
 
