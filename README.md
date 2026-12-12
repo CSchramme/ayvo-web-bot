@@ -530,6 +530,16 @@ Unter jeder Vorschlagskarte in #vorschläge gibt es den Knopf **Status** (nur Le
 
 Ein Kanal in der Community mit deutlicher Warnung. Spam-Bots schreiben trotzdem hinein: Der Bot bannt sie sofort, Discord löscht dabei ihre Nachrichten der letzten Stunde auf dem ganzen Server, und #team-moderation bekommt eine Meldung. Das Team (und wer Nachrichten verwalten darf) wird nicht gebannt, die Nachricht wird nur gelöscht. Bannen braucht das Recht „Mitglieder bannen“ für den Bot.
 
+## Passwörter (Team-Panel, Reiter *Passwörter*)
+
+Gemeinsamer Tresor für Zugänge des Teams (Social-Media-Konten, Hoster, Dienste). Sehen und nutzen dürfen ihn nur Founder, Discord Manager und die Rolle Management, geprüft bei jeder Anfrage auf dem Server. Alle Berechtigten sehen alle Einträge.
+
+Ein Eintrag hat Name, Benutzername oder E-Mail, Passwort, Adresse (URL), Notiz und optional eine Kategorie. Das Passwort ist verborgen, bis jemand auf Anzeigen oder Kopieren klickt; angezeigt verschwindet es nach 30 Sekunden wieder. Jedes Anzeigen und Kopieren steht mit Person und Zeit im Verlauf des Eintrags, ebenso Anlegen, Bearbeiten und Passwortänderungen. Der Knopf mit den Pfeilen erzeugt ein sicheres Passwort (20 Zeichen). Beim Bearbeiten bleibt das alte Passwort, wenn das Feld leer bleibt. Löschen fragt nach und ist endgültig.
+
+**Sicherheit:** Passwörter liegen mit `VAULT_SECRET` verschlüsselt (AES-256-GCM) in `data/state.json`. Die Liste geht ohne Passwörter an den Browser, ein Passwort kommt nur einzeln über `POST /api/vault/<id>/reveal` (höchstens 60 Abrufe in 10 Minuten je Person) und landet nie im Log. Ohne `VAULT_SECRET` ist der Reiter aus und sagt das. `VAULT_SECRET` ändern oder verlieren macht alle gespeicherten Passwörter unbrauchbar, also den Wert zusätzlich sicher aufbewahren (nicht im Git).
+
+**Einrichten:** In der `.env` `VAULT_SECRET` setzen (lange Zufallszeichenkette, z.B. `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`), Bot neu starten.
+
 ## Rechtliches
 
 Bereich Verwaltung > Rechtliches im Team-Panel: pro Person Verträge, Verschwiegenheitserklärungen, Einverständnis der Eltern und Sonstiges hochladen (PDF, Bild, Word, bis 25 MB). Sehen darf das nur, wer in `LEGAL_IDS` in `src/config.js` steht (Standard: nur der Discord Manager). Die Dateien liegen auf dem Bot-Server unter `data/legal/` und zählen nicht zum Drive-Speicher. Der Filter „Ohne Verschwiegenheit“ zeigt, wem die Erklärung noch fehlt.

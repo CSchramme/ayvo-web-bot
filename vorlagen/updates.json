@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-passwoerter-2026-12-12",
+    "title": "Team-Update: Passwort-Tresor im Team-Panel (Management intern)",
+    "version": "Team-Update 12.12.2026",
+    "new": "**Reiter Passwörter im Team-Panel**: Gemeinsame Zugänge des Teams an einem sicheren Ort, mit Name, Benutzername, Passwort, Adresse, Notiz und Kategorie. Nur für Founder, Discord Manager und Management\n**Passwort-Generator**: Ein Klick erzeugt ein sicheres Passwort mit 20 Zeichen\n**Verlauf je Zugang**: Jedes Anzeigen und Kopieren wird mit Person und Zeit festgehalten",
+    "improved": "Passwörter liegen verschlüsselt auf dem Server und bleiben im Panel verborgen, bis ihr sie anzeigt oder kopiert. Angezeigte Passwörter verschwinden nach 30 Sekunden wieder\nSuche über Name, Benutzername, Adresse, Kategorie und Notiz, auch auf dem Handy",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-webmail-2026-12-12",
     "title": "Team-Update: Ayvo Mail (Team intern)",
     "version": "Team-Update 12.12.2026",

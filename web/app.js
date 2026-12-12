@@ -3,6 +3,10 @@
 
 // Linien-Icons (24er Raster, basieren auf Lucide, ISC-Lizenz). Feste Werte, keine Nutzerdaten.
 const ICONS = {
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2"/><path d="M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m2 2 20 20"/>',
+  copy: '<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/>',
   expand: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
   shrink: '<path d="m14 10 7-7"/><path d="M20 10h-6V4"/><path d="m3 21 7-7"/><path d="M4 14h6v6"/>',
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
@@ -247,6 +251,7 @@ async function boot() {
   if (me.canDrive) setupDrive();
   if (me.canStorage) $('#st-search').addEventListener('input', renderStorage);
   if (me.canLegal) setupLegal();
+  if (me.canVault) setupVault();
   if (me.canApp) setupApp();
   APPS_ONLINE = me.canApps;
   const start = sessionStorage.getItem('ayvo-view');
@@ -732,6 +737,7 @@ function setupViews(me) {
   $('#views [data-view="mail"]').hidden = !me.canMail;
   $('#views [data-view="storage"]').hidden = !me.canStorage;
   $('#views [data-view="legal"]').hidden = !me.canLegal;
+  $('#views [data-view="vault"]').hidden = !me.canVault;
   $('#views [data-view="app"]').hidden = !me.canApp;
   $('#views [data-view="support"]').hidden = !me.canSupport;
   $('#views [data-view="giveaways"]').hidden = !me.canGiveaway;
@@ -747,7 +753,7 @@ function setupViews(me) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
   $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
 }
-const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher', legal: '/panel/rechtliches', app: '/panel/app', beta: '/panel/beta' };
+const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher', legal: '/panel/rechtliches', vault: '/panel/passwoerter', app: '/panel/app', beta: '/panel/beta' };
 let TICKETS = false; // Ticket-Ansicht eingerichtet (Support oder Bewerbungs-Tickets)
 let APPS_ONLINE = false; // darf Online-Bewerbungen sehen
 let SUBURL = {}; // eigene Subdomains (Entwicklung, Drive): der Reiter im Team-Panel leitet dorthin weiter
@@ -800,6 +806,7 @@ function showView(view, history = 'push') {
   $('#view-drive').hidden = view !== 'drive';
   $('#view-storage').hidden = view !== 'storage';
   $('#view-legal').hidden = view !== 'legal';
+  $('#view-vault').hidden = view !== 'vault';
   $('#view-app').hidden = view !== 'app';
   if (TICKETS) $('#workspace').classList.remove('big'); // z.B. Zurück im Browser: anderer Bereich, Ticket wieder klein
   renderBottomNav();
@@ -810,7 +817,7 @@ function showView(view, history = 'push') {
     if (S.kind !== kind) { S.kind = kind; if (S.selected) deselect(); else renderList(); }
   }
   $('#apps-online-head').hidden = !TICKETS || !APPS_ONLINE;
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive', storage: 'Speicher', legal: 'Rechtliches', app: 'App und Geräte', beta: 'Beta' }[view];
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive', storage: 'Speicher', legal: 'Rechtliches', vault: 'Passwörter', app: 'App und Geräte', beta: 'Beta' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
@@ -823,6 +830,7 @@ function showView(view, history = 'push') {
   if (view === 'drive') loadDrive();
   if (view === 'storage') loadStorage();
   if (view === 'legal') loadLegal();
+  if (view === 'vault') loadVault();
   if (view === 'app') loadApp();
   if (view === 'giveaways') loadGiveaways();
   if (view === 'beta') loadBeta();
@@ -1284,6 +1292,110 @@ function deviceDetail(x, d) {
         h('span', { class: 'muted small' }, `${c.by} · `, time(c.at)),
         c.status === 'pending' && d.canCommand ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => run({ action: 'cancel', id: c.id }, 'Befehl zurückgezogen.') }, 'Zurückziehen') : ''))
       : [h('p', { class: 'muted small' }, 'Noch keine Befehle.')])));
+}
+
+// ---------- Passwörter: gemeinsamer Tresor fürs Management ----------
+// Die Liste kommt ohne Passwörter. Anzeigen und Kopieren holen das Passwort einzeln, der Server protokolliert beides.
+const PW = { list: null, sel: null, edit: false, shown: null, timer: null, off: null };
+function setupVault() {
+  $('#pw-search').addEventListener('input', renderVault);
+  $('#pw-new').addEventListener('click', () => { PW.sel = null; PW.edit = true; renderVault(); });
+}
+async function loadVault() {
+  if (!PW.list) loading('#pw-list');
+  try { PW.list = (await api('/api/vault')).entries; PW.off = null; } catch (e) { PW.list = []; PW.off = e.message; }
+  renderVault();
+}
+function genPassword(n = 20) {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#$%&*+-=?@_';
+  const out = [];
+  while (out.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n))) if (b < 256 - (256 % abc.length) && out.length < n) out.push(abc[b % abc.length]); // ohne Verzerrung
+  return out.join('');
+}
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); } catch { toast('Kopieren nicht möglich. Bitte anzeigen und von Hand kopieren.'); }
+}
+async function reveal(e, act) {
+  try {
+    const { pass } = await api(`/api/vault/${e.id}/reveal`, { act });
+    if (act === 'copy') return copyText(pass, 'Passwort kopiert.');
+    PW.shown = pass;
+    clearTimeout(PW.timer);
+    PW.timer = setTimeout(() => { PW.shown = null; renderVaultDetail(); }, 30_000); // nach 30 Sekunden wieder verbergen
+    loadVault();
+  } catch (err) { toast(err.message); }
+}
+function renderVault() {
+  $('#pw-new').disabled = !!PW.off;
+  if (PW.off) {
+    $('#pw-list').replaceChildren();
+    return $('#pw-detail').replaceChildren(empty('lock', 'Tresor nicht verfügbar', PW.off));
+  }
+  const q = $('#pw-search').value.trim().toLowerCase();
+  const list = (PW.list ?? []).filter((e) => !q || `${e.name} ${e.user} ${e.url} ${e.cat} ${e.note}`.toLowerCase().includes(q));
+  $('#pw-list').replaceChildren(...(list.length ? list.map((e) => h('li', {}, h('button', { class: 'ticket legal-person vault-row', type: 'button', 'aria-current': String(PW.sel === e.id),
+    onclick: () => { if (PW.sel !== e.id) PW.shown = null; PW.sel = e.id; PW.edit = false; renderVault(); $('#pw-detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } },
+    h('span', { class: 'avatar avatar-fallback' }, icon('key')),
+    h('span', { class: 'legal-who' }, h('strong', {}, e.name), h('span', { class: 'muted small' }, e.user || e.url || '–')),
+    e.cat ? h('span', { class: 'legal-kind' }, e.cat) : '')))
+    : [empty('key', q ? 'Nichts gefunden' : 'Noch keine Zugänge', q ? 'Kein Zugang passt zur Suche.' : 'Lege mit „Neu“ den ersten gemeinsamen Zugang an.')]));
+  renderVaultDetail();
+}
+const vaultField = (label, value, ...actions) => h('div', { class: 'vault-field' }, h('span', { class: 'muted small' }, label), h('div', { class: 'vault-value' }, value, ...actions));
+const iconBtn = (ic, label, onclick) => h('button', { class: 'icon-btn', type: 'button', title: label, 'aria-label': label, onclick }, icon(ic));
+function renderVaultDetail() {
+  const e = PW.list?.find((x) => x.id === PW.sel);
+  if (PW.edit) return renderVaultForm(e);
+  if (!e) return $('#pw-detail').replaceChildren(empty('key', 'Kein Zugang ausgewählt', 'Wähle links einen Zugang oder lege mit „Neu“ einen an. Passwörter bleiben verborgen, bis du sie anzeigst.'));
+  const url = /^https?:\/\//i.test(e.url) ? e.url : e.url ? `https://${e.url}` : '';
+  $('#pw-detail').replaceChildren(
+    h('div', { class: 'legal-head' }, h('span', { class: 'avatar avatar-fallback lg' }, icon('key')), h('div', {}, h('h2', {}, e.name), h('p', { class: 'muted small' }, `${e.cat ? `${e.cat} · ` : ''}angelegt von ${e.by} ${rel(e.at)}${e.edited ? `, zuletzt geändert ${rel(e.edited)}` : ''}`))),
+    vaultField('Benutzername oder E-Mail', h('span', { class: 'vault-text' }, e.user || '–'), e.user && iconBtn('copy', 'Benutzername kopieren', () => copyText(e.user, 'Benutzername kopiert.'))),
+    vaultField('Passwort', h('code', { class: 'vault-text vault-pass' }, PW.shown ?? '••••••••••••'),
+      PW.shown ? iconBtn('eyeoff', 'Passwort verbergen', () => { PW.shown = null; renderVaultDetail(); }) : iconBtn('eye', 'Passwort anzeigen', () => reveal(e, 'show')),
+      iconBtn('copy', 'Passwort kopieren', () => reveal(e, 'copy'))),
+    vaultField('Adresse', url ? h('a', { class: 'vault-text', href: url, target: '_blank', rel: 'noopener noreferrer' }, e.url) : h('span', { class: 'vault-text' }, '–')),
+    e.note && vaultField('Notiz', h('p', { class: 'vault-note' }, e.note)),
+    h('div', { class: 'vault-actions' },
+      h('button', { class: 'btn', type: 'button', onclick: () => { PW.edit = true; renderVaultDetail(); } }, icon('pencil'), 'Bearbeiten'),
+      h('button', { class: 'btn', type: 'button', onclick: async () => {
+        if (!confirm(`Zugang „${e.name}“ endgültig löschen? Das Passwort ist danach weg.`)) return;
+        try { await api(`/api/vault/${e.id}/delete`, {}); PW.sel = null; toast('Gelöscht.'); loadVault(); } catch (err) { toast(err.message); }
+      } }, icon('trash'), 'Löschen')),
+    h('h3', { class: 'legal-sub' }, 'Verlauf'),
+    e.log.length ? h('ul', { class: 'vault-log' }, e.log.map((l) => h('li', {}, h('strong', {}, l.by), ` ${l.act} `, time(l.at)))) : h('p', { class: 'muted small' }, 'Noch nichts.'));
+}
+function renderVaultForm(e) {
+  const input = (name, label, attrs = {}) => h('label', { class: 'field' }, h('span', {}, label), h('input', { name, value: e?.[name] ?? '', autocomplete: 'off', ...attrs }));
+  const pass = h('input', { name: 'pass', type: 'password', autocomplete: 'new-password', maxlength: '500', placeholder: e ? 'Leer lassen, um es zu behalten' : '', required: !e });
+  const cats = [...new Set((PW.list ?? []).map((x) => x.cat).filter(Boolean))];
+  const form = h('form', { class: 'vault-form', novalidate: true },
+    h('h2', {}, e ? `${e.name} bearbeiten` : 'Neuer Zugang'),
+    input('name', 'Name', { maxlength: '120', required: true, placeholder: 'z.B. Instagram' }),
+    input('user', 'Benutzername oder E-Mail', { maxlength: '200' }),
+    h('label', { class: 'field' }, h('span', {}, 'Passwort'), h('div', { class: 'vault-value' }, pass,
+      iconBtn('eye', 'Passwort zeigen oder verbergen', () => { pass.type = pass.type === 'password' ? 'text' : 'password'; }),
+      iconBtn('refresh', 'Sicheres Passwort erzeugen', () => { pass.value = genPassword(); pass.type = 'text'; }))),
+    input('url', 'Adresse (URL)', { maxlength: '500', inputmode: 'url', placeholder: 'https://' }),
+    input('cat', 'Kategorie (optional)', { maxlength: '60', list: 'pw-cats' }),
+    h('datalist', { id: 'pw-cats' }, cats.map((c) => h('option', { value: c }))),
+    h('label', { class: 'field' }, h('span', {}, 'Notiz'), h('textarea', { name: 'note', maxlength: '2000', rows: '4' }, e?.note ?? '')),
+    h('div', { class: 'vault-actions' },
+      h('button', { class: 'btn btn-primary', type: 'submit' }, icon('check'), 'Speichern'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { PW.edit = false; renderVaultDetail(); } }, 'Abbrechen')));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const body = Object.fromEntries(new FormData(form));
+    if (!body.name.trim() || (!e && !body.pass)) return toast(e ? 'Name ist Pflicht.' : 'Name und Passwort sind Pflicht.');
+    try {
+      const saved = await api(e ? `/api/vault/${e.id}` : '/api/vault', body);
+      PW.sel = saved.id; PW.edit = false; PW.shown = null;
+      toast('Gespeichert.');
+      loadVault();
+    } catch (err) { toast(err.message); }
+  });
+  $('#pw-detail').replaceChildren(form);
+  form.elements.name.focus();
 }
 
 // ---------- Rechtliches: Verträge und Erklärungen pro Person (nur LEGAL_IDS) ----------

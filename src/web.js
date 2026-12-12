@@ -35,6 +35,7 @@ import { REPORT_STATUS, betaApi, betaReportsForDev } from './betaportal.js';
 import { betaTeamApi, canDecideBeta } from './beta.js';
 import { voiceStatus } from './voice.js';
 import { canMail, mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
+import { canVault, vaultApi } from './vault.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -682,6 +683,10 @@ export async function handle(req, res, client, guild) {
   // CSRF-Schutz zusätzlich zu SameSite: fremde Seiten können kein JSON ohne Preflight senden.
   if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
 
+  // Passwörter: nur Management (Rechte und Schlüssel prüft vault.js), Passwort nur einzeln über /reveal
+  const vm = path.match(/^\/api\/vault(?:\/([0-9a-f]{18})(?:\/(reveal|delete))?)?$/);
+  if (vm) { const [code, out] = vaultApi(req.method, vm[1], vm[2], req.method === 'POST' ? await jsonBody(req) : null, me); return send(res, code, out); }
+
   // Glocke oben rechts (Panel, Subdomains, Webmail): derselbe Feed wie in der Desktop-App, mit fertigem Link
   if (req.method === 'GET' && path === '/api/feed') {
     const since = Math.max(Number(url.searchParams.get('since')) || 0, Date.now() - 7 * DAY);
@@ -693,7 +698,7 @@ export async function handle(req, res, client, guild) {
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
     return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canBotWrite(me), msgLimited: !canMessages(me), canApp: canDev(me) || canServer(me), canDrive: driveOk, canStorage: canDriveAdmin(me),
       // Eigene Subdomains: Entwicklung und Drive im Panel leiten dorthin weiter
-      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canMail: canMail(me), mailUrl: SUB.mail ?? `${PUBLIC_URL}/mail`, canLegal: canLegal(me), canBeta: canDecideBeta(me),
+      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canMail: canMail(me), mailUrl: SUB.mail ?? `${PUBLIC_URL}/mail`, canLegal: canLegal(me), canVault: canVault(me), canBeta: canDecideBeta(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
       emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }

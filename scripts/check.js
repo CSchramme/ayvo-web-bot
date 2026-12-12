@@ -288,4 +288,37 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.equal(mailFeed(owner, 0).length, 0, 'Feed nach Entfernen des Kontos');
 }
 
+// Passwörter: verschlüsselt, Liste ohne Passwort, Abruf protokolliert, nur Management, ohne Schlüssel aus
+{
+  const { vaultApi, vaultKey } = await import('../src/vault.js');
+  const { unseal } = await import('../src/mail.js');
+  const { OWNER_ID } = await import('../src/config.js');
+  const key = vaultKey('test-geheimnis');
+  const roleBefore = state.roles.management;
+  state.roles.management ??= '300000000000000009';
+  const mk = (id, roles = []) => ({ id, displayName: `P${id.slice(-1)}`, roles: { cache: new Map(roles.map((r) => [r, true])) } });
+  const [boss, mgmt, other] = [mk(OWNER_ID), mk('300000000000000001', [state.roles.management]), mk('300000000000000002')];
+  assert.equal(vaultApi('GET', undefined, undefined, null, other, key)[0], 403, 'Tresor ohne Management');
+  assert.equal(vaultApi('GET', undefined, undefined, null, boss, null)[0], 503, 'Tresor ohne VAULT_SECRET');
+  assert.equal(vaultApi('POST', undefined, undefined, { name: 'X' }, boss, key)[0], 400, 'Eintrag ohne Passwort');
+  const [c1, made] = vaultApi('POST', undefined, undefined, { name: 'Instagram', user: 'ayvo', pass: 'Sehr-Geheim-42', url: 'instagram.com' }, mgmt, key);
+  assert.equal(c1, 200);
+  const raw = state.vault.entries[made.id];
+  assert.ok(!JSON.stringify(state.vault).includes('Sehr-Geheim'), 'Passwort im Klartext in state.json');
+  assert.equal(unseal(raw.pass, key), 'Sehr-Geheim-42');
+  assert.throws(() => unseal(raw.pass, vaultKey('falsch')), 'falscher Schlüssel muss scheitern');
+  assert.equal(vaultApi('POST', made.id, 'reveal', {}, boss, vaultKey('falsch'))[0], 500, 'falscher Schlüssel liefert kein Passwort');
+  const [, list] = vaultApi('GET', undefined, undefined, null, boss, key);
+  assert.ok(!JSON.stringify(list).includes('Sehr-Geheim') && !JSON.stringify(list).includes(raw.pass), 'Passwort in der Liste');
+  assert.equal(vaultApi('POST', made.id, 'reveal', { act: 'copy' }, other, key)[0], 403, 'Abruf ohne Management');
+  assert.deepEqual(vaultApi('POST', made.id, 'reveal', { act: 'copy' }, boss, key), [200, { pass: 'Sehr-Geheim-42' }]);
+  assert.deepEqual(raw.log.map((l) => [l.by, l.act]), [['P1', 'angelegt'], [boss.displayName, 'kopiert']], 'Abruf nicht protokolliert');
+  vaultApi('POST', made.id, undefined, { name: 'Instagram', pass: '' }, mgmt, key);
+  assert.equal(unseal(raw.pass, key), 'Sehr-Geheim-42', 'leeres Passwort beim Bearbeiten muss das alte behalten');
+  assert.equal(vaultApi('POST', made.id, 'delete', {}, other, key)[0], 403, 'Löschen ohne Management');
+  assert.equal(vaultApi('POST', made.id, 'delete', {}, mgmt, key)[0], 200);
+  assert.ok(!state.vault.entries[made.id]);
+  if (roleBefore === undefined) delete state.roles.management;
+}
+
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

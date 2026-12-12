@@ -69,6 +69,7 @@
           <button class="tab" type="button" data-view="messages" hidden><span data-icon="pencil"></span>Nachrichten</button>
           <button class="tab" type="button" data-view="storage" hidden><span data-icon="hdd"></span>Speicher</button>
           <button class="tab" type="button" data-view="legal" hidden><span data-icon="shield"></span>Rechtliches</button>
+          <button class="tab" type="button" data-view="vault" hidden><span data-icon="key"></span>Passwörter</button>
         </div>
         <div class="nav-group">
           <p class="nav-label">Funktionen</p>
@@ -387,6 +388,18 @@
           </div>
           <div id="ap-devices" class="ap-devices"></div>
         </div>
+      </section>
+
+      <!-- Passwörter: gemeinsamer Tresor fürs Management, Passwort nur einzeln abrufbar und protokolliert -->
+      <section id="view-vault" class="legal" hidden>
+        <div class="card legal-people">
+          <div class="list-head vault-head">
+            <label class="search"><span data-icon="search"></span><input id="pw-search" type="search" placeholder="Zugang suchen" aria-label="Zugang suchen" autocomplete="off"></label>
+            <button id="pw-new" class="btn btn-primary" type="button"><span data-icon="plus"></span>Neu</button>
+          </div>
+          <ul id="pw-list" class="ticket-list" aria-label="Zugänge"></ul>
+        </div>
+        <div id="pw-detail" class="card legal-detail" aria-live="polite"></div>
       </section>
 
       <!-- Rechtliches: Verträge und Erklärungen pro Person, nur für LEGAL_IDS -->
