@@ -61,6 +61,7 @@ export const ROLES = [
   { key: 'team',         name: 'Ayvo Team',          color: 0xC9D1DC, color2: 0x7C8796, auto: true, perms: [] },
   { key: 'bots',         name: 'Bots',               color: 0x8B95A5, color2: 0x4B5563, hoist: true, icon: 'automation', perms: [] },
   { key: 'partner',      name: 'Partner',            color: 0xFCD34D, color2: 0xD97706, hoist: true, icon: 'link', perms: [] },
+  { key: 'veltron',      name: 'Veltron',            color: 0xA5B4FC, color2: 0x4F46E5, hoist: true, icon: 'link', perms: [] },
   { key: 'og',           name: 'OG',                 color: 0xFDBA74, color2: 0xEA580C, icon: 'erfolg', perms: [] },
   { key: 'vip',          name: 'VIP',                color: 0xF0ABFC, color2: 0xC026D3, icon: 'community', perms: [] },
   { key: 'beta',         name: 'Beta-Tester',        color: 0x7DD3FC, color2: 0x0284C7, icon: 'beta', perms: [] },
@@ -257,10 +258,10 @@ export const CATEGORIES = [
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'management'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
     { key: 'betaRequests', emoji: '🧪', name: 'team-beta-anfragen', topic: 'Beta-Bewerbungen. Annehmen und Ablehnen dürfen Lead Developer und die Leitung.', perms: { everyone: { deny: WRITE } } },
   ] },
-  // Veltron (Partner): nur Partner und die Leitung. Im Chat schreiben alle davon, News nur die Leitung.
-  { key: 'catVeltron', name: 'Veltron', perms: { everyone: { deny: [P.ViewChannel] }, partner: { allow: READ }, ...Object.fromEntries(LEADERSHIP.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
-    { key: 'veltronNews', emoji: '📢', name: 'veltron-news', topic: 'Neuigkeiten zur Partnerschaft mit Veltron. Nur die Leitung schreibt hier.', perms: { everyone: { deny: WRITE }, partner: { deny: WRITE } } },
-    { key: 'veltronChat', emoji: '💬', name: 'veltron-chat', topic: 'Austausch zwischen Veltron und der Ayvo-Leitung. Alle hier schreiben.', perms: { partner: { allow: WRITE } } },
+  // Veltron (Partner): nur die Rolle Veltron, alle Partner und die Leitung. Im Chat schreiben alle davon, News nur die Leitung.
+  { key: 'catVeltron', name: 'Veltron', perms: { everyone: { deny: [P.ViewChannel] }, partner: { allow: READ }, veltron: { allow: READ }, ...Object.fromEntries(LEADERSHIP.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
+    { key: 'veltronNews', emoji: '📢', name: 'veltron-news', topic: 'Neuigkeiten zur Partnerschaft mit Veltron. Nur die Leitung schreibt hier.', perms: { everyone: { deny: WRITE }, partner: { deny: WRITE }, veltron: { deny: WRITE } } },
+    { key: 'veltronChat', emoji: '💬', name: 'veltron-chat', topic: 'Austausch zwischen Veltron und der Ayvo-Leitung. Alle hier schreiben.', perms: { partner: { allow: WRITE }, veltron: { allow: WRITE } } },
   ] },
   // Protokolle: was der Bot und Discord melden. Das ganze Team sieht sie, schreiben tut nur der Bot.
   { key: 'catLogs', name: 'Protokolle', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
