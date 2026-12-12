@@ -41,6 +41,8 @@ export const ROLES = [
   { key: 'botWeb',       name: 'Bot & Website Lead',  color: 0x93C5FD, color2: 0x3B82F6, hoist: true, icon: 'automation', perms: DEV },
   { key: 'management',   name: 'Management',         color: 0xC084FC, color2: 0xA855F7, hoist: true, icon: 'status', perms: LEAD },
   { key: 'social',       name: 'Social Media Leitung', color: 0xF472B6, color2: 0xDB2777, hoist: true, icon: 'ankuendigung', perms: [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents] },
+  // id: von Hand angelegte Rolle übernehmen; Team der Social Media Leitung
+  { key: 'socialTeam',   id: '1581303463281950831', name: 'Social Media', color: 0xF9A8D4, color2: 0xBE185D, hoist: true, icon: 'ankuendigung', perms: BASE },
   { key: 'devLead',      name: 'Lead Developer',     color: 0x5EEAD4, color2: 0x0D9488, hoist: true, icon: 'chip', perms: DEV },
   { key: 'developer',    name: 'Developer',          color: 0x2DD4BF, color2: 0x0F766E, hoist: true, icon: 'chip', perms: DEV },
   // id: von Hand angelegte Rolle übernehmen statt eine neue anzulegen
@@ -72,6 +74,7 @@ export const ROLES = [
 // Teams: Die Leitung darf (über /teamupdate und das Team-Panel) die Rollen ihres Teams vergeben und entziehen.
 // Wer die Leitung bekommt, erhält die erste Team-Rolle automatisch mit (Ticket-Pings, Gruppierung).
 export const TEAMS = [
+  { lead: 'social', roles: ['socialTeam'] },
   { lead: 'devLead', roles: ['developer', 'devTrial'] },
   { lead: 'robotLead', roles: ['robotTeam'] },
   { lead: 'modLead', roles: ['moderator'] },
@@ -82,7 +85,7 @@ export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && r.key !== 'm
 // Wer in diesem Zeitraum (deutsche Zeit) etwas schreibt, bekommt automatisch die Rolle OG. Ende ist exklusiv.
 export const OG_WEEK = { from: new Date('2026-12-07T00:00:00+01:00'), until: new Date('2026-12-15T00:00:00+01:00') };
 export const isOgWeek = (now = new Date()) => now >= OG_WEEK.from && now < OG_WEEK.until;
-export const STAFF = ['manager', 'botWeb', 'management', 'social', 'devLead', 'developer', 'devTrial', 'robotLead', 'robotTeam', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
+export const STAFF = ['manager', 'botWeb', 'management', 'social', 'socialTeam', 'devLead', 'developer', 'devTrial', 'robotLead', 'robotTeam', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
 export const TEAM_KEYS = ['founder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
@@ -102,6 +105,9 @@ export const DUTIES = [
     ['botWeb', 'Entwickelt und betreibt den Ayvo-Bot und die Team-Website mit Team-Panel. Ansprechpartner bei Fehlern daran.'],
     ['management', 'Organisiert das Team, bearbeitet Teambeschwerden, stimmt die Bereiche untereinander ab.'],
     ['social', 'TikTok, Instagram, Kooperationen mit Creatorn und Inhalte für Ankündigungen.'],
+  ]],
+  ['Social Media', [
+    ['socialTeam', 'Erstellt Inhalte für TikTok, Instagram und Ankündigungen, gemeinsam mit der Social Media Leitung.'],
   ]],
   ['Entwicklung', [
     ['devLead', 'Leitet die Entwicklung, entscheidet technische Fragen, nimmt Developer ins Team.'],
