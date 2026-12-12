@@ -133,7 +133,7 @@ export const CONTACTS = [
   ['Problem mit dem Discord-Server oder dem Bot', 'Ticket in #support, das Team holt den Discord Manager mit /call dazu'],
 ];
 // Einzelne Personen (Discord-IDs), die zusätzlich alle Bewerbungen sehen und die PDFs herunterladen dürfen (#team-bewerbungen, /bewerbungen)
-export const APPLY_VIEWERS = ['1544071645608804443', '1554257051369214076'];
+export const APPLY_VIEWERS = [];
 // Büro (#rezeption): wer mindestens eine dieser Rollen hat, kann dort besucht werden.
 export const OFFICE = ['founder', 'manager', 'social', 'devLead'];
 // Kategorie Robotik: wer sie sieht
