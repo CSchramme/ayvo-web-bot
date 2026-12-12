@@ -221,8 +221,8 @@ export const CATEGORIES = [
       perms: { everyone: { deny: WRITE } } },
     { key: 'teamDocs', emoji: '📚', name: 'team-docs', topic: 'Wichtige Links und Dokumente fürs Team. Oben die Links vom Bot, darunter posten Leitungen und Management Anleitungen und Dateien.',
       perms: { everyone: { deny: WRITE }, ...writers('founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead') } },
-    { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Neuigkeiten und neue Aufgaben fürs Team, z.B. für die Entwicklung. Founder, Leitungen und Management schreiben hier.',
-      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(['founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
+    { key: 'teamNews', emoji: '📰', name: 'team-news', topic: 'Neuigkeiten und neue Aufgaben fürs Team, z.B. für die Entwicklung. Founder, Leitungen und Management schreiben hier, Partner lesen mit.',
+      perms: { everyone: { deny: WRITE }, partner: { allow: READ }, ...Object.fromEntries(['founder', 'manager', 'management', 'devLead', 'modLead', 'supportLead'].map((k) => [k, { allow: [P.SendMessages] }])) } },
     // Partner sehen von der Team-Kategorie nur diesen Kanal und schreiben mit
     { key: 'teamChat', emoji: '💬', name: 'team-chat', topic: 'Interner Austausch des Ayvo Teams. Alle im Team und unsere Partner schreiben hier.',
       perms: { partner: { allow: [...READ, ...WRITE] } } },
@@ -253,6 +253,11 @@ export const CATEGORIES = [
     { key: 'complaints', emoji: '📮', name: 'team-beschwerden', topic: 'Beschwerden über Teammitglieder. Nur Founder, Discord Manager und Management. Antworten gehen per DM.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'management'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
     { key: 'betaRequests', emoji: '🧪', name: 'team-beta-anfragen', topic: 'Beta-Bewerbungen. Annehmen und Ablehnen dürfen Lead Developer und die Leitung.', perms: { everyone: { deny: WRITE } } },
+  ] },
+  // Veltron (Partner): nur Partner und die Leitung. Im Chat schreiben alle davon, News nur die Leitung.
+  { key: 'catVeltron', name: 'Veltron', perms: { everyone: { deny: [P.ViewChannel] }, partner: { allow: READ }, ...Object.fromEntries(LEADERSHIP.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
+    { key: 'veltronNews', emoji: '📢', name: 'veltron-news', topic: 'Neuigkeiten zur Partnerschaft mit Veltron. Nur die Leitung schreibt hier.', perms: { everyone: { deny: WRITE }, partner: { deny: WRITE } } },
+    { key: 'veltronChat', emoji: '💬', name: 'veltron-chat', topic: 'Austausch zwischen Veltron und der Ayvo-Leitung. Alle hier schreiben.', perms: { partner: { allow: WRITE } } },
   ] },
   // Protokolle: was der Bot und Discord melden. Das ganze Team sieht sie, schreiben tut nur der Bot.
   { key: 'catLogs', name: 'Protokolle', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
