@@ -25,6 +25,7 @@ import { activeTeam, assign, claim, close, closeRequest, isStaff, ownerLastAt, r
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
 import { canDev, devApi, isDevLead } from './devboard.js';
+import { voiceStats } from './voicetime.js';
 import { appApi, appAuth, appStatus, deviceAction, deviceList } from './appdata.js';
 import { DAV_METHODS, davHandle } from './dav.js';
 import { canDrive, desktopCode, driveOf, takeCode } from './desktop.js';
@@ -153,6 +154,7 @@ async function teamView(guild, me) {
     canServer: canServer(me),
     canAway: canAway(me),
     away: awayList(),
+    voice: voiceStats(guild),
     grantable: grantable(me),
     roles: ROLES.filter((r) => ASSIGNABLE.includes(r.key) && guild.roles.cache.has(state.roles[r.key]))
       .map((r) => ({ key: r.key, name: guild.roles.cache.get(state.roles[r.key]).name, color: hex(r.color), color2: r.color2 ? hex(r.color2) : null, team: TEAM.includes(r.key) })),

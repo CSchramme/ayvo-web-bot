@@ -12,6 +12,7 @@ import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeam
 import { claimTicket, closeCommand, closeTicket, createTicket, keepTicket, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
+import { onVoiceTime, startVoiceTime } from './voicetime.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
@@ -64,6 +65,7 @@ client.once(Events.ClientReady, async () => {
   await syncEmojis(guild);
   console.log('Slash-Commands registriert.');
   await resumeVoice(guild);
+  startVoiceTime(guild);
   syncTeam(guild).catch(console.error);
   backfillApplications(guild).catch(console.error); // laufende Bewerbungen ohne KI-Zusammenfassung nachholen
   refreshPeoplePanels(guild); // feste Büros, Rezeption und Zuständigkeiten nach dem Start abgleichen
@@ -81,6 +83,7 @@ client.on(Events.AutoModerationActionExecution, (x) => { if (x.guild.id === GUIL
 client.on(Events.VoiceStateUpdate, (oldS, newS) => {
   if (newS.guild.id !== GUILD_ID) return;
   onVoiceState(oldS, newS).catch(console.error);
+  onVoiceTime(oldS, newS);
   officeVoice(oldS, newS).catch(console.error);
 });
 

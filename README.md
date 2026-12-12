@@ -220,6 +220,8 @@ Lead Developer und alle mit *Rollen verwalten* legen Aufgaben an (Titel, Beschre
 
 `npm run check` meldet einen Befehl ohne Erklärung oder eine Team-Rolle ohne Zuständigkeit.
 
+**Sprachchat-Statistik** (`src/voicetime.js`): Der Bot zählt, wie lange wer in Sprachkanälen ist (AFK-Kanal und Bots zählen nicht), je Tag für 35 Tage und insgesamt, in `state.voiceTime`. Im Team-Panel unter *Team* zeigt die Karte *Sprachchat* die 15 Mitglieder mit den meisten Minuten der letzten 7 Tage, dazu die Zeit insgesamt und wer gerade drin ist. Gezählt wird erst ab diesem Update; bei einem Neustart gehen höchstens 5 Minuten verloren.
+
 **Erste Schritte im Team** (`/erste-schritte`, `web/erste-schritte.html`): Anleitung für neue Teammitglieder (erste Woche, Werkzeuge, Kanäle, Ticket-Ablauf, nach Rolle, Regeln, Hilfe). Verlinkt unten in der Seitenleiste des Panels und als Knopf in #team-info und #team-docs. Bei neuen Abläufen hier mitpflegen.
 
 ## Team-Panel (Webseite)

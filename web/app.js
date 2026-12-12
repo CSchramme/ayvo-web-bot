@@ -1864,6 +1864,7 @@ async function loadTeam() {
   $('#away-form').hidden = !d.canAway;
   if (d.canAway) renderAwayPick();
   renderAway();
+  renderVoiceTime();
   syncAnnounce();
   renderTeam();
 }
@@ -1914,6 +1915,16 @@ const awayOf = (id) => T.data?.away?.find((a) => a.id === id);
 function awayChip(a) {
   return h('span', { class: `away-chip${a.now ? '' : ' later'}`, title: [a.reason && `Grund: ${a.reason}`, a.by && `Eingetragen von ${a.by}`].filter(Boolean).join('\n') || null },
     icon('clock'), a.now ? `abwesend bis ${dayText(a.until)}` : `ab ${dayText(a.from)} abwesend`);
+}
+const hm = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} Min.` : `${Math.floor(m / 60)} Std. ${m % 60} Min.`; };
+function renderVoiceTime() {
+  const list = T.data.voice ?? [];
+  $('#voice-list').replaceChildren(...(list.length ? list.map((v) => {
+    const m = T.data.people.find((p) => p.id === v.id) ?? { name: v.name ?? 'Ehemalig', tag: '' };
+    return h('div', { class: 'away-row' }, avatar(m, 'xs'),
+      h('div', { class: 'away-main' }, h('strong', {}, m.name), h('span', { class: 'muted small' }, `insgesamt ${hm(v.total)}${v.now ? ' · gerade im Sprachchat' : ''}`)),
+      h('strong', { class: 'small' }, hm(v.week)));
+  }) : [h('p', { class: 'muted small' }, 'Noch war niemand im Sprachchat, seit der Bot mitzählt.')]));
 }
 function renderAway() {
   const list = T.data.away ?? [];
