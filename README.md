@@ -490,7 +490,7 @@ Die Entwicklung bearbeitet die Meldungen im Entwickler-Dashboard unter **Beta-Fe
 
 Einrichten wie die anderen Subdomains: DNS-Eintrag `beta`, Domain beim Hoster, OAuth2-Redirect `https://beta.ayvo-home.eu/auth/callback`, in `.env` `BETA_URL=https://beta.ayvo-home.eu`. Ohne Eintrag läuft das Portal unter `/beta`.
 
-## Webmail (mail.ayvo-home.eu)
+## Webmail (email.ayvo-home.eu)
 
 Webmail für das Team im Stil von Gmail: Posteingang, Gesendet, Entwürfe, Papierkorb, Lesen, Schreiben, Antworten, Allen antworten, Weiterleiten, Suche, Anhänge herunterladen. Anmeldung mit Discord wie im Team-Panel (nur wer ins Panel darf). Jede Person sieht nur die Postfächer, die ihr zugewiesen sind, ein Postfach kann mehreren Personen gehören (z.B. info@).
 
@@ -501,9 +501,9 @@ Webmail für das Team im Stil von Gmail: Posteingang, Gesendet, Entwürfe, Papie
 **Sicherheit:** Passwörter liegen mit `MAIL_SECRET` verschlüsselt (AES-256-GCM) in `data/state.json`, gehen nie an den Browser und landen nie im Log. `MAIL_SECRET` ändern macht alle gespeicherten Passwörter unbrauchbar (dann neu eintragen). Der HTML-Teil einer Mail läuft in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, keine Bilder von außen (Tracking-Pixel), Links öffnen in einem neuen Tab. Höchstens 120 Anfragen pro Minute und 30 gesendete Mails pro Stunde je Person, 20 Empfänger pro Mail.
 
 **Einrichten:**
-1. DNS: A-Eintrag der Webmail-Subdomain auf denselben Server wie `team.ayvo-home.eu` (5.175.192.93). **Achtung:** `mail.ayvo-home.eu` und `webmail.ayvo-home.eu` gehören zurzeit dem Mail-Anbieter (82.29.5.5, der MX-Eintrag zeigt auf `mail.ayvo-home.eu`). Wer `mail.` für die Webmail will, stellt zuerst den MX-Eintrag auf `plk2.pein-gbr.de` um (gleicher Server) und biegt erst danach `mail` (A auf 5.175.192.93, AAAA löschen) um; sonst kommt keine Mail mehr an. Ohne Umstellung eine freie Subdomain nehmen, z.B. `post.ayvo-home.eu`.
+1. DNS: A-Eintrag der Webmail-Subdomain auf denselben Server wie `team.ayvo-home.eu` (5.175.192.93). **Achtung:** `mail.ayvo-home.eu` und `webmail.ayvo-home.eu` gehören zurzeit dem Mail-Anbieter (82.29.5.5, der MX-Eintrag zeigt auf `mail.ayvo-home.eu`). Wer `mail.` für die Webmail will, stellt zuerst den MX-Eintrag auf `plk2.pein-gbr.de` um (gleicher Server) und biegt erst danach `mail` (A auf 5.175.192.93, AAAA löschen) um; sonst kommt keine Mail mehr an. Deshalb läuft die Webmail auf `email.ayvo-home.eu`.
 2. Beim Hoster die Domain dem Server zuordnen (wie bei team.).
-3. Discord Developer Portal, OAuth2 > Redirects: `https://mail.ayvo-home.eu/auth/callback`.
+3. Discord Developer Portal, OAuth2 > Redirects: `https://email.ayvo-home.eu/auth/callback`.
 4. `.env`: `MAIL_URL`, `MAIL_IMAP_HOST`, `MAIL_SMTP_HOST`, `MAIL_SECRET` (siehe `.env.example`), Bot neu starten. Ohne `MAIL_URL` läuft die Webmail unter `/mail`.
 
 Einschränkungen: Schreiben nur als Text (keine Formatierung), Anhänge senden geht noch nicht, eine neue IMAP-Verbindung pro Klick (etwa eine halbe Sekunde).
