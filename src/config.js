@@ -89,7 +89,7 @@ export const STAFF = ['manager', 'botWeb', 'management', 'social', 'socialTeam',
 export const TEAM_KEYS = ['founder', 'coFounder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
-export const TICKET_PING = ['supportLead', 'support', 'supportTrial', 'moderator']; // neues Ticket: alle davon werden gepingt
+export const TICKET_PING = ['supportLead', 'support', 'supportTrial', 'moderator', 'management']; // neues Ticket: alle davon werden gepingt
 // Level-System: ab diesem Level gibt es diese Rolle.
 export const LEVEL_ROLES = [[5, 'lvl5'], [15, 'lvl15'], [30, 'lvl30']];
 // Verwarnungen (AutoMod und /verwarnung) gelten so viele Tage. Ab [Anzahl] aktiven Verwarnungen: Timeout in Minuten.
