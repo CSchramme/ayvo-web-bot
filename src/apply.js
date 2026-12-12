@@ -121,13 +121,14 @@ export async function submitApplication(guild, member, body) {
   return null;
 }
 
-/** Ticket mit dem Bewerber, damit das Team nachfragen und antworten kann. Ein schon offenes Ticket wird weiterbenutzt. */
+/** Ticket mit dem Bewerber, damit das Team nachfragen und antworten kann. Immer ein eigenes Bewerbungs-Ticket;
+ *  nur ein schon offenes Bewerbungs-Ticket wird weiterbenutzt, nie ein Support-Ticket (dort mischt sich sonst die KI-Antwort ein). */
 async function applicationTicket(guild, member, a) {
   const summary = `Bewerbung #${a.num} über das Formular. Position: ${a.position}, Alter: ${a.age}, Zeit: ${a.hours}. ` +
     (a.github ? `GitHub: ${a.github}, Vibe Coding: ${a.vibe}. ` : '') +
     'Das vollständige PDF liegt beim Team. Fragen zur Bewerbung klären wir hier.';
   const open = await openTicketFor(guild.client, member.id);
-  if (!open) return openThread(guild, member, 'apply', `Bewerbung #${a.num}: ${a.position}`, summary, APPLY_ROUTES[a.position]?.ping);
+  if (!open || state.tickets[open.id]?.type !== 'apply') return openThread(guild, member, 'apply', `Bewerbung #${a.num}: ${a.position}`, summary, APPLY_ROUTES[a.position]?.ping);
   await open.send({ content: `${em('community')} ${summary}`, allowedMentions: { parse: [] } });
   return open;
 }
