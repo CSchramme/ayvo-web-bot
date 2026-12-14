@@ -9,7 +9,7 @@ import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
 import { manageSuggestion, onSuggestion, setSuggestionStatus, suggestionToTask, voteSuggestion } from './suggestions.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
-import { claimTicket, closeCommand, closeTicket, createTicket, keepTicket, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
+import { backfillDots, claimTicket, closeCommand, closeTicket, createTicket, keepTicket, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { onVoiceTime, startVoiceTime } from './voicetime.js';
@@ -67,6 +67,7 @@ client.once(Events.ClientReady, async () => {
   await resumeVoice(guild);
   startVoiceTime(guild);
   syncTeam(guild).catch(console.error);
+  backfillDots(client).catch(console.error); // Statuspunkt an alten offenen Tickets nachziehen
   backfillApplications(guild).catch(console.error); // laufende Bewerbungen ohne KI-Zusammenfassung nachholen
   refreshPeoplePanels(guild); // feste Büros, Rezeption und Zuständigkeiten nach dem Start abgleichen
   // Ohne Server-Members-Events: Rollen, die in Discord von Hand geändert werden, alle 10 Minuten abgleichen.

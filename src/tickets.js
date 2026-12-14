@@ -87,6 +87,15 @@ const DOT = { open: '🔴', work: '🟡', done: '🟢' };
 const dotName = (name, s) => `${DOT[s]} ${name.replace(/^[🔴🟡🟢]\s*/u, '')}`.slice(0, 100);
 const setDot = (thread, s) => { if (thread && thread.name !== dotName(thread.name, s)) thread.setName(dotName(thread.name, s)).catch(() => {}); };
 
+/** Nach dem Start: offene Tickets ohne Statuspunkt nachziehen (rot oder gelb). Geschlossene sind archiviert und bleiben, wie sie sind. */
+export async function backfillDots(client) {
+  for (const [id, t] of Object.entries(state.tickets)) {
+    if (t.closedAt) continue;
+    const thread = await threadOf(client, id);
+    if (thread && !thread.archived) setDot(thread, t.claimedBy ? 'work' : 'open');
+  }
+}
+
 export async function openThread(guild, member, type, subject, details, pingKeys) {
   const t = TICKET_TYPES[type];
   const num = String(++state.ticketCount).padStart(4, '0');
