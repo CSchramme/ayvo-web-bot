@@ -25,6 +25,15 @@ export const demux = (buf) => {
   return i === 0 ? buf.toString('utf8') : out; // mit TTY: Klartext
 };
 
+/** GitHub-Webhook: Signatur "sha256=<hmac>" über den rohen Body, Vergleich in konstanter Zeit. */
+export const verifyHook = (secret, body, header) => {
+  const want = `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
+  const a = Buffer.from(String(header ?? '')), b = Buffer.from(want);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+/** Welche Container ein Push auslöst: gleiches Repository und Zweig, und es ist ein Update eingetragen. */
+export const hookTargets = (services, repo, ref) => services.filter((s) => s.update && s.github?.repo?.toLowerCase() === String(repo).toLowerCase() && `refs/heads/${s.github.branch ?? 'main'}` === ref);
+
 /** Nur Container aus services.json sind steuerbar; alles andere auf dem Server bleibt unberührt. */
 export const findService = (services, name) => services.find((s) => s.container === name) ?? null;
 export const ACTIONS = ['start', 'stop', 'restart'];

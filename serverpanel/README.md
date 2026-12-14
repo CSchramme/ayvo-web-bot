@@ -20,6 +20,16 @@ automatischem HTTPS. Caddy hat keine Größenbegrenzung für Uploads, der Fehler
 Danach ist `https://server.<DOMAIN>` die Verwaltung: Zustand, Speicher und CPU je Container, **Logs, Neustart, Start, Stopp und Update**
 (`git pull` und neu bauen, so wie in `services.json` eingetragen).
 
+## GitHub verbinden
+
+In `serverpanel/services.json` steht beim Container `"github": { "repo": "CSchramme/ayvo-web-bot", "branch": "main" }`. Der Reiter **GitHub** zeigt dann den Stand
+auf dem Server gegen den neuesten Commit auf GitHub, wie viele Änderungen fehlen, und mit **Jetzt aktualisieren** holt und baut die Verwaltung den neuesten Stand.
+Private Repositories: in `serverpanel/.env` `GITHUB_TOKEN` setzen (ein Token nur mit Lesezugriff auf dieses Repository).
+
+**Automatisch bei jedem Push:** In `serverpanel/.env` `GITHUB_WEBHOOK_SECRET` auf einen langen Zufallswert setzen und die Verwaltung neu starten. Bei GitHub unter
+*Settings > Webhooks > Add webhook*: Adresse `https://server.<DOMAIN>/hook/github`, Typ `application/json`, dasselbe Geheimnis, nur das Ereignis *push*. Danach
+aktualisiert sich der Server nach jedem Push auf den eingetragenen Zweig selbst. Ohne gültige Signatur lehnt die Verwaltung die Anfrage ab.
+
 ## Sicherheit
 
 - Anmeldung nur mit Discord und nur für `ADMIN_IDS`. Jede Aktion steht mit Person und Zeit im Log (`docker logs ayvo-serverpanel`).

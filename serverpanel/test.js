@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { demux, findService, sign, verify } from './lib.js';
+import { createHmac } from 'node:crypto';
+import { demux, findService, hookTargets, sign, verify, verifyHook } from './lib.js';
 
 const S = 'x'.repeat(32);
 const t = sign(S, '123', 1000, 5000);
@@ -16,4 +17,13 @@ assert.equal(demux(Buffer.from('Klartext mit TTY')), 'Klartext mit TTY');
 const svc = [{ container: 'ayvo-bot' }];
 assert.ok(findService(svc, 'ayvo-bot'));
 assert.equal(findService(svc, 'anderer'), null, 'nur Container aus services.json');
+const body = Buffer.from('{"ref":"refs/heads/main"}');
+const goodSig = `sha256=${createHmac('sha256', 'geheim').update(body).digest('hex')}`;
+assert.ok(verifyHook('geheim', body, goodSig), 'Webhook-Signatur gültig');
+assert.ok(!verifyHook('anders', body, goodSig), 'falsches Geheimnis');
+assert.ok(!verifyHook('geheim', body, undefined), 'ohne Signatur');
+assert.ok(!verifyHook('geheim', Buffer.from('{"ref":"x"}'), goodSig), 'veränderter Body');
+const gs = [{ container: 'a', update: 'x', github: { repo: 'Org/Repo', branch: 'main' } }, { container: 'b', github: { repo: 'Org/Repo' } }, { container: 'c', update: 'x', github: { repo: 'Org/Repo', branch: 'dev' } }];
+assert.deepEqual(hookTargets(gs, 'org/repo', 'refs/heads/main').map((s) => s.container), ['a'], 'nur passender Zweig mit Update');
+assert.deepEqual(hookTargets(gs, 'andere/repo', 'refs/heads/main'), []);
 console.log('serverpanel ok');

@@ -4,13 +4,14 @@ import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { ACTIONS, demux, findService, sign, verify } from './lib.js';
+import { ACTIONS, demux, findService, hookTargets, sign, verify, verifyHook } from './lib.js';
 
 const env = (k, d) => process.env[k]?.trim() || d;
 const SECRET = env('SESSION_SECRET'), CLIENT_ID = env('DISCORD_CLIENT_ID'), CLIENT_SECRET = env('DISCORD_CLIENT_SECRET');
 const PUBLIC_URL = env('PUBLIC_URL', '').replace(/\/$/, '');
 const ADMINS = new Set(env('ADMIN_IDS', '').split(/[\s,]+/).filter(Boolean));
 const PORT = Number(env('PORT', 3100));
+const HOOK_SECRET = env('GITHUB_WEBHOOK_SECRET'), GH_TOKEN = env('GITHUB_TOKEN');
 if (!SECRET || SECRET.length < 24 || !CLIENT_ID || !CLIENT_SECRET || !PUBLIC_URL || !ADMINS.size) {
   console.error('Fehlt: SESSION_SECRET (mind. 24 Zeichen), DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL, ADMIN_IDS. Siehe .env.example.');
   process.exit(1);
@@ -64,11 +65,48 @@ function update(s) {
   });
 }
 
+async function runUpdate(s, who) {
+  running.add(s.container);
+  try { const r = await update(s); audit(who, `update ${s.container} Code ${r.code}`); return r; } finally { running.delete(s.container); }
+}
+const sh = (cmd, cwd) => new Promise((ok) => { const p = spawn('sh', ['-c', cmd], { cwd, timeout: 15_000 }); let o = ''; p.stdout.on('data', (d) => { o += d; }); p.on('error', () => ok('')); p.on('close', () => ok(o.trim())); });
+
+/** Stand des Codes: lokal (git im Projektordner) gegen den neuesten Commit auf GitHub. */
+async function gitInfo(s) {
+  if (!s.github?.repo) return { connected: false };
+  const branch = s.github.branch ?? 'main';
+  const [local, subject] = s.dir ? (await sh("git log -1 --format='%H%n%s'", s.dir)).split('\n') : [];
+  const gh = (p) => fetch(`https://api.github.com/repos/${s.github.repo}${p}`, { headers: { 'User-Agent': 'ayvo-serverpanel', Accept: 'application/vnd.github+json', ...(GH_TOKEN && { Authorization: `Bearer ${GH_TOKEN}` }) } });
+  const r = await gh(`/commits/${enc(branch)}`);
+  if (!r.ok) return { connected: false, repo: s.github.repo, error: r.status === 404 ? 'Repository nicht gefunden (privat? dann GITHUB_TOKEN setzen)' : `GitHub: ${r.status}` };
+  const c = await r.json();
+  let behind = null;
+  if (local && local !== c.sha) { const cmp = await gh(`/compare/${local}...${c.sha}`); behind = cmp.ok ? (await cmp.json()).ahead_by : null; } else if (local) behind = 0;
+  return { connected: true, repo: s.github.repo, branch, webhook: !!HOOK_SECRET, local: local?.slice(0, 7) ?? null, localSubject: subject ?? null,
+    remote: c.sha.slice(0, 7), remoteSubject: c.commit.message.split('\n')[0], remoteBy: c.commit.author?.name, remoteAt: c.commit.author?.date, behind, url: c.html_url };
+}
+
+/** Push auf GitHub: Update der passenden Container, im Hintergrund. Nur mit gültiger Signatur. */
+async function githubHook(req, res) {
+  if (!HOOK_SECRET) return send(res, 503, { error: 'GITHUB_WEBHOOK_SECRET fehlt.' });
+  const parts = []; let size = 0;
+  for await (const c of req) { size += c.length; if (size > 1_000_000) return send(res, 413, { error: 'Zu groß.' }); parts.push(c); }
+  const body = Buffer.concat(parts);
+  if (!verifyHook(HOOK_SECRET, body, req.headers['x-hub-signature-256'])) return send(res, 401, { error: 'Signatur falsch.' });
+  if (req.headers['x-github-event'] === 'ping') return send(res, 200, { ok: true });
+  if (req.headers['x-github-event'] !== 'push') return send(res, 202, { ignored: true });
+  const p = JSON.parse(body.toString());
+  const targets = hookTargets(services, p.repository?.full_name, p.ref).filter((s) => !running.has(s.container));
+  for (const s of targets) runUpdate(s, `GitHub-Push (${p.pusher?.name ?? '?'})`).catch(console.error);
+  return send(res, 202, { updating: targets.map((s) => s.container) });
+}
+
 // ---------- Web ----------
 const cookies = (req) => Object.fromEntries(String(req.headers.cookie ?? '').split(/;\s*/).map((c) => c.split(/=(.*)/s).slice(0, 2)));
 const cookie = (n, v, age) => `${n}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
 const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { ...HEAD, 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }); res.end(type === 'application/json' ? JSON.stringify(body) : body); };
-const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/app.css': ['app.css', 'text/css'] };
+const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/app.css': ['app.css', 'text/css'],
+  '/mark.png': ['mark.png', 'image/png'], '/favicon.png': ['favicon.png', 'image/png'], '/ayvo.woff2': ['ayvo.woff2', 'font/woff2'] };
 
 createServer(async (req, res) => {
   try {
@@ -92,8 +130,11 @@ createServer(async (req, res) => {
     }
     if (req.method === 'GET' && FILES[path]) {
       const [f, type] = FILES[path];
-      return send(res, 200, (await readFile(new URL(`./public/${f}`, import.meta.url))).toString(), type);
+      const data = await readFile(new URL(`./public/${f}`, import.meta.url));
+      if (!type.startsWith('text')) { res.writeHead(200, { ...HEAD, 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' }); return res.end(data); }
+      return send(res, 200, data.toString(), type);
     }
+    if (req.method === 'POST' && path === '/hook/github') return githubHook(req, res);
     if (!path.startsWith('/api/')) return send(res, 404, 'Nicht gefunden', 'text/plain');
     const who = verify(SECRET, cookies(req).sv);
     if (!who || !ADMINS.has(who)) return send(res, 401, { error: 'Nicht angemeldet.' });
@@ -101,7 +142,7 @@ createServer(async (req, res) => {
       if (!req.headers['content-type']?.startsWith('application/json') || (req.headers.origin && req.headers.origin !== PUBLIC_URL)) return send(res, 403, { error: 'Nicht erlaubt.' });
     }
     if (req.method === 'GET' && path === '/api/services') return send(res, 200, { services: await overview() });
-    const m = path.match(/^\/api\/services\/([\w.-]+)\/(logs|start|stop|restart|update)$/);
+    const m = path.match(/^\/api\/services\/([\w.-]+)\/(logs|git|start|stop|restart|update)$/);
     const s = m && findService(services, m[1]);
     if (!s) return send(res, 404, { error: 'Container nicht in services.json.' });
     const [, , act] = m;
@@ -109,6 +150,7 @@ createServer(async (req, res) => {
       const r = await docker('GET', `/containers/${enc(s.container)}/logs?stdout=1&stderr=1&tail=300&timestamps=1`);
       return send(res, 200, { log: demux(r.body) });
     }
+    if (act === 'git' && req.method === 'GET') return send(res, 200, await gitInfo(s));
     if (req.method !== 'POST') return send(res, 405, { error: 'POST erwartet.' });
     audit(who, `${act} ${s.container}`);
     if (ACTIONS.includes(act)) {
@@ -117,8 +159,8 @@ createServer(async (req, res) => {
     }
     if (!s.update) return send(res, 400, { error: 'Für diesen Container ist kein Update eingerichtet.' });
     if (running.has(s.container)) return send(res, 409, { error: 'Update läuft schon.' });
-    running.add(s.container);
-    try { const r = await update(s); audit(who, `update ${s.container} Code ${r.code}`); return send(res, 200, { ok: r.code === 0, output: r.out }); } finally { running.delete(s.container); }
+    const r = await runUpdate(s, who);
+    return send(res, 200, { ok: r.code === 0, output: r.out });
   } catch (err) {
     console.error(err);
     send(res, 500, { error: 'Interner Fehler.' });
