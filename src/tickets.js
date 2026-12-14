@@ -81,6 +81,12 @@ export async function openTicket(i, type) {
 }
 
 /** Legt den privaten Ticket-Thread an, begrüßt und protokolliert. Auch für Bewerbungen über die Website. */
+// Status am Thread-Namen: rot offen, gelb in Bearbeitung (übernommen), grün abgeschlossen. Discord erlaubt nur 2 Umbenennungen je 10 Minuten,
+// darum nicht abwarten (der Name zieht eben nach) und nur umbenennen, wenn er sich ändert.
+const DOT = { open: '🔴', work: '🟡', done: '🟢' };
+const dotName = (name, s) => `${DOT[s]} ${name.replace(/^[🔴🟡🟢]\s*/u, '')}`.slice(0, 100);
+const setDot = (thread, s) => { if (thread && thread.name !== dotName(thread.name, s)) thread.setName(dotName(thread.name, s)).catch(() => {}); };
+
 export async function openThread(guild, member, type, subject, details, pingKeys) {
   const t = TICKET_TYPES[type];
   const num = String(++state.ticketCount).padStart(4, '0');
@@ -88,7 +94,7 @@ export async function openThread(guild, member, type, subject, details, pingKeys
 
   const support = guild.channels.cache.get(state.channels.support);
   const thread = await support.threads.create({
-    name: `${num} · ${t.label} · ${member.user.username}`.slice(0, 100),
+    name: dotName(`${num} · ${t.label} · ${member.user.username}`, 'open'),
     type: ChannelType.PrivateThread,
     invitable: false,
     autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek,
@@ -109,6 +115,7 @@ export async function openThread(guild, member, type, subject, details, pingKeys
     Object.assign(ticket, { claimedBy: pick.id, claimedByName: pick.displayName, claimedAt: Date.now(), assignedAuto: true });
     save();
     await thread.members.add(pick.id).catch(() => {});
+    setDot(thread, 'work');
   }
   const load = type === 'apply' ? '' : waitText((await activeTeam(guild, ticket)).length);
   // Jedes neue Ticket pingt das ganze Support-Team (Bewerbungen: die Leitungen), auch wenn es schon jemandem zugewiesen ist
@@ -169,6 +176,7 @@ export async function claim(client, id, member) {
   Object.assign(t, { claimedBy: member.id, claimedByName: member.displayName, claimedAt: Date.now() });
   save();
   const thread = await threadOf(client, id);
+  setDot(thread, 'work');
   await thread?.send({ content: `${em('support')} <@${member.id}> kümmert sich ab jetzt um dein Ticket.`, allowedMentions: { parse: [] } });
   log(member.guild, card({ sections: [`### ${em('support')} Ticket #${t.num} übernommen
 von <@${member.id}> · <#${id}>`] }));
@@ -211,6 +219,7 @@ export async function unclaim(client, id, member) {
   delete t.claimedBy; delete t.claimedByName; delete t.claimedAt;
   save();
   const thread = await threadOf(client, id);
+  setDot(thread, 'open');
   await thread?.send({ content: `${em('info')} Das Ticket ist wieder frei. Gleich übernimmt ein anderes Teammitglied.`, allowedMentions: { parse: [] } });
   log(member.guild, card({ sections: [`### ${em('info')} Ticket #${t.num} freigegeben\nvon <@${member.id}> (vorher bei ${before}) · <#${id}>`] }));
   return null;
@@ -275,7 +284,7 @@ Im Anhang findest du den kompletten Verlauf zum Nachlesen. Neue Fragen? Öffne j
       rows: view('Im Browser ansehen'),
     })).catch(() => {}); // DMs geschlossen: dann eben nicht
   }
-  await thread?.edit({ locked: true, archived: true, reason: `Ticket ${t.num} geschlossen` });
+  await thread?.edit({ name: dotName(thread.name, 'done'), locked: true, archived: true, reason: `Ticket ${t.num} geschlossen` });
   return null;
 }
 
