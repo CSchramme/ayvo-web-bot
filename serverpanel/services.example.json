@@ -1,0 +1,4 @@
+[
+  { "container": "ayvo-bot", "label": "Ayvo Bot und Team-Panel", "dir": "/opt/ayvo", "update": "git pull --ff-only && docker compose up -d --build bot" },
+  { "container": "ayvo-caddy", "label": "Webserver (HTTPS)" }
+]

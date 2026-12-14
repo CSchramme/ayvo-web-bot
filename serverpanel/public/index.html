@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Ayvo Server-Verwaltung</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="bar"><strong>AYVO</strong><span class="muted">Server-Verwaltung</span><span id="who" class="grow"></span><button id="refresh" class="btn" type="button">Aktualisieren</button></header>
+<main>
+  <div id="login" hidden><p>Bitte mit Discord anmelden. Nur die Leitung hat Zugriff.</p><a class="btn primary" href="/login">Mit Discord anmelden</a></div>
+  <div id="list" class="list"></div>
+</main>
+<dialog id="out"><h2 id="out-title"></h2><pre id="out-text"></pre><form method="dialog"><button class="btn">Schließen</button></form></dialog>
+<div id="toast" role="status"></div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

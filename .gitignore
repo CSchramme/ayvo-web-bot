@@ -3,3 +3,7 @@ node_modules/
 data/
 *.zip
 desktop/dist/
+
+# Server-Verwaltung (Docker-Betrieb)
+serverpanel/.env
+serverpanel/services.json

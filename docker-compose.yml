@@ -1,0 +1,41 @@
+# Alles auf einem Server: Bot mit Team-Panel, Server-Verwaltung und HTTPS-Webserver.
+# Start: docker compose up -d --build   (Anleitung: serverpanel/README.md)
+name: ayvo
+services:
+  bot:
+    build: .
+    container_name: ayvo-bot
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    expose: ["3000"]
+
+  serverpanel:
+    build: ./serverpanel
+    container_name: ayvo-serverpanel
+    restart: unless-stopped
+    env_file: serverpanel/.env
+    environment:
+      PUBLIC_URL: https://server.${DOMAIN}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./serverpanel/services.json:/app/services.json:ro
+      - /opt/ayvo:/opt/ayvo   # gleicher Pfad wie auf dem Server, fürs Update: git pull und docker compose im Projektordner
+    expose: ["3100"]
+
+  caddy:
+    image: caddy:2
+    container_name: ayvo-caddy
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

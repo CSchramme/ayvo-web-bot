@@ -1,0 +1,126 @@
+// Server-Verwaltung: kleine Website zum Steuern der Docker-Container (Bot, Mail ...). Anmeldung mit Discord, nur ADMIN_IDS.
+// Läuft selbst im Container mit dem Docker-Socket. Ohne Abhängigkeiten, nur Node.
+import { createServer, request } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { ACTIONS, demux, findService, sign, verify } from './lib.js';
+
+const env = (k, d) => process.env[k]?.trim() || d;
+const SECRET = env('SESSION_SECRET'), CLIENT_ID = env('DISCORD_CLIENT_ID'), CLIENT_SECRET = env('DISCORD_CLIENT_SECRET');
+const PUBLIC_URL = env('PUBLIC_URL', '').replace(/\/$/, '');
+const ADMINS = new Set(env('ADMIN_IDS', '').split(/[\s,]+/).filter(Boolean));
+const PORT = Number(env('PORT', 3100));
+if (!SECRET || SECRET.length < 24 || !CLIENT_ID || !CLIENT_SECRET || !PUBLIC_URL || !ADMINS.size) {
+  console.error('Fehlt: SESSION_SECRET (mind. 24 Zeichen), DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL, ADMIN_IDS. Siehe .env.example.');
+  process.exit(1);
+}
+const services = JSON.parse(await readFile(new URL('./services.json', import.meta.url), 'utf8'));
+const SECURE = PUBLIC_URL.startsWith('https');
+const SOCK = env('DOCKER_SOCKET', '/var/run/docker.sock');
+const HEAD = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'" };
+
+// ---------- Docker ----------
+const docker = (method, path) => new Promise((ok, fail) => {
+  const r = request({ socketPath: SOCK, path, method, timeout: 120_000 }, (res) => {
+    const parts = [];
+    res.on('data', (c) => parts.push(c));
+    res.on('end', () => ok({ status: res.statusCode, body: Buffer.concat(parts) }));
+  });
+  r.on('error', fail).on('timeout', () => r.destroy(new Error('Docker antwortet nicht')));
+  r.end();
+});
+const json = async (path) => JSON.parse((await docker('GET', path)).body.toString());
+const enc = encodeURIComponent;
+
+async function overview() {
+  const list = await json('/containers/json?all=1');
+  return Promise.all(services.map(async (s) => {
+    const c = list.find((x) => x.Names.includes(`/${s.container}`));
+    const out = { container: s.container, label: s.label ?? s.container, canUpdate: !!s.update, state: c?.State ?? 'fehlt', status: c?.Status ?? 'Container nicht gefunden' };
+    if (c?.State === 'running') {
+      const st = await json(`/containers/${enc(s.container)}/stats?stream=false`).catch(() => null);
+      if (st?.memory_stats?.usage) {
+        out.mem = st.memory_stats.usage - (st.memory_stats.stats?.inactive_file ?? st.memory_stats.stats?.cache ?? 0);
+        const dc = st.cpu_stats.cpu_usage.total_usage - st.precpu_stats.cpu_usage.total_usage;
+        const ds = st.cpu_stats.system_cpu_usage - st.precpu_stats.system_cpu_usage;
+        out.cpu = ds > 0 ? (dc / ds) * (st.cpu_stats.online_cpus ?? 1) * 100 : 0;
+      }
+    }
+    return out;
+  }));
+}
+
+const audit = (who, what) => console.log(`${new Date().toISOString()} ${who} ${what}`);
+const running = new Set(); // ein Update je Container gleichzeitig
+function update(s) {
+  return new Promise((ok) => {
+    let out = '';
+    const p = spawn('sh', ['-c', s.update], { cwd: s.dir, timeout: 600_000 });
+    p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
+    p.on('error', (e) => ok({ code: -1, out: e.message }));
+    p.on('close', (code) => ok({ code, out: out.slice(-4000) }));
+  });
+}
+
+// ---------- Web ----------
+const cookies = (req) => Object.fromEntries(String(req.headers.cookie ?? '').split(/;\s*/).map((c) => c.split(/=(.*)/s).slice(0, 2)));
+const cookie = (n, v, age) => `${n}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
+const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { ...HEAD, 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }); res.end(type === 'application/json' ? JSON.stringify(body) : body); };
+const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/app.css': ['app.css', 'text/css'] };
+
+createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, PUBLIC_URL);
+    const path = url.pathname;
+    if (req.method === 'GET' && path === '/login') {
+      const state = randomBytes(16).toString('hex');
+      res.setHeader('Set-Cookie', cookie('oauth', state, 600));
+      res.writeHead(302, { ...HEAD, Location: `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: CLIENT_ID, response_type: 'code', redirect_uri: `${PUBLIC_URL}/callback`, scope: 'identify', state })}` });
+      return res.end();
+    }
+    if (req.method === 'GET' && path === '/callback') {
+      const state = cookies(req).oauth;
+      if (!state || url.searchParams.get('state') !== state || !url.searchParams.get('code')) return send(res, 400, 'Anmeldung fehlgeschlagen. Bitte /login noch einmal öffnen.', 'text/plain');
+      const tok = await fetch('https://discord.com/api/oauth2/token', { method: 'POST', body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, grant_type: 'authorization_code', code: url.searchParams.get('code'), redirect_uri: `${PUBLIC_URL}/callback` }) }).then((r) => r.json());
+      const me = tok.access_token && await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${tok.access_token}` } }).then((r) => r.json());
+      if (!me?.id || !ADMINS.has(me.id)) { audit(me?.id ?? '?', 'Anmeldung abgelehnt'); return send(res, 403, 'Kein Zugriff. Die Server-Verwaltung ist nur für die Leitung.', 'text/plain'); }
+      audit(me.id, 'angemeldet');
+      res.writeHead(302, { ...HEAD, Location: '/', 'Set-Cookie': [cookie('sv', sign(SECRET, me.id, 12 * 3600e3), 12 * 3600), cookie('oauth', '', 0)] });
+      return res.end();
+    }
+    if (req.method === 'GET' && FILES[path]) {
+      const [f, type] = FILES[path];
+      return send(res, 200, (await readFile(new URL(`./public/${f}`, import.meta.url))).toString(), type);
+    }
+    if (!path.startsWith('/api/')) return send(res, 404, 'Nicht gefunden', 'text/plain');
+    const who = verify(SECRET, cookies(req).sv);
+    if (!who || !ADMINS.has(who)) return send(res, 401, { error: 'Nicht angemeldet.' });
+    if (req.method === 'POST') { // CSRF: nur JSON, nur von der eigenen Adresse
+      if (!req.headers['content-type']?.startsWith('application/json') || (req.headers.origin && req.headers.origin !== PUBLIC_URL)) return send(res, 403, { error: 'Nicht erlaubt.' });
+    }
+    if (req.method === 'GET' && path === '/api/services') return send(res, 200, { services: await overview() });
+    const m = path.match(/^\/api\/services\/([\w.-]+)\/(logs|start|stop|restart|update)$/);
+    const s = m && findService(services, m[1]);
+    if (!s) return send(res, 404, { error: 'Container nicht in services.json.' });
+    const [, , act] = m;
+    if (act === 'logs' && req.method === 'GET') {
+      const r = await docker('GET', `/containers/${enc(s.container)}/logs?stdout=1&stderr=1&tail=300&timestamps=1`);
+      return send(res, 200, { log: demux(r.body) });
+    }
+    if (req.method !== 'POST') return send(res, 405, { error: 'POST erwartet.' });
+    audit(who, `${act} ${s.container}`);
+    if (ACTIONS.includes(act)) {
+      const r = await docker('POST', `/containers/${enc(s.container)}/${act}${act === 'start' ? '' : '?t=20'}`);
+      return send(res, r.status < 300 || r.status === 304 ? 200 : 502, r.status < 300 || r.status === 304 ? { ok: true } : { error: `Docker: ${r.body.toString().slice(0, 200)}` });
+    }
+    if (!s.update) return send(res, 400, { error: 'Für diesen Container ist kein Update eingerichtet.' });
+    if (running.has(s.container)) return send(res, 409, { error: 'Update läuft schon.' });
+    running.add(s.container);
+    try { const r = await update(s); audit(who, `update ${s.container} Code ${r.code}`); return send(res, 200, { ok: r.code === 0, output: r.out }); } finally { running.delete(s.container); }
+  } catch (err) {
+    console.error(err);
+    send(res, 500, { error: 'Interner Fehler.' });
+  }
+}).listen(PORT, () => console.log(`Server-Verwaltung auf Port ${PORT}`));
