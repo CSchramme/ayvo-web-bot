@@ -124,7 +124,7 @@ const writable = (role) => CATEGORIES.flatMap((cat) => cat.channels.filter((c) =
   .filter((c) => { const ow = merged(cat.perms, c.perms); const keys = [role, 'member', 'team']; return can(keys, ow, P.ViewChannel) && can(keys, ow, P.SendMessages); })
   .map((c) => c.key));
 for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
-  assert.deepEqual(writable(role), ['general', 'counting', 'setups', 'ideas', 'offtopic', 'honeypot', 'betaFeedback', 'teamChat'], `${role} schreibt zu viel`);
+  assert.deepEqual(writable(role), ['honeypot', 'general', 'counting', 'setups', 'ideas', 'offtopic', 'betaFeedback', 'teamChat'], `${role} schreibt zu viel`);
 }
 
 // Drive als WebDAV, so wie der Windows-Explorer fragt: leer anlegen, Inhalt schreiben, Ordner, Umbenennen, Verschieben, Kopieren, Löschen
