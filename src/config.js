@@ -263,6 +263,12 @@ export const CATEGORIES = [
     { key: 'veltronNews', emoji: '📢', name: 'veltron-news', topic: 'Neuigkeiten zur Partnerschaft mit Veltron. Nur die Leitung schreibt hier.', perms: { everyone: { deny: WRITE }, veltron: { deny: WRITE } } },
     { key: 'veltronChat', emoji: '💬', name: 'veltron-chat', topic: 'Austausch zwischen Veltron und der Ayvo-Leitung. Alle hier schreiben.', perms: { veltron: { allow: WRITE } } },
   ] },
+  // Bewerbungsgespräche: Kennenlerngespräche mit Bewerbern. Nur das Team sieht die Kanäle und holt Bewerber per Verschieben (Lounge) herein.
+  { key: 'catInterview', name: 'Bewerbungsgespräche', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
+    { key: 'interview1', emoji: '🎙️', name: 'Gespräch 1', voice: true },
+    { key: 'interview2', emoji: '🎙️', name: 'Gespräch 2', voice: true },
+    { key: 'interview3', emoji: '🎙️', name: 'Gespräch 3', voice: true },
+  ] },
   // Protokolle: was der Bot und Discord melden. Das ganze Team sieht sie, schreiben tut nur der Bot.
   { key: 'catLogs', name: 'Protokolle', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
     { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
@@ -274,13 +280,14 @@ export const CATEGORIES = [
   ] },
   // Büro (nur fürs Team, ganz unten): Termin bei den hochrangigen Rollen (OFFICE). In den Büro-Warteraum, in #rezeption
   // die Person auswählen, sie bekommt in #büro-anfragen einen Ping und holt einen per "Annehmen" in einen privaten Büro-Raum.
-  { key: 'catOffice', name: 'Büro', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
+  // Partner sehen von Büro nur Rezeption und Büro-Warteraum (büro-anfragen bleibt zu)
+  { key: 'catOffice', name: 'Büro', perms: { everyone: { deny: [P.ViewChannel] }, partner: { allow: READ }, ...staffSee }, channels: [
     { key: 'reception', emoji: '🛎️', name: 'rezeption', topic: 'Termin im Büro: erst in den Büro-Warteraum, dann hier auswählen, zu wem du möchtest.',
       perms: { everyone: { deny: WRITE } } },
     { key: 'officeWait', emoji: '🪑', name: 'Büro-Warteraum', voice: true,
       perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
     { key: 'officeRequests', emoji: '📨', name: 'büro-anfragen', topic: 'Anfragen aus der Rezeption. Annehmen holt die Person in einen privaten Büro-Raum.',
-      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !OFFICE.includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])),
+      perms: { everyone: { deny: WRITE }, partner: { deny: [P.ViewChannel] }, ...Object.fromEntries(STAFF.filter((k) => !OFFICE.includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])),
                ...Object.fromEntries(OFFICE.map((k) => [k, { allow: [P.ViewChannel] }])) } },
   ] },
 ];
