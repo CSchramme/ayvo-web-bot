@@ -45,7 +45,7 @@ services:
     network_mode: host
     profiles: ["turn"]
     command: >
-      -n --log-file=stdout --fingerprint --no-cli --no-tls --no-dtls
+      -n --log-file=stdout --fingerprint --no-tls
       --listening-port=3478 --min-port=49160 --max-port=49200
       --use-auth-secret --static-auth-secret=${MEET_TURN_SECRET}
       --realm=${DOMAIN} --no-multicast-peers
