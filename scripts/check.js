@@ -12,6 +12,7 @@ import { grantable } from '../src/team.js';
 import { validateApplication } from '../src/apply.js';
 import { validateTeamData } from '../src/teamdata.js';
 import { PermissionFlagsBits as P } from 'discord.js';
+import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 
 // Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
 const roleKeys = new Set(ROLES.map((r) => r.key));
@@ -315,6 +316,25 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.equal(vaultApi('POST', made.id, 'delete', {}, mgmt, key)[0], 200);
   assert.ok(!state.vault.entries[made.id]);
   if (roleBefore === undefined) delete state.roles.management;
+}
+
+// Shop: Bankdaten nie im öffentlichen Katalog, Prüfsumme der IBAN, ungültige Bestellungen werden abgelehnt (ohne etwas zu speichern)
+assert.ok(ibanOk('DE89370400440532013000') && !ibanOk('DE89370400440532013001'), 'IBAN-Prüfsumme');
+assert.ok(!JSON.stringify(publicCatalog()).includes('iban'), 'Bankdaten gehören nicht in den öffentlichen Katalog');
+assert.ok(publicCatalog().payments.filter((p) => ['stripe', 'paypal'].includes(p.id)).every((p) => !p.available), 'Stripe/PayPal sind nicht eingerichtet');
+{
+  const shopBefore = JSON.stringify([state.shop.seq, Object.keys(state.shop.orders)]);
+  const ok = { items: [{ id: 'ayvo-display', qty: 1, cfg: { finish: 'weiss', mount: 'wand', extras: [] } }], shipping: 'standard', payment: 'anfrage', agree: false,
+    customer: { name: 'Test', email: 'test@example.com', street: 'Weg 1', zip: '10115', city: 'Berlin' } };
+  const err = (b) => placeOrder(b, `check-${Math.random()}`);
+  assert.equal(err(ok)[0], 400, 'ohne Zustimmung keine Bestellung');
+  assert.equal(err({ ...ok, agree: true, items: [{ ...ok.items[0], cfg: { finish: 'weiss', mount: 'fuss', extras: ['kabel'] } }] })[1].error, 'Ungültiges Extra.', 'Kabelabdeckung nur mit Wandmontage');
+  assert.equal(err({ ...ok, agree: true, items: [{ ...ok.items[0], qty: 0 }] })[0], 400, 'Menge 0');
+  assert.equal(err({ ...ok, agree: true, payment: 'stripe' })[0], 400, 'nicht eingerichtete Zahlungsart');
+  assert.equal(err({ ...ok, agree: true, customer: { ...ok.customer, email: 'kaputt' } })[0], 400, 'E-Mail prüfen');
+  assert.equal(placeOrder(ok, 'check-limit') && [1, 2, 3, 4, 5, 6].map(() => placeOrder(ok, 'check-limit')[0]).pop(), 429, 'Rate-Limit je Adresse');
+  assert.equal(JSON.stringify([state.shop.seq, Object.keys(state.shop.orders)]), shopBefore, 'abgelehnte Bestellungen speichern nichts');
+  assert.ok(catalog().products.every((p) => p.price > 0));
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

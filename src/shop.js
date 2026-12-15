@@ -1,0 +1,205 @@
+// Ayvo Shop (Server): Katalog, Bestellungen und Verwaltung. Preise rechnet immer der Server, der Browser schickt nur Auswahl und Mengen.
+// Alles liegt in data/state.json unter state.shop (nicht im Repo). Es gibt keinen Zahlungsanbieter: nur Anfrage und Vorkasse.
+import { limited } from './mail.js';
+import { save, state } from './ui.js';
+import { canVault } from './vault.js';
+
+state.shop ??= {};
+const S = state.shop;
+S.seq ??= 0; S.orders ??= {}; S.products ??= {}; S.mounts ??= {}; S.extras ??= {}; S.bank ??= {};
+S.shipping ??= {}; S.payments ??= { anfrage: true, vorkasse: true };
+
+/** Verwaltung: wer auch den Passwort-Tresor sieht (Founder, Co-Founder, Discord Manager, Management). */
+export const canShopAdmin = canVault;
+
+// ---------- Standardkatalog (Beispielwerte aus ayvohome/ayvo-shop, vorläufig). Änderungen der Verwaltung liegen als Überschreibung in state.shop ----------
+export const FINISH = { weiss: { label: 'Kreideweiß', hex: '#ecebe6' }, graphit: { label: 'Graphit', hex: '#2b2c30' }, sand: { label: 'Sand', hex: '#d6c8b2' } };
+const MOUNTS = { wand: { label: 'Wandmontage', text: 'Mit flacher Wandhalterung.', price: 0 }, fuss: { label: 'Standfuß', text: 'Für Sideboard, Regal oder Küche.', price: 49 }, ohne: { label: 'Ohne Halterung', text: 'Wenn du schon eine hast.', price: 0 } };
+const EXTRAS = { kabel: { label: 'Kabelabdeckung', text: 'Verdeckt das Kabel an der Wand. Nur mit Wandmontage.', price: 19, needs: 'wand' }, beratung: { label: 'Montage-Beratung', text: 'Wir melden uns und besprechen die Montage mit dir.', price: 0 } };
+const PRODUCTS = [
+  { id: 'ayvo-display', name: 'Ayvo Display', cat: 'Display', art: 'display', price: 399, mounts: true, extras: ['kabel', 'beratung'],
+    short: 'Ein Bildschirm. Dein ganzes Zuhause.',
+    text: 'Das Ayvo Display ist die zentrale Oberfläche für dein vernetztes Zuhause. Licht, Raumklima, Beschattung und Szenen liegen übersichtlich auf einem klaren Touchscreen. Die genauen technischen Daten ergänzen wir, sobald sie final sind.',
+    features: ['Zentrale Übersicht für dein Zuhause', 'Kacheln für Licht, Raumklima, Beschattung und Szenen', 'An der Wand oder auf dem Standfuß', 'Ruhiges, zeitloses Design'],
+    inBox: ['Ayvo Display', 'Gewählte Halterung'] },
+  { id: 'ayvo-wandhalterung', name: 'Ayvo Wandhalterung', cat: 'Montage', art: 'wall', price: 39,
+    short: 'Flach an der Wand. Fast unsichtbar.', text: 'Die Ayvo Wandhalterung hält dein Display flach an der Wand.',
+    features: ['Flache Montage', 'Passend zum Ayvo Display'], inBox: ['Ayvo Wandhalterung'] },
+  { id: 'ayvo-standfuss', name: 'Ayvo Standfuß', cat: 'Standfuß', art: 'stand', price: 59,
+    short: 'Für Sideboard, Regal und Küche.', text: 'Mit dem Ayvo Standfuß steht dein Display sicher und im angenehmen Winkel.',
+    features: ['Angenehmer Blickwinkel', 'Passend zum Ayvo Display'], inBox: ['Ayvo Standfuß'] },
+  { id: 'ayvo-display-set', name: 'Ayvo Display Set', cat: 'Set', art: 'set', price: 469, was: 497,
+    short: 'Display, Wandhalterung und Standfuß.', text: 'Das Set enthält das Ayvo Display, die Ayvo Wandhalterung und den Ayvo Standfuß. So kannst du jederzeit wechseln.',
+    features: ['Display, Wandhalterung und Standfuß', 'Alles in derselben Ausführung'], inBox: ['Ayvo Display', 'Ayvo Wandhalterung', 'Ayvo Standfuß'] },
+];
+const SHIPPING = [
+  { id: 'standard', label: 'Standardversand', text: 'Versand innerhalb Deutschlands. Der Liefertermin steht erst mit dem Verkaufsstart fest.', price: 4.9, freeFrom: 99, active: true },
+  { id: 'abholung', label: 'Abholung nach Absprache', text: 'Wir sprechen Ort und Zeit mit dir ab. Kein Versand.', price: 0, freeFrom: null, active: true },
+];
+const PAYMENTS = [
+  { id: 'anfrage', label: 'Unverbindliche Anfrage', text: 'Du zahlst jetzt nichts. Wir melden uns mit Lieferzeit und Zahlungsweg.' },
+  { id: 'vorkasse', label: 'Vorkasse per Überweisung', text: 'Du bekommst nach der Bestellung die Bankdaten und überweist mit der Bestellnummer als Verwendungszweck.' },
+];
+// Nur vorbereitet: kein Konto beim Anbieter eingerichtet, deshalb nicht wählbar
+const PREPARED = [{ id: 'stripe', label: 'Karte (Stripe)' }, { id: 'paypal', label: 'PayPal' }];
+
+const cents = (eur) => Math.round(Number(eur) * 100);
+const num = (v, lo, hi) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * 100) / 100 : null; };
+const txt = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** Katalog mit den Änderungen aus der Verwaltung. all: auch ausgeblendete Produkte. */
+export function catalog(all = false) {
+  const products = PRODUCTS.map((p) => {
+    const o = S.products[p.id] ?? {};
+    return { ...p, name: o.name ?? p.name, short: o.short ?? p.short, price: o.price ?? p.price, was: 'was' in o ? o.was : p.was, active: o.active !== false };
+  }).filter((p) => all || p.active).map((p) => (p.was ? p : { ...p, was: undefined }));
+  const mounts = Object.fromEntries(Object.entries(MOUNTS).map(([k, m]) => [k, { ...m, price: S.mounts[k] ?? m.price }]));
+  const extras = Object.fromEntries(Object.entries(EXTRAS).map(([k, e]) => [k, { ...e, price: S.extras[k] ?? e.price }]));
+  return { products, mounts, extras, finish: FINISH };
+}
+const shippingList = () => SHIPPING.map((s) => ({ ...s, ...(S.shipping[s.id] ?? {}) }));
+const bankOk = () => !!(S.bank.iban && S.bank.holder);
+const paymentList = () => [
+  ...PAYMENTS.map((p) => ({ ...p, available: S.payments[p.id] !== false && (p.id !== 'vorkasse' || bankOk()), reason: p.id === 'vorkasse' && !bankOk() ? 'Bankdaten fehlen noch' : '' })),
+  ...PREPARED.map((p) => ({ ...p, text: 'Noch nicht eingerichtet.', available: false, reason: 'Noch nicht verfügbar' })),
+];
+
+/** Was der Shop im Browser braucht. Bankdaten gehören nie dazu. */
+export const publicCatalog = () => ({ ...catalog(), shipping: shippingList().filter((s) => s.active), payments: paymentList() });
+
+// ---------- Bestellung ----------
+const EMAIL = /^[^\s@<>,;:"()[\]\\]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+
+/** Prüft Auswahl und Kundendaten, rechnet neu und legt die Bestellung an. Gibt [Status, Antwort] zurück. */
+export function placeOrder(body, ip) {
+  if (limited(`shop:${ip}`, 5, 15 * 60_000) || limited('shop:all', 120, 60 * 60_000)) return [429, { error: 'Zu viele Bestellungen in kurzer Zeit. Bitte versuche es später noch einmal.' }];
+  const cat = catalog(), byId = Object.fromEntries(cat.products.map((p) => [p.id, p]));
+  if (!Array.isArray(body?.items) || !body.items.length || body.items.length > 20) return [400, { error: 'Der Warenkorb ist leer oder zu groß.' }];
+  const items = [];
+  for (const it of body.items) {
+    const p = byId[it?.id], c = it?.cfg ?? {};
+    if (!p) return [400, { error: 'Ein Artikel ist nicht mehr im Angebot. Bitte lege den Warenkorb neu an.' }];
+    const qty = Number(it.qty);
+    if (!Number.isInteger(qty) || qty < 1 || qty > 20) return [400, { error: 'Ungültige Menge.' }];
+    if (!cat.finish[c.finish]) return [400, { error: 'Ungültige Ausführung.' }];
+    const mount = p.mounts ? c.mount : null;
+    if (p.mounts && !cat.mounts[mount]) return [400, { error: 'Ungültige Montage.' }];
+    const ex = [...new Set(Array.isArray(c.extras) ? c.extras : [])];
+    for (const e of ex) if (!(p.extras ?? []).includes(e) || (cat.extras[e].needs && cat.extras[e].needs !== mount)) return [400, { error: 'Ungültiges Extra.' }];
+    const unit = cents(p.price) + (mount ? cents(cat.mounts[mount].price) : 0) + ex.reduce((s, e) => s + cents(cat.extras[e].price), 0);
+    const cfgText = [cat.finish[c.finish].label, mount && cat.mounts[mount].label, ...ex.map((e) => cat.extras[e].label)].filter(Boolean).join(' · ');
+    items.push({ id: p.id, name: p.name, qty, cfg: { finish: c.finish, mount, extras: ex }, cfgText, unit, line: unit * qty });
+  }
+  const itemsCents = items.reduce((s, i) => s + i.line, 0);
+  const ship = shippingList().find((s) => s.id === body.shipping && s.active);
+  if (!ship) return [400, { error: 'Bitte wähle eine Versandart.' }];
+  const shipCents = ship.freeFrom != null && itemsCents >= cents(ship.freeFrom) ? 0 : cents(ship.price);
+  const pay = paymentList().find((p) => p.id === body.payment);
+  if (!pay?.available) return [400, { error: 'Diese Zahlungsart ist nicht verfügbar.' }];
+  const c = body.customer ?? {};
+  const customer = { name: txt(c.name, 80), email: txt(c.email, 120), phone: txt(c.phone, 30), street: txt(c.street, 100), zip: txt(c.zip, 10), city: txt(c.city, 60), country: 'Deutschland', note: txt(c.note, 300) };
+  if (customer.name.length < 2) return [400, { error: 'Bitte gib deinen Namen an.' }];
+  if (!EMAIL.test(customer.email)) return [400, { error: 'Bitte gib eine gültige E-Mail-Adresse an.' }];
+  if (customer.street.length < 3 || !/^[0-9A-Za-z -]{4,10}$/.test(customer.zip) || customer.city.length < 2) return [400, { error: 'Bitte gib Straße, Postleitzahl und Ort an.' }];
+  if (body.agree !== true) return [400, { error: 'Bitte bestätige AGB und Datenschutz.' }];
+
+  const number = `AY-${new Date().getFullYear()}-${String(++S.seq).padStart(4, '0')}`;
+  const at = Date.now();
+  S.orders[number] = { number, at, status: 'neu', note: '', customer, items, itemsCents, shipping: { id: ship.id, label: ship.label, cents: shipCents },
+    totalCents: itemsCents + shipCents, payment: pay.id, history: [{ at, status: 'neu', by: 'Shop' }] };
+  save();
+  const o = S.orders[number];
+  return [200, { number, total: o.totalCents / 100, itemsTotal: itemsCents / 100, shippingCost: shipCents / 100, shipping: ship.label, payment: pay.id, paymentLabel: pay.label,
+    items: items.map((i) => ({ name: i.name, qty: i.qty, cfgText: i.cfgText, line: i.line / 100 })), bank: pay.id === 'vorkasse' ? { ...S.bank, reference: number, amount: o.totalCents / 100 } : null }];
+}
+
+// ---------- Verwaltung ----------
+const STATUS = ['neu', 'bezahlt', 'versendet', 'storniert'];
+const ibanOk = (s) => { // Prüfsumme nach ISO 13616
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
+  const n = (s.slice(4) + s.slice(0, 4)).replace(/[A-Z]/g, (c) => c.charCodeAt(0) - 55);
+  let r = 0;
+  for (const d of n) r = (r * 10 + Number(d)) % 97;
+  return r === 1;
+};
+
+function adminView() {
+  const orders = Object.values(S.orders).sort((a, b) => b.at - a.at);
+  const live = orders.filter((o) => o.status !== 'storniert');
+  const sum = (list) => list.reduce((s, o) => s + o.totalCents, 0) / 100;
+  const byProduct = {};
+  for (const o of live) for (const i of o.items) byProduct[i.name] = (byProduct[i.name] ?? 0) + i.qty;
+  const day = new Date().setHours(0, 0, 0, 0);
+  return {
+    overview: {
+      total: orders.length, fresh: orders.filter((o) => o.status === 'neu').length, today: orders.filter((o) => o.at >= day).length,
+      byStatus: Object.fromEntries(STATUS.map((s) => [s, orders.filter((o) => o.status === s).length])),
+      revenueOpen: sum(orders.filter((o) => o.status === 'neu')), revenuePaid: sum(orders.filter((o) => ['bezahlt', 'versendet'].includes(o.status))),
+      revenueAll: sum(live), products: Object.entries(byProduct).sort((a, b) => b[1] - a[1]).map(([name, qty]) => ({ name, qty })),
+    },
+    orders,
+    catalog: catalog(true), defaults: { products: Object.fromEntries(PRODUCTS.map((p) => [p.id, { name: p.name, short: p.short, price: p.price, was: p.was ?? null }])) },
+    shipping: shippingList(), payments: { anfrage: S.payments.anfrage !== false, vorkasse: S.payments.vorkasse !== false, bankOk: bankOk() }, bank: S.bank, prepared: PREPARED,
+  };
+}
+
+/** Alle Anfragen unter /api/verwaltung. sub: Pfad danach ('' | 'order/<nr>' | 'products' | 'settings'). Gibt [Status, Antwort] zurück. */
+export function adminApi(method, sub, body, me) {
+  if (!canShopAdmin(me)) return [403, { error: 'Die Verwaltung ist nur für Founder, Discord Manager und Management.' }];
+  if (method === 'GET' && !sub) return [200, { name: me.displayName ?? me.id, ...adminView() }];
+  if (method !== 'POST') return [405, { error: 'Nicht erlaubt' }];
+  const om = sub.match(/^order\/(AY-\d{4}-\d{4,})$/);
+  if (om) {
+    const o = S.orders[om[1]];
+    if (!o) return [404, { error: 'Bestellung nicht gefunden.' }];
+    if (body.status !== undefined) {
+      if (!STATUS.includes(body.status)) return [400, { error: 'Ungültiger Status.' }];
+      if (body.status !== o.status) { o.status = body.status; o.history.push({ at: Date.now(), status: body.status, by: me.displayName ?? me.id }); }
+    }
+    if (body.note !== undefined) o.note = String(body.note).slice(0, 1000);
+    save();
+    return [200, { ok: true }];
+  }
+  if (sub === 'products') {
+    const cat = catalog(true);
+    for (const [id, v] of Object.entries(body.products ?? {})) {
+      if (!cat.products.some((p) => p.id === id)) continue;
+      const price = num(v.price, 0, 100_000), was = v.was === '' || v.was == null ? null : num(v.was, 0, 100_000);
+      const name = txt(v.name, 60), short = txt(v.short, 120);
+      if (price == null || (v.was !== '' && v.was != null && was == null) || !name) return [400, { error: 'Name und Preis prüfen: Preise sind Zahlen von 0 bis 100000.' }];
+      S.products[id] = { name, short, price, was, active: v.active !== false };
+    }
+    for (const [group, store, src] of [['mounts', S.mounts, MOUNTS], ['extras', S.extras, EXTRAS]]) {
+      for (const [k, v] of Object.entries(body[group] ?? {})) {
+        if (!src[k]) continue;
+        const price = num(v, 0, 100_000);
+        if (price == null) return [400, { error: 'Preise sind Zahlen von 0 bis 100000.' }];
+        store[k] = price;
+      }
+    }
+    save();
+    return [200, { ok: true }];
+  }
+  if (sub === 'settings') {
+    for (const v of body.shipping ?? []) {
+      const base = SHIPPING.find((s) => s.id === v.id);
+      if (!base) continue;
+      const price = num(v.price, 0, 1000), freeFrom = v.freeFrom === '' || v.freeFrom == null ? null : num(v.freeFrom, 0, 100_000);
+      const label = txt(v.label, 60);
+      if (price == null || (v.freeFrom !== '' && v.freeFrom != null && freeFrom == null) || !label) return [400, { error: 'Versand prüfen: Bezeichnung und Preise als Zahlen.' }];
+      S.shipping[v.id] = { label, text: txt(v.text, 200), price, freeFrom, active: v.active !== false };
+    }
+    if (body.shipping && !shippingList().some((s) => s.active)) return [400, { error: 'Mindestens eine Versandart muss aktiv bleiben.' }];
+    if (body.payments) { S.payments.anfrage = body.payments.anfrage !== false; S.payments.vorkasse = body.payments.vorkasse !== false; }
+    if (body.bank) {
+      const iban = String(body.bank.iban ?? '').replace(/\s+/g, '').toUpperCase(), holder = txt(body.bank.holder, 80);
+      if ((iban || holder) && (!holder || !ibanOk(iban))) return [400, { error: 'Bankdaten prüfen: Kontoinhaber und eine gültige IBAN.' }];
+      S.bank = iban ? { holder, iban, bic: txt(body.bank.bic, 11).toUpperCase(), bank: txt(body.bank.bank, 60) } : {};
+    }
+    save();
+    return [200, { ok: true }];
+  }
+  return [404, { error: 'Nicht gefunden' }];
+}
+
+export { ibanOk };

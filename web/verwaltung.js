@@ -1,0 +1,203 @@
+'use strict';
+// Ayvo Verwaltung (Shop): Bestellungen, Produkte, Versand und Bankdaten. Rechte prüft der Server bei jeder Anfrage (src/shop.js).
+const ICONS = {
+  login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
+  truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>',
+};
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const ico = (n) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
+const eur = (n) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n);
+const when = (t) => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dec = (n) => (n == null ? '' : String(n).replace('.', ','));
+const STATUS = { neu: 'Neu', bezahlt: 'Bezahlt', versendet: 'Versendet', storniert: 'Storniert' };
+const PAYTEXT = { anfrage: 'Unverbindliche Anfrage', vorkasse: 'Vorkasse per Überweisung' };
+let D = null, sel = null, filter = 'alle';
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3200);
+}
+async function call(path, body) {
+  const r = await fetch(`/api/verwaltung${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(out.error || 'Das hat nicht geklappt.'), { status: r.status });
+  return out;
+}
+
+// ---------- Übersicht ----------
+function overview() {
+  const o = D.overview, max = Math.max(1, ...Object.values(o.byStatus));
+  const top = o.products;
+  $('#pane-overview').innerHTML = `
+    <div class="stats" role="list">
+      <div class="stat card${o.fresh ? ' hot' : ''}" role="listitem"><span class="stat-label">Neue Bestellungen</span><span class="stat-value">${o.fresh}</span><small>noch nicht bearbeitet</small></div>
+      <div class="stat card" role="listitem"><span class="stat-label">Heute</span><span class="stat-value">${o.today}</span><small>eingegangen</small></div>
+      <div class="stat card" role="listitem"><span class="stat-label">Offen</span><span class="stat-value">${eur(o.revenueOpen)}</span><small>neu, noch nicht bezahlt</small></div>
+      <div class="stat card" role="listitem"><span class="stat-label">Bezahlt</span><span class="stat-value">${eur(o.revenuePaid)}</span><small>bezahlt oder versendet</small></div>
+      <div class="stat card" role="listitem"><span class="stat-label">Gesamt</span><span class="stat-value">${eur(o.revenueAll)}</span><small>${o.total} ${o.total === 1 ? 'Bestellung' : 'Bestellungen'}, ohne Stornierte</small></div>
+    </div>
+    <div class="vw-cols">
+      <div class="card vw-panel"><h2>Bestellungen nach Status</h2><ul class="bars">${Object.entries(o.byStatus).map(([k, n]) => `<li><span class="st st-${k}">${STATUS[k]}</span><span class="bar-track"><span class="bar-fill" data-w="${Math.round((n / max) * 100)}"></span></span><b>${n}</b></li>`).join('')}</ul></div>
+      <div class="card vw-panel"><h2>Meistbestellt</h2>${top.length ? `<ul class="bars">${top.map((p) => `<li class="one"><span>${esc(p.name)}</span><b>${p.qty}</b></li>`).join('')}</ul>` : '<p class="muted">Noch keine Bestellungen.</p>'}</div>
+    </div>
+    ${D.payments.vorkasse && !D.payments.bankOk ? '<p class="alert vw-block" role="status">Vorkasse ist eingeschaltet, aber es fehlen Bankdaten. Kunden können Vorkasse erst wählen, wenn du sie unter „Versand und Zahlung“ einträgst.</p>' : ''}`;
+  document.querySelectorAll('.bar-fill').forEach((b) => { b.style.width = `${b.dataset.w}%`; }); // Breite per Skript: die CSP erlaubt keine style-Attribute
+}
+
+// ---------- Bestellungen ----------
+function orders() {
+  const list = D.orders.filter((o) => filter === 'alle' || o.status === filter), o = D.orders.find((x) => x.number === sel);
+  $('#orders-count').textContent = D.overview.fresh || '';
+  const filters = ['alle', ...Object.keys(STATUS)].map((k) => `<button type="button" data-f="${k}" aria-pressed="${filter === k}">${k === 'alle' ? 'Alle' : STATUS[k]}</button>`).join('');
+  $('#pane-orders').innerHTML = `<div class="vw-split${o ? ' has-sel' : ''}">
+    <div class="o-side"><div class="vw-filter" role="group" aria-label="Status filtern">${filters}</div>
+      ${list.length ? `<ul class="o-list">${list.map((x) => `<li><button class="o-row" type="button" data-o="${esc(x.number)}" aria-current="${x.number === sel}"><span class="o-no">${esc(x.number)}</span><span class="o-sum">${eur(x.totalCents / 100)}</span><span class="o-who">${esc(x.customer.name)} · ${when(x.at)}</span><span class="o-meta"><span class="st st-${x.status}">${STATUS[x.status]}</span></span></button></li>`).join('')}</ul>` : `<div class="o-list o-empty">${D.orders.length ? 'Keine Bestellungen mit diesem Status.' : 'Noch keine Bestellungen. Sie erscheinen hier, sobald jemand im Shop bestellt.'}</div>`}</div>
+    <div class="o-detail-wrap">${o ? detail(o) : '<div class="card o-empty">Wähle links eine Bestellung.</div>'}</div></div>`;
+}
+function detail(o) {
+  const c = o.customer;
+  return `<article class="card o-detail" aria-label="Bestellung ${esc(o.number)}">
+    <button class="btn o-back" type="button" data-back>${ico('back')}Alle Bestellungen</button>
+    <div class="o-head"><div><h2>${esc(o.number)}</h2><p class="muted small">${when(o.at)} · <span class="st st-${o.status}">${STATUS[o.status]}</span></p></div>
+      <div class="seg" role="group" aria-label="Status ändern">${Object.entries(STATUS).map(([k, l]) => `<button type="button" data-st="${k}" aria-pressed="${o.status === k}">${l}</button>`).join('')}</div></div>
+    <dl class="kv">
+      <div><dt>Kunde</dt><dd>${esc(c.name)}<br><a href="mailto:${esc(c.email)}">${esc(c.email)}</a>${c.phone ? `<br>${esc(c.phone)}` : ''}</dd></div>
+      <div><dt>Lieferadresse</dt><dd>${esc(c.street)}<br>${esc(c.zip)} ${esc(c.city)}<br>${esc(c.country)}</dd></div>
+      <div><dt>Versand</dt><dd>${esc(o.shipping.label)}</dd></div>
+      <div><dt>Zahlung</dt><dd>${esc(PAYTEXT[o.payment] ?? o.payment)}${o.payment === 'vorkasse' ? `<br><span class="muted">Verwendungszweck <span class="mono">${esc(o.number)}</span></span>` : ''}</dd></div>
+      ${c.note ? `<div class="span2"><dt>Hinweis des Kunden</dt><dd>${esc(c.note)}</dd></div>` : ''}
+    </dl>
+    <ul class="o-items">${o.items.map((i) => `<li><span>${i.qty} × ${esc(i.name)}<br><small>${esc(i.cfgText)}</small></span><b>${eur(i.line / 100)}</b></li>`).join('')}</ul>
+    <dl class="o-tot"><div><dt>Artikel</dt><dd>${eur(o.itemsCents / 100)}</dd></div><div><dt>Versand</dt><dd>${o.shipping.cents ? eur(o.shipping.cents / 100) : 'kostenlos'}</dd></div><div class="grand"><dt>Gesamt</dt><dd>${eur(o.totalCents / 100)}</dd></div></dl>
+    <label class="field"><span>Interne Notiz</span><textarea id="o-note" maxlength="1000" placeholder="Nur für das Team sichtbar">${esc(o.note)}</textarea></label>
+    <div class="vw-save"><button class="btn btn-primary" type="button" data-note>${ico('save')}Notiz speichern</button><button class="btn" type="button" data-copy="${esc(`${c.name}\n${c.street}\n${c.zip} ${c.city}`)}">${ico('copy')}Adresse kopieren</button></div>
+    <div><h2>Verlauf</h2><ul class="hist">${[...o.history].reverse().map((h) => `<li><span class="mono">${when(h.at)}</span> · ${STATUS[h.status]} · ${esc(h.by)}</li>`).join('')}</ul></div></article>`;
+}
+
+// ---------- Produkte und Preise ----------
+function products() {
+  const cat = D.catalog;
+  $('#pane-products').innerHTML = `<form id="f-products" novalidate>
+    <h2>Produkte</h2><div class="vw-rows">${cat.products.map((p) => `<div class="vw-row wide" data-p="${p.id}">
+      <label class="field"><span>Name</span><input data-k="name" value="${esc(p.name)}" maxlength="60" required></label>
+      <label class="field"><span>Kurzbeschreibung</span><input data-k="short" value="${esc(p.short)}" maxlength="120"></label>
+      <label class="field"><span>Preis (€)</span><input data-k="price" value="${dec(p.price)}" inputmode="decimal" required></label>
+      <label class="field"><span>Streichpreis (€)</span><input data-k="was" value="${dec(p.was)}" inputmode="decimal" placeholder="leer"></label>
+      <label class="tgl"><input type="checkbox" data-k="active" ${p.active ? 'checked' : ''}>Im Shop</label></div>`).join('')}</div>
+    <div class="vw-block"><h2>Aufpreise im Konfigurator</h2><div class="vw-rows">
+      ${Object.entries(cat.mounts).map(([k, m]) => `<div class="vw-row" data-m="${k}"><div><h3>${esc(m.label)}</h3><p class="muted small">Montage</p></div><label class="field"><span>Aufpreis (€)</span><input data-k="price" value="${dec(m.price)}" inputmode="decimal"></label></div>`).join('')}
+      ${Object.entries(cat.extras).map(([k, m]) => `<div class="vw-row" data-e="${k}"><div><h3>${esc(m.label)}</h3><p class="muted small">Extra</p></div><label class="field"><span>Aufpreis (€)</span><input data-k="price" value="${dec(m.price)}" inputmode="decimal"></label></div>`).join('')}
+    </div></div>
+    <div class="vw-save"><button class="btn btn-primary" type="submit">${ico('save')}Speichern</button><span class="vw-err" id="e-products" role="alert"></span></div>
+    <p class="muted small">Preise sind Brutto in Euro. Wer gerade bestellt, rechnet mit den Preisen zum Zeitpunkt der Bestellung. Ausgeblendete Produkte verschwinden aus dem Shop, bestehende Bestellungen bleiben.</p></form>`;
+}
+
+// ---------- Versand und Zahlung ----------
+function settings() {
+  const b = D.bank, pay = D.payments;
+  $('#pane-settings').innerHTML = `<form id="f-settings" novalidate>
+    <h2>Versandarten</h2><div class="vw-rows">${D.shipping.map((s) => `<div class="vw-row wide" data-s="${s.id}">
+      <label class="field"><span>Bezeichnung</span><input data-k="label" value="${esc(s.label)}" maxlength="60" required></label>
+      <label class="field"><span>Hinweis im Shop</span><input data-k="text" value="${esc(s.text)}" maxlength="200"></label>
+      <label class="field"><span>Preis (€)</span><input data-k="price" value="${dec(s.price)}" inputmode="decimal" required></label>
+      <label class="field"><span>Frei ab (€)</span><input data-k="freeFrom" value="${dec(s.freeFrom)}" inputmode="decimal" placeholder="nie"></label>
+      <label class="tgl"><input type="checkbox" data-k="active" ${s.active ? 'checked' : ''}>Aktiv</label></div>`).join('')}</div>
+    <div class="vw-block"><h2>Zahlungsarten</h2><div class="vw-rows">
+      <div class="vw-row"><div><h3>Unverbindliche Anfrage</h3><p class="muted small">Kunde zahlt nichts, ihr meldet euch.</p></div><label class="tgl"><input type="checkbox" id="p-anfrage" ${pay.anfrage ? 'checked' : ''}>Aktiv</label></div>
+      <div class="vw-row"><div><h3>Vorkasse per Überweisung</h3><p class="muted small">${pay.bankOk ? 'Bankdaten sind hinterlegt.' : 'Nur wählbar, wenn unten Bankdaten stehen.'}</p></div><label class="tgl"><input type="checkbox" id="p-vorkasse" ${pay.vorkasse ? 'checked' : ''}>Aktiv</label></div>
+      ${D.prepared.map((p) => `<div class="vw-row"><div><h3>${esc(p.label)}</h3><p class="muted small">Vorbereitet, aber kein Konto eingerichtet. Im Shop als nicht verfügbar markiert.</p></div><span class="pill">Nicht eingerichtet</span></div>`).join('')}
+    </div></div>
+    <div class="vw-block"><h2>Bankdaten für Vorkasse</h2><div class="vw-rows"><div class="bank-grid">
+      <label class="field"><span>Kontoinhaber</span><input id="b-holder" value="${esc(b.holder)}" maxlength="80" autocomplete="off"></label>
+      <label class="field"><span>IBAN</span><input id="b-iban" value="${esc(b.iban)}" maxlength="40" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>BIC <em>optional</em></span><input id="b-bic" value="${esc(b.bic)}" maxlength="11" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Bank <em>optional</em></span><input id="b-bank" value="${esc(b.bank)}" maxlength="60" autocomplete="off"></label>
+    </div></div><p class="muted small">Diese Daten sehen Kunden erst auf der Bestätigung nach einer Vorkasse-Bestellung. Leer lassen, um Vorkasse auszuschalten.</p></div>
+    <div class="vw-save"><button class="btn btn-primary" type="submit">${ico('save')}Speichern</button><span class="vw-err" id="e-settings" role="alert"></span></div></form>`;
+}
+
+// ---------- Ereignisse ----------
+const val = (root, k) => root.querySelector(`[data-k="${k}"]`);
+async function reload() { D = await call(''); paint(); }
+function paint() {
+  $('#me-name').textContent = D.name;
+  overview(); orders(); products(); settings();
+}
+const PANES = { overview: ['Übersicht', 'Der Shop in Zahlen'], orders: ['Bestellungen', 'Eingänge bearbeiten und Status setzen'], products: ['Produkte und Preise', 'Was der Shop anbietet und was es kostet'], settings: ['Versand und Zahlung', 'Versandarten, Zahlungsarten und Bankdaten'] };
+function navOpen(open) {
+  $('.shell').classList.toggle('nav-open', open);
+  $('#nav-toggle').setAttribute('aria-expanded', String(open));
+  $('#nav-toggle').setAttribute('aria-label', open ? 'Menü schließen' : 'Menü öffnen');
+}
+function pane(name) {
+  for (const b of document.querySelectorAll('.vw-nav .tab')) b.toggleAttribute('aria-current', b.dataset.pane === name);
+  [$('#page-title').textContent, $('#page-sub').textContent] = PANES[name];
+  navOpen(false);
+  for (const p of Object.keys(PANES)) $(`#pane-${p}`).hidden = p !== name;
+  history.replaceState(null, '', name === 'overview' ? location.pathname : `#${name}`);
+}
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  try {
+    if (t.dataset.f) { filter = t.dataset.f; if (!D.orders.some((o) => o.number === sel && (filter === 'alle' || o.status === filter))) sel = null; return orders(); }
+    if (t.dataset.o) { sel = t.dataset.o; orders(); return $('.o-detail')?.scrollIntoView({ block: 'start' }); }
+    if (t.dataset.back !== undefined) { sel = null; return orders(); }
+    if (t.dataset.st) { await call(`/order/${sel}`, { status: t.dataset.st }); await reload(); return toast(`Status: ${STATUS[t.dataset.st]}`); }
+    if (t.dataset.note !== undefined) { await call(`/order/${sel}`, { note: $('#o-note').value }); await reload(); return toast('Notiz gespeichert.'); }
+    if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); } catch { /* ohne Zwischenablage */ } return toast('Kopiert.'); }
+  } catch (err) { if (err.status === 401) location.reload(); toast(err.message); }
+});
+document.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    if (f.id === 'f-products') {
+      $('#e-products').textContent = '';
+      const body = { products: {}, mounts: {}, extras: {} };
+      f.querySelectorAll('[data-p]').forEach((r) => { body.products[r.dataset.p] = { name: val(r, 'name').value, short: val(r, 'short').value, price: val(r, 'price').value, was: val(r, 'was').value, active: val(r, 'active').checked }; });
+      f.querySelectorAll('[data-m]').forEach((r) => { body.mounts[r.dataset.m] = val(r, 'price').value; });
+      f.querySelectorAll('[data-e]').forEach((r) => { body.extras[r.dataset.e] = val(r, 'price').value; });
+      await call('/products', body); await reload(); toast('Produkte gespeichert.');
+    }
+    if (f.id === 'f-settings') {
+      $('#e-settings').textContent = '';
+      const shipping = [...f.querySelectorAll('[data-s]')].map((r) => ({ id: r.dataset.s, label: val(r, 'label').value, text: val(r, 'text').value, price: val(r, 'price').value, freeFrom: val(r, 'freeFrom').value, active: val(r, 'active').checked }));
+      await call('/settings', { shipping, payments: { anfrage: $('#p-anfrage').checked, vorkasse: $('#p-vorkasse').checked }, bank: { holder: $('#b-holder').value, iban: $('#b-iban').value, bic: $('#b-bic').value, bank: $('#b-bank').value } });
+      await reload(); toast('Einstellungen gespeichert.');
+    }
+  } catch (err) { const el = f.id === 'f-products' ? $('#e-products') : $('#e-settings'); el.textContent = err.message; }
+});
+
+async function boot() {
+  document.querySelectorAll('[data-icon]').forEach((el) => { el.innerHTML = ico(el.dataset.icon); el.classList.add('ico'); });
+  const err = new URLSearchParams(location.search).get('fehler');
+  if (err) history.replaceState(null, '', location.pathname + location.hash);
+  try { D = await call(''); } catch (x) {
+    $('#login').hidden = false;
+    const msg = x.status === 403 ? x.message : { login: 'Die Anmeldung hat nicht geklappt. Bitte versuche es erneut.', team: 'Du gehörst nicht zum Ayvo-Team.' }[err];
+    $('#login-error').textContent = msg ?? ''; $('#login-error').hidden = !msg;
+    if (x.status === 403) { $('#login-btn').hidden = true; $('#login-out').hidden = false; $('#login-out').addEventListener('click', async () => { await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } }); location.reload(); }); }
+    return;
+  }
+  $('#app').hidden = false;
+  paint();
+  for (const b of document.querySelectorAll('.vw-nav .tab')) b.addEventListener('click', () => pane(b.dataset.pane));
+  $('#nav-toggle').addEventListener('click', () => navOpen($('#nav-toggle').getAttribute('aria-expanded') !== 'true'));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
+  $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
+  $('#logout').addEventListener('click', async () => { await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } }); location.reload(); });
+  const start = location.hash.slice(1);
+  if (PANES[start]) pane(start);
+}
+boot();

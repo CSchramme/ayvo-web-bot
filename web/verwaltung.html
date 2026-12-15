@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#050506">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Ayvo Verwaltung">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Ayvo Verwaltung</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/verwaltung.css">
+  <script src="/verwaltung.js" defer></script>
+</head>
+<body>
+
+  <!-- Anmeldung -->
+  <main id="login" class="login" hidden>
+    <div class="login-card">
+      <img class="login-mark" src="/logo.png" alt="">
+      <h1 class="wordmark chrome">AYVO</h1>
+      <p class="eyebrow">Verwaltung</p>
+      <p id="login-error" class="alert" role="alert" hidden></p>
+      <p class="lead" id="login-text">Bestellungen, Produkte, Versand und Bankdaten des Ayvo Shops. Nur für die Leitung.</p>
+      <a id="login-btn" class="btn btn-primary btn-lg" href="/auth/login"><span data-icon="login"></span>Mit Discord anmelden</a>
+      <button id="login-out" class="btn btn-lg" type="button" hidden><span data-icon="logout"></span>Abmelden</button>
+      <p class="fine">Gleicher Login wie im Team-Panel. Zugriff haben Founder, Co-Founder, Discord Manager und Management.</p>
+    </div>
+  </main>
+
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <button id="nav-toggle" class="icon-btn nav-toggle" type="button" aria-label="Menü öffnen" aria-expanded="false" aria-controls="sidebar"><span data-icon="menu"></span></button>
+        <img src="/logo.png" alt="">
+        <span class="wordmark chrome">AYVO</span>
+        <span class="brand-sep" aria-hidden="true"></span>
+        <span class="brand-label">Verwaltung</span>
+      </div>
+      <div class="me">
+        <div class="me-text"><strong id="me-name"></strong><span>Leitung</span></div>
+        <button id="logout" class="icon-btn" type="button" aria-label="Abmelden" title="Abmelden"><span data-icon="logout"></span></button>
+      </div>
+    </header>
+
+    <div class="shell">
+      <aside id="sidebar" class="sidebar">
+        <nav class="side-nav vw-nav" aria-label="Verwaltung">
+          <div class="nav-group">
+            <p class="nav-label">Shop</p>
+            <button class="tab" type="button" data-pane="overview" aria-current="page"><span data-icon="gauge"></span>Übersicht</button>
+            <button class="tab" type="button" data-pane="orders"><span data-icon="inbox"></span>Bestellungen<span id="orders-count" class="tab-count"></span></button>
+          </div>
+          <div class="nav-group">
+            <p class="nav-label">Einstellungen</p>
+            <button class="tab" type="button" data-pane="products"><span data-icon="box"></span>Produkte und Preise</button>
+            <button class="tab" type="button" data-pane="settings"><span data-icon="truck"></span>Versand und Zahlung</button>
+          </div>
+        </nav>
+      </aside>
+      <main class="content vw">
+        <div class="page-head"><div><h1 id="page-title">Übersicht</h1><p id="page-sub" class="muted">Der Shop in Zahlen</p></div></div>
+        <section id="pane-overview"></section>
+        <section id="pane-orders" hidden></section>
+        <section id="pane-products" hidden></section>
+        <section id="pane-settings" hidden></section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

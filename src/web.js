@@ -37,13 +37,14 @@ import { betaTeamApi, canDecideBeta } from './beta.js';
 import { voiceStatus } from './voice.js';
 import { canMail, mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
 import { canVault, vaultApi } from './vault.js';
+import { adminApi, placeOrder, publicCatalog } from './shop.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 // Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
 // Eigene Subdomains: DEV_URL (Entwickler-Dashboard) und DRIVE_URL (Drive) laufen hier mit, Startseite jeweils der passende Bereich.
-// BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel). MAIL_URL: Webmail (src/mail.js). SHOP_URL: Shop (web/shop.html)
-const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
+// BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel). MAIL_URL: Webmail (src/mail.js). SHOP_URL: Shop (web/shop.html), VERWALTUNG_URL: Verwaltung von Shop und Bestellungen (web/verwaltung.html, src/shop.js)
+const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['verwaltung', process.env.VERWALTUNG_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
 const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean), ...Object.values(SUB)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
@@ -107,7 +108,7 @@ const FILES = {
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
-  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
+  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
 };
@@ -504,11 +505,14 @@ export async function handle(req, res, client, guild) {
   // Shop auf eigener Subdomain: Startseite ist der Shop (kein Login, Warenkorb nur im Browser)
   const shopHost = SUB.shop && host === new URL(SUB.shop).hostname;
   if (shopHost && req.method === 'GET' && path === '/') return file(res, 'web/shop.html');
-  if ((betaHost || mailHost || shopHost) && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
+  // Verwaltung auf eigener Subdomain: Startseite ist die Verwaltung, Login wie im Team-Panel (Rechte prüft src/shop.js bei jeder Anfrage)
+  const verwaltungHost = SUB.verwaltung && host === new URL(SUB.verwaltung).hostname;
+  if (verwaltungHost && req.method === 'GET' && path === '/') return file(res, 'web/verwaltung.html');
+  if ((betaHost || mailHost || shopHost || verwaltungHost) && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
   // Web-App (PWA): installierbar vom Handy-Startbildschirm, Name je Adresse (Team, Drive, Entwicklung, Mail, Beta)
   if (req.method === 'GET' && path === '/manifest.webmanifest') {
     const area = Object.entries(SUB).find(([, u]) => new URL(u).hostname === host)?.[0];
-    const [name, short] = { dev: ['Ayvo Entwicklung', 'Ayvo Dev'], drive: ['Ayvo Drive', 'Ayvo Drive'], beta: ['Ayvo Beta', 'Ayvo Beta'], mail: ['Ayvo Mail', 'Ayvo Mail'], shop: ['Ayvo Shop', 'Ayvo Shop'] }[area] ?? ['Ayvo Team', 'Ayvo Team'];
+    const [name, short] = { dev: ['Ayvo Entwicklung', 'Ayvo Dev'], drive: ['Ayvo Drive', 'Ayvo Drive'], beta: ['Ayvo Beta', 'Ayvo Beta'], mail: ['Ayvo Mail', 'Ayvo Mail'], shop: ['Ayvo Shop', 'Ayvo Shop'], verwaltung: ['Ayvo Verwaltung', 'Ayvo Verwaltung'] }[area] ?? ['Ayvo Team', 'Ayvo Team'];
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(JSON.stringify({
       id: '/', name, short_name: short, start_url: '/', scope: '/', display: 'standalone', lang: 'de', background_color: '#050506', theme_color: '#050506',
@@ -637,6 +641,14 @@ export async function handle(req, res, client, guild) {
     const [code, out] = betaApi(req.method, req.method === 'POST' ? await jsonBody(req, 8_000) : {}, tester);
     return send(res, code, out);
   }
+  // Shop: Katalog und Bestellung ohne Login. Preise rechnet der Server, nicht der Browser (src/shop.js)
+  if (path === '/api/shop/catalog' && req.method === 'GET') return send(res, 200, publicCatalog());
+  if (path === '/api/shop/order' && req.method === 'POST') {
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').pop().trim(); // Caddy hängt die echte Adresse hinten an
+    const [code, out] = placeOrder(await jsonBody(req, 20_000), ip);
+    return send(res, code, out);
+  }
   const tm = path.match(/^\/transkript\/(\d{17,20})$/);
   if (req.method === 'GET' && tm) return transcriptPage(req, res, url, client, guild, tm[1]);
   const bm = path.match(/^\/bewerbung(?:en|\/(\d{1,6}))$/);
@@ -695,6 +707,10 @@ export async function handle(req, res, client, guild) {
   // Passwörter: nur Management (Rechte und Schlüssel prüft vault.js), Passwort nur einzeln über /reveal
   const vm = path.match(/^\/api\/vault(?:\/([0-9a-f]{18})(?:\/(reveal|delete))?)?$/);
   if (vm) { const [code, out] = vaultApi(req.method, vm[1], vm[2], req.method === 'POST' ? await jsonBody(req) : null, me); return send(res, code, out); }
+
+  // Verwaltung (Shop): Rechte prüft adminApi bei jeder Anfrage
+  const vwm = path.match(/^\/api\/verwaltung(?:\/(.+))?$/);
+  if (vwm) { const [code, out] = adminApi(req.method, vwm[1] ?? '', req.method === 'POST' ? await jsonBody(req, 20_000) : null, me); return send(res, code, out); }
 
   // Glocke oben rechts (Panel, Subdomains, Webmail): derselbe Feed wie in der Desktop-App, mit fertigem Link
   if (req.method === 'GET' && path === '/api/feed') {
