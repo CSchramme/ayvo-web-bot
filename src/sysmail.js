@@ -10,9 +10,9 @@ export const mailEnabled = () => !!(USER && PASS && HOST);
 
 let transport;
 /** Schickt eine Textmail. Gibt nichts zurück und wirft nie: Fehler landen nur in der Konsole. */
-export function sendSystemMail({ to, subject, text, headers = {} }) {
+export function sendSystemMail({ to, subject, text, html, headers = {} }) {
   if (!mailEnabled()) return;
   transport ??= nodemailer.createTransport({ host: HOST, port: PORT, secure: PORT === 465, auth: { user: USER, pass: PASS } });
-  transport.sendMail({ from: `Ayvo <${USER}>`, to, subject, text, headers: { 'Auto-Submitted': 'auto-generated', ...headers } })
+  transport.sendMail({ from: `Ayvo <${USER}>`, to, subject, text, ...(html ? { html } : {}), headers: { 'Auto-Submitted': 'auto-generated', ...headers } })
     .catch((err) => console.error('[sysmail]', err.message));
 }

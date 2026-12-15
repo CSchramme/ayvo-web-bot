@@ -5,6 +5,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { limited, seal, unseal } from './mail.js';
 import { mailEnabled, sendSystemMail } from './sysmail.js';
+import { render } from './mailhtml.js';
 import { save, state } from './ui.js';
 
 const DIR = new URL('../data/', import.meta.url);
@@ -48,6 +49,9 @@ export function join(body, ip, now = Date.now()) {
     sendSystemMail({
       to: email, subject: 'Bitte bestätige deinen Eintrag auf der Ayvo-Warteliste',
       text: `Hallo${name ? ` ${name}` : ''},\n\njemand hat diese Adresse auf die Warteliste von Ayvo gesetzt. Wenn du das warst, bestätige es mit diesem Link:\n\n${base()}/warteliste/bestaetigen?t=${entry.tok}\n\nDanach melden wir uns, wenn Ayvo startet, und gelegentlich mit Neuigkeiten (Newsletter). Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts. Austragen kannst du dich jederzeit hier:\n\n${base()}/warteliste/abmelden?t=${entry.tok}\n\nAyvo`,
+      html: render({ title: 'Fast geschafft.', site: base(), preheader: 'Bestätige deinen Eintrag mit einem Klick.',
+        text: `Hallo${name ? ` ${name}` : ''},\n\njemand hat diese Adresse auf die Warteliste von Ayvo gesetzt. Wenn du das warst, bestätige es mit einem Klick.\n\n[Eintrag bestätigen](${base()}/warteliste/bestaetigen?t=${entry.tok})\n\nDanach melden wir uns, wenn Ayvo startet, und gelegentlich mit **Neuigkeiten** (Newsletter). Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts.`,
+        reason: 'Du bekommst diese Mail, weil jemand diese Adresse auf die Ayvo-Warteliste gesetzt hat.', unsubscribe: `${base()}/warteliste/abmelden?t=${entry.tok}` }),
     });
   }
   W.entries[key] = entry;
@@ -100,6 +104,16 @@ let sending = false;
 const tokenOf = (e) => e.tok;
 const footer = (e) => `\n\n--\nDu erhältst diese Mail, weil du dich auf die Ayvo-Warteliste eingetragen hast.\nAbmelden: ${base()}/warteliste/abmelden?t=${tokenOf(e)}\n`;
 
+/** Newsletter als HTML-Mail: Betreff als große Überschrift, {vorname} wird eingesetzt (ohne Vornamen entfällt es samt Leerzeichen). */
+const mailFor = (subject, text, first, unsubscribe) => render({
+  title: subject, site: base(), preheader: text.replace(/[#*\[\]()\n]+/g, ' ').replace(/ ?\{vorname\}/gi, first ? ` ${first}` : '').trim().slice(0, 110),
+  text: first ? text.replace(/\{vorname\}/gi, first) : text.replace(/ ?\{vorname\}/gi, ''),
+  reason: 'Du bekommst diese Mail, weil du dich auf die Ayvo-Warteliste eingetragen hast.', unsubscribe,
+});
+
+/** Vorschau für die Verwaltung: so sieht die Mail aus, mit dem Vornamen „Max“. */
+export const previewHtml = (subject, text) => mailFor(String(subject || 'Betreff').slice(0, 140), String(text ?? '').slice(0, 8000), 'Max', `${base()}/warteliste/abmelden`);
+
 /** Newsletter senden. body: { subject, text, testTo? }. Mit testTo geht die Mail nur dorthin, sonst an alle bestätigten. Gibt [Status, Antwort] zurück. */
 export function sendNewsletter(body, by = '') {
   if (!mailEnabled()) return [400, { error: 'Der Mail-Versand ist nicht eingerichtet (NOREPLY_PASS).' }];
@@ -110,7 +124,7 @@ export function sendNewsletter(body, by = '') {
   const test = String(body?.testTo ?? '').trim();
   if (test) {
     if (!EMAIL.test(test)) return [400, { error: 'Die Testadresse sieht nicht richtig aus.' }];
-    sendSystemMail({ to: test, subject: `[Test] ${subject}`, text: `${text}\n\n--\n(Testmail: Hier steht in der echten Mail der Abmeldelink.)\n` });
+    sendSystemMail({ to: test, subject: `[Test] ${subject}`, text: `${text.replace(/ ?\{vorname\}/gi, ' Max')}\n\n--\n(Testmail: Hier steht in der echten Mail der Abmeldelink.)\n`, html: mailFor(subject, text, 'Max', `${base()}/warteliste/abmelden`) });
     return [200, { sent: 1, test: true }];
   }
   if (sending) return [409, { error: 'Es läuft schon ein Versand. Bitte warte, bis er fertig ist.' }];
@@ -125,7 +139,7 @@ export function sendNewsletter(body, by = '') {
         const to = open(e);
         const first = nameOf(e); // {vorname} im Text: ohne Vornamen entfällt der Platzhalter samt Leerzeichen davor
         const personal = first ? text.replace(/\{vorname\}/gi, first) : text.replace(/ ?\{vorname\}/gi, '');
-        if (to) sendSystemMail({ to, subject, text: personal + footer(e), headers: { 'List-Unsubscribe': `<${base()}/warteliste/abmelden?t=${tokenOf(e)}>` } });
+        if (to) sendSystemMail({ to, subject, text: personal + footer(e), html: mailFor(subject, text, first, `${base()}/warteliste/abmelden?t=${tokenOf(e)}`), headers: { 'List-Unsubscribe': `<${base()}/warteliste/abmelden?t=${tokenOf(e)}>` } });
         await new Promise((r) => setTimeout(r, 330));
       }
     } finally { sending = false; }

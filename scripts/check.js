@@ -351,6 +351,8 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.equal(JSON.stringify(wl.publicCount()), before, 'abgelehnte Einträge ändern den Zähler nicht');
   assert.equal(wl.join({ email: 'a@example.com', consent: true, name: '<b>x</b>' }, 'wl-n')[0], 400, 'Vorname nur mit Buchstaben');
   assert.ok(wl.csv().startsWith('E-Mail;Vorname;'));
+  { const h = wl.previewHtml('Betreff', 'Hallo {vorname},\n\n**fett** und [Link](https://ayvo-home.eu)\n\n[Knopf](https://ayvo-home.eu/x)\n\n<script>x</script>');
+    assert.ok(h.includes('Hallo Max,') && h.includes('href="https://ayvo-home.eu/x"') && !h.includes('<script>'), 'HTML-Mail: Vorname, Knopf, kein eingeschleustes HTML'); }
   assert.equal(wl.sendNewsletter({ subject: 'Hallo Welt', text: 'x'.repeat(30) })[0], 400, 'ohne Mail-Versand kein Newsletter');
 }
 

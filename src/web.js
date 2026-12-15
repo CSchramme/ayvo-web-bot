@@ -130,6 +130,7 @@ async function rawBody(req, max) {
   for await (const chunk of req) { n += chunk.length; if (n > max) throw Object.assign(new Error('zu groß'), { status: 413 }); parts.push(chunk); }
   return Buffer.concat(parts);
 }
+const previews = new Map(); // Vorschau je Person, nur im Speicher
 async function jsonBody(req, max = 10_000) {
   let raw = '';
   for await (const chunk of req) {
@@ -885,6 +886,12 @@ export async function handle(req, res, client, guild) {
     return send(res, 200, { on: demoOn() });
   }
   if (path === '/api/waitlist' && req.method === 'GET') return canVault(me) ? send(res, 200, waitlist.adminStats()) : send(res, 403, { error: 'Keine Berechtigung' });
+  if (path === '/api/waitlist/preview') { // Vorschau der Mail: erst ablegen (POST), dann im Rahmen anzeigen (GET), mit eigener, lockerer CSP nur für diese Antwort
+    if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
+    if (req.method === 'POST') { const b = await jsonBody(req, 20_000); previews.set(me.id, waitlist.previewHtml(b.subject, b.text)); return send(res, 200, { ok: true }); }
+    res.writeHead(200, { ...HEADERS, 'Content-Security-Policy': "default-src 'none'; img-src * data:; style-src 'unsafe-inline'; frame-ancestors 'self'", 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'SAMEORIGIN' });
+    return res.end(previews.get(me.id) ?? '<p>Keine Vorschau.</p>');
+  }
   if (path === '/api/waitlist/send' && req.method === 'POST') {
     if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
     const [code, out] = waitlist.sendNewsletter(await jsonBody(req, 20_000), me.displayName ?? me.user?.username ?? '');

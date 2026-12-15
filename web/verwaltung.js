@@ -173,11 +173,12 @@ async function waitlist() {
       <div class="wl-days">${w.days.map((d) => `<span title="${d.day}: ${d.n}"><i data-h="${Math.max(3, Math.round((d.n / max) * 100))}"></i></span>`).join('')}</div></div>
       <p class="wl-gap"><a class="btn" href="/api/waitlist.csv">${ico('save')}Liste als CSV herunterladen</a></p>
       <form id="f-news" class="vw-panel card wl-gap" novalidate>
-        <p class="muted small">Newsletter an alle ${w.count.toLocaleString('de-DE')} bestätigten Adressen. Der Abmeldelink wird automatisch angehängt. Mit <code>{vorname}</code> im Text wird der Vorname eingesetzt (ohne Vornamen entfällt es).</p>
+        <p class="muted small">Newsletter an alle ${w.count.toLocaleString('de-DE')} bestätigten Adressen. Der Abmeldelink wird automatisch angehängt. Der Text wird zu einer gestalteten Mail. Schreibweise: <code># Überschrift</code>, <code>- Liste</code>, <code>**fett**</code>, <code>[Text](https://…)</code> als Link, eine Zeile nur mit <code>[Text](https://…)</code> wird zum Knopf, <code>{vorname}</code> setzt den Vornamen ein.</p>
         <label class="wl-f">Betreff<input id="n-subject" maxlength="140" autocomplete="off"></label>
         <label class="wl-f">Text<textarea id="n-text" rows="9" maxlength="8000" placeholder="Hallo, …"></textarea></label>
         <label class="wl-f">Testadresse<input id="n-test" type="email" placeholder="du@beispiel.de" autocomplete="off"></label>
-        <div class="vw-save"><button class="btn" type="button" data-news="test">Test senden</button><button class="btn btn-primary" type="button" data-news="all" ${w.mail && w.count ? '' : 'disabled'}>An alle senden</button><span class="vw-err" id="e-news" role="alert"></span></div>
+        <div class="vw-save"><button class="btn" type="button" data-news="preview">Vorschau</button><button class="btn" type="button" data-news="test">Test senden</button><button class="btn btn-primary" type="button" data-news="all" ${w.mail && w.count ? '' : 'disabled'}>An alle senden</button><span class="vw-err" id="e-news" role="alert"></span></div>
+        <iframe id="n-prev" class="wl-prev" title="Vorschau der Mail" hidden></iframe>
       </form>
       <div class="vw-panel card wl-gap"><p class="muted small">Zuletzt gesendet</p>${w.sent.length ? w.sent.map((s) => `<p class="wl-sent"><strong>${esc(s.subject)}</strong><span>${s.n} Empfänger · ${when(s.at)}${s.by ? ' · ' + esc(s.by) : ''}</span></p>`).join('') : '<p class="muted">Noch nichts gesendet.</p>'}</div>`;
     el.querySelectorAll('[data-w]').forEach((i) => { i.style.width = `${i.dataset.w}%`; }); // per Skript, Inline-Styles blockiert die CSP
@@ -222,6 +223,11 @@ document.addEventListener('click', async (e) => {
     if (t.dataset.news) {
       const err = $('#e-news'); err.textContent = '';
       const body = { subject: $('#n-subject').value, text: $('#n-text').value };
+      if (t.dataset.news === 'preview') {
+        const r = await fetch('/api/waitlist/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (!r.ok) { err.textContent = 'Die Vorschau hat nicht geklappt.'; return; }
+        const f = $('#n-prev'); f.hidden = false; f.src = `/api/waitlist/preview?t=${Date.now()}`; return;
+      }
       if (t.dataset.news === 'test') body.testTo = $('#n-test').value;
       else if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Wirklich an alle?'; return setTimeout(() => { t.dataset.armed = ''; t.textContent = 'An alle senden'; }, 4000); }
       t.disabled = true;
