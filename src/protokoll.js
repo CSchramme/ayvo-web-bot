@@ -12,7 +12,7 @@ state.protokoll ??= {};
 const P = state.protokoll; // { month: '2026-12', seconds: Anzahl gesendeter Audiosekunden }
 
 const key = () => process.env.OPENAI_API_KEY?.trim().replace(/^["']|["']$/g, '');
-const STT_MODEL = () => process.env.PROTOKOLL_STT_MODEL?.trim() || 'gpt-4o-mini-transcribe'; // Sprache zu Text
+const STT_MODEL = () => process.env.PROTOKOLL_STT_MODEL?.trim() || 'gpt-4o-transcribe'; // Sprache zu Text
 const SUM_MODEL = () => process.env.PROTOKOLL_MODEL?.trim() || 'gpt-4.1-mini';               // Zusammenfassung
 export const LIMIT_MIN = () => Number(process.env.PROTOKOLL_MINUTEN_MAX) || 600;            // harte Grenze pro Monat (Audiominuten)
 const MAX_HOURS = 3, EMPTY_MS = 2 * 60_000, MIN_SEC = 0.8, MAX_SEC = 110;
