@@ -668,8 +668,13 @@ export async function handle(req, res, client, guild) {
     const m = await memberOf(req, guild);
     if (path === '/api/meet/me') return send(res, 200, m ? { loggedIn: true, name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), team: canPanel(m) } : { loggedIn: false });
     if (path === '/api/meet/config') {
-      const turn = process.env.MEET_TURN_URL?.trim();
-      return send(res, 200, { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, ...(turn ? [{ urls: turn.split(','), username: process.env.MEET_TURN_USER ?? '', credential: process.env.MEET_TURN_PASS ?? '' }] : [])] });
+      const turn = process.env.MEET_TURN_URL?.trim(), secret = process.env.MEET_TURN_SECRET?.trim();
+      let relay = [];
+      if (turn && secret) { // Zugangsdaten, die nach 12 Stunden ablaufen (TURN-REST-Verfahren): niemand kann den Server mit einem abgeschriebenen Passwort dauerhaft nutzen
+        const username = `${Math.floor(Date.now() / 1000) + 12 * 3600}:meet`;
+        relay = [{ urls: turn.split(',').map((u) => u.trim()), username, credential: createHmac('sha1', secret).update(username).digest('base64') }];
+      } else if (turn) relay = [{ urls: turn.split(',').map((u) => u.trim()), username: process.env.MEET_TURN_USER ?? '', credential: process.env.MEET_TURN_PASS ?? '' }];
+      return send(res, 200, { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, ...relay] });
     }
     const rm = /^\/api\/meet\/room\/([a-z0-9]{12})$/.exec(path);
     if (rm && req.method === 'GET') { const info = roomInfo(guild, rm[1]); return info ? send(res, 200, info) : send(res, 404, { error: 'Dieses Meeting gibt es nicht.' }); }

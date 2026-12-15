@@ -36,6 +36,22 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
+  # TURN-Server für Meet (coturn): leitet Ton und Video weiter, wenn eine direkte Verbindung an Firewalls scheitert.
+  # Läuft im Host-Netz, weil er viele UDP-Ports braucht. Ports freigeben: 3478 (UDP und TCP) und 49160-49200 (UDP). Start nur mit MEET_TURN_SECRET in der .env.
+  coturn:
+    image: coturn/coturn:latest
+    container_name: ayvo-turn
+    restart: unless-stopped
+    network_mode: host
+    profiles: ["turn"]
+    command: >
+      -n --log-file=stdout --fingerprint --no-cli --no-tls --no-dtls
+      --listening-port=3478 --min-port=49160 --max-port=49200
+      --use-auth-secret --static-auth-secret=${MEET_TURN_SECRET}
+      --realm=${DOMAIN} --no-multicast-peers
+      --denied-peer-ip=10.0.0.0-10.255.255.255 --denied-peer-ip=172.16.0.0-172.31.255.255 --denied-peer-ip=192.168.0.0-192.168.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255
+      ${TURN_EXTERNAL_IP:+--external-ip=${TURN_EXTERNAL_IP}}
+
 volumes:
   caddy_data:
   caddy_config:
