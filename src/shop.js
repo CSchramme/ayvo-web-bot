@@ -1,6 +1,6 @@
 // Ayvo Shop (Server): Katalog, Bestellungen und Verwaltung. Preise rechnet immer der Server, der Browser schickt nur Auswahl und Mengen.
 // Alles liegt in data/state.json unter state.shop (nicht im Repo). Es gibt keinen Zahlungsanbieter: nur Anfrage und Vorkasse.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { contactEmail } from './legal.js';
 import { limited, seal, unseal } from './mail.js';
 import { mailEnabled, sendSystemMail } from './sysmail.js';
@@ -10,6 +10,11 @@ import { canVault } from './vault.js';
 state.shop ??= {};
 const S = state.shop;
 S.seq ??= 0; S.orders ??= {}; S.products ??= {}; S.mounts ??= {}; S.extras ??= {}; S.bank ??= {};
+S.shipping ??= {};
+// Mollie (Online-Zahlung). Schlüssel nur auf dem Server, nie an den Browser, nie ins Log. MOLLIE_API_URL nur für Tests mit einem Stub.
+const MOLLIE_KEY = process.env.MOLLIE_API_KEY?.trim() || '';
+const MOLLIE_API = process.env.MOLLIE_API_URL || 'https://api.mollie.com/v2';
+export const mollieInfo = () => ({ key: !!MOLLIE_KEY, test: MOLLIE_KEY.startsWith('test_') });
 S.shipping ??= {}; S.payments ??= { anfrage: true, vorkasse: true };
 
 // Kundendaten liegen verschlüsselt (AES-256-GCM) in state.json. Schlüssel: SHOP_SECRET, sonst VAULT_SECRET oder MAIL_SECRET. Ohne Schlüssel keine Bestellungen.
@@ -51,10 +56,9 @@ const SHIPPING = [
 ];
 const PAYMENTS = [
   { id: 'anfrage', label: 'Unverbindliche Anfrage', text: 'Du zahlst jetzt nichts. Wir melden uns mit Lieferzeit und Zahlungsweg.' },
+  { id: 'mollie', label: 'Online bezahlen (Mollie)', text: 'Du wirst zu Mollie weitergeleitet und bezahlst dort. Danach kommst du zurück in den Shop.' },
   { id: 'vorkasse', label: 'Vorkasse per Überweisung', text: 'Du bekommst nach der Bestellung die Bankdaten und überweist mit der Bestellnummer als Verwendungszweck.' },
 ];
-// Nur vorbereitet: kein Konto beim Anbieter eingerichtet, deshalb nicht wählbar
-const PREPARED = [{ id: 'stripe', label: 'Karte (Stripe)' }, { id: 'paypal', label: 'PayPal' }];
 
 const cents = (eur) => Math.round(Number(eur) * 100);
 const num = (v, lo, hi) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * 100) / 100 : null; };
@@ -73,8 +77,8 @@ export function catalog(all = false) {
 const shippingList = () => SHIPPING.map((s) => ({ ...s, ...(S.shipping[s.id] ?? {}) }));
 const bankOk = () => !!(S.bank.iban && S.bank.holder);
 const paymentList = () => [
-  ...PAYMENTS.map((p) => ({ ...p, available: S.payments[p.id] !== false && (p.id !== 'vorkasse' || bankOk()), reason: p.id === 'vorkasse' && !bankOk() ? 'Bankdaten fehlen noch' : '' })),
-  ...PREPARED.map((p) => ({ ...p, text: 'Noch nicht eingerichtet.', available: false, reason: 'Noch nicht verfügbar' })),
+  ...PAYMENTS.map((p) => ({ ...p, available: S.payments[p.id] !== false && (p.id !== 'vorkasse' || bankOk()) && (p.id !== 'mollie' || !!MOLLIE_KEY),
+    reason: p.id === 'vorkasse' && !bankOk() ? 'Bankdaten fehlen noch' : p.id === 'mollie' && !MOLLIE_KEY ? 'Noch nicht eingerichtet' : '' })),
 ];
 
 /** Was der Shop im Browser braucht. Bankdaten gehören nie dazu. */
@@ -119,22 +123,75 @@ export function placeOrder(body, ip) {
   if (!KEY) return [503, { error: 'Bestellungen sind gerade nicht möglich: Der Shop ist noch nicht fertig eingerichtet.' }];
   const number = `AY-${new Date().getFullYear()}-${String(++S.seq).padStart(4, '0')}`;
   const at = Date.now();
-  S.orders[number] = { number, at, status: 'neu', note: '', customer: sealCustomer(customer), items, itemsCents, shipping: { id: ship.id, label: ship.label, cents: shipCents },
-    totalCents: itemsCents + shipCents, payment: pay.id, history: [{ at, status: 'neu', by: 'Shop' }] };
+  S.orders[number] = { number, at, status: pay.id === 'mollie' ? 'offen' : 'neu', token: randomBytes(16).toString('hex'), note: '', customer: sealCustomer(customer), items, itemsCents, shipping: { id: ship.id, label: ship.label, cents: shipCents },
+    totalCents: itemsCents + shipCents, payment: pay.id, history: [{ at, status: pay.id === 'mollie' ? 'offen' : 'neu', by: 'Shop' }] };
   save();
   const o = S.orders[number];
-  const eur = (c) => `${(c / 100).toFixed(2).replace('.', ',')} €`;
-  sendSystemMail({ to: customer.email, subject: `Deine Vorbestellung ${number} bei Ayvo`, text: [
-    `Hallo ${customer.name},`, '', `deine Vorbestellung ${number} ist bei uns eingegangen. Das ist noch keine Lieferzusage: Einen Liefertermin gibt es noch nicht, wir melden uns persönlich bei dir.`, '',
-    ...items.map((i) => `${i.qty} x ${i.name} (${i.cfgText}): ${eur(i.line)}`), `Versand (${ship.label}): ${shipCents ? eur(shipCents) : 'kostenlos'}`, `Gesamt: ${eur(o.totalCents)}`, '',
-    ...(pay.id === 'vorkasse' ? ['Bitte überweise den Betrag:', `Empfänger: ${S.bank.holder}`, `IBAN: ${S.bank.iban}`, ...(S.bank.bic ? [`BIC: ${S.bank.bic}`] : []), `Verwendungszweck: ${number}`, ''] : ['Du hast nichts bezahlt.', '']),
-    `Diese Nachricht wurde automatisch gesendet, Antworten werden nicht gelesen. Fragen an: ${contactEmail() || "das Ayvo-Team auf Discord"}`].join('\n') });
-  return [200, { number, mailed: mailEnabled(), total: o.totalCents / 100, itemsTotal: itemsCents / 100, shippingCost: shipCents / 100, shipping: ship.label, payment: pay.id, paymentLabel: pay.label,
+  if (pay.id !== 'mollie') orderMail(o, customer, `deine Vorbestellung ${number} ist bei uns eingegangen. Das ist noch keine Lieferzusage: Einen Liefertermin gibt es noch nicht, wir melden uns persönlich bei dir.`);
+  return [200, { number, token: o.token, mailed: mailEnabled() && pay.id !== 'mollie', total: o.totalCents / 100, itemsTotal: itemsCents / 100, shippingCost: shipCents / 100, shipping: ship.label, payment: pay.id, paymentLabel: pay.label,
     items: items.map((i) => ({ name: i.name, qty: i.qty, cfgText: i.cfgText, line: i.line / 100 })), bank: pay.id === 'vorkasse' ? { ...S.bank, reference: number, amount: o.totalCents / 100 } : null }];
 }
 
+const eurTxt = (c) => `${(c / 100).toFixed(2).replace('.', ',')} €`;
+function orderMail(o, customer, intro) {
+  sendSystemMail({ to: customer.email, subject: `Deine Vorbestellung ${o.number} bei Ayvo`, text: [
+    `Hallo ${customer.name},`, '', intro, '',
+    ...o.items.map((i) => `${i.qty} x ${i.name} (${i.cfgText}): ${eurTxt(i.line)}`), `Versand (${o.shipping.label}): ${o.shipping.cents ? eurTxt(o.shipping.cents) : 'kostenlos'}`, `Gesamt: ${eurTxt(o.totalCents)}`, '',
+    ...(o.payment === 'vorkasse' ? ['Bitte überweise den Betrag:', `Empfänger: ${S.bank.holder}`, `IBAN: ${S.bank.iban}`, ...(S.bank.bic ? [`BIC: ${S.bank.bic}`] : []), `Verwendungszweck: ${o.number}`, ''] : [o.payment === 'mollie' ? 'Bezahlt über Mollie.' : 'Du hast nichts bezahlt.', '']),
+    `Diese Nachricht wurde automatisch gesendet, Antworten werden nicht gelesen. Fragen an: ${contactEmail() || 'das Ayvo-Team auf Discord'}`].join('\n') });
+}
+
+// ---------- Mollie: Zahlung anlegen, Status von Mollie holen. Nur refreshPayment darf eine Bestellung auf bezahlt setzen ----------
+async function mollie(method, path, body) {
+  const r = await fetch(`${MOLLIE_API}${path}`, { method, headers: { Authorization: `Bearer ${MOLLIE_KEY}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Mollie ${r.status}: ${String(out.detail ?? out.title ?? '').slice(0, 200)}`); // nie Schlüssel oder Antwort-Header loggen
+  return out;
+}
+/** Legt bei Mollie eine Zahlung für die Bestellung an. shopUrl: Adresse des Shops (mit /shop, wenn er nicht auf eigener Subdomain läuft), apiBase: Ursprung für den Webhook. Gibt die Mollie-Kasse-URL zurück. */
+export async function startMollie(nr, shopUrl, apiBase) {
+  const o = S.orders[nr];
+  if (!MOLLIE_KEY || !o || o.payment !== 'mollie' || ['bezahlt', 'versendet', 'storniert'].includes(o.status)) throw new Error('Zahlung nicht möglich.');
+  const p = await mollie('POST', '/payments', {
+    amount: { currency: 'EUR', value: (o.totalCents / 100).toFixed(2) }, description: `Ayvo Bestellung ${nr}`, locale: 'de_DE', metadata: { order: nr },
+    redirectUrl: `${shopUrl}${shopUrl.includes('?') ? '&' : '?'}bestellung=${nr}&t=${o.token}`, ...(apiBase.startsWith('https://') ? { webhookUrl: `${apiBase}/api/shop/mollie-webhook` } : {}),
+  });
+  o.pay = { id: p.id, status: p.status, test: p.mode === 'test' || MOLLIE_KEY.startsWith('test_'), at: Date.now() };
+  save();
+  return p._links.checkout.href;
+}
+/** Lädt die Zahlung bei Mollie neu (der Webhook liefert nur die ID) und setzt Zahlungs- und Bestellstatus. */
+export async function refreshPayment(o) {
+  if (!MOLLIE_KEY || !o?.pay?.id) return o;
+  const p = await mollie('GET', `/payments/${encodeURIComponent(o.pay.id)}`);
+  if (p.status === o.pay.status) return o;
+  o.pay.status = p.status;
+  if (p.status === 'paid') {
+    if (p.amount?.currency !== 'EUR' || p.amount?.value !== (o.totalCents / 100).toFixed(2)) { o.pay.status = 'amount-mismatch'; console.error(`[shop] Mollie-Betrag passt nicht zu ${o.number}`); }
+    else if (o.status === 'offen') { o.status = 'bezahlt'; o.history.push({ at: Date.now(), status: 'bezahlt', by: 'Mollie' }); orderMail(o, openCustomer(o.customer), `wir haben deine Zahlung für die Vorbestellung ${o.number} erhalten. Das ist noch keine Lieferzusage: Einen Liefertermin gibt es noch nicht, wir melden uns persönlich bei dir.`); }
+  }
+  save();
+  return o;
+}
+/** Zahlung per Webhook (nur die ID kommt von Mollie, der Status wird bei Mollie abgefragt). */
+export async function mollieWebhook(id) {
+  if (!/^tr_[A-Za-z0-9]{4,40}$/.test(id)) return;
+  const o = Object.values(S.orders).find((x) => x.pay?.id === id);
+  if (o) await refreshPayment(o).catch((e) => console.error('[shop]', e.message));
+}
+const tokenOk = (o, t) => { const a = Buffer.from(String(t ?? '')), b = Buffer.from(o?.token ?? ''); return !!o && a.length === b.length && timingSafeEqual(a, b); };
+/** Status der eigenen Bestellung für die Rückkehrseite (Bestellnummer und Token aus dem Link). */
+export async function orderStatus(nr, t) {
+  const o = S.orders[nr];
+  if (!tokenOk(o, t)) return [404, { error: 'Bestellung nicht gefunden.' }];
+  if (o.pay?.status === 'open' || o.pay?.status === 'pending') await refreshPayment(o).catch((e) => console.error('[shop]', e.message));
+  return [200, { number: o.number, total: o.totalCents / 100, payment: o.payment, status: o.status, pay: o.pay?.status ?? null }];
+}
+/** Neuer Zahlungsversuch für eine offene Bestellung. */
+export function retryAllowed(nr, t) { const o = S.orders[nr]; return tokenOk(o, t) && o.status === 'offen'; }
+
 // ---------- Verwaltung ----------
-const STATUS = ['neu', 'bezahlt', 'versendet', 'storniert'];
+const STATUS = ['neu', 'offen', 'bezahlt', 'versendet', 'storniert'];
 const ibanOk = (s) => { // Prüfsumme nach ISO 13616
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
   const n = (s.slice(4) + s.slice(0, 4)).replace(/[A-Z]/g, (c) => c.charCodeAt(0) - 55);
@@ -144,7 +201,7 @@ const ibanOk = (s) => { // Prüfsumme nach ISO 13616
 };
 
 function adminView() {
-  const orders = Object.values(S.orders).sort((a, b) => b.at - a.at).map((o) => ({ ...o, customer: openCustomer(o.customer) }));
+  const orders = Object.values(S.orders).sort((a, b) => b.at - a.at).map(({ token, ...o }) => ({ ...o, customer: openCustomer(o.customer) }));
   const live = orders.filter((o) => o.status !== 'storniert');
   const sum = (list) => list.reduce((s, o) => s + o.totalCents, 0) / 100;
   const byProduct = {};
@@ -154,12 +211,12 @@ function adminView() {
     overview: {
       total: orders.length, fresh: orders.filter((o) => o.status === 'neu').length, today: orders.filter((o) => o.at >= day).length,
       byStatus: Object.fromEntries(STATUS.map((s) => [s, orders.filter((o) => o.status === s).length])),
-      revenueOpen: sum(orders.filter((o) => o.status === 'neu')), revenuePaid: sum(orders.filter((o) => ['bezahlt', 'versendet'].includes(o.status))),
+      revenueOpen: sum(orders.filter((o) => ['neu', 'offen'].includes(o.status))), revenuePaid: sum(orders.filter((o) => ['bezahlt', 'versendet'].includes(o.status))),
       revenueAll: sum(live), products: Object.entries(byProduct).sort((a, b) => b[1] - a[1]).map(([name, qty]) => ({ name, qty })),
     },
     orders,
     catalog: catalog(true), defaults: { products: Object.fromEntries(PRODUCTS.map((p) => [p.id, { name: p.name, short: p.short, price: p.price, was: p.was ?? null }])) },
-    shipping: shippingList(), payments: { anfrage: S.payments.anfrage !== false, vorkasse: S.payments.vorkasse !== false, bankOk: bankOk() }, bank: S.bank, prepared: PREPARED,
+    shipping: shippingList(), payments: { anfrage: S.payments.anfrage !== false, vorkasse: S.payments.vorkasse !== false, mollie: S.payments.mollie !== false, bankOk: bankOk(), mollieKey: mollieInfo().key, mollieTest: mollieInfo().test }, bank: S.bank,
   };
 }
 
@@ -210,7 +267,7 @@ export function adminApi(method, sub, body, me) {
       S.shipping[v.id] = { label, text: txt(v.text, 200), price, freeFrom, active: v.active !== false };
     }
     if (body.shipping && !shippingList().some((s) => s.active)) return [400, { error: 'Mindestens eine Versandart muss aktiv bleiben.' }];
-    if (body.payments) { S.payments.anfrage = body.payments.anfrage !== false; S.payments.vorkasse = body.payments.vorkasse !== false; }
+    if (body.payments) { S.payments.anfrage = body.payments.anfrage !== false; S.payments.vorkasse = body.payments.vorkasse !== false; S.payments.mollie = body.payments.mollie !== false; }
     if (body.bank) {
       const iban = String(body.bank.iban ?? '').replace(/\s+/g, '').toUpperCase(), holder = txt(body.bank.holder, 80);
       if ((iban || holder) && (!holder || !ibanOk(iban))) return [400, { error: 'Bankdaten prüfen: Kontoinhaber und eine gültige IBAN.' }];

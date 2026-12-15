@@ -307,9 +307,10 @@ function paintCheckout(body) {
       <div><dt>Zahlung<button type="button" class="link" data-edit="2">Ändern</button></dt><dd>${esc(p?.label)}</dd></div></dl>
       ${sumHtml()}
       <p class="notice-s"><span class="ico">${svgIcon('info')}</span>Vorbestellung: Es gibt noch keinen Liefertermin und die Preise sind vorläufig. Wir melden uns persönlich bei dir.${MAIL ? ' Eine Eingangsbestätigung schicken wir dir per E-Mail.' : ''}</p>
+      ${co.payment === 'mollie' ? '<p class="notice-s"><span class="ico">' + svgIcon('info') + '</span>Nach dem Klick wirst du zu Mollie weitergeleitet und bezahlst dort. Danach kommst du zurück in den Shop.</p>' : ''}
       <label class="agree"><input type="checkbox" id="agree" ${co.agree ? 'checked' : ''}><span>Ich habe die <a href="/agb" target="_blank" rel="noopener">AGB</a> und die <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen.</span></label>
       <p class="co-err" role="alert" id="co-err">${esc(co.error)}</p>
-      <div class="co-nav"><button class="btn btn-xl" type="button" data-prev>Zurück</button><button class="btn btn-primary btn-xl" type="submit" ${co.busy ? 'disabled' : ''}>${co.busy ? 'Wird gesendet …' : 'Vorbestellung abschicken'}</button></div></form>`;
+      <div class="co-nav"><button class="btn btn-xl" type="button" data-prev>Zurück</button><button class="btn btn-primary btn-xl" type="submit" ${co.busy ? 'disabled' : ''}>${co.busy ? 'Wird gesendet …' : co.payment === 'anfrage' ? 'Vorbestellung abschicken' : 'Zahlungspflichtig bestellen'}</button></div></form>`;
   }
   body.innerHTML = `${stepBar()}${main}${st < 3 ? `<div class="co-sum">${sumHtml()}</div>` : ''}`;
 }
@@ -320,8 +321,10 @@ async function submitOrder() {
     const r = await fetch('/api/shop/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, customer: co.data, shipping: co.shipping, payment: co.payment, agree: co.agree }) });
     const out = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(out.error || 'Die Bestellung ging nicht durch.');
+    cart = []; save(); paintBadge(); co.step = 0; co.agree = false; co.busy = false;
+    if (out.checkoutUrl) { location.href = out.checkoutUrl; return; } // Online-Zahlung: weiter zu Mollie
     lastOrder = out; try { sessionStorage.setItem(LAST, JSON.stringify(out)); } catch { /* egal */ }
-    cart = []; save(); paintBadge(); co.step = 0; co.agree = false; co.busy = false; view = 'done'; paintCart();
+    view = 'done'; paintCart();
     $('#cart-body .done-h')?.focus();
   } catch (e) {
     co.busy = false; co.error = e.message || 'Keine Verbindung. Bitte versuche es noch einmal.'; paintCart();
@@ -332,6 +335,11 @@ const cp = (label, text) => `<div class="cp"><div><dt>${label}</dt><dd>${esc(tex
 function paintDone(body, o) {
   $('#c-title').textContent = 'Bestätigung';
   const b = o.bank;
+  if (o.payError) { // Mollie war nicht erreichbar: Bestellung steht offen, Zahlung lässt sich erneut starten
+    body.innerHTML = `<div class="done"><span class="done-ico">${svgIcon('info')}</span><h3 class="done-h" tabindex="-1">Die Zahlung konnte nicht gestartet werden.</h3>
+      <p class="muted">Deine Bestellung ${esc(o.number)} ist angelegt, aber noch nicht bezahlt.</p>${retryBtn(o.number, o.token)}<button class="btn btn-xl wide" type="button" data-close>Schließen</button></div>`;
+    return;
+  }
   body.innerHTML = `<div class="done"><span class="done-ico">${svgIcon('check')}</span><h3 class="done-h" tabindex="-1">Deine Vorbestellung ist eingegangen.</h3>
     <p class="muted">Bestellnummer</p><div class="ordno"><b>${esc(o.number)}</b><button class="x sm" type="button" data-cp="${esc(o.number)}" aria-label="Bestellnummer kopieren">${svgIcon('copy')}</button></div>
     ${b ? `<section class="bank"><h4>Bitte überweise ${eur2(o.total)}</h4><dl>${cp('Empfänger', b.holder)}${cp('IBAN', b.iban.replace(/(.{4})(?=.)/g, '$1 '))}${b.bic ? cp('BIC', b.bic) : ''}${b.bank ? `<div class="cp"><div><dt>Bank</dt><dd>${esc(b.bank)}</dd></div></div>` : ''}${cp('Betrag', eur2(b.amount))}${cp('Verwendungszweck', b.reference)}</dl>
@@ -341,6 +349,24 @@ function paintDone(body, o) {
     <dl class="tot"><div><dt>Zwischensumme</dt><dd>${eur2(o.itemsTotal)}</dd></div><div><dt>Versand (${esc(o.shipping)})</dt><dd>${o.shippingCost ? eur2(o.shippingCost) : 'kostenlos'}</dd></div><div class="grand"><dt>Gesamt</dt><dd>${eur2(o.total)}</dd></div></dl>
     <p class="muted small">${o.mailed ? 'Wir haben dir eine Eingangsbestätigung per E-Mail geschickt (schau auch im Spam-Ordner nach). ' : 'Eine automatische Bestätigung per E-Mail gibt es nicht. '}Notiere dir die Bestellnummer, wir melden uns persönlich.</p>
     <button class="btn btn-xl wide" type="button" data-close>Zurück zum Shop</button></div>`;
+}
+
+const retryBtn = (nr, t) => `<button class="btn btn-primary btn-xl wide" type="button" data-retry="${esc(nr)}" data-t="${esc(t)}">Erneut bezahlen</button>`;
+// Rückkehr von Mollie: Status der eigenen Bestellung abfragen (der Server fragt bei Mollie nach, der Browser setzt nie etwas auf bezahlt)
+async function showReturn(nr, t, tries = 0) {
+  $('#c-title').textContent = 'Zahlung';
+  const body = $('#cart-body');
+  let st = null;
+  try { const r = await fetch(`/api/shop/order-status?nr=${encodeURIComponent(nr)}&t=${encodeURIComponent(t)}`); st = r.ok ? await r.json() : null; } catch { /* Netz: weiter versuchen */ }
+  if (!cartDlg.open || view !== 'return') return;
+  const paid = st && ['bezahlt', 'versendet'].includes(st.status), bad = st && ['failed', 'canceled', 'expired'].includes(st.pay), wait = !paid && !bad;
+  if (!st && tries > 3) { body.innerHTML = '<div class="done"><h3 class="done-h" tabindex="-1">Bestellung nicht gefunden.</h3><p class="muted">Der Link ist nicht mehr gültig.</p><button class="btn btn-xl wide" type="button" data-close>Schließen</button></div>'; return; }
+  body.innerHTML = `<div class="done"><span class="done-ico">${svgIcon(paid ? 'check' : bad ? 'info' : 'info')}</span>
+    <h3 class="done-h" tabindex="-1">${paid ? 'Zahlung erhalten. Danke!' : bad ? 'Zahlung nicht abgeschlossen.' : 'Zahlung wird geprüft …'}</h3>
+    <p class="muted">Bestellnummer</p><div class="ordno"><b>${esc(nr)}</b><button class="x sm" type="button" data-cp="${esc(nr)}" aria-label="Bestellnummer kopieren">${svgIcon('copy')}</button></div>
+    <p class="muted">${paid ? 'Deine Vorbestellung ist bezahlt. Es gibt noch keinen Liefertermin, wir melden uns persönlich bei dir.' : bad ? 'Die Zahlung wurde abgebrochen oder ist fehlgeschlagen. Du hast nichts bezahlt. Du kannst es noch einmal versuchen.' : 'Wir warten auf die Bestätigung von Mollie. Das dauert meist nur wenige Sekunden.'}</p>
+    ${bad ? retryBtn(nr, t) : ''}<button class="btn btn-xl wide" type="button" data-close>${paid ? 'Zurück zum Shop' : 'Schließen'}</button></div>`;
+  if (wait && tries < 20) setTimeout(() => showReturn(nr, t, tries + 1), 3000);
 }
 
 // ---------- Ereignisse ----------
@@ -364,6 +390,11 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.checkout !== undefined) { view = 'checkout'; co.step = 0; co.error = ''; paintCart(); return $('.co-h')?.focus(); }
   if (t.dataset.prev !== undefined) { co.step = Math.max(0, co.step - 1); co.error = ''; paintCart(); return $('.co-h')?.focus(); }
   if (t.dataset.edit) { co.step = Number(t.dataset.edit); co.error = ''; paintCart(); return $('.co-h')?.focus(); }
+  if (t.dataset.retry) {
+    t.disabled = true;
+    try { const r = await fetch('/api/shop/order/pay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nr: t.dataset.retry, t: t.dataset.t }) }); const out = await r.json(); if (!r.ok) throw new Error(out.error); location.href = out.checkoutUrl; } catch (err) { t.disabled = false; toast(err.message || 'Das hat nicht geklappt.'); }
+    return;
+  }
   if (t.dataset.cp !== undefined) {
     try { await navigator.clipboard.writeText(t.dataset.cp); } catch { const ta = document.createElement('textarea'); ta.value = t.dataset.cp; document.body.append(ta); ta.select(); document.execCommand?.('copy'); ta.remove(); }
     toast('Kopiert.');
@@ -447,6 +478,11 @@ async function boot() {
     $('#hero-price').textContent = `Ab ${eur(main.price)}. Unverbindlich vorbestellen.`;
     initHero(); mountConf($('#konfigurator'), main);
   } else { $('#display').hidden = true; $('#konfigurator').hidden = true; }
+  const q = new URLSearchParams(location.search);
+  if (q.get('bestellung') && q.get('t')) { // Rückkehr von Mollie
+    history.replaceState(null, '', location.pathname);
+    view = 'return'; if (!cartDlg.open) cartDlg.showModal(); showReturn(q.get('bestellung'), q.get('t'));
+  }
   paintGrid(); fillIcons(document); paintBadge(); tick(); setInterval(tick, 30_000);
   // Karten beim Scrollen einblenden; ohne Bewegungswunsch sofort sichtbar
   const io = 'IntersectionObserver' in window && !reduce ? new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
