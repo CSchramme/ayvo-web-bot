@@ -40,13 +40,14 @@ import { canVault, vaultApi } from './vault.js';
 import { adminApi, mollieWebhook, orderStatus, placeOrder, publicCatalog, retryAllowed, startMollie } from './shop.js';
 import * as waitlist from './warteliste.js';
 import { DEMO_TEXT, demoOn, setDemo } from './demo.js';
+import { appInfo, codeFor, demoHtml, saveApp } from './demoapp.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 // Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
 // Eigene Subdomains: DEV_URL (Entwickler-Dashboard) und DRIVE_URL (Drive) laufen hier mit, Startseite jeweils der passende Bereich.
 // BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel). MAIL_URL: Webmail (src/mail.js). SHOP_URL: Shop (web/shop.html), VERWALTUNG_URL: Verwaltung von Shop und Bestellungen (web/verwaltung.html, src/shop.js)
-const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['verwaltung', process.env.VERWALTUNG_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
+const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['demo', process.env.DEMO_URL], ['verwaltung', process.env.VERWALTUNG_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
 const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean), ...Object.values(SUB)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
@@ -110,7 +111,7 @@ const FILES = {
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
-  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
+  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
 };
@@ -122,6 +123,12 @@ async function file(res, path) {
   if (path === 'web/shop.html' && demoOn()) data = String(data).replace('content="index, follow"', 'content="noindex, nofollow"'); // Entwurf: nicht in Suchmaschinen
   res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
   res.end(data);
+}
+/** Rohe Anfrage lesen (Datei-Upload), höchstens max Bytes. */
+async function rawBody(req, max) {
+  const parts = []; let n = 0;
+  for await (const chunk of req) { n += chunk.length; if (n > max) throw Object.assign(new Error('zu groß'), { status: 413 }); parts.push(chunk); }
+  return Buffer.concat(parts);
 }
 async function jsonBody(req, max = 10_000) {
   let raw = '';
@@ -511,6 +518,16 @@ export async function handle(req, res, client, guild) {
   // Verwaltung auf eigener Subdomain: Startseite ist die Verwaltung, Login wie im Team-Panel (Rechte prüft src/shop.js bei jeder Anfrage)
   const verwaltungHost = SUB.verwaltung && host === new URL(SUB.verwaltung).hostname;
   if (verwaltungHost && req.method === 'GET' && path === '/') return file(res, 'web/verwaltung.html');
+  // Ayvo-Demo auf eigener Subdomain: nur die Demo-Datei, der Code kommt über die Team-Adresse (/zugang)
+  const demoHost = SUB.demo && host === new URL(SUB.demo).hostname;
+  if (demoHost && req.method === 'GET' && path === '/') {
+    const html = demoHtml();
+    // Die Demo startet ihren Code aus Textblöcken und eigenen Skripten: eigene, lockerere Regeln, nur für diese Adresse (ohne Anmeldung, ohne Cookies)
+    res.writeHead(html ? 200 : 404, { ...HEADERS, 'Content-Security-Policy': "default-src * data: blob:; script-src * 'unsafe-inline' 'unsafe-eval' blob: data:; style-src * 'unsafe-inline'; img-src * data: blob:; connect-src *; worker-src blob:; frame-ancestors 'none'",
+      'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' });
+    return res.end(html ?? '<!doctype html><meta charset="utf-8"><title>Ayvo Demo</title><body style="background:#050507;color:#f8f9fc;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0"><p>Die Demo ist noch nicht verfügbar.</p>');
+  }
+  if (demoHost && path !== '/manifest.webmanifest' && path !== '/favicon.png') return redirect(res, path === '/zugang' ? `${PUBLIC_URL}/zugang` : '/');
   if ((betaHost || mailHost || shopHost || verwaltungHost) && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
   // Web-App (PWA): installierbar vom Handy-Startbildschirm, Name je Adresse (Team, Drive, Entwicklung, Mail, Beta)
   if (req.method === 'GET' && path === '/manifest.webmanifest') {
@@ -544,7 +561,7 @@ export async function handle(req, res, client, guild) {
     const goal = url.searchParams.get('ziel') === 'desktop' && /^\d{4,5}$/.test(port ?? '') && port < 65536 ? `k${port}x`
       : url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
       : url.searchParams.get('ziel') === 'bewerbungen' ? `b${/^\d{1,6}$/.test(nr ?? '') ? nr : ''}x`
-      : { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm' }[url.searchParams.get('ziel')] ?? 'p';
+      : { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v' }[url.searchParams.get('ziel')] ?? 'p';
     const nonce = goal + randomBytes(16).toString('hex');
     res.setHeader('Set-Cookie', cookie(C.oauth, nonce, 600));
     return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
@@ -556,7 +573,7 @@ export async function handle(req, res, client, guild) {
     const nonce = cookies(req)[C.oauth];
     const home = nonce?.[0] === 'k' ? `http://127.0.0.1:${nonce.slice(1, nonce.indexOf('x'))}/`
       : nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
-      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' }[nonce?.[0]] ?? '/';
+      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', v: '/zugang', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' }[nonce?.[0]] ?? '/';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) {
       // Grund in die Konsole (ohne Code/Token): Abbruch bei Discord, fehlendes Cookie (anderer Browser/In-App-Browser) oder abgelaufen
       console.warn(`Login fehlgeschlagen: ${url.searchParams.get('error') ?? (!code ? 'kein Code' : !nonce ? 'Cookie fehlt (anderer Browser oder älter als 10 Minuten)' : 'state passt nicht')}`);
@@ -633,6 +650,14 @@ export async function handle(req, res, client, guild) {
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
     const [code, out] = appApi(req.method, path.slice(8), req.method === 'POST' ? await jsonBody(req, 4_000) : {});
     return send(res, code, out);
+  }
+  if (path === '/api/demo/code') { // Zugangscode für die Demo: eigene Sitzung wie bei den Formularen, jede Person genau einen Code
+    const m = await memberOf(req, guild);
+    if (!m) return send(res, 401, { error: 'Bitte melde dich mit Discord an.' });
+    if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    if (req.method !== 'GET' && req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
+    const [code, out] = codeFor(m.id, m.displayName, { create: req.method === 'POST' });
+    return send(res, code, { ...out, name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), demoUrl: SUB.demo ?? null });
   }
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
   if (path === '/api/teamdata') return teamDataApi(req, res, guild);
@@ -849,6 +874,11 @@ export async function handle(req, res, client, guild) {
   }
 
   // Produkt-Warteliste (Landingpage): Zahlen und Export für die Verwaltung, gleiche Rechte wie Tresor und Shop
+  if (path === '/api/demo/app') { // Demo-Datei der App: Stand und Upload (Verwaltung)
+    if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
+    if (req.method === 'POST') { const [code, out] = saveApp(await rawBody(req, 8_000_000)); return send(res, code, out); }
+    return send(res, 200, { ...appInfo(), url: SUB.demo ?? null });
+  }
   if (path === '/api/demo') { // Demo-Modus ein- und ausschalten, gleiche Rechte wie Tresor und Shop
     if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
     if (req.method === 'POST') setDemo((await jsonBody(req, 200)).on === true);

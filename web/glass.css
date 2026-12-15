@@ -62,3 +62,15 @@ body.landing .card, body.shop .card, .shop .panel, .shop .conf, .shop .drawer, .
 .shop .opt:has(input:checked) { border-color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.11); }
 
 @media (prefers-reduced-motion: reduce) { .aurora i { animation: none; } }
+
+/* Demo-Zugang */
+.zg { width: min(620px, 100% - 48px); margin: 0 auto; padding: clamp(48px, 9vw, 110px) 0 40px; }
+.zg h1 { font-size: clamp(34px, 6.5vw, 58px); font-weight: 650; line-height: 1.05; letter-spacing: -0.03em; text-wrap: balance; }
+.zg-lead { margin: 20px 0 32px; color: var(--text-2); font-size: clamp(16px, 2vw, 18px); line-height: 1.6; max-width: 52ch; }
+.zg-card { display: grid; gap: 16px; padding: 28px; justify-items: start; }
+.zg-card .alert { margin: 0; }
+.zg-hi { margin: 0; color: var(--muted); }
+.zg-hi strong { color: var(--text); font-weight: 600; }
+.zg-out { display: block; width: 100%; padding: 16px 18px; border-radius: 18px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line-strong); font: 600 clamp(17px, 3.4vw, 22px)/1.3 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.04em; word-break: break-all; user-select: all; }
+.zg-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 520px) { .zg-card { padding: 22px; } .zg-actions .btn, .zg-card .btn-xl { width: 100%; } }

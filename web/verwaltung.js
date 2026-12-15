@@ -139,6 +139,26 @@ async function demoCard() {
   } catch { el.remove(); }
 }
 
+// ---------- Ayvo-Demo: Datei der App hochladen, Zahl der vergebenen Codes ----------
+async function demoAppCard() {
+  const host = $('#pane-overview'); let el = $('#demoapp-card');
+  if (!el) { el = document.createElement('div'); el.id = 'demoapp-card'; el.className = 'vw-panel card wl-gap-b'; host.prepend(el); }
+  try {
+    const d = await (await fetch('/api/demo/app')).json();
+    el.innerHTML = `<div class="demo-row"><div><strong>Ayvo-Demo</strong><p class="muted small">${d.has ? `Hochgeladen am ${when(d.at)} · ${(d.size / 1e6).toFixed(1).replace('.', ',')} MB · ${d.codes} Codes vergeben${d.url ? ` · Adresse: ${esc(d.url)}` : ' · DEMO_URL fehlt in der .env'}` : 'Noch keine Datei hochgeladen. Wähle die Ayvo-Demo-Datei (HTML), sie liegt dann nur auf dem Server.'}</p><p class="vw-err" id="e-demoapp" role="alert"></p></div><label class="btn ${d.has ? '' : 'btn-primary'}">${d.has ? 'Neue Datei' : 'Datei hochladen'}<input id="demoapp-file" type="file" accept=".html,text/html" hidden></label></div>`;
+    $('#demoapp-file').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      $('#e-demoapp').textContent = '';
+      try {
+        const r = await fetch('/api/demo/app', { method: 'POST', headers: { 'Content-Type': 'text/html' }, body: f });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok) { $('#e-demoapp').textContent = out.error || 'Das hat nicht geklappt.'; return; }
+        toast('Demo-Datei gespeichert.'); demoAppCard();
+      } catch { $('#e-demoapp').textContent = 'Keine Verbindung.'; }
+    });
+  } catch { el.remove(); }
+}
+
 // ---------- Warteliste (Landingpage), lädt eigene Zahlen ----------
 async function waitlist() {
   const el = $('#pane-waitlist');
@@ -170,7 +190,7 @@ const val = (root, k) => root.querySelector(`[data-k="${k}"]`);
 async function reload() { D = await call(''); paint(); }
 function paint() {
   $('#me-name').textContent = D.name;
-  overview(); orders(); products(); settings(); waitlist(); demoCard();
+  overview(); orders(); products(); settings(); waitlist(); demoCard(); demoAppCard();
 }
 const PANES = { overview: ['Übersicht', 'Der Shop in Zahlen'], waitlist: ['Warteliste', 'Wer auf Ayvo wartet'], orders: ['Bestellungen', 'Eingänge bearbeiten und Status setzen'], products: ['Produkte und Preise', 'Was der Shop anbietet und was es kostet'], settings: ['Versand und Zahlung', 'Versandarten, Zahlungsarten und Bankdaten'] };
 function navOpen(open) {

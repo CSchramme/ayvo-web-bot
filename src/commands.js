@@ -80,6 +80,8 @@ export const COMMANDS = [
   new SlashCommandBuilder().setName('wieder-da').setDescription('Abmeldung beenden: du bekommst wieder Tickets zugeteilt').setContexts(InteractionContextType.Guild),
   new SlashCommandBuilder().setName('woran').setDescription('Eintragen, woran du gerade arbeitest, oder sehen, wer woran arbeitet').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('was').setDescription('Leer lassen für die Übersicht').setMaxLength(100)),
+  // Demo-Zugang: Nachricht mit Link in #allgemein (Founder, Co-Founder, Discord Manager, Management; prüft src/demoapp.js)
+  new SlashCommandBuilder().setName('demozugang').setDescription('In #allgemein den Link posten, mit dem man sich den Demo-Zugangscode holt').setContexts(InteractionContextType.Guild),
   // Sprach-Protokoll: Bot schreibt in einem Sprachkanal mit (Founder, Co-Founder, Discord Manager, Management; prüft src/protokoll.js)
   new SlashCommandBuilder().setName('protokoll').setDescription('Der Bot schreibt in einem Sprachkanal mit und erstellt ein Protokoll').setContexts(InteractionContextType.Guild)
     .addSubcommand((s) => s.setName('start').setDescription('Dem Sprachkanal beitreten und mitschreiben')
@@ -144,6 +146,9 @@ export const HELP = [
   }],
   ['Giveaways', 'Founder, Discord Manager, Management, Social Media Leitung', 'In jedem Kanal, das Giveaway erscheint in #giveaways', {
     giveaway: 'start: Preis, Dauer (z.B. 30m, 2h, 1d12h, höchstens 30 Tage), Anzahl Gewinner, optional eine Beschreibung und ein Mindest-Level (XP aus /level). Mitglieder machen per Button mit, der Bot lost am Ende selbst aus und gratuliert. beenden: jetzt auslosen. stoppen: abbrechen, ohne Gewinner. reroll: neue Gewinner ziehen, wer schon gewonnen hat, wird nicht nochmal gezogen.',
+  }],
+  ['Demo-Zugang', 'Founder, Co-Founder, Discord Manager, Management', 'In jedem Kanal, die Nachricht erscheint in #allgemein', {
+    demozugang: 'Postet in #allgemein eine Nachricht mit Link. Wer darauf klickt, meldet sich mit Discord an und bekommt einen persönlichen Zugangscode für die Ayvo-Demo, jede Person nur einen. Geht erst, wenn die Demo-Datei in der Verwaltung hochgeladen ist.',
   }],
   ['Sprach-Protokoll', 'Founder, Co-Founder, Discord Manager, Management', 'In jedem Kanal, das Protokoll erscheint dort, wo du startest', {
     protokoll: 'start: Der Bot tritt dem Sprachkanal bei (kanal wählen oder leer lassen, dann ist es dein Kanal), weist im Kanal darauf hin, dass aufgenommen wird, und schreibt mit. stop: Der Bot geht und postet die Zusammenfassung mit Beschlüssen und Aufgaben, das rohe Transkript und die Zusammenfassung als Dateien und die Aufnahme als MP3 (bei langen Besprechungen in mehreren Teilen). status: zeigt, ob es läuft und wie viel Monatskontingent frei ist. Der Bot beendet selbst nach 3 Stunden oder wenn alle gegangen sind.',
