@@ -52,7 +52,7 @@ const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
 // Die Hauptdomain ohne team. (z.B. ayvo-home.eu) zeigt die öffentliche Seite, bis es dort eine eigene Produktseite gibt
 const APEX = /^team\./.test(new URL(PUBLIC_URL).hostname) ? new URL(PUBLIC_URL).hostname.slice(5) : null;
-const APEX_FILES = ['/app.css', '/landing.css', '/landing.js', '/cookie.js', '/cookie.css', '/logo.png', '/ayvo-standard.woff2', '/favicon.png', '/og.png', '/api/public', '/impressum', '/datenschutz', '/agb'];
+const APEX_FILES = ['/app.css', '/landing.css', '/landing.js', '/cookie.js', '/cookie.css', '/glass.css', '/logo.png', '/ayvo-standard.woff2', '/favicon.png', '/og.png', '/api/public', '/impressum', '/datenschutz', '/agb'];
 // Öffentliche Hauptadresse für Suchmaschinen (canonical, Sitemap, Vorschaubild)
 const SITE = APEX ? `https://${APEX}` : PUBLIC_URL;
 // Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.
@@ -105,7 +105,7 @@ function redirect(res, location) {
 }
 const FILES = {
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
-  '/': 'web/index.html', '/erste-schritte': 'web/erste-schritte.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js', '/warteliste': 'web/warteliste.html', '/cookie.js': 'web/cookie.js', '/cookie.css': 'web/cookie.css',
+  '/': 'web/index.html', '/erste-schritte': 'web/erste-schritte.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js', '/warteliste': 'web/warteliste.html', '/cookie.js': 'web/cookie.js', '/glass.css': 'web/glass.css', '/cookie.css': 'web/cookie.css',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
@@ -365,7 +365,7 @@ async function transcriptPage(req, res, url, client, guild, id) {
 const deDate = (ms) => new Date(ms).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });
 const STATUS_TEXT = { offen: 'Offen', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' };
 const teamShell = (title, main) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Ayvo · ${esc(title)}</title><link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/landing.css"><script src="/landing.js" defer></script><script src="/cookie.js" defer></script></head>
+<meta name="robots" content="noindex"><title>Ayvo · ${esc(title)}</title><link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/landing.css"><link rel="stylesheet" href="/glass.css"><script src="/landing.js" defer></script><script src="/cookie.js" defer></script></head>
 <body class="landing"><header class="topbar"><a class="brand" href="/mitmachen" aria-label="Ayvo Mitmachen"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
 <nav class="nav" aria-label="Bereiche"><a href="/bewerbungen">Bewerbungen</a></nav><a class="btn" href="/"><span data-icon="login"></span>Team-Panel</a></header>
 <main class="cmd-page">${main}</main></body></html>`;
@@ -452,7 +452,7 @@ export function commandsHtml(guild) {
     CONTACTS.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join('') + '</dl></section>';
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ayvo · Wer macht was und Bot-Befehle</title><meta name="description" content="Wer im Ayvo-Team wofür zuständig ist und alle Befehle des Ayvo-Bots.">
-<link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/landing.css"><script src="/landing.js" defer></script><script src="/cookie.js" defer></script></head>
+<link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/landing.css"><link rel="stylesheet" href="/glass.css"><script src="/landing.js" defer></script><script src="/cookie.js" defer></script></head>
 <body class="landing"><header class="topbar"><a class="brand" href="/mitmachen" aria-label="Ayvo Mitmachen"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
 <nav class="nav" aria-label="Bereiche"><a href="#zustaendig">Zuständig</a>${HELP.map(([t]) => `<a href="#${esc(t.toLowerCase())}">${esc(t)}</a>`).join('')}</nav>
 <a class="btn" href="/"><span data-icon="login"></span>Team-Login</a></header>

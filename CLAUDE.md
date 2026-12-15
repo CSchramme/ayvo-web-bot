@@ -16,6 +16,8 @@ Arbeite als Senior UI/UX Designer, Creative Director und Lead Frontend Engineer.
 - Stilrichtungen wie Luxury, Swiss, Editorial oder Minimalism nur, wenn sie zum Bereich passen.
 - Keine Emojis und keine bunten Unicode-Symbole als Bildchen, nur Inline-SVG-Linien-Icons (Ausnahme: Discord-Kanalnamen und Ticket-Statuspunkte im Discord).
 
+- Öffentliche Seiten (Startseite, Warteliste, Rechtsseiten, Shop) sprechen die Sprache der Ayvo-App (Liquid Glass, siehe `web/glass.css`, Vorlage `Ayvo-Pro-Max-Demo.html`): Eckenlichter Blau und Violett auf `#050507`, Glasflächen mit feiner Kante und heller Oberkante, große Radien, Pillen als Knöpfe, aktive Kacheln hell mit dunkler Schrift, Systemschrift. Team-Panel und Verwaltung bleiben im ruhigen Leitstand-Look (`web/app.css`).
+
 **Ablauf**
 1. Bereich, Zielgruppe und Anforderungen analysieren.
 2. Eigenständige visuelle Richtung festlegen.
