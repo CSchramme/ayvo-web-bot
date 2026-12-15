@@ -791,6 +791,7 @@ function showView(view, history = 'push') {
   if (!tab || tab.hidden || $('#views').hidden) view = HOME; // Reiter ohne Berechtigung: Startseite zeigen
   if (history !== 'none' && location.pathname !== VIEW_PATHS[view]) window.history[`${history}State`](null, '', VIEW_PATHS[view]);
   document.querySelectorAll('#views .tab').forEach((b) => (b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  const more = document.querySelector('#views .nav-more'); if (more && tab?.closest('.nav-more')) more.open = true; // Verwaltung klappt auf, wenn man darin ist
   $('#view-support').hidden = view !== 'support';
   $('#view-team').hidden = view !== 'team';
   $('#view-data').hidden = view !== 'data';

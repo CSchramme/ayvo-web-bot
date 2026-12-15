@@ -1,0 +1,21 @@
+/* Cookie-Hinweis: unten, ruhig, hinter dem Inhalt der Seite nicht im Weg */
+.ck {
+  position: fixed; z-index: 60; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0;
+  width: min(640px, calc(100% - 32px)); display: flex; align-items: center; gap: 16px; padding: 14px 14px 14px 20px;
+  background: #0f1013; border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  color: #d3d6db; font: 13.5px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  animation: ck-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.6s both; transition: opacity 0.25s, transform 0.25s;
+}
+.ck.out { opacity: 0; transform: translateY(8px); }
+.ck-text { margin: 0; flex: 1; color: #8c929a; }
+.ck-text strong { color: #eceef1; font-weight: 600; }
+.ck-text a { color: #d3d6db; }
+.ck-btn {
+  flex: none; min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; cursor: pointer;
+  background: linear-gradient(135deg, #fff 0%, #d4d7dc 42%, #7f858d 58%, #eef0f2 100%); color: #0b0c0e; font: 600 14px inherit;
+}
+.ck-btn:hover { filter: brightness(1.07); }
+.ck-btn:focus-visible, .ck-text a:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; }
+@keyframes ck-in { from { opacity: 0; transform: translateY(12px); } }
+@media (max-width: 520px) { .ck { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px; } }
+@media (prefers-reduced-motion: reduce) { .ck { animation: none; transition: none; } }

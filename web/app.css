@@ -1325,3 +1325,11 @@ body:has(.workspace.big) { overflow: hidden; }
 .btn { border-radius: 8px; }
 .btn-lg { border-radius: 10px; }
 .search, .tabs { border-radius: 8px; }
+
+/* Verwaltung klappt zu: selten gebrauchte Bereiche stören die Seitenleiste nicht */
+.nav-more > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; padding: 0 12px; cursor: pointer; min-height: 24px; }
+.nav-more > summary::-webkit-details-marker { display: none; }
+.nav-more > summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--dim); border-bottom: 1.5px solid var(--dim); rotate: 45deg; translate: 0 -2px; transition: rotate 0.2s; }
+.nav-more[open] > summary::after { rotate: 225deg; translate: 0 2px; }
+.nav-more > summary:hover { color: var(--muted); }
+.nav-more:not([open]) { gap: 0; }
