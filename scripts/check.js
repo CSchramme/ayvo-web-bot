@@ -15,6 +15,7 @@ import { PermissionFlagsBits as P } from 'discord.js';
 import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
+import { codeFor } from '../src/demoapp.js';
 
 // Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
 const roleKeys = new Set(ROLES.map((r) => r.key));
@@ -374,6 +375,13 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   const parts = closeMix(mix);
   assert.ok(parts.length >= 2 && parts.every((b) => b.length > 0), 'Aufnahme wird zu MP3, bei Größenlimit in Teile geteilt');
   assert.ok(parts.reduce((n, b) => n + b.length, 0) > 3 * 60 * 3500, 'drei Minuten Zeitleiste ergeben etwa drei Minuten MP3');
+}
+
+// Demo-Zugang: ohne Freigabe (keine Beta-Rolle, nicht freigeschaltet) gibt es keinen Code
+{
+  const nobody = { id: '1'.repeat(17), roles: { cache: { has: () => false } } };
+  const [code, out] = codeFor(nobody.id, 'Test', { create: true }, nobody);
+  assert.ok(code === 403 && out.locked || code === 503, 'nicht freigeschaltete Personen bekommen keinen Code');
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

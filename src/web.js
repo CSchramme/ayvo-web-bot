@@ -40,7 +40,7 @@ import { canVault, vaultApi } from './vault.js';
 import { adminApi, mollieWebhook, orderStatus, placeOrder, publicCatalog, retryAllowed, startMollie } from './shop.js';
 import * as waitlist from './warteliste.js';
 import { DEMO_TEXT, demoOn, setDemo } from './demo.js';
-import { appInfo, codeFor, demoHtml, saveApp } from './demoapp.js';
+import { accessApi, appInfo, codeFor, demoHtml, saveApp } from './demoapp.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -657,7 +657,7 @@ export async function handle(req, res, client, guild) {
     if (!m) return send(res, 401, { error: 'Bitte melde dich mit Discord an.' });
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
     if (req.method !== 'GET' && req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
-    const [code, out] = codeFor(m.id, m.displayName, { create: req.method === 'POST' });
+    const [code, out] = codeFor(m.id, m.displayName, { create: req.method === 'POST' }, m);
     return send(res, code, { ...out, name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), demoUrl: SUB.demo ?? null });
   }
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
@@ -875,6 +875,10 @@ export async function handle(req, res, client, guild) {
   }
 
   // Produkt-Warteliste (Landingpage): Zahlen und Export für die Verwaltung, gleiche Rechte wie Tresor und Shop
+  if (path === '/api/demo/access') { // Freigaben für die Demo (Team-Panel, Bereich Beta)
+    const [code, out] = accessApi(req.method, req.method === 'POST' ? await jsonBody(req, 2_000) : {}, guild, me);
+    return send(res, code, out);
+  }
   if (path === '/api/demo/app') { // Demo-Datei der App: Stand und Upload (Verwaltung)
     if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
     if (req.method === 'POST') { const [code, out] = saveApp(await rawBody(req, 8_000_000)); return send(res, code, out); }

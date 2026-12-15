@@ -1,7 +1,7 @@
 'use strict';
 // Demo-Zugang: Anmeldung mit Discord, dann einmalig den persönlichen Code holen (src/demoapp.js).
 const $ = (s) => document.querySelector(s);
-const show = (id) => { for (const s of ['#zg-login', '#zg-get', '#zg-code']) $(s).hidden = s !== id; };
+const show = (id) => { for (const s of ['#zg-login', '#zg-get', '#zg-code', '#zg-locked']) $(s).hidden = s !== id; };
 const ERR = { login: 'Die Anmeldung hat nicht geklappt. Bitte versuche es erneut.', server: 'Du bist nicht auf dem Ayvo-Discord-Server. Tritt zuerst bei und versuche es dann noch einmal.' };
 
 function showCode(d) {
@@ -20,6 +20,7 @@ async function boot() {
     const msg = ERR[err]; $('#zg-err').textContent = msg ?? ''; $('#zg-err').hidden = !msg;
     return;
   }
+  if (d?.locked) { $('#zg-locked-text').textContent = d.error; return show('#zg-locked'); }
   if (!r.ok) { show('#zg-login'); $('#zg-err').textContent = d?.error ?? 'Das hat nicht geklappt.'; $('#zg-err').hidden = false; return; }
   $('#zg-name').textContent = d.name;
   if (d.has) return showCode(d);

@@ -6,12 +6,17 @@ import { createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { limited, seal, unseal } from './mail.js';
+import { canDecideBeta } from './beta.js';
 import { canVault } from './vault.js';
 import { card, ephemeral, save, state, webUrl } from './ui.js';
 
 state.demoApp ??= {};
 state.demoApp.issued ??= {}; // userId -> { id, at, name, c (verschlüsselter Code), h: { s, n, c } }
 const D = state.demoApp;
+D.allowed ??= {}; // userId -> { at, by, name }: von Hand freigeschaltet
+D.blocked ??= {}; // userId -> true: gesperrt, der Code wirkt nicht mehr
+D.revoked ??= []; // Codes, die nach einem Zurücksetzen nicht mehr gelten
+D.open ??= false; // true: jedes Mitglied darf einen Code holen
 
 const DIR = new URL('../data/demo/', import.meta.url), FILE = new URL('index.html', DIR);
 const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
@@ -39,14 +44,70 @@ export function demoHtml() {
   return html.replace(POLICY, (_, a, json, z) => {
     let pol; try { pol = JSON.parse(json); } catch { pol = { v: 1, revoked: [], codes: {} }; }
     pol.codes ??= {};
-    for (const e of Object.values(D.issued)) pol.codes[e.id] = { name: e.name, shots: false, ai: true, hint: '', exp: 'nie', h: e.h };
+    const dead = new Set([...(pol.revoked ?? []), ...D.revoked]);
+    for (const [uid, e] of Object.entries(D.issued)) {
+      if (D.blocked[uid]) { dead.add(e.id); continue; } // gesperrt: Eintrag weg, Code ungültig
+      pol.codes[e.id] = { name: e.name, shots: false, ai: true, hint: '', exp: 'nie', h: e.h };
+    }
+    pol.revoked = [...dead];
     return `${a}${JSON.stringify(pol).replace(/</g, '\\u003c')}${z}`;
   });
 }
 
+/** Darf das Team die Freigaben verwalten? Beta-Leitung und Management. */
+export const canManage = (m) => canVault(m) || canDecideBeta(m);
+
+/** true = darf einen Code holen, false = noch nicht freigeschaltet, 'blocked' = gesperrt. Frei sind Beta-Tester, von Hand Freigeschaltete und alle, wenn der Zugang offen ist. */
+export function eligible(member) {
+  if (D.blocked[member.id]) return 'blocked';
+  return !!(D.open || D.allowed[member.id] || (state.roles?.beta && member.roles.cache.has(state.roles.beta)));
+}
+
+const peopleOf = (guild) => {
+  const rows = new Map();
+  const add = (id, p) => rows.set(id, { ...(rows.get(id) ?? { id, source: 'manuell' }), ...p });
+  const betaRole = state.roles?.beta && guild.roles.cache.get(state.roles.beta);
+  for (const m of betaRole?.members.values() ?? []) if (!m.user.bot) add(m.id, { source: 'beta' });
+  for (const [id, a] of Object.entries(D.allowed)) add(id, { allowed: true, name: a.name });
+  for (const [id, e] of Object.entries(D.issued)) add(id, { hasCode: true, codeAt: e.at, name: e.name });
+  for (const id of Object.keys(D.blocked)) add(id, { blocked: true });
+  return [...rows.values()].map((r) => {
+    const m = guild.members.cache.get(r.id);
+    return { allowed: false, hasCode: false, blocked: false, ...r, name: m?.displayName ?? r.name ?? r.id, avatar: m?.displayAvatarURL({ size: 64 }) ?? null };
+  }).sort((a, b) => a.blocked - b.blocked || b.hasCode - a.hasCode || a.name.localeCompare(b.name));
+};
+
+/** Freigaben für das Team-Panel: Liste, Suche nach Mitgliedern und Aktionen. Gibt [Status, Antwort] zurück. */
+export function accessApi(method, body, guild, me) {
+  if (!canManage(me)) return [403, { error: 'Die Demo-Freigaben verwalten Beta-Leitung und Management.' }];
+  const view = () => ({ open: D.open, rows: peopleOf(guild), codes: Object.keys(D.issued).length, max: MAX_CODES });
+  if (method !== 'POST') return [200, view()];
+  const id = String(body?.userId ?? ''), act = body?.action;
+  if (act === 'open') { D.open = body.on === true; save(); return [200, view()]; }
+  if (act === 'search') {
+    const q = String(body.q ?? '').trim().toLowerCase();
+    if (q.length < 2) return [200, { people: [] }];
+    const people = [...guild.members.cache.values()].filter((m) => !m.user.bot && `${m.displayName} ${m.user.username}`.toLowerCase().includes(q)).slice(0, 8)
+      .map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }) }));
+    return [200, { people }];
+  }
+  if (!/^\d{17,20}$/.test(id)) return [400, { error: 'Person fehlt.' }];
+  const m = guild.members.cache.get(id);
+  if (act === 'allow') { D.allowed[id] = { at: Date.now(), by: me.displayName, name: m?.displayName ?? id }; delete D.blocked[id]; }
+  else if (act === 'unallow') delete D.allowed[id];
+  else if (act === 'block') D.blocked[id] = true;
+  else if (act === 'unblock') delete D.blocked[id];
+  else if (act === 'reset') { const e = D.issued[id]; if (e) { D.revoked.push(e.id); delete D.issued[id]; } } // der alte Code gilt nicht mehr, die Person kann einen neuen holen
+  else return [400, { error: 'Unbekannte Aktion.' }];
+  save();
+  return [200, view()];
+}
+
 /** Der Code dieser Person: schon vergeben (dann derselbe) oder neu. Gibt [Status, Antwort] zurück. */
-export function codeFor(userId, name, { create }) {
+export function codeFor(userId, name, { create }, member) {
   if (!KEY) return [503, { error: 'Der Zugang ist gerade nicht verfügbar.' }];
+  const el = eligible(member);
+  if (el !== true) return [403, { locked: true, error: el === 'blocked' ? 'Dein Zugang wurde gesperrt. Frag beim Team nach.' : 'Die Demo ist noch nicht für dich freigeschaltet. Sie ist für Beta-Tester und ausgewählte Personen. Bewirb dich für die Beta oder warte auf deine Freischaltung.' }];
   const old = D.issued[userId];
   if (old) { try { return [200, { code: unseal(old.c, KEY), has: true }]; } catch { return [500, { error: 'Dein Code lässt sich nicht lesen. Bitte melde dich beim Team.' }]; } }
   if (!create) return [200, { has: false }];

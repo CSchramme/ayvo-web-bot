@@ -528,6 +528,15 @@
             <button class="btn" type="submit"><span data-icon="check"></span>Speichern</button>
           </div>
         </form>
+        <div id="demo-access" class="card form-card" hidden>
+          <h2><span data-icon="key"></span>Demo-Zugang</h2>
+          <p class="hint">Wer die Ayvo-Demo ausprobieren darf. Beta-Tester sind automatisch freigeschaltet, dazu kannst du einzelne Personen freischalten. Sperren macht den Code sofort ungültig. Zurücksetzen löscht den Code, danach kann die Person einen neuen holen.</p>
+          <label class="check"><input id="da-open" type="checkbox">Für alle Mitglieder öffnen <em class="muted small">sonst nur Beta-Tester und von Hand Freigeschaltete</em></label>
+          <p id="da-count" class="hint"></p>
+          <div class="dev-toolbar"><label class="search"><span data-icon="search"></span><input id="da-search" type="search" placeholder="Person freischalten: Name suchen" aria-label="Person für die Demo freischalten" autocomplete="off"></label></div>
+          <div id="da-results" class="da-list"></div>
+          <div id="da-list" class="da-list"></div>
+        </div>
         <div class="card form-card">
           <h2><span data-icon="flask"></span>Bewerbungen</h2>
           <p class="hint">Annehmen vergibt die Rolle Beta-Tester. Sind alle Plätze belegt, kommt die Person auf die Warteliste. Den Grund bekommt die Person mit der Direktnachricht.</p>

@@ -1772,13 +1772,54 @@ async function loadGiveaways() {
 const BT = { data: null, tab: 'offen', q: '' };
 const BT_CLS = { offen: 'status-open', warteliste: 'status-claimed', angenommen: 'status-closed', abgelehnt: 'status-closed', new: 'status-open', confirmed: 'status-claimed', doing: 'status-claimed', fixed: 'status-closed', rejected: 'status-closed' };
 function setupBeta() {
+  setupDemoAccess();
   $('#bt-search').addEventListener('input', (e) => { BT.q = e.target.value.trim().toLowerCase(); renderBeta(); });
   $('#bt-slots-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try { BT.data = await api('/api/beta/team', { slots: Number($('#bt-slots').value || 0) }); toast('Plätze gespeichert.'); renderBeta(); } catch (err) { toast(err.message); }
   });
 }
+// ---------- Demo-Zugang: wer die Ayvo-Demo freigeschaltet bekommt ----------
+const DA = { data: null, t: 0 };
+async function demoAct(body) {
+  try { DA.data = await api('/api/demo/access', body); renderDemoAccess(); } catch (e) { toast(e.message); }
+}
+function renderDemoAccess() {
+  const d = DA.data;
+  $('#demo-access').hidden = false;
+  $('#da-open').checked = d.open;
+  $('#da-count').textContent = `${d.codes} von ${d.max} Codes vergeben.`;
+  const day = (t) => new Date(t).toLocaleDateString('de-DE');
+  const btn = (label, onclick, cls = '') => h('button', { class: `btn ${cls}`, type: 'button', onclick }, label);
+  $('#da-list').replaceChildren(...(d.rows.length ? d.rows.map((r) => h('div', { class: 'da-row' }, avatar(r, 'sm'),
+    h('div', { class: 'da-main' }, h('strong', {}, r.name), h('span', { class: 'muted small' }, [r.source === 'beta' ? 'Beta-Tester' : r.allowed ? 'von Hand freigeschaltet' : '', r.hasCode ? `Code geholt am ${day(r.codeAt)}` : 'noch kein Code', r.blocked ? 'gesperrt' : ''].filter(Boolean).join(' · '))),
+    h('div', { class: 'da-actions' },
+      r.blocked ? btn('Entsperren', () => demoAct({ userId: r.id, action: 'unblock' })) : [
+        r.hasCode ? btn('Zurücksetzen', () => confirm(`Den Code von ${r.name} löschen? Er gilt danach nicht mehr, die Person kann einen neuen holen.`) && demoAct({ userId: r.id, action: 'reset' })) : null,
+        r.allowed ? btn('Freigabe entfernen', () => demoAct({ userId: r.id, action: 'unallow' })) : null,
+        btn('Sperren', () => confirm(`${r.name} sperren? Der Code gilt sofort nicht mehr.`) && demoAct({ userId: r.id, action: 'block' }), 'btn-danger')]))) : [h('p', { class: 'muted small' }, 'Noch niemand. Beta-Tester erscheinen hier, sobald es welche gibt.')]));
+}
+function setupDemoAccess() {
+  $('#da-open').addEventListener('change', (e) => demoAct({ action: 'open', on: e.target.checked }));
+  $('#da-search').addEventListener('input', (e) => {
+    clearTimeout(DA.t);
+    const q = e.target.value.trim();
+    if (q.length < 2) return $('#da-results').replaceChildren();
+    DA.t = setTimeout(async () => {
+      try {
+        const { people } = await api('/api/demo/access', { action: 'search', q });
+        $('#da-results').replaceChildren(...people.map((p) => h('div', { class: 'da-row' }, avatar(p, 'sm'), h('div', { class: 'da-main' }, h('strong', {}, p.name), h('span', { class: 'muted small' }, `@${p.tag}`)),
+          h('div', { class: 'da-actions' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: async () => { $('#da-search').value = ''; $('#da-results').replaceChildren(); await demoAct({ userId: p.id, action: 'allow' }); toast(`${p.name} ist freigeschaltet.`); } }, 'Freischalten')))));
+      } catch (err) { toast(err.message); }
+    }, 250);
+  });
+}
+async function loadDemoAccess() {
+  try { DA.data = await api('/api/demo/access'); renderDemoAccess(); } catch { $('#demo-access').hidden = true; }
+}
+
 async function loadBeta() {
+  loadDemoAccess();
   if (!BT.data) loading('#bt-list');
   try { BT.data = await api('/api/beta/team'); } catch (e) { return toast(e.message); }
   $('#bt-slots').value = String(BT.data.slots);
