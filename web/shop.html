@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Das Ayvo Display und Zubehör vorbestellen: die Oberfläche für Home Assistant auf einem eigenen Bildschirm, lokal und über die Cloud. Unverbindliche Anfrage, keine Zahlung im Shop.">
+  <title>Ayvo Shop · Display und Zubehör vorbestellen</title>
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#0b0c0e">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Ayvo">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:title" content="Ayvo Shop · Display und Zubehör">
+  <meta property="og:description" content="Der Bildschirm für dein Zuhause: das Ayvo Display, Halterungen und Sets. Unverbindlich vorbestellen.">
+  <meta property="og:image" content="/og.png">
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/shop.css">
+  <script src="/shop.js" defer></script>
+</head>
+<body class="shop">
+  <a class="skip" href="#produkte">Zu den Produkten</a>
+  <div class="glow" aria-hidden="true"></div>
+
+  <header class="bar">
+    <a class="brand" href="/" aria-label="Ayvo Shop, nach oben">
+      <img src="/logo.png" alt="" width="30" height="27">
+      <span class="wordmark chrome">AYVO</span>
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span class="brand-label">Shop</span>
+    </a>
+    <nav class="nav" aria-label="Shop">
+      <a href="#display">Display</a>
+      <a href="#produkte">Alle Produkte</a>
+      <a href="#ablauf">Ablauf</a>
+      <a href="#fragen">Fragen</a>
+    </nav>
+    <button class="cart-btn" id="open-cart" type="button" aria-label="Warenkorb öffnen, leer">
+      <span data-icon="bag"></span>
+      <span class="cart-label">Warenkorb</span>
+      <span class="cart-count" id="cart-count" hidden>0</span>
+    </button>
+  </header>
+
+  <main>
+    <section class="hero" id="display">
+      <div class="hero-copy">
+        <p class="kicker rise">Ayvo Shop · Vorbestellung</p>
+        <h1 class="rise"><span>Der Bildschirm</span> <span class="soft">für dein Zuhause.</span></h1>
+        <p class="lead rise">Das Ayvo Display zeigt die Oberfläche für Home Assistant auf einem eigenen Touchscreen: Licht, Klima, Beschattung und Szenen an einem Ort. Zu Hause im eigenen Netz, unterwegs über die Ayvo Cloud.</p>
+        <div class="hero-cta rise">
+          <button class="btn btn-primary btn-xl" type="button" data-open="ayvo-display"><span data-icon="sliders"></span>Display konfigurieren</button>
+          <a class="btn btn-xl" href="#produkte">Alle Produkte<span data-icon="arrow"></span></a>
+        </div>
+        <p class="hero-price rise"><span id="hero-price">ab 399 €</span><span class="muted">Display, Wandmontage inklusive</span></p>
+      </div>
+
+      <figure class="stage rise" id="stage">
+        <div class="stage-art" id="hero-art" role="img" aria-label="Konzeptdarstellung des Ayvo Displays"></div>
+        <div class="finish-pick" role="radiogroup" aria-label="Ausführung der Darstellung" id="hero-finish"></div>
+        <figcaption class="muted small">Konzeptdarstellung, kein Produktfoto. Farben und Maße können sich bis zum Verkaufsstart ändern.</figcaption>
+      </figure>
+    </section>
+
+    <aside class="notice" aria-label="Wichtiger Hinweis">
+      <span data-icon="info"></span>
+      <p><strong>Noch kein Verkauf.</strong> Der Shop nimmt unverbindliche Vorbestellungen als Anfrage entgegen. Es wird nichts bezahlt, und alle Preise sind vorläufig, bis das Display final ist.</p>
+    </aside>
+
+    <section class="products" id="produkte" aria-labelledby="h-prod">
+      <header class="s-head">
+        <p class="kicker">Sortiment</p>
+        <h2 id="h-prod">Display, Halterungen, Sets.</h2>
+      </header>
+      <div class="grid" id="grid"></div>
+      <noscript><p class="muted">Der Shop braucht JavaScript für Auswahl und Warenkorb.</p></noscript>
+    </section>
+
+    <section class="steps" id="ablauf" aria-labelledby="h-steps">
+      <header class="s-head">
+        <p class="kicker">So läuft eine Vorbestellung</p>
+        <h2 id="h-steps">Erst anfragen, dann bezahlen.</h2>
+      </header>
+      <ol>
+        <li><span class="no" aria-hidden="true">01</span><h3>Auswählen</h3><p>Lege Display, Halterung oder Set in den Warenkorb, mit Ausführung und Montage, wie du es willst.</p></li>
+        <li><span class="no" aria-hidden="true">02</span><h3>Anfrage senden</h3><p>Aus dem Warenkorb entsteht ein fertiger Anfragetext. Den schickst du uns über ein Ticket auf Discord.</p></li>
+        <li><span class="no" aria-hidden="true">03</span><h3>Antwort abwarten</h3><p>Wir melden uns mit Lieferzeit, Versand und Zahlungsweg. Erst danach entscheidest du, ob du bestellst.</p></li>
+      </ol>
+    </section>
+
+    <section class="faq" id="fragen" aria-labelledby="h-faq">
+      <header class="s-head">
+        <p class="kicker">Fragen</p>
+        <h2 id="h-faq">Was du vorher wissen willst.</h2>
+      </header>
+      <div class="faq-list">
+        <details><summary>Was ist Ayvo?<span data-icon="plus"></span></summary><p>Ayvo ist eine Oberfläche für Home Assistant. Sie macht dein Zuhause auf einen Blick bedienbar, mit App und Cloud. Das Display bringt diese Oberfläche auf einen eigenen Bildschirm an der Wand oder auf dem Standfuß.</p></details>
+        <details><summary>Wann wird geliefert?<span data-icon="plus"></span></summary><p>Der Liefertermin steht noch nicht fest. Deine Anfrage ist deshalb eine unverbindliche Vorbestellung, wir nennen dir den Termin in unserer Antwort.</p></details>
+        <details><summary>Wie bezahle ich?<span data-icon="plus"></span></summary><p>Im Shop gar nicht: Es ist kein Zahlungsanbieter eingerichtet. Zahlungsweg und Versandkosten bekommst du mit unserer Antwort auf deine Anfrage.</p></details>
+        <details><summary>Brauche ich Home Assistant?<span data-icon="plus"></span></summary><p>Ayvo setzt auf Home Assistant auf. Wie das Display genau eingebunden wird, steht bei den technischen Daten, die wir ergänzen, sobald sie final sind. Fragen dazu beantworten wir gern auf Discord.</p></details>
+        <details><summary>Wo finde ich Rechtliches?<span data-icon="plus"></span></summary><p>Impressum, Datenschutz und AGB findest du unten auf jeder Seite.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="brand"><img src="/logo.png" alt="" width="26" height="23"><span class="wordmark chrome">AYVO</span></div>
+    <nav class="foot-links" aria-label="Weitere Seiten">
+      <a href="/mitmachen">Ayvo</a>
+      <a href="/impressum">Impressum</a>
+      <a href="/datenschutz">Datenschutz</a>
+      <a href="/agb">AGB</a>
+    </nav>
+    <p class="muted small">© <span id="year">2026</span> Ayvo</p>
+  </footer>
+
+  <!-- Produktdetails -->
+  <dialog class="sheet" id="detail" aria-labelledby="d-title">
+    <div class="sheet-in" id="detail-body"></div>
+  </dialog>
+
+  <!-- Warenkorb und Anfrage -->
+  <dialog class="drawer" id="cart" aria-labelledby="c-title">
+    <div class="drawer-in">
+      <header class="drawer-head">
+        <h2 id="c-title">Warenkorb</h2>
+        <button class="x" type="button" data-close aria-label="Schließen"><span data-icon="x"></span></button>
+      </header>
+      <div class="drawer-body" id="cart-body"></div>
+    </div>
+  </dialog>
+
+  <div class="stoast" id="toast" popover="manual" role="status" aria-live="polite"></div>
+</body>
+</html>

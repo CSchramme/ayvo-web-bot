@@ -516,6 +516,21 @@ Webmail für das Team im Stil von Gmail (im Team-Panel unter Funktionen, Reiter 
 
 Einschränkungen: Schreiben nur als Text (keine Formatierung), Anhänge senden geht noch nicht, eine neue IMAP-Verbindung pro Klick (etwa eine halbe Sekunde).
 
+## Shop (shop.ayvo-home.eu)
+
+Eigenständige Shop-Seite für das Ayvo Display und Zubehör (`web/shop.html`, `shop.css`, `shop.js`), angelehnt an das Repository `ayvohome/ayvo-shop`: dessen Beispielprodukte (Display, Wandhalterung, Standfuß, Set) mit Ausführung, Montage und Extras. Die Seite hat keinen Login und keinen Server-Teil.
+
+- **Warenkorb** liegt nur im Browser (`localStorage`, Schlüssel `ayvo-shop-cart-v1`).
+- **Kein Bezahlvorgang:** der Warenkorb endet in einer unverbindlichen Anfrage. Aus dem Warenkorb entsteht ein Anfragetext, den man kopiert und in einem Ticket auf Discord einfügt (der Einladungslink kommt aus `/api/public`).
+- **Produkte und Preise** stehen oben in `web/shop.js` (`PRODUCTS`, `MOUNTS`, `EXTRAS`). Alle Preise sind vorläufige Beispielwerte aus dem Shop-Repository, die Bilder sind gezeichnete Konzeptdarstellungen, keine Fotos. Vor dem Verkauf Preise, Lieferzeit und technische Daten eintragen und Rechtstexte prüfen.
+- Einen Zahlungsanbieter gibt es nicht. Kommt einer dazu, braucht es einen Server-Teil, der Preise selbst nachrechnet (der Browser darf sie nicht bestimmen).
+
+**Einrichten:**
+1. DNS: A-Eintrag `shop` auf denselben Server wie `team.ayvo-home.eu`.
+2. `Caddyfile` enthält `shop.{$DOMAIN}` bereits, Caddy holt das Zertifikat selbst.
+3. `.env`: `SHOP_URL=https://shop.ayvo-home.eu`, Bot neu starten. Ohne `SHOP_URL` läuft der Shop unter `/shop`.
+4. Ein Discord-Redirect ist nicht nötig (kein Login). Die Startseite `web/landing.html` verlinkt den Shop in Navigation und Fuß.
+
 ## Glocke: Benachrichtigungen auf allen Team-Seiten
 
 Oben rechts im Team-Panel, auf developers. und drive. und in der Webmail sitzt eine Glocke (`web/notify.js`, Daten aus `/api/feed`). Sie zeigt dasselbe wie die Glocke der Desktop-App (`desktopFeed` in `src/web.js`): neue Tickets, Antworten in deinen Tickets, Bewerbungen, Entwickler-Aufgaben, Beta-Meldungen und neue Mails, jeweils der letzten 7 Tage und nur, was du sehen darfst. Ein Klick öffnet die Stelle, neue Mails direkt in der Webmail. Die Zahl an der Glocke zählt, was seit dem letzten Öffnen dazugekommen ist (merkt sich der Browser). Aktualisiert sich alle 30 Sekunden.
