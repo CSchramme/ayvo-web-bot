@@ -295,18 +295,20 @@ legend output { margin-left: 8px; color: var(--text); letter-spacing: 0.02em; te
 }
 
 /* Kaufleiste im Konfigurator: schwebt am unteren Rand, bis man alles gesehen hat */
-.conf .buy { bottom: 16px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--line-strong); border-radius: 22px; background: rgba(13, 14, 17, 0.86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.conf .buy { bottom: 16px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--line-strong); border-radius: 26px; background: #0d0e12; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
 @media (max-width: 960px) { .conf .buy { bottom: 10px; } }
 
 /* ---------- 3D-Modell ---------- */
-.model { position: relative; width: 100%; aspect-ratio: 16 / 10; max-height: 64vh; border-radius: 20px; touch-action: pan-y; }
+.model { position: relative; width: 100%; aspect-ratio: 16 / 10; max-height: 64vh; border-radius: 20px; }
 .stage-art .model { aspect-ratio: 16 / 9; }
 .model:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 4px; }
-.model-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
-.model-canvas.grab { cursor: grabbing; }
-.model-hint { position: absolute; left: 50%; bottom: 10px; translate: -50% 0; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 11px; border-radius: 999px; background: rgba(5, 5, 6, 0.6); border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; font-weight: 600; pointer-events: none; transition: opacity 0.4s; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.model-hint .icon { width: 15px; height: 15px; }
-.model.touched .model-hint { opacity: 0; }
+.model-canvas { display: block; width: 100%; height: 100%; }
+/* Ansichten wählen statt ziehen: drei Knöpfe unter dem Modell */
+.model-views { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(13, 14, 18, 0.72); border: 1px solid var(--line-strong); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.model-views button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 600 13px/1 inherit; cursor: pointer; transition: background 0.2s, color 0.2s; }
+.model-views button:hover { color: var(--text); }
+.model-views button[aria-pressed="true"] { background: var(--tile, #fff); color: #090a0e; }
+.model-views button:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; }
 .sheet-art .model { aspect-ratio: 1 / 1; max-width: 440px; }
 
 /* ---------- Kasse ---------- */
@@ -365,7 +367,8 @@ legend output { margin-left: 8px; color: var(--text); letter-spacing: 0.02em; te
   .model { aspect-ratio: auto; height: 30vh; max-height: none; }
   .stage-art .model { height: auto; aspect-ratio: 4 / 3; max-height: 52vh; }
   .sheet-art .model { height: 36vh; aspect-ratio: auto; }
-  .model-hint { bottom: 6px; padding: 5px 11px 5px 9px; font-size: 12px; }
+  .model-views { bottom: 4px; }
+  .model-views button { min-height: 44px; padding: 0 18px; }
 }
 
 /* Demo-Hinweis oben, solange Ayvo nicht erhältlich ist */

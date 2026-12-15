@@ -139,9 +139,9 @@ export function createViewer(el, opts) {
 
   const fade = document.createElement('canvas'); fade.width = fade.height = 256; // Wand läuft zum Rand hin aus, damit keine harte Kante entsteht
   const fx = fade.getContext('2d'), fg = fx.createRadialGradient(128, 128, 20, 128, 128, 128);
-  fg.addColorStop(0, '#fff'); fg.addColorStop(0.55, '#aaa'); fg.addColorStop(1, '#000'); fx.fillStyle = fg; fx.fillRect(0, 0, 256, 256);
+  fg.addColorStop(0, '#fff'); fg.addColorStop(0.5, '#9a9a9a'); fg.addColorStop(0.92, '#000'); fg.addColorStop(1, '#000'); fx.fillStyle = fg; fx.fillRect(0, 0, 256, 256);
   const wallMat = new MeshStandardMaterial({ color: 0x23262b, roughness: 0.95, metalness: 0, transparent: true, alphaMap: new CanvasTexture(fade) });
-  const backdrop = new Mesh(new PlaneGeometry(8, 5.4), wallMat); backdrop.receiveShadow = true; backdrop.position.z = -0.001;
+  const backdrop = new Mesh(new PlaneGeometry(4.2, 3.1), wallMat); backdrop.receiveShadow = true; backdrop.position.z = -0.001;
   const shadowMat = new ShadowMaterial({ opacity: 0.38, transparent: true });
   const floor = new Mesh(new PlaneGeometry(16, 16), shadowMat); floor.rotation.x = -PI / 2; floor.position.y = FLOOR; floor.receiveShadow = true;
   const world = new Group(); world.add(backdrop, floor, display, plate, stand, cover, cable);
@@ -173,6 +173,8 @@ export function createViewer(el, opts) {
 
   // ---- Kamera und Bedienung ----
   const camera = new PerspectiveCamera(28, 1, 0.1, 60);
+  const VIEWS = { schraeg: { yaw: -0.5, pitch: 0.12 }, vorne: { yaw: 0, pitch: 0.03 }, seite: { yaw: -0.95, pitch: 0.08 } }, NAMES = Object.keys(VIEWS);
+  let current = 'schraeg', picked = false;
   const view = { yaw: -0.5, pitch: 0.12, zoom: 1, vy: 0, vp: 0, hy: 0, hp: 0, ty: 0, tp: 0 }; // yaw/pitch = Zielwerte der Auswahl, hy/hp = Zeigerneigung
   const shown = { yaw: -0.5, pitch: 0.12, zoom: 1, hy: 0, hp: 0, dist: 14, ty: 0 };
   let halfW = 2.4, halfH = 1.5, centerY = 0, aspect = 1;
@@ -189,7 +191,7 @@ export function createViewer(el, opts) {
   let tgtDist = 14, cfgNow = { finish: 'weiss', mount: 'wand', extras: [] };
   const limits = { pitchMin: -0.3, pitchMax: 0.6 };
 
-  let raf = 0, last = 0, visible = true, idleAt = performance.now(), dragging = false, touched = false;
+  let raf = 0, last = 0, visible = true, idleAt = performance.now(), touched = false;
   const wake = () => { if (!raf && visible && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } };
 
   function step(dt) {
@@ -213,13 +215,8 @@ export function createViewer(el, opts) {
     wallMat.opacity = s.wall * 0.9; backdrop.visible = s.wall > 0.01;
     shadowMat.opacity = 0.38 * s.floor; floor.visible = s.floor > 0.01;
     // Ansicht
-    const now = performance.now(), idle = !dragging && now - idleAt > 3500 && !hovering;
-    if (!dragging) {
-      view.yaw += view.vy * dt; view.pitch += view.vp * dt;
-      const decay = Math.exp(-dt * 4); view.vy *= decay; view.vp *= decay;
-      view.pitch = Math.max(limits.pitchMin, Math.min(limits.pitchMax, view.pitch));
-    }
-    const sway = idle && !reduce ? Math.sin(now / 2600) * 0.32 : 0;
+    const now = performance.now(), idle = !picked && now - idleAt > 3500 && !hovering;
+    const sway = idle && !reduce ? Math.sin(now / 2600) * 0.28 : 0;
     shown.yaw = ease(shown.yaw, view.yaw + sway, dt, idle ? 1.2 : 12); shown.pitch = ease(shown.pitch, view.pitch, dt, 12);
     shown.hy = ease(shown.hy, hovering ? view.hy : 0, dt, 6); shown.hp = ease(shown.hp, hovering ? view.hp : 0, dt, 6);
     shown.zoom = ease(shown.zoom, view.zoom, dt, 10); shown.dist = ease(shown.dist, tgtDist, dt, reduce ? 1000 : 5); shown.ty = ease(shown.ty, centerY, dt, reduce ? 1000 : 5);
@@ -228,7 +225,7 @@ export function createViewer(el, opts) {
     camera.lookAt(0, shown.ty, 0.1);
     // Weiter rechnen, solange sich etwas bewegt
     const moving = !reduce && idle
-      || Math.abs(view.vy) + Math.abs(view.vp) > 0.01 || Math.abs(shown.yaw - view.yaw - sway) > 0.002 || Math.abs(shown.pitch - view.pitch) > 0.002
+      || Math.abs(shown.yaw - view.yaw - sway) > 0.002 || Math.abs(shown.pitch - view.pitch) > 0.002
       || Math.abs(shown.hy - (hovering ? view.hy : 0)) + Math.abs(shown.hp - (hovering ? view.hp : 0)) > 0.002 || Math.abs(shown.zoom - view.zoom) > 0.002
       || Math.abs(shown.dist - tgtDist) > 0.01 || Math.abs(shown.ty - centerY) > 0.002
       || Object.keys(s).some((q) => Math.abs(s[q] - tgt.show[q]) > 0.002) || Object.keys(cur.pose).some((q) => Math.abs(cur.pose[q] - tgt.pose[q]) > 0.002)
@@ -240,36 +237,27 @@ export function createViewer(el, opts) {
     const dt = Math.min(0.05, (t - last) / 1000); last = t;
     const moving = step(dt);
     renderer.render(scene, camera);
-    if (moving || dragging) wake();
+    if (moving) wake();
   }
 
   let hovering = false;
   const bump = () => { idleAt = performance.now(); if (!touched) { touched = true; opts.onTouch?.(); } wake(); };
-  let px0 = 0, py0 = 0, lt = 0;
-  canvas.style.touchAction = 'pan-y'; // senkrechtes Wischen scrollt weiter die Seite, waagerechtes dreht
-  canvas.addEventListener('pointerdown', (e) => { dragging = true; px0 = e.clientX; py0 = e.clientY; lt = e.timeStamp; view.vy = view.vp = 0; canvas.setPointerCapture(e.pointerId); canvas.classList.add('grab'); bump(); });
-  canvas.addEventListener('pointermove', (e) => {
+  function setView(name) { // Ansicht wählen: die Kamera fährt weich dorthin und bleibt stehen
+    const v = VIEWS[name]; if (!v) return;
+    current = name; picked = true; view.yaw = v.yaw; view.pitch = v.pitch; view.zoom = 1;
+    opts.onView?.(name); bump();
+  }
+  canvas.addEventListener('pointermove', (e) => { // Mauszeiger neigt das Modell leicht, Touch und Scrollen bleiben frei
+    if (e.pointerType !== 'mouse') return;
     const r = canvas.getBoundingClientRect();
-    if (dragging) {
-      const dx = e.clientX - px0, dy = e.clientY - py0, dt = Math.max(e.timeStamp - lt, 8) / 1000;
-      px0 = e.clientX; py0 = e.clientY; lt = e.timeStamp;
-      view.yaw += dx * 0.009; view.vy = (dx * 0.009) / dt * 0.5;
-      if (e.pointerType === 'mouse') { view.pitch = Math.max(limits.pitchMin, Math.min(limits.pitchMax, view.pitch + dy * 0.006)); }
-    } else if (e.pointerType === 'mouse') { // Zeigerbewegung neigt das Modell leicht
-      hovering = true; view.hy = ((e.clientX - r.left) / r.width - 0.5) * 0.3; view.hp = ((e.clientY - r.top) / r.height - 0.5) * 0.14;
-    }
-    bump();
+    hovering = true; view.hy = ((e.clientX - r.left) / r.width - 0.5) * 0.3; view.hp = ((e.clientY - r.top) / r.height - 0.5) * 0.14; wake();
   });
-  const up = (e) => { if (!dragging) return; dragging = false; canvas.classList.remove('grab'); try { canvas.releasePointerCapture(e.pointerId); } catch { /* schon frei */ } bump(); };
-  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('pointerleave', () => { hovering = false; wake(); });
-  canvas.addEventListener('wheel', (e) => { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); view.zoom = Math.max(0.6, Math.min(1.5, view.zoom * (1 + e.deltaY * 0.0015))); bump(); }, { passive: false });
   el.addEventListener('keydown', (e) => {
-    const m = { ArrowLeft: () => { view.yaw -= 0.15; }, ArrowRight: () => { view.yaw += 0.15; }, ArrowUp: () => { view.pitch = Math.min(limits.pitchMax, view.pitch + 0.08); },
-      ArrowDown: () => { view.pitch = Math.max(limits.pitchMin, view.pitch - 0.08); }, '+': () => { view.zoom = Math.max(0.6, view.zoom - 0.1); }, '-': () => { view.zoom = Math.min(1.5, view.zoom + 0.1); },
-      0: () => { view.yaw = -0.5; view.pitch = 0.12; view.zoom = 1; } }[e.key];
+    const step = (d) => setView(NAMES[(NAMES.indexOf(current) + d + NAMES.length) % NAMES.length]);
+    const m = { ArrowLeft: () => step(-1), ArrowRight: () => step(1), '+': () => { view.zoom = Math.max(0.6, view.zoom - 0.1); bump(); }, '-': () => { view.zoom = Math.min(1.5, view.zoom + 0.1); bump(); }, 0: () => setView('schraeg') }[e.key];
     if (!m) return;
-    e.preventDefault(); m(); bump();
+    e.preventDefault(); m();
   });
 
   const resize = () => {
@@ -289,6 +277,7 @@ export function createViewer(el, opts) {
   resize();
 
   return {
+    views: NAMES, setView, current: () => current,
     update(k, cfg) { cfgNow = { finish: cfg.finish, mount: cfg.mount, extras: [...(cfg.extras ?? [])] }; setTarget(k, cfgNow); },
     destroy() {
       cancelAnimationFrame(raf); clearInterval(clock); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', vis);

@@ -93,7 +93,8 @@ const tick = () => document.querySelectorAll('.clk').forEach((t) => { t.textCont
 const canGL = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } })();
 let mod3d;
 const load3d = () => (mod3d ??= canGL ? import('/shop3d.js').catch(() => null) : Promise.resolve(null));
-const ALT = 'Interaktives 3D-Modell, Konzeptdarstellung. Mit gedrückter Maustaste oder dem Finger ziehen oder mit den Pfeiltasten drehen, Plus und Minus zoomen, Null setzt zurück.';
+const ALT = 'Interaktives 3D-Modell, Konzeptdarstellung. Mit den Knöpfen oder den Pfeiltasten die Ansicht wählen, Plus und Minus zoomen, Null setzt zurück.';
+const VIEW_LABEL = { schraeg: 'Schräg', vorne: 'Vorne', seite: 'Seite' };
 const MODEL_LABEL = { display: 'Ayvo Display', wall: 'Ayvo Wandhalterung', stand: 'Ayvo Standfuß', set: 'Ayvo Display Set' };
 /** Hängt ein 3D-Modell an host. getState() liefert { kind, cfg }. Bei Fehlern bleibt die gezeichnete Darstellung. */
 function lazyModel(host, getState, onReady) {
@@ -104,10 +105,15 @@ function lazyModel(host, getState, onReady) {
     const { kind, cfg } = getState();
     const box = document.createElement('div');
     box.className = 'model'; box.tabIndex = 0; box.setAttribute('role', 'group'); box.setAttribute('aria-label', `${MODEL_LABEL[kind]}: ${ALT}`);
-    box.insertAdjacentHTML('beforeend', `<span class="model-hint" aria-hidden="true">${svgIcon('move')}Ziehen zum Drehen</span>`);
+    const views = document.createElement('div');
+    views.className = 'model-views'; views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Ansicht wählen');
+    const mark = (name) => views.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === name)));
     try {
-      host._v = m.createViewer(box, { icons: ICONS, tiles: TILES, reduce, kind, cfg, onTouch: () => box.classList.add('touched') });
+      host._v = m.createViewer(box, { icons: ICONS, tiles: TILES, reduce, kind, cfg, onView: mark });
     } catch { return; } // kein WebGL: gezeichnete Darstellung bleibt
+    views.innerHTML = host._v.views.map((n) => `<button type="button" data-view="${n}" aria-pressed="${n === host._v.current()}">${VIEW_LABEL[n]}</button>`).join('');
+    views.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { host._v.setView(b.dataset.view); mark(b.dataset.view); } });
+    box.append(views);
     host.replaceChildren(box); // erst jetzt ersetzen: davor sieht man die Zeichnung
     host.removeAttribute('role'); host.removeAttribute('aria-label'); // das Modell trägt jetzt die Beschriftung
     onReady?.();
