@@ -2,17 +2,17 @@
 //   npm i --no-save esbuild three@0.187.0 && npx esbuild scripts/shop3d.src.js --bundle --minify --format=esm --outfile=web/shop3d.js
 // Das Modell ist eine Konzeptdarstellung aus Primitiven (abgerundete Platten), kein Scan und kein Produktfoto. Maße: 1 Einheit = 10 cm.
 import {
-  ACESFilmicToneMapping, AmbientLight, BackSide, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial,
+  ACESFilmicToneMapping, AmbientLight, PointLight, BackSide, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, PCFSoftShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, ShadowMaterial, Shape, ShapeGeometry, SRGBColorSpace, WebGLRenderer,
 } from 'three';
 
 const PI = Math.PI;
 const FINISH = { // Material je Ausführung: Matt oder Metall
   weiss: { color: '#ecebe6', roughness: 0.5, metalness: 0.05 },
-  graphit: { color: '#2b2c30', roughness: 0.36, metalness: 0.6 },
+  graphit: { color: '#1b2131', roughness: 0.42, metalness: 0.4 },
   sand: { color: '#d6c8b2', roughness: 0.6, metalness: 0.08 },
 };
-const W = 3.6, H = 2.32, D = 0.22, FLOOR = -1.5; // Display-Maße und Bodenhöhe
+const W = 3.7, H = 2.36, D = 0.46, FLOOR = -1.5; // Display-Maße und Bodenhöhe
 
 function rounded(w, h, r) {
   const s = new Shape(), x = -w / 2, y = -h / 2;
@@ -41,43 +41,49 @@ function environment(renderer) { // kleiner Studioraum für die Spiegelungen, oh
   return tex;
 }
 
-function screenTexture(icons, tiles) { // Bildschirm als Canvas: Uhr, Szenen, sechs Ayvo-Kacheln
+function screenTexture() { // Bildschirm als Canvas nach dem Konzeptbild: Uhr, leuchtende Ayvo-Augen, Status, drei Kacheln
   const cv = document.createElement('canvas');
   cv.width = 1312; cv.height = 800;
-  const ctx = cv.getContext('2d'), tex = new CanvasTexture(cv), imgs = {};
+  const ctx = cv.getContext('2d'), tex = new CanvasTexture(cv);
   tex.colorSpace = SRGBColorSpace; tex.anisotropy = 4;
   const font = '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif';
+  const pill = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+  const stroke = (fn, c = '#cfd6e4', lw = 1.4) => { ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; fn(); ctx.restore(); };
+  const house = (x, y, s, c) => stroke(() => { ctx.beginPath(); ctx.moveTo(x, y + s * 0.45); ctx.lineTo(x + s / 2, y); ctx.lineTo(x + s, y + s * 0.45); ctx.moveTo(x + s * 0.14, y + s * 0.4); ctx.lineTo(x + s * 0.14, y + s * 0.95); ctx.lineTo(x + s * 0.86, y + s * 0.95); ctx.lineTo(x + s * 0.86, y + s * 0.4); ctx.stroke(); }, c);
+  const note = (x, y, s, c) => stroke(() => { ctx.beginPath(); ctx.moveTo(x + s * 0.35, y + s * 0.8); ctx.lineTo(x + s * 0.35, y + s * 0.1); ctx.lineTo(x + s * 0.9, y); ctx.lineTo(x + s * 0.9, y + s * 0.7); ctx.stroke(); ctx.beginPath(); ctx.arc(x + s * 0.22, y + s * 0.8, s * 0.14, 0, 7); ctx.arc(x + s * 0.77, y + s * 0.7, s * 0.14, 0, 7); ctx.stroke(); }, c);
+  const sun = (x, y, s, c) => stroke(() => { const cx = x + s / 2, cy = y + s / 2; ctx.beginPath(); ctx.arc(cx, cy, s * 0.2, 0, 7); ctx.stroke(); for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * s * 0.32, cy + Math.sin(a) * s * 0.32); ctx.lineTo(cx + Math.cos(a) * s * 0.46, cy + Math.sin(a) * s * 0.46); ctx.stroke(); } }, c);
+  const wifi = (x, y, c) => stroke(() => { for (const r of [3, 6, 9]) { ctx.beginPath(); ctx.arc(x, y, r, -2.3, -0.84); ctx.stroke(); } ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 0.9, 0, 7); ctx.fill(); }, c, 1.2);
   const draw = () => {
     ctx.setTransform(4, 0, 0, 4, 0, 0);
-    const g = ctx.createLinearGradient(0, 0, 328, 200);
-    g.addColorStop(0, '#1d2127'); g.addColorStop(0.6, '#0b0c0e'); g.addColorStop(1, '#08090a');
+    const g = ctx.createRadialGradient(164, 100, 10, 164, 100, 230);
+    g.addColorStop(0, '#0f1a38'); g.addColorStop(0.55, '#070d1f'); g.addColorStop(1, '#03050c');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 328, 200);
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#eceef1'; ctx.font = `300 42px ${font}`;
-    ctx.fillText(new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }), 16, 54);
-    ctx.fillStyle = '#8c929a'; ctx.font = `11px ${font}`; ctx.fillText('Zuhause', 18, 74);
-    ctx.fillStyle = '#e6e8eb'; ctx.beginPath(); ctx.roundRect(214, 16, 48, 22, 11); ctx.fill();
-    ctx.fillStyle = '#0b0c0e'; ctx.font = `700 10px ${font}`; ctx.textAlign = 'center'; ctx.fillText('Abend', 238, 31);
-    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.beginPath(); ctx.roundRect(268, 16, 44, 22, 11); ctx.stroke();
-    ctx.fillStyle = '#8c929a'; ctx.font = `10px ${font}`; ctx.fillText('Nacht', 290, 31); ctx.textAlign = 'left';
-    tiles.forEach(([ic, name, on], i) => {
-      const x = 12 + (i % 3) * 104, y = 92 + Math.floor(i / 3) * 52;
-      ctx.fillStyle = `rgba(255,255,255,${on ? 0.13 : 0.05})`; ctx.beginPath(); ctx.roundRect(x, y, 96, 44, 10); ctx.fill();
-      ctx.strokeStyle = `rgba(255,255,255,${on ? 0.22 : 0.08})`; ctx.lineWidth = 1; ctx.stroke();
-      if (imgs[ic]?.complete) { ctx.globalAlpha = on ? 1 : 0.6; ctx.drawImage(imgs[ic], x + 10, y + 13, 18, 18); ctx.globalAlpha = 1; }
-      ctx.fillStyle = on ? '#fff' : '#b6bbc2'; ctx.font = `600 10.5px ${font}`; ctx.fillText(name, x + 34, y + 26);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    const now = new Date();
+    ctx.fillStyle = '#f2f5fb'; ctx.font = `300 32px ${font}`; ctx.fillText(now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }), 16, 42);
+    ctx.fillStyle = '#9aa6bd'; ctx.font = `11px ${font}`; ctx.fillText(now.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '.,').replace('.,,', '.,'), 17, 58);
+    wifi(280, 24, '#cfd6e4'); house(298, 13, 15, '#cfd6e4');
+    // Augen: zwei leuchtende Pillen
+    ctx.save(); ctx.shadowColor = 'rgba(110,160,255,.95)'; ctx.shadowBlur = 16; ctx.fillStyle = '#e8f0ff';
+    pill(112, 52, 17, 47, 8.5); ctx.fill(); pill(139, 52, 17, 47, 8.5); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#d7e2ff'; ctx.font = `italic 500 19px ${font}`; ctx.textAlign = 'center'; ctx.fillText('Ayvo', 134, 126); ctx.textAlign = 'left';
+    // Statuskachel rechts
+    ctx.fillStyle = 'rgba(255,255,255,.07)'; pill(204, 56, 108, 72, 12); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.lineWidth = 1; ctx.stroke();
+    house(214, 64, 20, '#dfe7f7');
+    ctx.fillStyle = '#e9eef9'; ctx.font = `500 10.5px ${font}`; ctx.fillText('Alle Geräte', 214, 104); ctx.fillText('sind verbunden', 214, 117);
+    ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(296, 113.5, 2.6, 0, 7); ctx.fill();
+    // untere Kacheln
+    [[house, 'Smart Home', 'Steuerung'], [note, 'Musik', 'Spielen'], [sun, '22°C', 'Innen']].forEach(([ic, a, b], i) => {
+      const x = 14 + i * 103, y = 142;
+      ctx.fillStyle = 'rgba(255,255,255,.07)'; pill(x, y, 97, 44, 11); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.lineWidth = 1; ctx.stroke();
+      ic(x + 9, y + 12, 20, '#e4ebf8');
+      ctx.fillStyle = '#eef2fb'; ctx.font = `600 10px ${font}`; ctx.fillText(a, x + 36, y + 21); ctx.fillStyle = '#9aa6bd'; ctx.font = `9px ${font}`; ctx.fillText(b, x + 36, y + 33);
+      stroke(() => { ctx.beginPath(); ctx.moveTo(x + 87, y + 18); ctx.lineTo(x + 90, y + 22); ctx.lineTo(x + 87, y + 26); ctx.stroke(); }, '#8a94aa', 1.2);
     });
     tex.needsUpdate = true;
   };
-  for (const [ic] of tiles) {
-    const im = new Image();
-    im.onload = () => { draw(); onDraw?.(); };
-    im.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="72" height="72" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[ic]}</svg>`)}`;
-    imgs[ic] = im;
-  }
-  let onDraw;
   draw();
-  return { tex, draw, onDraw: (f) => { onDraw = f; } };
+  return { tex, draw, onDraw: () => {} };
 }
 
 /** Baut den Betrachter in el. opts: { icons, tiles, reduce, hint }. Wirft, wenn WebGL fehlt. */
@@ -106,31 +112,37 @@ export function createViewer(el, opts) {
   // ---- Material und Teile ----
   const body = new MeshStandardMaterial({ color: FINISH.weiss.color, roughness: 0.5, metalness: 0.05 });
   const dark = new MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.3, metalness: 0.2 });
-  const screen = screenTexture(opts.icons, opts.tiles);
+  const screen = screenTexture();
   const glass = new MeshStandardMaterial({ map: screen.tex, emissiveMap: screen.tex, emissive: 0xffffff, emissiveIntensity: 0.75, roughness: 0.18, metalness: 0 });
   const cast = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
 
   const display = new Group(); // Gehäuse, Rahmen, Bildschirm
-  display.add(cast(new Mesh(slab(W, H, D, 0.26), body)));
-  const sw = 3.4, sh = sw / 1.64, sg = new ShapeGeometry(rounded(sw, sh, 0.13), 16);
+  display.add(cast(new Mesh(slab(W, H, D, 0.42, 0.1), body)));
+  const sw = 3.48, sh = sw / 1.64, sg = new ShapeGeometry(rounded(sw, sh, 0.2), 16);
   const uv = sg.attributes.uv, pos = sg.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / sw + 0.5, pos.getY(i) / sh + 0.5); // Canvas über die ganze Fläche
-  const bezel = new Mesh(new ShapeGeometry(rounded(sw + 0.06, sh + 0.06, 0.15), 16), dark); bezel.position.z = D / 2 + 0.001;
+  const bezel = new Mesh(new ShapeGeometry(rounded(sw + 0.08, sh + 0.08, 0.23), 16), dark); bezel.position.z = D / 2 + 0.001;
   const face = new Mesh(sg, glass); face.position.z = D / 2 + 0.003;
   display.add(bezel, face);
+  const glowMat = new MeshBasicMaterial({ color: new Color(0x78a8ff).multiplyScalar(1.7), toneMapped: false });
+  const chin = new Mesh(slab(1.0, 0.045, 0.02, 0.02, 0.005), glowMat); chin.position.set(0, -H / 2 + 0.075, D / 2 + 0.004);
+  const side = new Mesh(slab(0.045, 0.78, 0.02, 0.02, 0.005), glowMat); side.position.set(W / 2 - 0.07, 0.05, D / 2 + 0.004);
+  display.add(chin, side);
+  const under = new PointLight(0x5b8cff, 5, 6, 2); under.position.set(0, -H / 2 - 0.2, 1.1); display.add(under); // blaues Licht auf Boden und Wand
 
-  const plate = new Group(); // Wandhalterung: flache Platte mit vier Schrauben
-  plate.add(cast(new Mesh(slab(2.6, 0.86, 0.1, 0.14), body)));
-  for (const [x, y] of [[-1.05, 0.26], [1.05, 0.26], [-1.05, -0.26], [1.05, -0.26]]) {
-    const s = new Mesh(new CylinderGeometry(0.06, 0.06, 0.03, 20), dark); s.rotation.x = PI / 2; s.position.set(x, y, 0.06); plate.add(s);
+  const plate = new Group(); // Wandplatte: flache Platte, das Display rastet magnetisch ein und lässt sich abnehmen
+  plate.add(cast(new Mesh(slab(1.5, 1.05, 0.12, 0.2, 0.04), body)));
+  for (const [x, y] of [[-0.55, 0.32], [0.55, 0.32], [-0.55, -0.32], [0.55, -0.32]]) {
+    const s = new Mesh(new CylinderGeometry(0.07, 0.07, 0.02, 24), dark); s.rotation.x = PI / 2; s.position.set(x, y, 0.062); plate.add(s);
   }
-  const slot = new Mesh(slab(2.1, 0.08, 0.04, 0.04, 0.01), dark); slot.position.z = 0.055; plate.add(slot);
+  const ring = new Mesh(new CylinderGeometry(0.22, 0.22, 0.02, 36), dark); ring.rotation.x = PI / 2; ring.position.z = 0.062; plate.add(ring);
 
-  const stand = new Group(); // Standfuß: Grundplatte, schräge Stütze, Ablage
-  const base = cast(new Mesh(slab(2.5, 0.14, 1.5, 0.3, 0.04), body)); base.position.set(0, 0.07, 0.15);
-  const strut = cast(new Mesh(slab(0.6, 1.34, 0.16, 0.12, 0.03), body)); strut.position.set(0, 0.77, -0.43); strut.rotation.x = 0.34;
-  const ledge = cast(new Mesh(slab(2.3, 0.14, 0.34, 0.07, 0.03), body)); ledge.position.set(0, 0.2, 0.35);
-  stand.add(base, strut, ledge); stand.position.set(0, FLOOR, 0);
+  const stand = new Group(); // Standfuß: runder Fuß mit Hals, das Display steckt oben auf und lässt sich abnehmen
+  const foot = cast(new Mesh(new CylinderGeometry(0.62, 1.02, 0.2, 56), body)); foot.position.y = 0.1;
+  const neck = cast(new Mesh(new CylinderGeometry(0.3, 0.46, 0.66, 40), body)); neck.position.y = 0.2 + 0.33;
+  const head = cast(new Mesh(new CylinderGeometry(0.44, 0.34, 0.14, 40), body)); head.position.y = 0.86 + 0.07;
+  const seat = new Mesh(new CylinderGeometry(0.28, 0.28, 0.02, 36), dark); seat.position.y = 1.0;
+  stand.add(foot, neck, head, seat); stand.position.set(0, FLOOR, 0);
 
   const cover = new Group(); // Kabelabdeckung: Leiste unter dem Display
   const cb = cast(new Mesh(slab(0.26, 1.15, 0.1, 0.1, 0.03), body)); cb.position.y = -0.575; cover.add(cb);
@@ -141,47 +153,52 @@ export function createViewer(el, opts) {
   const fx = fade.getContext('2d'), fg = fx.createRadialGradient(128, 128, 20, 128, 128, 128);
   fg.addColorStop(0, '#fff'); fg.addColorStop(0.5, '#9a9a9a'); fg.addColorStop(0.92, '#000'); fg.addColorStop(1, '#000'); fx.fillStyle = fg; fx.fillRect(0, 0, 256, 256);
   const wallMat = new MeshStandardMaterial({ color: 0x23262b, roughness: 0.95, metalness: 0, transparent: true, alphaMap: new CanvasTexture(fade) });
-  const backdrop = new Mesh(new PlaneGeometry(4.2, 3.1), wallMat); backdrop.receiveShadow = true; backdrop.position.z = -0.001;
+  const backdrop = new Mesh(new PlaneGeometry(4.6, 3.3), wallMat); backdrop.receiveShadow = true; backdrop.position.z = -0.075;
   const shadowMat = new ShadowMaterial({ opacity: 0.38, transparent: true });
   const floor = new Mesh(new PlaneGeometry(16, 16), shadowMat); floor.rotation.x = -PI / 2; floor.position.y = FLOOR; floor.receiveShadow = true;
   const world = new Group(); world.add(backdrop, floor, display, plate, stand, cover, cable);
   scene.add(world);
 
   // ---- Zustand: Zielwerte und aktuelle Werte, alles wird weich angenähert ----
-  const cur = { show: { display: 1, plate: 1, stand: 0, cover: 0, cable: 1, wall: 1, floor: 0 }, pose: { y: 0, z: 0.2, tilt: 0 }, color: new Color(FINISH.weiss.color), rough: 0.5, metal: 0.05 };
+  const cur = { show: { display: 1, plate: 1, stand: 0, cover: 0, cable: 1, wall: 1, floor: 0 }, pose: { x: 0, y: 0, z: 0.2, tilt: 0 }, color: new Color(FINISH.weiss.color), rough: 0.5, metal: 0.05 };
   let tgt = null, kind = 'display';
 
+  let exploded = false; // Ansicht „Teile“: Display, Wandplatte und Ständer getrennt nebeneinander
   function setTarget(k, cfg) {
     kind = k;
+    const ex = exploded && (k === 'display' || k === 'set');
     const mount = k === 'display' ? cfg.mount : k === 'set' ? 'fuss' : null;
-    const f = FINISH[cfg.finish] ?? FINISH.weiss, wall = mount === 'wand' || k === 'wall';
+    const f = FINISH[cfg.finish] ?? FINISH.weiss, wall = mount === 'wand' || k === 'wall' || ex;
     tgt = {
       show: {
-        display: k === 'display' || k === 'set' ? 1 : 0, plate: mount === 'wand' || k === 'wall' || k === 'set' ? 1 : 0, stand: mount === 'fuss' || k === 'stand' ? 1 : 0,
-        cover: k === 'display' && mount === 'wand' && cfg.extras?.includes('kabel') ? 1 : 0, cable: k === 'display' && mount === 'wand' ? 1 : 0, wall: wall ? 1 : 0, floor: wall ? 0 : 1,
+        display: k === 'display' || k === 'set' ? 1 : 0, plate: ex || mount === 'wand' || k === 'wall' ? 1 : 0, stand: ex || mount === 'fuss' || k === 'stand' ? 1 : 0,
+        cover: !ex && k === 'display' && mount === 'wand' && cfg.extras?.includes('kabel') ? 1 : 0, cable: !ex && k === 'display' && mount === 'wand' ? 1 : 0, wall: wall ? 1 : 0, floor: wall && !ex ? 0 : 1,
       },
-      pose: mount === 'wand' ? { y: 0, z: 0.2, tilt: 0 } : mount === 'fuss' ? { y: -0.12, z: 0.12, tilt: -0.17 } : { y: 0, z: 0.1, tilt: 0 },
+      pose: ex ? { x: 0.2, y: 0.5, z: 0.9, tilt: 0 } : mount === 'wand' ? { x: 0, y: 0, z: 0.3, tilt: 0 } : mount === 'fuss' ? { x: 0, y: 0.66, z: 0.12, tilt: -0.12 } : { x: 0, y: 0, z: 0.1, tilt: 0 },
       color: new Color(f.color), rough: f.roughness, metal: f.metalness,
     };
-    if (k === 'wall') { plate.userData.pose = [0, 0, 0.05, 0, 1.5]; } // x, y, z, Drehung um x, Skala
-    else if (k === 'set') plate.userData.pose = [2.55, FLOOR + 0.06, 0.55, -PI / 2, 0.8];
-    else plate.userData.pose = [0, 0, 0.05, 0, 1];
-    stand.userData.pose = [0, FLOOR, 0];
+    if (ex) { plate.userData.pose = [-2.35, -0.55, 0.5, 0, 1]; stand.userData.pose = [2.45, FLOOR, 0.5]; }
+    else {
+      plate.userData.pose = k === 'wall' ? [0, 0, 0.0, 0, 1.5] : [0, 0, 0.0, 0, 1];
+      stand.userData.pose = [0, FLOOR, 0];
+    }
     framing();
     wake();
   }
 
   // ---- Kamera und Bedienung ----
   const camera = new PerspectiveCamera(28, 1, 0.1, 60);
-  const VIEWS = { schraeg: { yaw: -0.5, pitch: 0.12 }, vorne: { yaw: 0, pitch: 0.03 }, seite: { yaw: -0.95, pitch: 0.08 } }, NAMES = Object.keys(VIEWS);
+  const VIEWS = { schraeg: { yaw: -0.5, pitch: 0.12 }, vorne: { yaw: 0, pitch: 0.03 }, seite: { yaw: -0.95, pitch: 0.08 }, teile: { yaw: -0.5, pitch: 0.1 } }, NAMES = Object.keys(VIEWS);
   let current = 'schraeg', picked = false;
   const view = { yaw: -0.5, pitch: 0.12, zoom: 1, vy: 0, vp: 0, hy: 0, hp: 0, ty: 0, tp: 0 }; // yaw/pitch = Zielwerte der Auswahl, hy/hp = Zeigerneigung
   const shown = { yaw: -0.5, pitch: 0.12, zoom: 1, hy: 0, hp: 0, dist: 14, ty: 0 };
   let halfW = 2.4, halfH = 1.5, centerY = 0, aspect = 1;
   function framing() {
-    halfW = kind === 'set' ? 3.1 : kind === 'stand' ? 1.7 : kind === 'wall' ? 2.4 : 2.05;
-    halfH = kind === 'display' && cfgNow.mount === 'wand' && cfgNow.extras?.includes('kabel') ? 1.95 : kind === 'wall' ? 0.9 : kind === 'stand' ? 1.2 : 1.5;
-    centerY = kind === 'display' ? (cfgNow.mount === 'fuss' ? -0.25 : cfgNow.mount === 'wand' ? (cfgNow.extras?.includes('kabel') ? -0.55 : -0.2) : 0) : kind === 'set' ? -0.35 : kind === 'stand' ? -0.8 : 0;
+    const ex = exploded && (kind === 'display' || kind === 'set');
+    halfW = ex ? 3.3 : kind === 'set' ? 2.6 : kind === 'stand' ? 1.5 : kind === 'wall' ? 1.4 : 2.2;
+    halfH = ex ? 2.0 : kind === 'display' && cfgNow.mount === 'wand' && cfgNow.extras?.includes('kabel') ? 2.0 : kind === 'wall' ? 1.0 : kind === 'stand' ? 1.2 : kind === 'set' || (kind === 'display' && cfgNow.mount === 'fuss') ? 1.95 : 1.5;
+    centerY = ex ? 0 : kind === 'display' ? (cfgNow.mount === 'fuss' ? 0.0 : cfgNow.mount === 'wand' ? (cfgNow.extras?.includes('kabel') ? -0.55 : -0.2) : 0) : kind === 'set' ? 0 : kind === 'stand' ? -0.8 : 0;
+    halfH *= 1.1; centerY -= halfH * 0.13; // unten bleibt Platz für die Ansichtsknöpfe
     refit();
   }
   function refit() {
@@ -203,15 +220,16 @@ export function createViewer(el, opts) {
     body.color.copy(cur.color); body.roughness = cur.rough; body.metalness = cur.metal;
     // Teile
     display.visible = s.display > 0.01; display.scale.setScalar(0.88 + 0.12 * s.display);
-    display.position.set(0, cur.pose.y, cur.pose.z); display.rotation.x = cur.pose.tilt;
-    const [px, py, pz, pr, ps] = plate.userData.pose ?? [0, 0, 0.05, 0, 1];
+    display.position.set(cur.pose.x, cur.pose.y, cur.pose.z); display.rotation.x = cur.pose.tilt;
+    const eased = (o) => { const to = o.userData.pose, c = (o.userData.cur ??= [...to]); for (let q = 0; q < to.length; q++) c[q] = ease(c[q], to[q], dt, reduce ? 1000 : 6); return c; };
+    const [px, py, pz, pr, ps] = eased(plate);
     plate.visible = s.plate > 0.01; plate.position.set(px, py, pz - (1 - s.plate) * 0.9); plate.rotation.x = pr; plate.scale.setScalar(ps * (0.7 + 0.3 * s.plate));
-    const [sx, sy, sz] = stand.userData.pose ?? [0, FLOOR, 0];
-    stand.visible = s.stand > 0.01; stand.position.set(sx, sy, sz); stand.scale.set(1, Math.max(s.stand, 0.001), 1);
+    const [sx, sy, sz] = eased(stand);
+    stand.visible = s.stand > 0.01; stand.position.set(sx + (1 - s.stand) * 2.9, sy, sz); // beim Abnehmen gleitet der Ständer zur Seite aus dem Bild
     // Abdeckung und Kabel hängen unter dem Display an der Wand
-    const cy = cur.pose.y - H / 2 + 0.02;
-    cover.visible = s.cover > 0.01; cover.position.set(0, cy, 0.12); cover.scale.set(1, Math.max(s.cover, 0.001), 1);
-    cable.visible = s.cable > 0.01 && s.cover < 0.98; cable.position.set(0, cy, 0.1); cable.scale.set(1, Math.max(s.cable, 0.001), 1);
+    const cy = cur.pose.y - H / 2 + 0.04;
+    cover.visible = s.cover > 0.01; cover.position.set(0, cy, 0.05); cover.scale.set(1, Math.max(s.cover, 0.001), 1);
+    cable.visible = s.cable > 0.01 && s.cover < 0.98; cable.position.set(0, cy, 0.03); cable.scale.set(1, Math.max(s.cable, 0.001), 1);
     wallMat.opacity = s.wall * 0.9; backdrop.visible = s.wall > 0.01;
     shadowMat.opacity = 0.38 * s.floor; floor.visible = s.floor > 0.01;
     // Ansicht
@@ -228,6 +246,7 @@ export function createViewer(el, opts) {
       || Math.abs(shown.yaw - view.yaw - sway) > 0.002 || Math.abs(shown.pitch - view.pitch) > 0.002
       || Math.abs(shown.hy - (hovering ? view.hy : 0)) + Math.abs(shown.hp - (hovering ? view.hp : 0)) > 0.002 || Math.abs(shown.zoom - view.zoom) > 0.002
       || Math.abs(shown.dist - tgtDist) > 0.01 || Math.abs(shown.ty - centerY) > 0.002
+      || [plate, stand].some((o) => o.userData.cur?.some((v, q) => Math.abs(v - o.userData.pose[q]) > 0.002))
       || Object.keys(s).some((q) => Math.abs(s[q] - tgt.show[q]) > 0.002) || Object.keys(cur.pose).some((q) => Math.abs(cur.pose[q] - tgt.pose[q]) > 0.002)
       || cur.color.getHex() !== tgt.color.getHex() || Math.abs(cur.rough - tgt.rough) > 0.002;
     return moving;
@@ -245,6 +264,7 @@ export function createViewer(el, opts) {
   function setView(name) { // Ansicht wählen: die Kamera fährt weich dorthin und bleibt stehen
     const v = VIEWS[name]; if (!v) return;
     current = name; picked = true; view.yaw = v.yaw; view.pitch = v.pitch; view.zoom = 1;
+    const ex = name === 'teile'; if (ex !== exploded) { exploded = ex; setTarget(kind, cfgNow); }
     opts.onView?.(name); bump();
   }
   canvas.addEventListener('pointermove', (e) => { // Mauszeiger neigt das Modell leicht, Touch und Scrollen bleiben frei
@@ -273,7 +293,7 @@ export function createViewer(el, opts) {
 
   // Erste Darstellung ohne Übergang
   cfgNow = opts.cfg ?? cfgNow; setTarget(opts.kind ?? 'display', cfgNow);
-  Object.assign(cur.show, tgt.show); Object.assign(cur.pose, tgt.pose); cur.color.copy(tgt.color); cur.rough = tgt.rough; cur.metal = tgt.metal; shown.dist = tgtDist; shown.ty = centerY;
+  Object.assign(cur.show, tgt.show); Object.assign(cur.pose, tgt.pose); plate.userData.cur = [...plate.userData.pose]; stand.userData.cur = [...stand.userData.pose]; cur.color.copy(tgt.color); cur.rough = tgt.rough; cur.metal = tgt.metal; shown.dist = tgtDist; shown.ty = centerY;
   resize();
 
   return {

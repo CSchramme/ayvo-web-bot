@@ -32,7 +32,7 @@ export const canShopAdmin = canVault;
 
 // ---------- Standardkatalog (Beispielwerte aus ayvohome/ayvo-shop, vorläufig). Änderungen der Verwaltung liegen als Überschreibung in state.shop ----------
 export const FINISH = { weiss: { label: 'Kreideweiß', hex: '#ecebe6' }, graphit: { label: 'Graphit', hex: '#2b2c30' }, sand: { label: 'Sand', hex: '#d6c8b2' } };
-const MOUNTS = { wand: { label: 'Wandmontage', text: 'Mit flacher Wandhalterung.', price: 0 }, fuss: { label: 'Standfuß', text: 'Für Sideboard, Regal oder Küche.', price: 49 }, ohne: { label: 'Ohne Halterung', text: 'Wenn du schon eine hast.', price: 0 } };
+const MOUNTS = { wand: { label: 'Wandmontage', text: 'Flache Wandplatte, das Display rastet ein und lässt sich jederzeit abnehmen.', price: 0 }, fuss: { label: 'Standfuß', text: 'Für Sideboard, Regal oder Küche. Das Display steckt auf und lässt sich abnehmen.', price: 49 }, ohne: { label: 'Ohne Halterung', text: 'Wenn du schon eine hast.', price: 0 } };
 const EXTRAS = { kabel: { label: 'Kabelabdeckung', text: 'Verdeckt das Kabel an der Wand. Nur mit Wandmontage.', price: 19, needs: 'wand' }, beratung: { label: 'Montage-Beratung', text: 'Wir melden uns und besprechen die Montage mit dir.', price: 0 } };
 const PRODUCTS = [
   { id: 'ayvo-display', name: 'Ayvo Display', cat: 'Display', art: 'display', price: 399, mounts: true, extras: ['kabel', 'beratung'],

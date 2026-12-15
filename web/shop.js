@@ -94,7 +94,7 @@ const canGL = (() => { try { const c = document.createElement('canvas'); return 
 let mod3d;
 const load3d = () => (mod3d ??= canGL ? import('/shop3d.js').catch(() => null) : Promise.resolve(null));
 const ALT = 'Interaktives 3D-Modell, Konzeptdarstellung. Mit den Knöpfen oder den Pfeiltasten die Ansicht wählen, Plus und Minus zoomen, Null setzt zurück.';
-const VIEW_LABEL = { schraeg: 'Schräg', vorne: 'Vorne', seite: 'Seite' };
+const VIEW_LABEL = { schraeg: 'Schräg', vorne: 'Vorne', seite: 'Seite', teile: 'Teile' };
 const MODEL_LABEL = { display: 'Ayvo Display', wall: 'Ayvo Wandhalterung', stand: 'Ayvo Standfuß', set: 'Ayvo Display Set' };
 /** Hängt ein 3D-Modell an host. getState() liefert { kind, cfg }. Bei Fehlern bleibt die gezeichnete Darstellung. */
 function lazyModel(host, getState, onReady) {
@@ -124,7 +124,7 @@ function lazyModel(host, getState, onReady) {
 }
 
 // ---------- Konfiguration und Preis ----------
-const defaults = (p) => ({ finish: 'weiss', mount: p.mounts ? 'wand' : null, extras: [] });
+const defaults = (p) => ({ finish: 'graphit', mount: p.mounts ? 'wand' : null, extras: [] });
 function clean(p, c) { // ungültige Auswahl (z.B. aus altem localStorage) zurücksetzen
   const d = defaults(p), out = { finish: FINISH[c?.finish] ? c.finish : d.finish, mount: p.mounts ? (MOUNTS[c?.mount] ? c.mount : d.mount) : null, extras: [] };
   out.extras = (p.extras ?? []).filter((e) => EXTRAS[e] && Array.isArray(c?.extras) && c.extras.includes(e) && (!EXTRAS[e].needs || EXTRAS[e].needs === out.mount));
