@@ -90,3 +90,13 @@ body.landing .card, body.shop .card, .shop .panel, .shop .conf, .shop .drawer, .
 .sp-done p { margin: 0; color: var(--muted); line-height: 1.6; }
 .sp-done strong { color: var(--text); }
 @media (max-width: 560px) { .sp-grid { grid-template-columns: 1fr; } .sp-form .btn-xl { width: 100%; } }
+
+/* Beta-Geheimhaltung */
+.nda { width: min(720px, 100% - 48px); }
+.nda-text { width: 100%; max-height: 340px; overflow: auto; padding: 18px 20px; border-radius: 18px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line-strong); color: var(--text-2); font-size: 14.5px; line-height: 1.65; }
+.nda-text h3 { margin: 18px 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
+.nda-text h3:first-child { margin-top: 0; }
+.nda-text p { margin: 0 0 8px; }
+.nda-text .nda-ver { margin-top: 16px; color: var(--dim); font-size: 12.5px; }
+.nda-text:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; }
+.nda .sp-f, .nda .sp-f input { width: 100%; }

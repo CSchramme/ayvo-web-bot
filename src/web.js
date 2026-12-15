@@ -34,14 +34,15 @@ import { allMessages, esc, plain, transcriptHtml, transcriptName } from './trans
 import { draftUpdate } from './triage.js';
 import { save, state } from './ui.js';
 import { REPORT_STATUS, betaApi, betaReportsForDev } from './betaportal.js';
-import { betaTeamApi, canDecideBeta } from './beta.js';
+import { betaTeamApi, canDecideBeta, ndaSigned } from './beta.js';
+import { ndaPdf as betaNdaPdf, ndaView, signNda, signedNda } from './nda.js';
 import { voiceStatus } from './voice.js';
 import { canMail, mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
 import { canVault, vaultApi } from './vault.js';
 import { adminApi, mollieWebhook, orderStatus, placeOrder, publicCatalog, retryAllowed, startMollie } from './shop.js';
 import * as waitlist from './warteliste.js';
 import { DEMO_TEXT, demoOn, setDemo } from './demo.js';
-import { accessApi, appInfo, codeFor, demoHtml, saveApp } from './demoapp.js';
+import { accessApi, appInfo, codeFor, demoHtml, ndaInvited, saveApp } from './demoapp.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -112,7 +113,7 @@ const FILES = {
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
-  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/support': 'web/support.html', '/support.js': 'web/support.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
+  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/support': 'web/support.html', '/support.js': 'web/support.js', '/nda': 'web/nda.html', '/nda.js': 'web/nda.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
 };
@@ -563,7 +564,7 @@ export async function handle(req, res, client, guild) {
     const goal = url.searchParams.get('ziel') === 'desktop' && /^\d{4,5}$/.test(port ?? '') && port < 65536 ? `k${port}x`
       : url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
       : url.searchParams.get('ziel') === 'bewerbungen' ? `b${/^\d{1,6}$/.test(nr ?? '') ? nr : ''}x`
-      : { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v' }[url.searchParams.get('ziel')] ?? 'p';
+      : { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n' }[url.searchParams.get('ziel')] ?? 'p';
     const nonce = goal + randomBytes(16).toString('hex');
     res.setHeader('Set-Cookie', cookie(C.oauth, nonce, 600));
     return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
@@ -575,7 +576,7 @@ export async function handle(req, res, client, guild) {
     const nonce = cookies(req)[C.oauth];
     const home = nonce?.[0] === 'k' ? `http://127.0.0.1:${nonce.slice(1, nonce.indexOf('x'))}/`
       : nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
-      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', v: '/zugang', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' }[nonce?.[0]] ?? '/';
+      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', v: '/zugang', n: '/nda', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' }[nonce?.[0]] ?? '/';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) {
       // Grund in die Konsole (ohne Code/Token): Abbruch bei Discord, fehlendes Cookie (anderer Browser/In-App-Browser) oder abgelaufen
       console.warn(`Login fehlgeschlagen: ${url.searchParams.get('error') ?? (!code ? 'kein Code' : !nonce ? 'Cookie fehlt (anderer Browser oder älter als 10 Minuten)' : 'state passt nicht')}`);
@@ -652,6 +653,25 @@ export async function handle(req, res, client, guild) {
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
     const [code, out] = appApi(req.method, path.slice(8), req.method === 'POST' ? await jsonBody(req, 4_000) : {});
     return send(res, code, out);
+  }
+  if (path === '/api/nda' || path === '/api/nda/pdf') { // Geheimhaltungsvereinbarung der Beta: eigene Sitzung wie bei den Formularen
+    const m = await memberOf(req, guild);
+    if (!m) return send(res, 401, { error: 'Bitte melde dich mit Discord an.' });
+    if (path === '/api/nda/pdf') {
+      const pdf = await betaNdaPdf(m.id);
+      if (!pdf) return send(res, 404, { error: 'Du hast die Vereinbarung noch nicht bestätigt.' });
+      res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="Ayvo-Beta-Geheimhaltung.pdf"', 'Cache-Control': 'private, no-store' });
+      return res.end(Buffer.from(pdf));
+    }
+    const signed = signedNda(m.id);
+    if (!signed && !ndaInvited(m)) return send(res, 403, { locked: true, error: 'Du bist nicht zur Beta eingeladen. Bewirb dich im Discord in #beta-bewerbung, vielleicht wirst du ausgelost.' });
+    if (req.method === 'POST') {
+      if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+      const [code, out] = signNda(m.id, m.displayName, await jsonBody(req, 1_000));
+      if (code === 200 && !out.again) await ndaSigned(guild, m.id).catch(console.error);
+      return send(res, code, { ...out, zugangUrl: `${PUBLIC_URL}/zugang` });
+    }
+    return send(res, 200, { name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), signed: signed ? { at: signed.at, name: signed.name } : null, nda: ndaView(), zugangUrl: `${PUBLIC_URL}/zugang` });
   }
   if (path === '/api/demo/code') { // Zugangscode für die Demo: eigene Sitzung wie bei den Formularen, jede Person genau einen Code
     const m = await memberOf(req, guild);
@@ -914,6 +934,13 @@ export async function handle(req, res, client, guild) {
     return res.end('\ufeff' + waitlist.csv());
   }
 
+  if (path === '/api/beta/nda' && req.method === 'GET') { // unterschriebene Vereinbarung einer Person als PDF (Beta-Leitung)
+    if (!canDecideBeta(me)) return send(res, 403, { error: 'Keine Berechtigung' });
+    const pdf = await betaNdaPdf(String(url.searchParams.get('user') ?? ''));
+    if (!pdf) return send(res, 404, { error: 'Keine bestätigte Vereinbarung.' });
+    res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="Ayvo-Beta-Geheimhaltung.pdf"', 'Cache-Control': 'private, no-store' });
+    return res.end(Buffer.from(pdf));
+  }
   // Beta: Bewerbungen, Plätze, Warteliste und Meldungen (Lead Developer und die Leitung, Rechte prüft beta.js)
   if (path === '/api/beta/team') {
     const [code, out] = await betaTeamApi(req.method, req.method === 'POST' ? await jsonBody(req) : {}, guild, me);

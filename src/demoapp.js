@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { limited, seal, unseal } from './mail.js';
 import { canDecideBeta } from './beta.js';
+import { signedNda } from './nda.js';
 import { canVault } from './vault.js';
 import { card, ephemeral, save, state, webUrl } from './ui.js';
 
@@ -60,8 +61,13 @@ export const canManage = (m) => canVault(m) || canDecideBeta(m);
 /** true = darf einen Code holen, false = noch nicht freigeschaltet, 'blocked' = gesperrt. Frei sind Beta-Tester, von Hand Freigeschaltete und alle, wenn der Zugang offen ist. */
 export function eligible(member) {
   if (D.blocked[member.id]) return 'blocked';
-  return !!(D.open || D.allowed[member.id] || (state.roles?.beta && member.roles.cache.has(state.roles.beta)));
+  const base = !!(D.open || D.allowed[member.id] || (state.roles?.beta && member.roles.cache.has(state.roles.beta)));
+  if (base && !canManage(member) && !signedNda(member.id)) return 'nda'; // ohne Geheimhaltungsvereinbarung keine Demo (außer Team)
+  return base;
 }
+
+/** Darf diese Person die Geheimhaltungsvereinbarung bestätigen? Ausgeloste, Beta-Tester und von Hand Freigeschaltete. */
+export const ndaInvited = (member) => state.betaApps?.[member.id]?.status === 'ausgelost' || !!(state.roles?.beta && member.roles.cache.has(state.roles.beta)) || !!D.allowed[member.id];
 
 const peopleOf = (guild) => {
   const rows = new Map();
@@ -73,7 +79,7 @@ const peopleOf = (guild) => {
   for (const id of Object.keys(D.blocked)) add(id, { blocked: true });
   return [...rows.values()].map((r) => {
     const m = guild.members.cache.get(r.id);
-    return { allowed: false, hasCode: false, blocked: false, ...r, name: m?.displayName ?? r.name ?? r.id, avatar: m?.displayAvatarURL({ size: 64 }) ?? null };
+    return { allowed: false, hasCode: false, blocked: false, nda: signedNda(r.id)?.at ?? null, ...r, name: m?.displayName ?? r.name ?? r.id, avatar: m?.displayAvatarURL({ size: 64 }) ?? null };
   }).sort((a, b) => a.blocked - b.blocked || b.hasCode - a.hasCode || a.name.localeCompare(b.name));
 };
 
@@ -107,6 +113,7 @@ export function accessApi(method, body, guild, me) {
 export function codeFor(userId, name, { create }, member) {
   if (!KEY) return [503, { error: 'Der Zugang ist gerade nicht verfügbar.' }];
   const el = eligible(member);
+  if (el === 'nda') return [403, { locked: true, nda: true, error: 'Bevor du die Demo bekommst, bestätige bitte die Geheimhaltungsvereinbarung. Das dauert zwei Minuten.' }];
   if (el !== true) return [403, { locked: true, error: el === 'blocked' ? 'Dein Zugang wurde gesperrt. Frag beim Team nach.' : 'Die Demo ist noch nicht für dich freigeschaltet. Sie ist für Beta-Tester und ausgewählte Personen. Bewirb dich für die Beta oder warte auf deine Freischaltung.' }];
   const old = D.issued[userId];
   if (old) { try { return [200, { code: unseal(old.c, KEY), has: true }]; } catch { return [500, { error: 'Dein Code lässt sich nicht lesen. Bitte melde dich beim Team.' }]; } }

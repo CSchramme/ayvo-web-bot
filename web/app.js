@@ -1770,9 +1770,20 @@ async function loadGiveaways() {
 
 // ---------- Beta: Bewerbungen, Plätze, Warteliste, Meldungen ----------
 const BT = { data: null, tab: 'offen', q: '' };
-const BT_CLS = { offen: 'status-open', warteliste: 'status-claimed', angenommen: 'status-closed', abgelehnt: 'status-closed', new: 'status-open', confirmed: 'status-claimed', doing: 'status-claimed', fixed: 'status-closed', rejected: 'status-closed' };
+const BT_CLS = { offen: 'status-open', warteliste: 'status-claimed', ausgelost: 'status-claimed', angenommen: 'status-closed', abgelehnt: 'status-closed', new: 'status-open', confirmed: 'status-claimed', doing: 'status-claimed', fixed: 'status-closed', rejected: 'status-closed' };
 function setupBeta() {
   setupDemoAccess();
+  $('#bt-draw-btn').addEventListener('click', async (e) => {
+    const n = Number($('#bt-draw-n').value || 0), pool = BT.data?.pool ?? 0;
+    if (!n || !confirm(`${Math.min(n, pool || n)} Personen aus ${pool} Bewerbungen auslosen? Sie bekommen sofort eine Direktnachricht.`)) return;
+    e.currentTarget.disabled = true;
+    try {
+      BT.data = await api('/api/beta/team', { action: 'draw', count: n });
+      const r = BT.data.result;
+      toast(`${r.drawn.length} ausgelost: ${r.drawn.map((x) => x.name).join(', ')}${r.drawn.some((x) => !x.sent) ? '. Bei manchen kam die Direktnachricht nicht an (DMs geschlossen), erinnere sie später.' : ''}`);
+      BT.tab = 'ausgelost'; renderBeta();
+    } catch (err) { toast(err.message); } finally { e.currentTarget.disabled = false; }
+  });
   $('#bt-search').addEventListener('input', (e) => { BT.q = e.target.value.trim().toLowerCase(); renderBeta(); });
   $('#bt-slots-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1792,7 +1803,7 @@ function renderDemoAccess() {
   const day = (t) => new Date(t).toLocaleDateString('de-DE');
   const btn = (label, onclick, cls = '') => h('button', { class: `btn ${cls}`, type: 'button', onclick }, label);
   $('#da-list').replaceChildren(...(d.rows.length ? d.rows.map((r) => h('div', { class: 'da-row' }, avatar(r, 'sm'),
-    h('div', { class: 'da-main' }, h('strong', {}, r.name), h('span', { class: 'muted small' }, [r.source === 'beta' ? 'Beta-Tester' : r.allowed ? 'von Hand freigeschaltet' : '', r.hasCode ? `Code geholt am ${day(r.codeAt)}` : 'noch kein Code', r.blocked ? 'gesperrt' : ''].filter(Boolean).join(' · '))),
+    h('div', { class: 'da-main' }, h('strong', {}, r.name), h('span', { class: 'muted small' }, [r.source === 'beta' ? 'Beta-Tester' : r.allowed ? 'von Hand freigeschaltet' : '', r.nda ? 'NDA bestätigt' : 'NDA offen', r.hasCode ? `Code geholt am ${day(r.codeAt)}` : 'noch kein Code', r.blocked ? 'gesperrt' : ''].filter(Boolean).join(' · '))),
     h('div', { class: 'da-actions' },
       r.blocked ? btn('Entsperren', () => demoAct({ userId: r.id, action: 'unblock' })) : [
         r.hasCode ? btn('Zurücksetzen', () => confirm(`Den Code von ${r.name} löschen? Er gilt danach nicht mehr, die Person kann einen neuen holen.`) && demoAct({ userId: r.id, action: 'reset' })) : null,
@@ -1831,6 +1842,7 @@ async function betaDecide(a, action, reason) {
   try {
     BT.data = await api('/api/beta/team', { userId: a.id, action, reason });
     const r = BT.data.result;
+    if (r.reminded) { toast('Erinnerung geschickt.'); return renderBeta(); }
     const pos = BT.data.apps.find((x) => x.id === a.id)?.pos;
     toast(`${{ angenommen: 'Angenommen, Rolle Beta-Tester vergeben.', warteliste: action === 'accept' ? `Alle Plätze belegt, darum auf die Warteliste gesetzt (Platz ${pos}).` : `Auf die Warteliste gesetzt (Platz ${pos}).`, abgelehnt: 'Abgelehnt.' }[r.status]}${r.sent ? '' : ' Die Direktnachricht kam nicht an (DMs geschlossen).'}`);
     renderBeta();
@@ -1840,6 +1852,7 @@ function renderBeta() {
   const d = BT.data;
   if (!d) return;
   for (const k of Object.keys(d.labels)) $(`#bt-${k}`).textContent = String(d.counts[k]);
+  $('#bt-draw-text').textContent = `Im Lostopf: ${d.pool} (offene Bewerbungen und Warteliste). Schon ausgelost und noch ohne Zustimmung: ${d.reserved}.`;
   $('#bt-slots-text').textContent = d.slots
     ? `${d.testers} von ${d.slots} Plätzen belegt, ${d.free} frei.${d.free && d.counts.warteliste ? ` Auf der Warteliste: ${d.counts.warteliste}. Nimm sie in der Reihenfolge an, wie sie dort stehen.` : ''}`
     : `${d.testers} Beta-Tester, Plätze unbegrenzt. Mit einer Zahl kommen weitere Bewerbungen auf die Warteliste, sobald alles belegt ist.`;
@@ -1861,6 +1874,10 @@ function renderBeta() {
       a.setup ? h('details', { class: 'bt-answers' }, h('summary', {}, 'Angaben ansehen'),
         h('h4', {}, 'Setup'), h('p', { class: 'beta-text' }, a.setup), h('h4', {}, 'Warum testen'), h('p', { class: 'beta-text' }, a.why), h('h4', {}, 'Zeit'), h('p', { class: 'beta-text' }, a.time))
         : h('p', { class: 'muted small' }, 'Ältere Bewerbung: Die Angaben stehen nur in #team-beta-anfragen.'),
+      a.status === 'ausgelost' ? h('div', { class: 'bt-actions' },
+        h('span', { class: 'muted small' }, a.nda ? `Geheimhaltung bestätigt ${rel(a.nda)}` : 'Geheimhaltung noch nicht bestätigt'),
+        a.nda ? h('a', { class: 'btn', href: `/api/beta/nda?user=${a.id}` }, icon('download'), 'PDF') : h('button', { class: 'btn', type: 'button', onclick: () => betaDecide(a, 'remind', '') }, icon('bell'), 'Erinnern'),
+        h('button', { class: 'btn btn-danger', type: 'button', onclick: () => betaDecide(a, 'decline', reason.value) }, icon('x'), 'Zurückziehen')) :
       open ? h('div', { class: 'bt-actions' }, reason,
         h('button', { class: 'btn btn-primary', type: 'button', onclick: () => betaDecide(a, 'accept', reason.value) }, icon('check'), 'Annehmen'),
         a.status === 'offen' ? h('button', { class: 'btn', type: 'button', onclick: () => betaDecide(a, 'wait', reason.value) }, icon('clock'), 'Warteliste') : null,

@@ -20,7 +20,7 @@ async function boot() {
     const msg = ERR[err]; $('#zg-err').textContent = msg ?? ''; $('#zg-err').hidden = !msg;
     return;
   }
-  if (d?.locked) { $('#zg-locked-text').textContent = d.error; return show('#zg-locked'); }
+  if (d?.locked) { $('#zg-locked-text').textContent = d.error; $('#zg-nda').hidden = !d.nda; return show('#zg-locked'); }
   if (!r.ok) { show('#zg-login'); $('#zg-err').textContent = d?.error ?? 'Das hat nicht geklappt.'; $('#zg-err').hidden = false; return; }
   $('#zg-name').textContent = d.name;
   if (d.has) return showCode(d);

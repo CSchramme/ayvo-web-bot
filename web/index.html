@@ -517,6 +517,7 @@
         <div class="stats storage-stats">
           <div class="stat card"><span class="stat-label"><span data-icon="inbox"></span>Offen</span><strong id="bt-offen" class="stat-value chrome">–</strong></div>
           <div class="stat card"><span class="stat-label"><span data-icon="clock"></span>Warteliste</span><strong id="bt-warteliste" class="stat-value chrome">–</strong></div>
+          <div class="stat card"><span class="stat-label"><span data-icon="gift"></span>Ausgelost</span><strong id="bt-ausgelost" class="stat-value chrome">–</strong></div>
           <div class="stat card"><span class="stat-label"><span data-icon="check"></span>Angenommen</span><strong id="bt-angenommen" class="stat-value chrome">–</strong></div>
           <div class="stat card"><span class="stat-label"><span data-icon="x"></span>Abgelehnt</span><strong id="bt-abgelehnt" class="stat-value chrome">–</strong></div>
         </div>
@@ -528,6 +529,15 @@
             <button class="btn" type="submit"><span data-icon="check"></span>Speichern</button>
           </div>
         </form>
+        <div id="bt-draw" class="card form-card">
+          <h2><span data-icon="gift"></span>Beta-Tester auslosen</h2>
+          <p id="bt-draw-text" class="hint"></p>
+          <div class="bt-slots">
+            <label class="field"><span>Wie viele Personen?</span><input id="bt-draw-n" type="number" min="1" max="500" step="1" value="5"></label>
+            <button id="bt-draw-btn" class="btn btn-primary" type="button"><span data-icon="gift"></span>Auslosen</button>
+          </div>
+          <p class="hint">Gelost wird zufällig aus den offenen Bewerbungen und der Warteliste. Wer gewinnt, bekommt eine Direktnachricht mit dem Link zur Geheimhaltungsvereinbarung. Freigeschaltet (Rolle Beta-Tester, Demo-Zugang) wird erst, wenn sie bestätigt ist.</p>
+        </div>
         <div id="demo-access" class="card form-card" hidden>
           <h2><span data-icon="key"></span>Demo-Zugang</h2>
           <p class="hint">Wer die Ayvo-Demo ausprobieren darf. Beta-Tester sind automatisch freigeschaltet, dazu kannst du einzelne Personen freischalten. Sperren macht den Code sofort ungültig. Zurücksetzen löscht den Code, danach kann die Person einen neuen holen.</p>

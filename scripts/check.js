@@ -16,6 +16,7 @@ import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
 import { codeFor } from '../src/demoapp.js';
+import { NDA_SECTIONS, ndaPdf as betaNdaPdf, signNda, signedNda } from '../src/nda.js';
 import { clean as cleanReply, submit as submitSupport, supportMailEnabled } from '../src/websupport.js';
 
 // Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
@@ -230,7 +231,7 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.match(await decideBeta(bg, b, 'accept', '', lead.user), /belegt/, 'Warteliste darf nicht über die Plätze hinaus');
   const [code, out] = await betaTeamApi('POST', { userId: c, action: 'decline', reason: 'Gerade nur Android' }, bg, lead);
   assert.equal(code, 200, out.error);
-  assert.deepEqual(out.counts, { offen: 0, warteliste: 1, angenommen: 1, abgelehnt: 1 });
+  assert.deepEqual(out.counts, { offen: 0, warteliste: 1, ausgelost: 0, angenommen: 1, abgelehnt: 1 });
   assert.equal(out.free, 0);
   assert.match(dms.find(([id]) => id === c)[1], /Gerade nur Android/);
   assert.match(betaStatusText(c), /abgelehnt/);
@@ -391,6 +392,21 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.equal((await submitSupport({ name: 'A', email: 'a@example.com', category: 'tech', subject: 'Hallo', message: 'x'.repeat(20), consent: true }, 'sup-ip', null, null))[0], 503, 'ohne Postfach meldet das Formular, dass es nicht erreichbar ist');
   assert.equal(cleanReply('Danke, das klappt.\n\nAm 3.1.2027 schrieb Ayvo Support:\n> alter Text\nmehr alter Text'), 'Danke, das klappt.', 'Zitat wird abgeschnitten');
   assert.equal(cleanReply('Ja\n> zitiert\nNein'), 'Ja\nNein', 'Zitatzeilen fallen weg');
+}
+
+// Beta-NDA: vollständiger Name, Volljährigkeit und Zustimmung sind Pflicht, doppeltes Zustimmen ändert nichts, PDF nur nach Zustimmung
+{
+  const id = '9'.repeat(18);
+  assert.ok(NDA_SECTIONS.length >= 8 && !signedNda(id));
+  assert.equal(signNda(id, 'T', { fullName: 'Max', over18: true, agree: true })[0], 400, 'Vor- und Nachname nötig');
+  assert.equal(signNda(id, 'T', { fullName: 'Max Muster', over18: false, agree: true })[0], 400, 'Volljährigkeit nötig');
+  assert.equal(signNda(id, 'T', { fullName: 'Max Muster', over18: true, agree: false })[0], 400, 'Zustimmung nötig');
+  assert.equal(await betaNdaPdf(id), null, 'ohne Zustimmung kein PDF');
+  assert.equal(signNda(id, 'T', { fullName: 'Max Muster', over18: true, agree: true })[0], 200);
+  const at = signedNda(id).at;
+  assert.ok(signNda(id, 'T', { fullName: 'Anders Name', over18: true, agree: true })[1].again && signedNda(id).at === at && signedNda(id).name === 'Max Muster', 'zweites Zustimmen ändert nichts');
+  assert.ok((await betaNdaPdf(id)).length > 1500, 'PDF wird erzeugt');
+  delete state.nda[id];
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');
