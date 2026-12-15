@@ -39,6 +39,7 @@ import { canMail, mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
 import { canVault, vaultApi } from './vault.js';
 import { adminApi, mollieWebhook, orderStatus, placeOrder, publicCatalog, retryAllowed, startMollie } from './shop.js';
 import * as waitlist from './warteliste.js';
+import { DEMO_TEXT, demoOn, setDemo } from './demo.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -118,6 +119,7 @@ async function file(res, path) {
   let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
   if (path === 'web/landing.html' || path === 'web/warteliste.html') data = String(data).replaceAll('%SITE%', SITE).replaceAll('%SHOP%', SUB.shop ?? `${PUBLIC_URL}/shop`); // absolute Adressen für canonical und Vorschau
   if (['web/impressum.html', 'web/datenschutz.html', 'web/agb.html'].includes(path)) data = String(data).replaceAll('%EMAIL%', contactEmail());
+  if (path === 'web/shop.html' && demoOn()) data = String(data).replace('content="index, follow"', 'content="noindex, nofollow"'); // Entwurf: nicht in Suchmaschinen
   res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
   res.end(data);
 }
@@ -643,8 +645,9 @@ export async function handle(req, res, client, guild) {
     return send(res, code, out);
   }
   // Shop: Katalog und Bestellung ohne Login. Preise rechnet der Server, nicht der Browser (src/shop.js)
-  if (path === '/api/shop/catalog' && req.method === 'GET') return send(res, 200, publicCatalog());
+  if (path === '/api/shop/catalog' && req.method === 'GET') return send(res, 200, { ...publicCatalog(), demo: demoOn() });
   if (path === '/api/shop/order' && req.method === 'POST') {
+    if (demoOn()) return send(res, 403, { error: DEMO_TEXT });
     if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
     const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').pop().trim(); // Caddy hängt die echte Adresse hinten an
     const [code, out] = placeOrder(await jsonBody(req, 20_000), ip);
@@ -846,6 +849,11 @@ export async function handle(req, res, client, guild) {
   }
 
   // Produkt-Warteliste (Landingpage): Zahlen und Export für die Verwaltung, gleiche Rechte wie Tresor und Shop
+  if (path === '/api/demo') { // Demo-Modus ein- und ausschalten, gleiche Rechte wie Tresor und Shop
+    if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
+    if (req.method === 'POST') setDemo((await jsonBody(req, 200)).on === true);
+    return send(res, 200, { on: demoOn() });
+  }
   if (path === '/api/waitlist' && req.method === 'GET') return canVault(me) ? send(res, 200, waitlist.adminStats()) : send(res, 403, { error: 'Keine Berechtigung' });
   if (path === '/api/waitlist/send' && req.method === 'POST') {
     if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });

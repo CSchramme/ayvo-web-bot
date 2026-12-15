@@ -129,6 +129,16 @@ function settings() {
     <div class="vw-save"><button class="btn btn-primary" type="submit">${ico('save')}Speichern</button><span class="vw-err" id="e-settings" role="alert"></span></div></form>`;
 }
 
+// ---------- Demo-Modus: Shop nimmt keine Bestellungen an, solange er an ist ----------
+async function demoCard() {
+  const host = $('#pane-overview'); let el = $('#demo-card');
+  if (!el) { el = document.createElement('div'); el.id = 'demo-card'; el.className = 'vw-panel card wl-gap-b'; host.prepend(el); }
+  try {
+    const on = (await (await fetch('/api/demo')).json()).on;
+    el.innerHTML = `<div class="demo-row"><div><strong>Demo-Modus ist ${on ? 'an' : 'aus'}</strong><p class="muted small">${on ? 'Der Shop zeigt einen Demo-Hinweis, nimmt keine Bestellungen an und ist für Suchmaschinen gesperrt.' : 'Der Shop nimmt Bestellungen an.'}</p></div><button class="btn ${on ? 'btn-primary' : ''}" type="button" data-demo="${on ? 'off' : 'on'}">${on ? 'Shop freigeben' : 'Demo-Modus einschalten'}</button></div>`;
+  } catch { el.remove(); }
+}
+
 // ---------- Warteliste (Landingpage), lädt eigene Zahlen ----------
 async function waitlist() {
   const el = $('#pane-waitlist');
@@ -160,7 +170,7 @@ const val = (root, k) => root.querySelector(`[data-k="${k}"]`);
 async function reload() { D = await call(''); paint(); }
 function paint() {
   $('#me-name').textContent = D.name;
-  overview(); orders(); products(); settings(); waitlist();
+  overview(); orders(); products(); settings(); waitlist(); demoCard();
 }
 const PANES = { overview: ['Übersicht', 'Der Shop in Zahlen'], waitlist: ['Warteliste', 'Wer auf Ayvo wartet'], orders: ['Bestellungen', 'Eingänge bearbeiten und Status setzen'], products: ['Produkte und Preise', 'Was der Shop anbietet und was es kostet'], settings: ['Versand und Zahlung', 'Versandarten, Zahlungsarten und Bankdaten'] };
 function navOpen(open) {
@@ -184,6 +194,11 @@ document.addEventListener('click', async (e) => {
     if (t.dataset.back !== undefined) { sel = null; return orders(); }
     if (t.dataset.st) { await call(`/order/${sel}`, { status: t.dataset.st }); await reload(); return toast(`Status: ${STATUS[t.dataset.st]}`); }
     if (t.dataset.note !== undefined) { await call(`/order/${sel}`, { note: $('#o-note').value }); await reload(); return toast('Notiz gespeichert.'); }
+    if (t.dataset.demo) {
+      if (t.dataset.demo === 'off' && t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Wirklich freigeben?'; return setTimeout(() => demoCard(), 4000); }
+      await fetch('/api/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: t.dataset.demo === 'on' }) });
+      await demoCard(); return toast(t.dataset.demo === 'on' ? 'Demo-Modus ist an.' : 'Der Shop nimmt jetzt Bestellungen an.');
+    }
     if (t.dataset.news) {
       const err = $('#e-news'); err.textContent = '';
       const body = { subject: $('#n-subject').value, text: $('#n-text').value };

@@ -26,7 +26,7 @@ const fillIcons = (root) => root.querySelectorAll('[data-icon]').forEach((el) =>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // ---------- Katalog: kommt vom Server (Verwaltung), siehe boot() ----------
-let MAIL = false, FINISH = {}, MOUNTS = {}, EXTRAS = {}, PRODUCTS = [], SHIP = [], PAY = [], byId = {};
+let DEMO = false, MAIL = false, FINISH = {}, MOUNTS = {}, EXTRAS = {}, PRODUCTS = [], SHIP = [], PAY = [], byId = {};
 
 const $ = (s, r = document) => r.querySelector(s);
 const eur = (n) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
@@ -266,7 +266,7 @@ function paintCart() {
       <div class="line-side"><span class="price">${eur(unit(p, l.cfg) * l.qty)}</span><button class="x sm" type="button" data-rm="${i}" aria-label="${esc(p.name)} entfernen">${svgIcon('trash')}</button></div></li>`; }).join('')}</ul>
     <div class="sum"><div class="sum-row"><span>Zwischensumme</span><b class="price" id="sum">${eur(total())}</b></div>
       <p class="muted small">Versand und Zahlungsart wählst du an der Kasse. Es ist eine Vorbestellung: einen Liefertermin gibt es noch nicht.</p>
-      <button class="btn btn-primary btn-xl wide" type="button" data-checkout><span class="ico">${svgIcon('arrow')}</span>Zur Kasse</button></div>`;
+      ${DEMO ? '<a class="btn btn-primary btn-xl wide" href="/warteliste">Auf die Warteliste</a><p class="muted small">Bestellen ist erst möglich, wenn Ayvo startet.</p>' : `<button class="btn btn-primary btn-xl wide" type="button" data-checkout><span class="ico">${svgIcon('arrow')}</span>Zur Kasse</button>`}</div>`;
 }
 const field = (id, label, attrs, v) => `<label class="f"><span>${label}</span><input id="${id}" name="${id}" value="${esc(v ?? '')}" ${attrs}></label>`;
 function stepBar() {
@@ -470,6 +470,8 @@ async function boot() {
   }
   document.documentElement.classList.add('js');
   ({ finish: FINISH, mounts: MOUNTS, extras: EXTRAS } = cat);
+  DEMO = !!cat.demo;
+  if (DEMO) document.body.prepend(Object.assign(document.createElement('div'), { className: 'demo-bar', role: 'note', innerHTML: '<span><strong>Demo.</strong> Ayvo ist noch nicht erhältlich. Design, Preise und Angebot sind vorläufig, Bestellungen sind noch nicht möglich.</span> <a href="/warteliste">Auf die Warteliste</a>' }));
   MAIL = !!cat.mail; PRODUCTS = cat.products; SHIP = cat.shipping; PAY = cat.payments; byId = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
   try { lastOrder = JSON.parse(sessionStorage.getItem(LAST)); } catch { lastOrder = null; }
   cart = readCart(localStorage.getItem(KEY));

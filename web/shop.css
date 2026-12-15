@@ -367,3 +367,8 @@ legend output { margin-left: 8px; color: var(--text); letter-spacing: 0.02em; te
   .sheet-art .model { height: 36vh; aspect-ratio: auto; }
   .model-hint { bottom: 6px; padding: 5px 11px 5px 9px; font-size: 12px; }
 }
+
+/* Demo-Hinweis oben, solange Ayvo nicht erhältlich ist */
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; padding: 10px 16px; background: #15171a; border-bottom: 1px solid rgba(255, 255, 255, 0.13); color: #d3d6db; font-size: 13.5px; line-height: 1.5; text-align: center; }
+.demo-bar strong { color: #fff; font-weight: 600; }
+.demo-bar a { color: #fff; font-weight: 600; text-underline-offset: 3px; }
