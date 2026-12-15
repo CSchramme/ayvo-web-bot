@@ -26,7 +26,7 @@ const fillIcons = (root) => root.querySelectorAll('[data-icon]').forEach((el) =>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // ---------- Katalog: kommt vom Server (Verwaltung), siehe boot() ----------
-let FINISH = {}, MOUNTS = {}, EXTRAS = {}, PRODUCTS = [], SHIP = [], PAY = [], byId = {};
+let MAIL = false, FINISH = {}, MOUNTS = {}, EXTRAS = {}, PRODUCTS = [], SHIP = [], PAY = [], byId = {};
 
 const $ = (s, r = document) => r.querySelector(s);
 const eur = (n) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
@@ -306,7 +306,7 @@ function paintCheckout(body) {
       <div><dt>Versand<button type="button" class="link" data-edit="1">Ändern</button></dt><dd>${esc(s?.label)}</dd></div>
       <div><dt>Zahlung<button type="button" class="link" data-edit="2">Ändern</button></dt><dd>${esc(p?.label)}</dd></div></dl>
       ${sumHtml()}
-      <p class="notice-s"><span class="ico">${svgIcon('info')}</span>Vorbestellung: Es gibt noch keinen Liefertermin und die Preise sind vorläufig. Wir melden uns persönlich bei dir, eine automatische Bestätigung per E-Mail gibt es nicht.</p>
+      <p class="notice-s"><span class="ico">${svgIcon('info')}</span>Vorbestellung: Es gibt noch keinen Liefertermin und die Preise sind vorläufig. Wir melden uns persönlich bei dir.${MAIL ? ' Eine Eingangsbestätigung schicken wir dir per E-Mail.' : ''}</p>
       <label class="agree"><input type="checkbox" id="agree" ${co.agree ? 'checked' : ''}><span>Ich habe die <a href="/agb" target="_blank" rel="noopener">AGB</a> und die <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen.</span></label>
       <p class="co-err" role="alert" id="co-err">${esc(co.error)}</p>
       <div class="co-nav"><button class="btn btn-xl" type="button" data-prev>Zurück</button><button class="btn btn-primary btn-xl" type="submit" ${co.busy ? 'disabled' : ''}>${co.busy ? 'Wird gesendet …' : 'Vorbestellung abschicken'}</button></div></form>`;
@@ -339,7 +339,7 @@ function paintDone(body, o) {
       : '<p class="muted">Du hast nichts bezahlt. Wir melden uns mit Lieferzeit und Zahlungsweg bei dir.</p>'}
     <ul class="rev-lines">${o.items.map((i) => `<li><span>${i.qty} × ${esc(i.name)}<small>${esc(i.cfgText)}</small></span><b>${eur2(i.line)}</b></li>`).join('')}</ul>
     <dl class="tot"><div><dt>Zwischensumme</dt><dd>${eur2(o.itemsTotal)}</dd></div><div><dt>Versand (${esc(o.shipping)})</dt><dd>${o.shippingCost ? eur2(o.shippingCost) : 'kostenlos'}</dd></div><div class="grand"><dt>Gesamt</dt><dd>${eur2(o.total)}</dd></div></dl>
-    <p class="muted small">Notiere dir die Bestellnummer. Eine automatische Bestätigung per E-Mail gibt es nicht, wir melden uns persönlich.</p>
+    <p class="muted small">${o.mailed ? 'Wir haben dir eine Eingangsbestätigung per E-Mail geschickt (schau auch im Spam-Ordner nach). ' : 'Eine automatische Bestätigung per E-Mail gibt es nicht. '}Notiere dir die Bestellnummer, wir melden uns persönlich.</p>
     <button class="btn btn-xl wide" type="button" data-close>Zurück zum Shop</button></div>`;
 }
 
@@ -439,7 +439,7 @@ async function boot() {
   }
   document.documentElement.classList.add('js');
   ({ finish: FINISH, mounts: MOUNTS, extras: EXTRAS } = cat);
-  PRODUCTS = cat.products; SHIP = cat.shipping; PAY = cat.payments; byId = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
+  MAIL = !!cat.mail; PRODUCTS = cat.products; SHIP = cat.shipping; PAY = cat.payments; byId = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
   try { lastOrder = JSON.parse(sessionStorage.getItem(LAST)); } catch { lastOrder = null; }
   cart = readCart(localStorage.getItem(KEY));
   const main = byId['ayvo-display'];

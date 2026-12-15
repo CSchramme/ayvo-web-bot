@@ -1,6 +1,8 @@
 // Ayvo Shop (Server): Katalog, Bestellungen und Verwaltung. Preise rechnet immer der Server, der Browser schickt nur Auswahl und Mengen.
 // Alles liegt in data/state.json unter state.shop (nicht im Repo). Es gibt keinen Zahlungsanbieter: nur Anfrage und Vorkasse.
+import { contactEmail } from './legal.js';
 import { limited } from './mail.js';
+import { mailEnabled, sendSystemMail } from './sysmail.js';
 import { save, state } from './ui.js';
 import { canVault } from './vault.js';
 
@@ -65,7 +67,7 @@ const paymentList = () => [
 ];
 
 /** Was der Shop im Browser braucht. Bankdaten gehören nie dazu. */
-export const publicCatalog = () => ({ ...catalog(), shipping: shippingList().filter((s) => s.active), payments: paymentList() });
+export const publicCatalog = () => ({ ...catalog(), mail: mailEnabled(), shipping: shippingList().filter((s) => s.active), payments: paymentList() });
 
 // ---------- Bestellung ----------
 const EMAIL = /^[^\s@<>,;:"()[\]\\]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
@@ -109,7 +111,13 @@ export function placeOrder(body, ip) {
     totalCents: itemsCents + shipCents, payment: pay.id, history: [{ at, status: 'neu', by: 'Shop' }] };
   save();
   const o = S.orders[number];
-  return [200, { number, total: o.totalCents / 100, itemsTotal: itemsCents / 100, shippingCost: shipCents / 100, shipping: ship.label, payment: pay.id, paymentLabel: pay.label,
+  const eur = (c) => `${(c / 100).toFixed(2).replace('.', ',')} €`;
+  sendSystemMail({ to: customer.email, subject: `Deine Vorbestellung ${number} bei Ayvo`, text: [
+    `Hallo ${customer.name},`, '', `deine Vorbestellung ${number} ist bei uns eingegangen. Das ist noch keine Lieferzusage: Einen Liefertermin gibt es noch nicht, wir melden uns persönlich bei dir.`, '',
+    ...items.map((i) => `${i.qty} x ${i.name} (${i.cfgText}): ${eur(i.line)}`), `Versand (${ship.label}): ${shipCents ? eur(shipCents) : 'kostenlos'}`, `Gesamt: ${eur(o.totalCents)}`, '',
+    ...(pay.id === 'vorkasse' ? ['Bitte überweise den Betrag:', `Empfänger: ${S.bank.holder}`, `IBAN: ${S.bank.iban}`, ...(S.bank.bic ? [`BIC: ${S.bank.bic}`] : []), `Verwendungszweck: ${number}`, ''] : ['Du hast nichts bezahlt.', '']),
+    `Diese Nachricht wurde automatisch gesendet, Antworten werden nicht gelesen. Fragen an: ${contactEmail() || "das Ayvo-Team auf Discord"}`].join('\n') });
+  return [200, { number, mailed: mailEnabled(), total: o.totalCents / 100, itemsTotal: itemsCents / 100, shippingCost: shipCents / 100, shipping: ship.label, payment: pay.id, paymentLabel: pay.label,
     items: items.map((i) => ({ name: i.name, qty: i.qty, cfgText: i.cfgText, line: i.line / 100 })), bank: pay.id === 'vorkasse' ? { ...S.bank, reference: number, amount: o.totalCents / 100 } : null }];
 }
 

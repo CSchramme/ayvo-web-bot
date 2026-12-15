@@ -524,7 +524,7 @@ Eigenständige Shop-Seite für das Ayvo Display und Zubehör (`web/shop.html`, `
 - **3D-Modell** (Konzeptdarstellung, kein Produktfoto): aus Primitiven gebaut, three.js ist eingebaut in `web/shop3d.js` (ca. 570 KB, wird erst geladen, wenn die Fläche fast sichtbar ist). Ziehen dreht, Zeigerbewegung neigt, Pfeiltasten drehen, Plus/Minus und Strg+Mausrad zoomen, Null setzt zurück. Jede Auswahl (Ausführung, Montage, Kabelabdeckung, beim Set alle Teile) ändert das Modell mit sanftem Übergang. Ohne WebGL oder wenn das Laden scheitert, bleibt die gezeichnete SVG-Darstellung; bei `prefers-reduced-motion` gibt es kein Auto-Schwenken und keine Übergänge. Quelle: `scripts/shop3d.src.js`, neu bauen mit
   `npm i --no-save esbuild three@0.187.0` und `npx esbuild scripts/shop3d.src.js --bundle --minify --format=esm --outfile=web/shop3d.js`.
 - **Kasse** in vier Schritten (Adresse, Versandart, Zahlungsart, Prüfen), danach die Bestätigung mit Bestellnummer (`AY-JJJJ-NNNN`). Der Warenkorb liegt im Browser (`localStorage`), aber **der Server rechnet Preise, Versand und Summe selbst** und prüft jede Auswahl und alle Eingaben. Rate-Limit: 5 Bestellungen je 15 Minuten und Adresse. Zahlungsdaten gibt es im Shop nie.
-- **Zahlungsarten:** unverbindliche Anfrage und Vorkasse per Überweisung (Bankdaten aus der Verwaltung, erscheinen nur auf der Bestätigung mit Verwendungszweck). Stripe und PayPal sind als „nicht verfügbar“ vorbereitet, es ist kein Anbieter eingerichtet. Es gibt keine automatische E-Mail: Bestellungen erscheinen in der Verwaltung, das Team meldet sich per Hand.
+- **Zahlungsarten:** unverbindliche Anfrage und Vorkasse per Überweisung (Bankdaten aus der Verwaltung, erscheinen nur auf der Bestätigung mit Verwendungszweck). Stripe und PayPal sind als „nicht verfügbar“ vorbereitet, es ist kein Anbieter eingerichtet. Mit einer **Noreply-Adresse** (`src/sysmail.js`, `NOREPLY_PASS` in der `.env`, Postfach `noreply@…` beim Mail-Anbieter anlegen, Versand über `MAIL_SMTP_HOST`) geht an die Kundschaft eine Eingangsbestätigung, bei Vorkasse mit Bankdaten. Ohne `NOREPLY_PASS` bleibt das aus. `sendSystemMail({ to, subject, text })` ist für weitere Systemmails gedacht, bisher nutzt es nur der Shop. Bestellungen erscheinen immer in der Verwaltung, das Team meldet sich persönlich.
 - **Verwaltung** (`/api/verwaltung`, nur Founder, Co-Founder, Discord Manager und Management, gleiche Prüfung wie der Passwort-Tresor, bei jeder Anfrage serverseitig): Übersicht mit echten Zahlen, Bestellungen mit Status (neu, bezahlt, versendet, storniert), Verlauf und interner Notiz, Produkte und Preise (auch ausblenden), Aufpreise, Versandarten, Zahlungsarten und Bankdaten (IBAN wird geprüft). Login wie im Team-Panel (Discord).
 - **Datenschutz:** Bestellungen enthalten Name, Anschrift und E-Mail und liegen unverschlüsselt in `data/state.json`. Datenschutzerklärung und AGB (`web/datenschutz.html`, `web/agb.html`) vor dem echten Verkauf um den Shop ergänzen und rechtlich prüfen; Preise, Lieferzeit und technische Daten sind vorläufig.
 
@@ -532,8 +532,9 @@ Eigenständige Shop-Seite für das Ayvo Display und Zubehör (`web/shop.html`, `
 1. DNS: A-Einträge `shop` und `verwaltung` auf denselben Server wie `team.ayvo-home.eu` (Caddy holt die Zertifikate, beide stehen im `Caddyfile`).
 2. `.env`: `SHOP_URL=https://shop.ayvo-home.eu` und `VERWALTUNG_URL=https://verwaltung.ayvo-home.eu`. Ohne die Einträge laufen sie unter `/shop` und `/verwaltung`.
 3. Discord Developer Portal, OAuth2: Redirect `https://verwaltung.ayvo-home.eu/auth/callback` hinzufügen (der Shop braucht keinen).
-4. In der Verwaltung unter „Versand und Zahlung“ die Bankdaten eintragen, sonst ist Vorkasse im Shop nicht wählbar.
-5. Auf dem Server: `git pull` und `docker compose up -d --build` in `/opt/ayvo`.
+4. Optional: Postfach `noreply@ayvo-home.eu` beim Mail-Anbieter anlegen und `NOREPLY_PASS` in die `.env` eintragen.
+5. In der Verwaltung unter „Versand und Zahlung“ die Bankdaten eintragen, sonst ist Vorkasse im Shop nicht wählbar.
+6. Auf dem Server: `git pull` und `docker compose up -d --build` in `/opt/ayvo`.
 
 ## Glocke: Benachrichtigungen auf allen Team-Seiten
 
