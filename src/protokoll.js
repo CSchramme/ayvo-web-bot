@@ -1,10 +1,11 @@
 // Sprach-Protokoll: Der Bot tritt einem Sprachkanal bei, wandelt Gesprochenes über OpenAI in Text um und schickt am Ende
-// ein Protokoll (Zusammenfassung, Beschlüsse, Aufgaben plus vollständiges Transkript als Datei) in den Kanal, in dem /protokoll start lief.
-// Audio wird nie gespeichert: Jede Äußerung liegt nur kurz im Arbeitsspeicher, bis sie umgewandelt ist.
+// ein Protokoll in den Kanal, in dem /protokoll start lief: Zusammenfassung, rohes Transkript (Datei) und die Aufnahme als MP3 (mehrere Teile, wenn sie zu groß für einen Upload ist).
+// Die Aufnahme liegt nur im Arbeitsspeicher und wird laufend zu MP3 umgewandelt, auf der Festplatte des Servers bleibt nichts.
 // Nur mit OPENAI_API_KEY. Starten dürfen Founder, Co-Founder, Discord Manager und Management (wie beim Passwort-Tresor).
 import { AttachmentBuilder, ChannelType } from 'discord.js';
 import { EndBehaviorType, VoiceConnectionStatus, entersState, getVoiceConnection, joinVoiceChannel } from '@discordjs/voice';
 import prism from 'prism-media';
+import lamejs from '@breezystack/lamejs';
 import { canVault } from './vault.js';
 import { ephemeral, save, state } from './ui.js';
 
@@ -16,6 +17,7 @@ const STT_MODEL = () => process.env.PROTOKOLL_STT_MODEL?.trim() || 'gpt-4o-trans
 const SUM_MODEL = () => process.env.PROTOKOLL_MODEL?.trim() || 'gpt-4.1-mini';               // Zusammenfassung
 export const LIMIT_MIN = () => Number(process.env.PROTOKOLL_MINUTEN_MAX) || 600;            // harte Grenze pro Monat (Audiominuten)
 const MAX_HOURS = 3, EMPTY_MS = 2 * 60_000, MIN_SEC = 0.8, MAX_SEC = 110;
+const RATE = 16000, BLOCK = RATE * 60, KBPS = 32; // Aufnahme: 16 kHz Mono, 32 kbit/s (Sprache), in Minutenblöcken
 
 const sessions = new Map(); // guildId -> Sitzung (nur im Speicher)
 export const isRecording = (guildId) => sessions.has(guildId);
@@ -27,19 +29,20 @@ function usedSeconds() { if (P.month !== month()) { P.month = month(); P.seconds
 /** PCM s16le 48 kHz Stereo -> WAV 16 kHz Mono. Gibt { wav, seconds, rms } zurück. */
 export function toWav(pcm) {
   const frames = Math.floor(pcm.length / 12); // 3 Stereo-Samples (je 4 Byte) werden zu einem Sample
-  const out = Buffer.alloc(44 + frames * 2);
+  const out = Buffer.alloc(44 + frames * 2), samples = new Int16Array(frames);
   let sum = 0;
   for (let f = 0; f < frames; f++) {
     let acc = 0;
     for (let k = 0; k < 3; k++) acc += (pcm.readInt16LE(f * 12 + k * 4) + pcm.readInt16LE(f * 12 + k * 4 + 2)) / 2;
     const s = Math.round(acc / 3);
     out.writeInt16LE(s, 44 + f * 2);
+    samples[f] = s;
     sum += s * s;
   }
   out.write('RIFF', 0); out.writeUInt32LE(36 + frames * 2, 4); out.write('WAVEfmt ', 8); out.writeUInt32LE(16, 16);
   out.writeUInt16LE(1, 20); out.writeUInt16LE(1, 22); out.writeUInt32LE(16000, 24); out.writeUInt32LE(32000, 28);
   out.writeUInt16LE(2, 32); out.writeUInt16LE(16, 34); out.write('data', 36); out.writeUInt32LE(frames * 2, 40);
-  return { wav: out, seconds: frames / 16000, rms: frames ? Math.sqrt(sum / frames) : 0 };
+  return { wav: out, samples, seconds: frames / 16000, rms: frames ? Math.sqrt(sum / frames) : 0 };
 }
 
 async function transcribe(wav) {
@@ -67,6 +70,50 @@ async function summarize(transcript) {
   return String((await res.json()).choices?.[0]?.message?.content ?? '').trim();
 }
 
+// ---------- Aufnahme: alle Stimmen auf einer Zeitleiste mischen und laufend zu MP3 umwandeln ----------
+const partLimit = (guild) => ({ 3: 85_000_000, 2: 42_000_000 }[guild.premiumTier] ?? 8_500_000); // Upload-Grenze je Server-Stufe, mit Luft
+
+const newMix = (limit) => ({ blocks: new Map(), next: 0, limit, parts: [], cur: [], curBytes: 0, enc: new lamejs.Mp3Encoder(1, RATE, KBPS) });
+
+/** Eine Äußerung (Int16, 16 kHz) zur Startzeit in die Zeitleiste addieren. Schon abgeschlossene Minuten werden nicht mehr geändert. */
+export function mixIn(mix, samples, offsetMs) {
+  const start = Math.round((offsetMs / 1000) * RATE);
+  for (let i = 0; i < samples.length; i++) {
+    const g = start + i, b = Math.floor(g / BLOCK);
+    if (b < mix.next) continue;
+    let blk = mix.blocks.get(b);
+    if (!blk) { blk = new Int16Array(BLOCK); mix.blocks.set(b, blk); }
+    const j = g - b * BLOCK, v = blk[j] + samples[i];
+    blk[j] = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+  }
+}
+
+function finishPart(mix) {
+  const tail = mix.enc.flush();
+  if (tail.length) { mix.cur.push(Buffer.from(tail)); }
+  if (mix.cur.length) mix.parts.push(Buffer.concat(mix.cur));
+  mix.cur = []; mix.curBytes = 0; mix.enc = new lamejs.Mp3Encoder(1, RATE, KBPS);
+}
+
+/** Alle Minutenblöcke vor `upTo` zu MP3 machen (Lücken als Stille), danach ist ihr Speicher frei. */
+export function flushMix(mix, upTo) {
+  while (mix.next < upTo) {
+    const out = mix.enc.encodeBuffer(mix.blocks.get(mix.next) ?? new Int16Array(BLOCK));
+    mix.blocks.delete(mix.next);
+    mix.next++;
+    if (out.length) { mix.cur.push(Buffer.from(out)); mix.curBytes += out.length; }
+    if (mix.curBytes >= mix.limit) finishPart(mix);
+  }
+}
+
+/** Ende der Aufnahme: alles umwandeln, den letzten Teil abschließen. Gibt die MP3-Teile zurück (leer, wenn nichts gesprochen wurde). */
+export function closeMix(mix) {
+  const last = mix.blocks.size ? Math.max(...mix.blocks.keys()) + 1 : 0;
+  flushMix(mix, last);
+  finishPart(mix);
+  return mix.parts;
+}
+
 // ---------- Mitschreiben ----------
 const stamp = (t) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 
@@ -83,8 +130,9 @@ function listen(s, userId) {
   dec.on('data', (c) => chunks.push(c));
   dec.on('end', async () => {
     done();
-    const { wav, seconds, rms } = toWav(Buffer.concat(chunks));
+    const { wav, samples, seconds, rms } = toWav(Buffer.concat(chunks));
     if (seconds < MIN_SEC || rms < 150) return; // Räuspern, Rauschen, Tastaturgeräusche
+    mixIn(s.mix, samples, at - s.startedAt); // Aufnahme: Stimme auf die Zeitleiste
     if (usedSeconds() + seconds > LIMIT_MIN() * 60) return stop(s.guild, 'limit');
     s.pending++;
     try {
@@ -98,19 +146,28 @@ function listen(s, userId) {
   dec.once('close', () => clearTimeout(cap));
 }
 
-/** Fertiges Protokoll im Textkanal posten (Zusammenfassung als Nachricht, Transkript als Datei). */
+/** Fertiges Protokoll im Textkanal posten: Zusammenfassung, rohes Transkript, Zusammenfassung als Datei, danach die Aufnahme als MP3 (je Teil eine Nachricht, wegen der Upload-Grenze). */
 async function publish(s, reason) {
   const lines = s.lines.sort((a, b) => a.t - b.t);
-  const title = `Protokoll ${new Date(s.startedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' })}`;
+  const when = new Date(s.startedAt);
+  const title = `Protokoll ${when.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' })}`;
+  const base = `protokoll-${when.toISOString().slice(0, 16).replace(/[T:]/g, '-')}`;
   const raw = lines.map((l) => `[${stamp(l.t)}] ${l.name}: ${l.text}`).join('\n');
   let summary = '';
-  if (lines.length) { try { summary = await summarize(raw); } catch (err) { summary = `Die Zusammenfassung ist fehlgeschlagen (${err.message}). Das Transkript steht in der Datei.`; } }
+  if (lines.length) { try { summary = await summarize(raw); } catch (err) { summary = `Die Zusammenfassung ist fehlgeschlagen (${err.message}). Das rohe Transkript steht in der Datei.`; } }
+  const parts = closeMix(s.mix);
   const note = { limit: 'Beendet: Monatslimit erreicht.', leer: 'Beendet: Alle haben den Kanal verlassen.', zeit: `Beendet: Höchstdauer von ${MAX_HOURS} Stunden erreicht.`, fehler: 'Beendet: Der Bot wurde aus dem Kanal entfernt.' }[reason] ?? '';
   const head = `### ${title}\nKanal: <#${s.channelId}> · gestartet von <@${s.startedBy}> · ${lines.length} Wortbeiträge${s.errors ? ` · ${s.errors} Beiträge konnten nicht umgewandelt werden` : ''}${note ? `\n${note}` : ''}\n\n`;
-  const body = lines.length ? summary : 'Es wurde nichts gesprochen, das sich umwandeln ließ.';
-  const files = lines.length ? [new AttachmentBuilder(Buffer.from(`${title}\nKanal: ${s.channelName}\n\n${raw}\n`, 'utf8'), { name: `protokoll-${new Date(s.startedAt).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.txt` })] : [];
-  const text = (head + body).slice(0, 1990);
+  const files = lines.length ? [
+    new AttachmentBuilder(Buffer.from(`${title}\nKanal: ${s.channelName}\n\n${raw}\n`, 'utf8'), { name: `${base}-roh.txt` }),
+    new AttachmentBuilder(Buffer.from(`${title}\nKanal: ${s.channelName}\n\n${summary}\n`, 'utf8'), { name: `${base}-zusammenfassung.md` }),
+  ] : [];
+  const text = (head + (lines.length ? summary : 'Es wurde nichts gesprochen, das sich umwandeln ließ.')).slice(0, 1990);
   await s.out.send({ content: text, files, allowedMentions: { parse: [] } }).catch(console.error);
+  for (const [n, buf] of parts.entries()) { // Aufnahme als MP3, je Teil eine Nachricht
+    await s.out.send({ content: parts.length > 1 ? `Aufnahme, Teil ${n + 1} von ${parts.length}` : 'Aufnahme', files: [new AttachmentBuilder(buf, { name: `${base}-aufnahme${parts.length > 1 ? `-teil${n + 1}` : ''}.mp3` })], allowedMentions: { parse: [] } })
+      .catch((err) => { console.error('[protokoll]', err.message); return s.out.send({ content: `Der Upload von Teil ${n + 1} der Aufnahme ist fehlgeschlagen (${err.message}).` }).catch(() => {}); });
+  }
 }
 
 export async function stop(guild, reason = 'manuell') {
@@ -137,7 +194,7 @@ async function start(i) {
   if (!perms?.has(['ViewChannel', 'Connect'])) return `Der Bot darf ${channel} nicht betreten (Rechte „Kanal ansehen“ und „Verbinden“ fehlen).`;
   const conn = joinVoiceChannel({ channelId: channel.id, guildId: i.guildId, adapterCreator: i.guild.voiceAdapterCreator, selfDeaf: false, selfMute: true });
   try { await entersState(conn, VoiceConnectionStatus.Ready, 20_000); } catch { conn.destroy(); return 'Der Bot kommt nicht in den Kanal. Bitte versuche es noch einmal.'; }
-  const s = { guild: i.guild, conn, channelId: channel.id, channelName: channel.name, out: i.channel, startedBy: i.user.id, startedAt: Date.now(), lines: [], active: new Set(), pending: 0, errors: 0 };
+  const s = { guild: i.guild, mix: newMix(partLimit(i.guild)), conn, channelId: channel.id, channelName: channel.name, out: i.channel, startedBy: i.user.id, startedAt: Date.now(), lines: [], active: new Set(), pending: 0, errors: 0 };
   sessions.set(i.guildId, s);
   conn.receiver.speaking.on('start', (userId) => { if (!i.guild.members.cache.get(userId)?.user.bot) listen(s, userId); });
   conn.on(VoiceConnectionStatus.Disconnected, async () => { // wurde aus dem Kanal geworfen: nicht wieder verbinden
@@ -145,14 +202,15 @@ async function start(i) {
   });
   let emptySince = 0;
   s.watch = setInterval(() => { // alle 15 Sekunden: Höchstdauer und leerer Kanal
+    flushMix(s.mix, Math.floor((Date.now() - s.startedAt) / 60_000) - 2); // Minuten, in die nichts mehr hineinragt, schon zu MP3 machen (spart Speicher)
     const humans = channel.members.filter((m) => !m.user.bot).size;
     emptySince = humans ? 0 : emptySince || Date.now();
     if (Date.now() - s.startedAt > MAX_HOURS * 3_600_000) stop(i.guild, 'zeit');
     else if (emptySince && Date.now() - emptySince > EMPTY_MS) stop(i.guild, 'leer');
   }, 15_000);
   // Hinweis an alle im Kanal (der Sprachkanal hat einen eigenen Text-Chat)
-  await channel.send({ content: `**Ayvo schreibt in diesem Kanal mit.** Das Gesprochene wird in Text umgewandelt und als Protokoll im Team gespeichert. Die Aufnahme selbst wird nicht gespeichert. Wer das nicht möchte, verlässt bitte den Kanal.`, allowedMentions: { parse: [] } }).catch(() => {});
-  return `Der Bot schreibt jetzt in ${channel} mit. Das Protokoll kommt hierher, wenn du /protokoll stop eingibst. Diesen Hinweis habe ich im Kanal gepostet.`;
+  await channel.send({ content: `**Ayvo nimmt dieses Gespräch auf.** Das Gesprochene wird in Text umgewandelt, als Protokoll mit Aufnahme (MP3) im Team gepostet und nicht weitergegeben. Wer das nicht möchte, verlässt bitte jetzt den Kanal.`, allowedMentions: { parse: [] } }).catch(() => {});
+  return `Der Bot schreibt jetzt in ${channel} mit. Zusammenfassung, rohes Transkript und die Aufnahme als MP3 kommen hierher, wenn du /protokoll stop eingibst. Den Hinweis auf die Aufnahme habe ich im Kanal gepostet.`;
 }
 
 export async function protokollCommand(i) {

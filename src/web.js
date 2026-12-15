@@ -118,7 +118,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=u
 async function file(res, path) {
   let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
   if (path === 'web/landing.html' || path === 'web/warteliste.html') data = String(data).replaceAll('%SITE%', SITE).replaceAll('%SHOP%', SUB.shop ?? `${PUBLIC_URL}/shop`); // absolute Adressen für canonical und Vorschau
-  if (['web/impressum.html', 'web/datenschutz.html', 'web/agb.html'].includes(path)) data = String(data).replaceAll('%EMAIL%', contactEmail());
+  if (['web/impressum.html', 'web/datenschutz.html', 'web/agb.html'].includes(path)) data = String(data).replaceAll('%EMAIL%', contactEmail()).replaceAll('%SHOP%', SUB.shop ?? `${PUBLIC_URL}/shop`);
   if (path === 'web/shop.html' && demoOn()) data = String(data).replace('content="index, follow"', 'content="noindex, nofollow"'); // Entwurf: nicht in Suchmaschinen
   res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
   res.end(data);

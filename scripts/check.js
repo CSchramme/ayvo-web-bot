@@ -14,7 +14,7 @@ import { validateTeamData } from '../src/teamdata.js';
 import { PermissionFlagsBits as P } from 'discord.js';
 import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
-import { toWav } from '../src/protokoll.js';
+import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
 
 // Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
 const roleKeys = new Set(ROLES.map((r) => r.key));
@@ -363,6 +363,15 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.ok(Math.abs(w.seconds - 1) < 0.01 && w.rms > 4000, 'Sprache wird erkannt, Länge stimmt');
   assert.ok(toWav(Buffer.alloc(48000 * 4)).rms < 1, 'Stille hat keine Lautstärke');
   assert.ok(COMMANDS.some((c) => c.name === 'protokoll'), 'Befehl /protokoll ist registriert');
+  // Aufnahme: zwei Stimmen überlagern sich, die Zeitleiste hat Lücken, bei kleiner Teilgröße entstehen mehrere MP3-Teile
+  const tone = (f) => Int16Array.from({ length: 16000 * 2 }, (_, n) => Math.round(6000 * Math.sin((2 * Math.PI * f * n) / 16000)));
+  const mix = { blocks: new Map(), next: 0, limit: 3000, parts: [], cur: [], curBytes: 0 };
+  const lame = (await import('@breezystack/lamejs')).default; mix.enc = new lame.Mp3Encoder(1, 16000, 32);
+  mixIn(mix, tone(300), 1000); mixIn(mix, tone(500), 2000); mixIn(mix, tone(400), 130_000); // dritte Äußerung in der dritten Minute
+  flushMix(mix, 1);
+  const parts = closeMix(mix);
+  assert.ok(parts.length >= 2 && parts.every((b) => b.length > 0), 'Aufnahme wird zu MP3, bei Größenlimit in Teile geteilt');
+  assert.ok(parts.reduce((n, b) => n + b.length, 0) > 3 * 60 * 3500, 'drei Minuten Zeitleiste ergeben etwa drei Minuten MP3');
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');
