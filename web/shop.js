@@ -63,7 +63,7 @@ function defs(id, hex) {
     <filter id="${id}f" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="14"/></filter>
   </defs>`;
 }
-function displayG(id, mount) {
+function displayG(id, mount, extras = []) {
   const tiles = TILES.map(([ic, name, on], i) => {
     const x = 58 + (i % 3) * 104, y = 124 + Math.floor(i / 3) * 52;
     return `<g><rect x="${x}" y="${y}" width="96" height="44" rx="10" fill="rgba(255,255,255,${on ? 0.13 : 0.045})" stroke="rgba(255,255,255,${on ? 0.2 : 0.07})"/>
@@ -74,6 +74,7 @@ function displayG(id, mount) {
   if (mount === 'wand') foot = `<rect x="44" y="40" width="332" height="224" rx="26" fill="#000" opacity=".6" filter="url(#${id}f)"/>`;
   if (mount === 'fuss') foot = `<ellipse cx="210" cy="322" rx="110" ry="9" fill="#000" opacity=".55" filter="url(#${id}f)"/>
     <rect x="190" y="248" width="40" height="66" rx="8" fill="url(#${id}b)"/><rect x="130" y="306" width="160" height="14" rx="7" fill="url(#${id}b)"/><rect x="130" y="306" width="160" height="14" rx="7" fill="none" stroke="url(#${id}r)"/>`;
+  if (extras.includes('kabel') && mount === 'wand') foot += `<rect x="199" y="250" width="22" height="62" rx="7" fill="url(#${id}b)"/><rect x="199.5" y="250.5" width="21" height="61" rx="6.5" fill="none" stroke="url(#${id}r)"/>`;
   return `${foot}<rect x="30" y="20" width="360" height="232" rx="26" fill="url(#${id}b)"/><rect x="30.5" y="20.5" width="359" height="231" rx="25.5" fill="none" stroke="url(#${id}r)"/>
     <rect x="46" y="36" width="328" height="200" rx="14" fill="url(#${id}s)" stroke="rgba(255,255,255,.08)"/>
     <text class="clk" x="62" y="88" fill="#eceef1" font-size="40" font-weight="300" letter-spacing="-1">21:40</text>
@@ -93,14 +94,14 @@ function standG(id) { // Seitenansicht: schräge Stütze mit Ablage, flache Grun
     <rect x="196" y="96" width="92" height="18" rx="9" fill="url(#${id}b)"/><rect x="196.5" y="96.5" width="91" height="17" rx="8.5" fill="none" stroke="url(#${id}r)"/>
     <rect x="96" y="268" width="228" height="24" rx="12" fill="url(#${id}b)"/><rect x="96.5" y="268.5" width="227" height="23" rx="11.5" fill="none" stroke="url(#${id}r)"/>`;
 }
-function art(kind, fin, mount, label = '') {
+function art(kind, fin, mount, label = '', extras = []) {
   const id = `a${++uid}`, hex = FINISH[fin].hex;
   let g;
-  if (kind === 'display') g = displayG(id, mount);
+  if (kind === 'display') g = displayG(id, mount, extras);
   else if (kind === 'wall') g = wallG(id);
   else if (kind === 'stand') g = standG(id);
   else g = `<g transform="translate(-15 153) scale(.36)">${wallG(id)}</g><g transform="translate(109 100) scale(.5)">${displayG(id, 'ohne')}</g><g transform="translate(270 108) scale(.4)">${standG(id)}</g>`;
-  const tall = kind !== 'display' || mount === 'fuss';
+  const tall = kind !== 'display' || mount === 'fuss' || (extras.includes('kabel') && mount === 'wand');
   return `<svg class="art" viewBox="0 0 420 ${tall ? 336 : 284}" role="img" aria-label="${label}" focusable="false">${defs(id, hex)}${g}</svg>`;
 }
 const tick = () => document.querySelectorAll('.clk').forEach((t) => { t.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); });
@@ -148,14 +149,13 @@ function addToCart(id, cfg, qty = 1) {
 
 // ---------- Produktkarten ----------
 function paintGrid() {
-  $('#grid').innerHTML = PRODUCTS.map((p, i) => `
-    <article class="pc ${i === 0 ? 'pc-main' : ''} reveal" data-id="${p.id}">
+  $('#grid').innerHTML = PRODUCTS.slice(1).map((p, i) => `
+    <article class="pc reveal" data-id="${p.id}">
       <div class="pc-art">${art(p.art, 'weiss', p.mounts ? 'wand' : null, `Konzeptdarstellung: ${p.name}`)}<span class="idx" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span></div>
       <div class="pc-text">
         <p class="cat">${p.cat}${p.was ? '<span class="deal">Sparpreis</span>' : ''}</p>
         <h3>${p.name}</h3>
         <p class="short">${p.short}</p>
-        ${i === 0 ? `<ul class="ticks">${p.features.map((f) => `<li>${svgIcon('check')}${f}</li>`).join('')}</ul>` : ''}
         <div class="pc-foot">
           <p class="price">${p.mounts ? '<small>ab</small> ' : ''}${eur(p.price)}${p.was ? `<s>${eur(p.was)}</s>` : ''}</p>
           <div class="pc-actions">
@@ -167,51 +167,56 @@ function paintGrid() {
     </article>`).join('');
 }
 
-// ---------- Details ----------
+// ---------- Konfigurator: gleiche Bausteine auf der Seite (#konfigurator) und im Dialog ----------
 const detail = $('#detail'), cartDlg = $('#cart');
-let cur = null;
 function opt(group, value, label, text, price, extra = '') {
   return `<label class="opt ${extra}"><input type="${group === 'extras' ? 'checkbox' : 'radio'}" name="${group}" value="${value}"><span class="opt-in"><b>${label}</b><small>${text ?? ''}</small></span><em>${price ? `+ ${eur(price)}` : 'inklusive'}</em></label>`;
 }
-function openDetail(id) {
-  const p = byId[id]; cur = { p, cfg: defaults(p), qty: 1 };
-  const swatches = Object.entries(FINISH).map(([k, f]) => `<label class="sw"><input type="radio" name="finish" value="${k}"><span class="dot" data-hex="${f.hex}"></span><span class="sw-l">${f.label}</span></label>`).join('');
-  $('#detail-body').innerHTML = `
-    <button class="x sheet-x" type="button" data-close aria-label="Schließen">${svgIcon('x')}</button>
-    <div class="sheet-art"><div id="d-art"></div><p class="muted small">Konzeptdarstellung, kein Produktfoto.</p></div>
-    <form class="sheet-form" id="d-form" autocomplete="off">
-      <p class="cat">${p.cat}</p>
-      <h2 id="d-title">${p.name}</h2>
-      <p class="d-text">${p.text}</p>
-      <ul class="ticks">${p.features.map((f) => `<li>${svgIcon('check')}${f}</li>`).join('')}</ul>
-      <fieldset><legend>Ausführung <output id="d-fin"></output></legend><div class="swatches">${swatches}</div></fieldset>
-      ${p.mounts ? `<fieldset><legend>Montage</legend><div class="opts">${Object.entries(MOUNTS).map(([k, m]) => opt('mount', k, m.label, m.text, m.price)).join('')}</div></fieldset>` : ''}
-      ${p.extras ? `<fieldset><legend>Extras <span class="muted">optional</span></legend><div class="opts">${p.extras.map((k) => opt('extras', k, EXTRAS[k].label, EXTRAS[k].text, EXTRAS[k].price, 'extra')).join('')}</div></fieldset>` : ''}
-      <details class="box"><summary>Im Lieferumfang<span class="ico">${svgIcon('plus')}</span></summary><ul>${p.inBox.map((b) => `<li>${b}</li>`).join('')}</ul></details>
-      <div class="buy">
-        <div class="qty" role="group" aria-label="Menge"><button type="button" data-q="-1" aria-label="Weniger">${svgIcon('minus')}</button><output id="d-qty" aria-live="polite">1</output><button type="button" data-q="1" aria-label="Mehr">${svgIcon('plus')}</button></div>
-        <div class="buy-price"><span id="d-price" class="price"></span><small class="muted">vorläufiger Preis, unverbindlich</small></div>
-        <button class="btn btn-primary btn-xl" type="submit"><span class="ico">${svgIcon('bag')}</span>In den Warenkorb</button>
-      </div>
-    </form>`;
-  $('#detail-body').querySelectorAll('.dot').forEach((d) => { d.style.background = d.dataset.hex; });
-  syncDetail();
-  detail.showModal();
+function formHtml(p, head) {
+  const sw = Object.entries(FINISH).map(([k, f]) => `<label class="sw"><input type="radio" name="finish" value="${k}"><span class="dot" data-hex="${f.hex}"></span><span class="sw-l">${f.label}</span></label>`).join('');
+  return `${head ? `<p class="cat">${p.cat}</p><h2 id="d-title">${p.name}</h2><p class="d-text">${p.text}</p><ul class="ticks">${p.features.map((f) => `<li>${svgIcon('check')}${f}</li>`).join('')}</ul>` : ''}
+    <fieldset><legend><span class="step">Ausführung</span><output class="c-fin"></output></legend><div class="swatches">${sw}</div></fieldset>
+    ${p.mounts ? `<fieldset><legend><span class="step">Montage</span></legend><div class="opts">${Object.entries(MOUNTS).map(([k, m]) => opt('mount', k, m.label, m.text, m.price)).join('')}</div></fieldset>` : ''}
+    ${p.extras ? `<fieldset><legend><span class="step">Extras</span><span class="muted">optional</span></legend><div class="opts">${p.extras.map((k) => opt('extras', k, EXTRAS[k].label, EXTRAS[k].text, EXTRAS[k].price, 'extra')).join('')}</div></fieldset>` : ''}
+    <details class="box"><summary>Im Lieferumfang<span class="ico">${svgIcon('plus')}</span></summary><ul>${p.inBox.map((b) => `<li>${b}</li>`).join('')}</ul></details>
+    <div class="buy">
+      <div class="qty" role="group" aria-label="Menge"><button type="button" data-q="-1" aria-label="Weniger">${svgIcon('minus')}</button><output class="c-qty" aria-live="polite">1</output><button type="button" data-q="1" aria-label="Mehr">${svgIcon('plus')}</button></div>
+      <div class="buy-price"><span class="c-price price"></span><small class="muted">vorläufiger Preis, unverbindlich</small></div>
+      <button class="btn btn-primary btn-xl" type="submit"><span class="ico">${svgIcon('bag')}</span>In den Warenkorb</button>
+    </div>`;
 }
-function syncDetail() {
-  const { p, cfg, qty } = cur, f = $('#d-form');
+function mountConf(root, p) {
+  root._st = { p, cfg: defaults(p), qty: 1 };
+  root.querySelector('.c-form').innerHTML = formHtml(p, root === $('#detail-body'));
+  root.querySelectorAll('.dot').forEach((d) => { d.style.background = d.dataset.hex; });
+  syncConf(root);
+}
+let swapT;
+function syncConf(root) {
+  const { p, cfg, qty } = root._st, f = root.querySelector('.c-form');
   cfg.extras = cfg.extras.filter((e) => !EXTRAS[e].needs || EXTRAS[e].needs === cfg.mount);
-  f.elements.finish.forEach((r) => { r.checked = r.value === cfg.finish; });
-  if (p.mounts) f.elements.mount.forEach((r) => { r.checked = r.value === cfg.mount; });
-  if (p.extras) f.querySelectorAll('[name=extras]').forEach((r) => {
+  f.querySelectorAll('[name=finish]').forEach((r) => { r.checked = r.value === cfg.finish; });
+  f.querySelectorAll('[name=mount]').forEach((r) => { r.checked = r.value === cfg.mount; });
+  f.querySelectorAll('[name=extras]').forEach((r) => {
     const off = !!EXTRAS[r.value].needs && EXTRAS[r.value].needs !== cfg.mount;
     r.checked = cfg.extras.includes(r.value); r.disabled = off; r.closest('.opt').classList.toggle('off', off);
   });
-  $('#d-fin').textContent = FINISH[cfg.finish].label;
-  $('#d-art').innerHTML = art(p.art, cfg.finish, cfg.mount, `Konzeptdarstellung: ${p.name}, ${FINISH[cfg.finish].label}`);
+  root.querySelector('.c-fin').textContent = FINISH[cfg.finish].label;
+  const a = root.querySelector('.c-art');
+  a.innerHTML = art(p.art, cfg.finish, cfg.mount, `Konzeptdarstellung: ${p.name}, ${FINISH[cfg.finish].label}`, cfg.extras);
+  if (!reduce) { a.classList.remove('swap'); void a.offsetWidth; a.classList.add('swap'); }
+  const price = root.querySelector('.c-price'), txt = eur(unit(p, cfg) * qty);
+  if (price.textContent !== txt) { price.textContent = txt; if (!reduce) { price.classList.remove('flash'); void price.offsetWidth; price.classList.add('flash'); } }
+  root.querySelector('.c-qty').textContent = qty;
+  if (root.id === 'konfigurator') paintHero(cfg);
   tick();
-  $('#d-price').textContent = eur(unit(p, cfg) * qty);
-  $('#d-qty').textContent = qty;
+}
+function openDetail(id) {
+  const body = $('#detail-body');
+  body.innerHTML = `<button class="x sheet-x" type="button" data-close aria-label="Schließen">${svgIcon('x')}</button>
+    <div class="sheet-art c-stage"><div class="c-art"></div><p class="muted small">Konzeptdarstellung, kein Produktfoto.</p></div><form class="sheet-form c-form" autocomplete="off"></form>`;
+  mountConf(body, byId[id]);
+  detail.showModal();
 }
 
 // ---------- Warenkorb-Ansicht und Anfrage ----------
@@ -271,7 +276,7 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.add) { const p = byId[t.dataset.add]; addToCart(p.id, defaults(p)); return; }
   if (t.id === 'open-cart') return openCart();
   if (t.dataset.close !== undefined) { closeDlg(t.closest('dialog')); if (t.dataset.goto) setTimeout(() => $(t.dataset.goto)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }), 220); return; }
-  if (t.dataset.q) { cur.qty = Math.max(1, Math.min(20, cur.qty + Number(t.dataset.q))); return syncDetail(); }
+  if (t.dataset.q) { const st = t.closest('[data-conf]')._st; st.qty = Math.max(1, Math.min(20, st.qty + Number(t.dataset.q))); return syncConf(t.closest('[data-conf]')); }
   if (t.dataset.lq) { const [i, d] = t.dataset.lq.split(':').map(Number); cart[i].qty = Math.max(1, Math.min(20, cart[i].qty + d)); save(); paintBadge(); paintCart(); return $(`[data-lq="${i}:${d}"]`)?.focus(); }
   if (t.dataset.rm) { cart.splice(Number(t.dataset.rm), 1); save(); paintBadge(); paintCart(); return $('#cart-body button, #cart-body a')?.focus(); }
   if (t.dataset.request !== undefined) { view = 'request'; paintCart(); return $('#r-name')?.focus(); }
@@ -283,31 +288,36 @@ document.addEventListener('click', async (e) => {
   }
 });
 document.addEventListener('submit', (e) => {
-  if (e.target.id !== 'd-form') return;
+  const root = e.target.closest('.c-form')?.closest('[data-conf]');
+  if (!root) return;
   e.preventDefault();
-  addToCart(cur.p.id, cur.cfg, cur.qty);
-  closeDlg(detail); setTimeout(() => openCart(), reduce ? 0 : 200);
+  const { p, cfg, qty } = root._st;
+  addToCart(p.id, cfg, qty);
+  if (root === $('#detail-body')) { closeDlg(detail); setTimeout(() => openCart(), reduce ? 0 : 200); } else openCart();
 });
 document.addEventListener('change', (e) => {
-  const i = e.target;
-  if (!cur || !i.form || i.form.id !== 'd-form') return;
-  if (i.name === 'finish') cur.cfg.finish = i.value;
-  if (i.name === 'mount') cur.cfg.mount = i.value;
-  if (i.name === 'extras') cur.cfg.extras = i.checked ? [...new Set([...cur.cfg.extras, i.value])] : cur.cfg.extras.filter((x) => x !== i.value);
-  syncDetail();
+  const i = e.target, root = i.closest('.c-form')?.closest('[data-conf]');
+  if (!root) return;
+  const { cfg } = root._st;
+  if (i.name === 'finish') cfg.finish = i.value;
+  if (i.name === 'mount') cfg.mount = i.value;
+  if (i.name === 'extras') cfg.extras = i.checked ? [...new Set([...cfg.extras, i.value])] : cfg.extras.filter((x) => x !== i.value);
+  syncConf(root);
 });
 [detail, cartDlg].forEach((d) => d.addEventListener('cancel', (e) => { e.preventDefault(); closeDlg(d); }));
 window.addEventListener('storage', (e) => { if (e.key === KEY) { try { cart = JSON.parse(e.newValue) ?? []; } catch { cart = []; } paintBadge(); if (cartDlg.open) paintCart(); } });
 
 // ---------- Start ----------
-function paintHero() {
+function paintHero(cfg) {
   const el = $('#hero-art'), pick = $('#hero-finish');
-  const show = (fin) => { el.innerHTML = art('display', fin, 'wand', `Konzeptdarstellung des Ayvo Displays in ${FINISH[fin].label}`); tick(); pick.querySelectorAll('input').forEach((r) => { r.checked = r.value === fin; }); };
+  el.innerHTML = art('display', cfg.finish, cfg.mount, `Konzeptdarstellung des Ayvo Displays in ${FINISH[cfg.finish].label}`, cfg.extras);
+  pick.querySelectorAll('input').forEach((r) => { r.checked = r.value === cfg.finish; });
+}
+function initHero() {
+  const pick = $('#hero-finish'), el = $('#hero-art'), stage = $('#stage');
   pick.innerHTML = Object.entries(FINISH).map(([k, f]) => `<label class="sw"><input type="radio" name="hf" value="${k}"><span class="dot" data-hex="${f.hex}"></span><span class="sw-l">${f.label}</span></label>`).join('');
   pick.querySelectorAll('.dot').forEach((d) => { d.style.background = d.dataset.hex; });
-  pick.addEventListener('change', (e) => show(e.target.value));
-  show('weiss');
-  const stage = $('#stage');
+  pick.addEventListener('change', (e) => { const root = $('#konfigurator'); root._st.cfg.finish = e.target.value; syncConf(root); });
   if (!reduce && matchMedia('(hover: hover)').matches) stage.addEventListener('pointermove', (e) => { // leichtes Mitdrehen mit dem Zeiger
     const r = stage.getBoundingClientRect();
     el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * -10}deg`); el.style.setProperty('--rx', `${((e.clientY - r.top) / r.height - 0.5) * 6}deg`);
@@ -315,7 +325,7 @@ function paintHero() {
   stage.addEventListener('pointerleave', () => { el.style.setProperty('--ry', '0deg'); el.style.setProperty('--rx', '0deg'); });
 }
 document.documentElement.classList.add('js');
-paintGrid(); paintHero(); fillIcons(document); paintBadge(); tick(); setInterval(tick, 30_000);
+paintGrid(); initHero(); mountConf($('#konfigurator'), PRODUCTS[0]); fillIcons(document); paintBadge(); tick(); setInterval(tick, 30_000);
 $('#year').textContent = new Date().getFullYear();
 // Karten beim Scrollen einblenden; ohne Bewegungswunsch sofort sichtbar
 const io = 'IntersectionObserver' in window && !reduce ? new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
