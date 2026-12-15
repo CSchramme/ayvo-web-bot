@@ -43,7 +43,7 @@ export function join(body, ip, now = Date.now()) {
     entry.mail = now;
     sendSystemMail({
       to: email, subject: 'Bitte bestätige deinen Eintrag auf der Ayvo-Warteliste',
-      text: `Hallo,\n\njemand hat diese Adresse auf die Warteliste von Ayvo gesetzt. Wenn du das warst, bestätige es mit diesem Link:\n\n${base()}/warteliste/bestaetigen?t=${entry.tok}\n\nDanach melden wir uns, sobald es losgeht. Mehr schicken wir nicht. Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts. Austragen kannst du dich jederzeit hier:\n\n${base()}/warteliste/abmelden?t=${entry.tok}\n\nAyvo`,
+      text: `Hallo,\n\njemand hat diese Adresse auf die Warteliste von Ayvo gesetzt. Wenn du das warst, bestätige es mit diesem Link:\n\n${base()}/warteliste/bestaetigen?t=${entry.tok}\n\nDanach melden wir uns, wenn Ayvo startet, und gelegentlich mit Neuigkeiten (Newsletter). Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts. Austragen kannst du dich jederzeit hier:\n\n${base()}/warteliste/abmelden?t=${entry.tok}\n\nAyvo`,
     });
   }
   W.entries[key] = entry;
@@ -81,7 +81,7 @@ export function adminStats(now = Date.now()) {
   const list = confirmed();
   const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(now - (13 - i) * 864e5); return { day: d.toISOString().slice(0, 10), n: 0 }; });
   for (const e of list) { const d = days.find((x) => x.day === new Date(e.ok).toISOString().slice(0, 10)); if (d) d.n++; }
-  return { count: list.length, pending: Object.keys(W.entries).length - list.length, goal: GOAL, days, mail: mailEnabled() };
+  return { count: list.length, pending: Object.keys(W.entries).length - list.length, goal: GOAL, days, mail: mailEnabled(), sent: (W.sent ?? []).slice(-10).reverse() };
 }
 
 /** Export für die Verwaltung: nur bestätigte Adressen, neueste zuletzt. */
@@ -89,3 +89,43 @@ export function csv() {
   const rows = confirmed().sort((a, b) => a.ok - b.ok).map((e) => `${open(e)};${new Date(e.ok).toISOString()}`);
   return `E-Mail;Bestätigt am\n${rows.join('\n')}\n`;
 }
+
+// ---------- Newsletter: Team schreibt, Versand an alle bestätigten Adressen (Abmeldelink in jeder Mail) ----------
+W.sent ??= [];
+let sending = false;
+const tokenOf = (e) => e.tok;
+const footer = (e) => `\n\n--\nDu erhältst diese Mail, weil du dich auf die Ayvo-Warteliste eingetragen hast.\nAbmelden: ${base()}/warteliste/abmelden?t=${tokenOf(e)}\n`;
+
+/** Newsletter senden. body: { subject, text, testTo? }. Mit testTo geht die Mail nur dorthin, sonst an alle bestätigten. Gibt [Status, Antwort] zurück. */
+export function sendNewsletter(body, by = '') {
+  if (!mailEnabled()) return [400, { error: 'Der Mail-Versand ist nicht eingerichtet (NOREPLY_PASS).' }];
+  const subject = String(body?.subject ?? '').trim(), text = String(body?.text ?? '').trim();
+  if (subject.length < 3 || subject.length > 140) return [400, { error: 'Bitte gib einen Betreff an (3 bis 140 Zeichen).' }];
+  if (text.length < 20 || text.length > 8000) return [400, { error: 'Der Text ist zu kurz oder zu lang (20 bis 8000 Zeichen).' }];
+  if (/[\r\n]/.test(subject)) return [400, { error: 'Der Betreff darf keinen Zeilenumbruch haben.' }];
+  const test = String(body?.testTo ?? '').trim();
+  if (test) {
+    if (!EMAIL.test(test)) return [400, { error: 'Die Testadresse sieht nicht richtig aus.' }];
+    sendSystemMail({ to: test, subject: `[Test] ${subject}`, text: `${text}\n\n--\n(Testmail: Hier steht in der echten Mail der Abmeldelink.)\n` });
+    return [200, { sent: 1, test: true }];
+  }
+  if (sending) return [409, { error: 'Es läuft schon ein Versand. Bitte warte, bis er fertig ist.' }];
+  const list = Object.values(W.entries).filter((e) => e.ok);
+  if (!list.length) return [400, { error: 'Es gibt noch keine bestätigten Adressen.' }];
+  sending = true;
+  const rec = { at: Date.now(), subject, n: list.length, by: String(by).slice(0, 60) };
+  W.sent.push(rec); save();
+  (async () => { // gemächlich, damit der Mail-Server nicht drosselt: etwa 3 Mails pro Sekunde
+    try {
+      for (const e of list) {
+        const to = open(e);
+        if (to) sendSystemMail({ to, subject, text: text + footer(e), headers: { 'List-Unsubscribe': `<${base()}/warteliste/abmelden?t=${tokenOf(e)}>` } });
+        await new Promise((r) => setTimeout(r, 330));
+      }
+    } finally { sending = false; }
+  })();
+  return [200, { sent: list.length }];
+}
+
+/** Letzte Newsletter für die Verwaltung. */
+export const history = () => W.sent.slice(-10).reverse();

@@ -104,7 +104,7 @@ function redirect(res, location) {
 }
 const FILES = {
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
-  '/': 'web/index.html', '/erste-schritte': 'web/erste-schritte.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js', '/cookie.js': 'web/cookie.js', '/cookie.css': 'web/cookie.css',
+  '/': 'web/index.html', '/erste-schritte': 'web/erste-schritte.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js', '/warteliste': 'web/warteliste.html', '/cookie.js': 'web/cookie.js', '/cookie.css': 'web/cookie.css',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
@@ -116,7 +116,7 @@ const FILES = {
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
 async function file(res, path) {
   let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
-  if (path === 'web/landing.html') data = String(data).replaceAll('%SITE%', SITE).replaceAll('%SHOP%', SUB.shop ?? `${PUBLIC_URL}/shop`); // absolute Adressen für canonical und Vorschau
+  if (path === 'web/landing.html' || path === 'web/warteliste.html') data = String(data).replaceAll('%SITE%', SITE).replaceAll('%SHOP%', SUB.shop ?? `${PUBLIC_URL}/shop`); // absolute Adressen für canonical und Vorschau
   if (['web/impressum.html', 'web/datenschutz.html', 'web/agb.html'].includes(path)) data = String(data).replaceAll('%EMAIL%', contactEmail());
   res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
   res.end(data);
@@ -483,8 +483,8 @@ export async function handle(req, res, client, guild) {
   if (SECURE && APEX && (host === APEX || host === `www.${APEX}`)) {
     if (req.method === 'GET' && path === '/') return file(res, 'web/landing.html');
     if (req.method === 'GET' && path === '/robots.txt') return text(res, `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
-    if (req.method === 'GET' && path === '/sitemap.xml') return text(res, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url><url><loc>${SITE}/impressum</loc></url><url><loc>${SITE}/datenschutz</loc></url><url><loc>${SITE}/agb</loc></url></urlset>\n`, 'application/xml');
-    if (!(req.method === 'GET' && APEX_FILES.includes(path)) && path !== '/api/warteliste' && !path.startsWith('/warteliste/')) return redirect(res, `${PUBLIC_URL}${path}${url.search}`);
+    if (req.method === 'GET' && path === '/sitemap.xml') return text(res, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url><url><loc>${SITE}/warteliste</loc></url><url><loc>${SITE}/impressum</loc></url><url><loc>${SITE}/datenschutz</loc></url><url><loc>${SITE}/agb</loc></url></urlset>\n`, 'application/xml');
+    if (!(req.method === 'GET' && APEX_FILES.includes(path)) && path !== '/api/warteliste' && path !== '/warteliste' && !path.startsWith('/warteliste/')) return redirect(res, `${PUBLIC_URL}${path}${url.search}`);
   } else if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
     // 302 statt 301: Browser merken sich die Weiterleitung nicht, falls die Domain später eine eigene Seite bekommt
     res.writeHead(302, { ...HEADERS, Location: `${PUBLIC_URL}${path}${url.search}` });
@@ -680,7 +680,7 @@ export async function handle(req, res, client, guild) {
   }
   if (req.method === 'GET' && (path === '/warteliste/bestaetigen' || path === '/warteliste/abmelden')) {
     const ok = (path.endsWith('bestaetigen') ? waitlist.confirm : waitlist.leave)(url.searchParams.get('t'));
-    res.writeHead(302, { ...HEADERS, Location: `${SITE}/?warteliste=${ok ? (path.endsWith('bestaetigen') ? 'ok' : 'weg') : 'fehler'}#warteliste` });
+    res.writeHead(302, { ...HEADERS, Location: `${SITE}/warteliste?warteliste=${ok ? (path.endsWith('bestaetigen') ? 'ok' : 'weg') : 'fehler'}` });
     return res.end();
   }
   if (req.method === 'GET' && path === '/api/public') return send(res, 200, { invite: await inviteUrl(guild), members: guild.memberCount });
@@ -847,6 +847,11 @@ export async function handle(req, res, client, guild) {
 
   // Produkt-Warteliste (Landingpage): Zahlen und Export für die Verwaltung, gleiche Rechte wie Tresor und Shop
   if (path === '/api/waitlist' && req.method === 'GET') return canVault(me) ? send(res, 200, waitlist.adminStats()) : send(res, 403, { error: 'Keine Berechtigung' });
+  if (path === '/api/waitlist/send' && req.method === 'POST') {
+    if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
+    const [code, out] = waitlist.sendNewsletter(await jsonBody(req, 20_000), me.displayName ?? me.user?.username ?? '');
+    return send(res, code, out);
+  }
   if (path === '/api/waitlist.csv' && req.method === 'GET') {
     if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="warteliste.csv"' });

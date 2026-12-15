@@ -101,3 +101,9 @@
 .wl-days span { height: 100%; display: flex; align-items: flex-end; }
 .wl-days i { display: block; width: 100%; background: var(--line-strong); border-radius: 3px 3px 0 0; }
 .wl-gap { margin-top: 14px; }
+
+.wl-f { display: grid; gap: 6px; margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.wl-f input, .wl-f textarea { width: 100%; padding: 10px 12px; border-radius: 8px; background: var(--raise); border: 1px solid var(--line-strong); color: var(--text); font: 16px/1.5 var(--font); resize: vertical; }
+.wl-f input:focus-visible, .wl-f textarea:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; }
+.wl-sent { margin: 10px 0 0; display: grid; gap: 2px; }
+.wl-sent span { color: var(--muted); font-size: 12.5px; }

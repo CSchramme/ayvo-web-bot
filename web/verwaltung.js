@@ -141,7 +141,15 @@ async function waitlist() {
       <p class="muted small">${w.pending ? `${w.pending} warten noch auf die Bestätigung per Mail. ` : ''}${w.mail ? '' : 'Es ist kein Mail-Versand eingerichtet (NOREPLY_PASS): Einträge zählen sofort, ohne Bestätigung.'}</p></div>
       <div class="vw-panel card wl-gap"><p class="muted small">Neue Einträge, letzte 14 Tage</p>
       <div class="wl-days">${w.days.map((d) => `<span title="${d.day}: ${d.n}"><i data-h="${Math.max(3, Math.round((d.n / max) * 100))}"></i></span>`).join('')}</div></div>
-      <p class="wl-gap"><a class="btn" href="/api/waitlist.csv">${ico('save')}Liste als CSV herunterladen</a></p>`;
+      <p class="wl-gap"><a class="btn" href="/api/waitlist.csv">${ico('save')}Liste als CSV herunterladen</a></p>
+      <form id="f-news" class="vw-panel card wl-gap" novalidate>
+        <p class="muted small">Newsletter an alle ${w.count.toLocaleString('de-DE')} bestätigten Adressen. Der Abmeldelink wird automatisch angehängt.</p>
+        <label class="wl-f">Betreff<input id="n-subject" maxlength="140" autocomplete="off"></label>
+        <label class="wl-f">Text<textarea id="n-text" rows="9" maxlength="8000" placeholder="Hallo, …"></textarea></label>
+        <label class="wl-f">Testadresse<input id="n-test" type="email" placeholder="du@beispiel.de" autocomplete="off"></label>
+        <div class="vw-save"><button class="btn" type="button" data-news="test">Test senden</button><button class="btn btn-primary" type="button" data-news="all" ${w.mail && w.count ? '' : 'disabled'}>An alle senden</button><span class="vw-err" id="e-news" role="alert"></span></div>
+      </form>
+      <div class="vw-panel card wl-gap"><p class="muted small">Zuletzt gesendet</p>${w.sent.length ? w.sent.map((s) => `<p class="wl-sent"><strong>${esc(s.subject)}</strong><span>${s.n} Empfänger · ${when(s.at)}${s.by ? ' · ' + esc(s.by) : ''}</span></p>`).join('') : '<p class="muted">Noch nichts gesendet.</p>'}</div>`;
     el.querySelectorAll('[data-w]').forEach((i) => { i.style.width = `${i.dataset.w}%`; }); // per Skript, Inline-Styles blockiert die CSP
     el.querySelectorAll('[data-h]').forEach((i) => { i.style.height = `${i.dataset.h}%`; });
   } catch { el.innerHTML = '<p class="muted">Die Zahlen konnten nicht geladen werden.</p>'; }
@@ -176,6 +184,19 @@ document.addEventListener('click', async (e) => {
     if (t.dataset.back !== undefined) { sel = null; return orders(); }
     if (t.dataset.st) { await call(`/order/${sel}`, { status: t.dataset.st }); await reload(); return toast(`Status: ${STATUS[t.dataset.st]}`); }
     if (t.dataset.note !== undefined) { await call(`/order/${sel}`, { note: $('#o-note').value }); await reload(); return toast('Notiz gespeichert.'); }
+    if (t.dataset.news) {
+      const err = $('#e-news'); err.textContent = '';
+      const body = { subject: $('#n-subject').value, text: $('#n-text').value };
+      if (t.dataset.news === 'test') body.testTo = $('#n-test').value;
+      else if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Wirklich an alle?'; return setTimeout(() => { t.dataset.armed = ''; t.textContent = 'An alle senden'; }, 4000); }
+      t.disabled = true;
+      try {
+        const r = await fetch('/api/waitlist/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok) err.textContent = out.error || 'Das hat nicht geklappt.'; else { toast(out.test ? 'Testmail gesendet.' : `Wird an ${out.sent} Adressen gesendet.`); if (!out.test) waitlist(); }
+      } finally { t.disabled = false; t.dataset.armed = ''; if (t.dataset.news === 'all') t.textContent = 'An alle senden'; }
+      return;
+    }
     if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); } catch { /* ohne Zwischenablage */ } return toast('Kopiert.'); }
   } catch (err) { if (err.status === 401) location.reload(); toast(err.message); }
 });

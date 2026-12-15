@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Warteliste · Ayvo</title>
+  <meta name="description" content="Trag dich auf die Ayvo-Warteliste ein und erfahre als Erstes, wann es losgeht. Mit Bestätigung per Mail, jederzeit abmeldbar.">
+  <link rel="canonical" href="%SITE%/warteliste">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#0b0c0e">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Ayvo">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:url" content="%SITE%/warteliste">
+  <meta property="og:title" content="Ayvo-Warteliste">
+  <meta property="og:description" content="Sei von Anfang an dabei. Trag dich ein und erfahre als Erstes, wann Ayvo startet.">
+  <meta property="og:image" content="%SITE%/og.png">
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/landing.css">
+  <script src="/landing.js" defer></script>
+  <script src="/cookie.js" defer></script>
+</head>
+<body class="landing">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Ayvo Startseite"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
+    <a class="btn" href="/"><span data-icon="arrow-left"></span>Zur Startseite</a>
+  </header>
+
+  <main class="wl-page">
+    <section class="wl-hero">
+      <h1>Sei von Anfang <span class="chrome">an dabei.</span></h1>
+      <p class="wl-lead">Ayvo ist die ruhige Oberfläche für Home Assistant. Trag dich ein, dann erfährst du als Erstes, wann es losgeht.</p>
+
+      <form id="wait-form" class="wait-form wl-form" novalidate>
+        <label for="wait-email">E-Mail-Adresse</label>
+        <div class="wait-row">
+          <input id="wait-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" placeholder="du@beispiel.de" required>
+          <button class="btn btn-primary btn-xl" type="submit">Eintragen</button>
+        </div>
+        <input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="wait-check"><input id="wait-consent" type="checkbox"><span>Ich möchte per E-Mail über den Start von Ayvo und Neuigkeiten (Newsletter) informiert werden. Abmelden ist jederzeit mit einem Klick möglich. Mehr in der <a href="/datenschutz#warteliste">Datenschutzerklärung</a>.</span></label>
+        <p id="wait-msg" class="wait-msg" role="status" aria-live="polite"></p>
+      </form>
+      <p id="wait-count" class="wait-count" hidden></p>
+    </section>
+
+    <section class="wl-how" aria-labelledby="wl-how-h">
+      <h2 id="wl-how-h">So läuft es ab</h2>
+      <ol class="wl-steps">
+        <li><b>Eintragen</b><p>Du gibst nur deine E-Mail-Adresse an. Mehr brauchen wir nicht.</p></li>
+        <li><b>Bestätigen</b><p>Wir schicken dir eine Mail mit einem Link. Erst mit dem Klick stehst du auf der Liste.</p></li>
+        <li><b>Bescheid bekommen</b><p>Wenn Ayvo startet, schreiben wir dir. Dazwischen gibt es gelegentlich Neuigkeiten.</p></li>
+      </ol>
+    </section>
+
+    <section class="wl-faq" aria-labelledby="wl-faq-h">
+      <h2 id="wl-faq-h">Gut zu wissen</h2>
+      <dl>
+        <dt>Wie oft schreibt ihr?</dt>
+        <dd>Wenn Ayvo startet und gelegentlich mit Neuigkeiten, nicht regelmäßig und nicht zu Werbezwecken Dritter.</dd>
+        <dt>Kann ich mich wieder austragen?</dt>
+        <dd>Ja, jederzeit. In jeder Mail steht ein Link, ein Klick genügt.</dd>
+        <dt>Was passiert mit meiner Adresse?</dt>
+        <dd>Sie liegt verschlüsselt auf unserem Server, nur die Leitung kann sie sehen, und wir geben sie nicht weiter. Details in der <a href="/datenschutz#warteliste">Datenschutzerklärung</a>.</dd>
+        <dt>Muss ich dafür auf Discord sein?</dt>
+        <dd>Nein. Die Warteliste läuft nur über E-Mail. Auf Discord triffst du allerdings die Community und das Team.</dd>
+      </dl>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>
+    <nav class="footer-links" aria-label="Weitere Seiten">
+      <a href="/">Startseite</a>
+      <a href="/impressum">Impressum</a>
+      <a href="/datenschutz">Datenschutz</a>
+      <a href="/agb">AGB</a>
+    </nav>
+    <p class="muted small">© <span id="year">2026</span> Ayvo</p>
+  </footer>
+</body>
+</html>
