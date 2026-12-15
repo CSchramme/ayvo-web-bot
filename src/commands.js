@@ -80,6 +80,12 @@ export const COMMANDS = [
   new SlashCommandBuilder().setName('wieder-da').setDescription('Abmeldung beenden: du bekommst wieder Tickets zugeteilt').setContexts(InteractionContextType.Guild),
   new SlashCommandBuilder().setName('woran').setDescription('Eintragen, woran du gerade arbeitest, oder sehen, wer woran arbeitet').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('was').setDescription('Leer lassen für die Übersicht').setMaxLength(100)),
+  // Meetings im Browser mit Discord-Kanal (Team; prüft src/meet.js)
+  new SlashCommandBuilder().setName('meeting').setDescription('Meeting starten: Link für den Browser und ein Discord-Sprachkanal, beide hören sich').setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('start').setDescription('Neues Meeting starten und den Link hier posten')
+      .addStringOption((o) => o.setName('name').setDescription('Name des Meetings').setMaxLength(60))
+      .addBooleanOption((o) => o.setName('alle').setDescription('Sprachkanal für alle Mitglieder sichtbar (sonst nur Team)')))
+    .addSubcommand((s) => s.setName('ende').setDescription('Deine offenen Meetings beenden und die Kanäle löschen')),
   // Demo-Zugang: Nachricht mit Link in #allgemein (Founder, Co-Founder, Discord Manager, Management; prüft src/demoapp.js)
   new SlashCommandBuilder().setName('demozugang').setDescription('In #allgemein den Link posten, mit dem man sich den Demo-Zugangscode holt').setContexts(InteractionContextType.Guild),
   // Sprach-Protokoll: Bot schreibt in einem Sprachkanal mit (Founder, Co-Founder, Discord Manager, Management; prüft src/protokoll.js)
@@ -146,6 +152,9 @@ export const HELP = [
   }],
   ['Giveaways', 'Founder, Discord Manager, Management, Social Media Leitung', 'In jedem Kanal, das Giveaway erscheint in #giveaways', {
     giveaway: 'start: Preis, Dauer (z.B. 30m, 2h, 1d12h, höchstens 30 Tage), Anzahl Gewinner, optional eine Beschreibung und ein Mindest-Level (XP aus /level). Mitglieder machen per Button mit, der Bot lost am Ende selbst aus und gratuliert. beenden: jetzt auslosen. stoppen: abbrechen, ohne Gewinner. reroll: neue Gewinner ziehen, wer schon gewonnen hat, wird nicht nochmal gezogen.',
+  }],
+  ['Meetings', 'Team', 'In jedem Kanal, die Nachricht erscheint dort', {
+    meeting: 'start: Legt ein Meeting an und postet den Link. Der Browser-Link (meet.ayvo-home.eu) funktioniert für alle, auch ohne Discord und ohne Team. Dazu gibt es einen Discord-Sprachkanal, beide Seiten hören sich (nur Ton, Video gibt es im Browser). Wer im Discord-Kanal ist, kann nicht zusätzlich im Browser sein und umgekehrt. ende: beendet deine Meetings und löscht den Kanal. Leere Meetings enden nach 15 Minuten von selbst.',
   }],
   ['Demo-Zugang', 'Founder, Co-Founder, Discord Manager, Management', 'In jedem Kanal, die Nachricht erscheint in #allgemein', {
     demozugang: 'Postet in #allgemein eine Nachricht mit Link. Wer darauf klickt, meldet sich mit Discord an und bekommt einen persönlichen Zugangscode für die Ayvo-Demo, jede Person nur einen. Geht erst, wenn die Demo-Datei in der Verwaltung hochgeladen ist.',

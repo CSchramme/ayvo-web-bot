@@ -15,6 +15,7 @@ import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { protokollCommand } from './protokoll.js';
 import { demoCommand } from './demoapp.js';
 import { startInbox } from './websupport.js';
+import { meetCommand, onMeetVoice } from './meet.js';
 import { onVoiceTime, startVoiceTime } from './voicetime.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
@@ -90,6 +91,7 @@ client.on(Events.VoiceStateUpdate, (oldS, newS) => {
   onVoiceState(oldS, newS).catch(console.error);
   onVoiceTime(oldS, newS);
   officeVoice(oldS, newS).catch(console.error);
+  onMeetVoice(oldS, newS).catch(console.error);
 });
 
 // Begrüßung, Abschied und Team-Rolle sofort abgleichen (nur mit Server Members Intent)
@@ -275,6 +277,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'tb') return await tbCommand(i);
       if (i.commandName === 'protokoll') return await protokollCommand(i);
       if (i.commandName === 'demozugang') return await demoCommand(i);
+      if (i.commandName === 'meeting') return await meetCommand(i);
       if (i.commandName === 'website') return await websiteCommand(i);
       if (['claim', 'unclaim', 'call', 'zuweisen', 'add'].includes(i.commandName)) return await ticketCommand(i);
       if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);

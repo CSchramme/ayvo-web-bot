@@ -1,6 +1,6 @@
 # HTTPS für alle Adressen: Caddy holt sich die Zertifikate selbst. Alle Ayvo-Adressen gehen an den Bot, der erkennt sie am Host.
 # DOMAIN steht in der .env (z.B. ayvo-home.eu). Die DNS-Einträge aller Adressen zeigen auf diesen Server.
-{$DOMAIN}, www.{$DOMAIN}, team.{$DOMAIN}, developers.{$DOMAIN}, drive.{$DOMAIN}, beta.{$DOMAIN}, email.{$DOMAIN}, shop.{$DOMAIN}, verwaltung.{$DOMAIN}, demo.{$DOMAIN} {
+{$DOMAIN}, www.{$DOMAIN}, team.{$DOMAIN}, developers.{$DOMAIN}, drive.{$DOMAIN}, beta.{$DOMAIN}, email.{$DOMAIN}, shop.{$DOMAIN}, verwaltung.{$DOMAIN}, demo.{$DOMAIN}, meet.{$DOMAIN} {
 	encode zstd gzip
 	reverse_proxy bot:3000
 }

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ayvo Meet</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#050507">
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/landing.css">
+  <link rel="stylesheet" href="/glass.css">
+  <link rel="stylesheet" href="/meet.css">
+  <script src="/meet.js" defer></script>
+</head>
+<body class="landing meet">
+  <header class="topbar" id="top">
+    <a class="brand" href="/" aria-label="Ayvo Meet"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span><span class="mt-sub">Meet</span></a>
+    <span id="me-chip" class="mt-chip" hidden></span>
+  </header>
+
+  <main id="v-home" class="mt-wrap" hidden>
+    <h1>Meetings, <span class="chrome">einfach.</span></h1>
+    <p class="mt-lead">Video, Ton, Bildschirm und Chat im Browser. Mit einem Link kommt jeder dazu, auch ohne Konto. Wer lieber in Discord ist, sitzt im Sprachkanal, beide Seiten hören sich.</p>
+    <section class="mt-card card">
+      <h2>Mit Link beitreten</h2>
+      <form id="f-join" class="mt-row"><input id="in-link" type="text" placeholder="Link oder Code des Meetings" aria-label="Link oder Code des Meetings" autocomplete="off"><button class="btn btn-primary btn-xl" type="submit">Beitreten</button></form>
+    </section>
+    <section id="c-login" class="mt-card card" hidden>
+      <h2>Meeting starten</h2>
+      <p class="muted">Meetings legt das Team an. Melde dich mit Discord an.</p>
+      <a id="a-login" class="btn btn-xl" href="/auth/login?ziel=meet">Mit Discord anmelden</a>
+    </section>
+    <section id="c-new" class="mt-card card" hidden>
+      <h2>Neues Meeting</h2>
+      <form id="f-new" class="mt-form">
+        <label class="sp-f">Name<input id="in-name" type="text" maxlength="60" placeholder="z.B. Teambesprechung" autocomplete="off"></label>
+        <label class="wait-check"><input id="in-discord" type="checkbox" checked><span>Discord-Sprachkanal dazu. Wer dort sitzt, hört und spricht mit dem Browser.</span></label>
+        <label class="wait-check"><input id="in-open" type="checkbox"><span>Den Discord-Kanal für alle Server-Mitglieder sichtbar machen (sonst nur Team).</span></label>
+        <p id="new-msg" class="wait-msg" role="status" aria-live="polite"></p>
+        <button class="btn btn-primary btn-xl" type="submit">Meeting starten</button>
+      </form>
+    </section>
+  </main>
+
+  <main id="v-pre" class="mt-wrap" hidden>
+    <h1 id="pre-title">Meeting</h1>
+    <p id="pre-sub" class="mt-lead"></p>
+    <div class="mt-pre">
+      <div class="mt-preview card"><video id="pv" autoplay playsinline muted></video><p id="pv-off" class="muted">Kamera aus</p></div>
+      <div class="mt-pre-side">
+        <label class="sp-f">Dein Name<input id="pre-name" type="text" maxlength="40" autocomplete="name"></label>
+        <div class="mt-toggles">
+          <button id="pre-mic" class="mt-btn" type="button" aria-pressed="true" aria-label="Mikrofon"></button>
+          <button id="pre-cam" class="mt-btn" type="button" aria-pressed="true" aria-label="Kamera"></button>
+        </div>
+        <p id="pre-discord" class="muted small" hidden></p>
+        <p id="pre-msg" class="wait-msg" role="status" aria-live="polite"></p>
+        <button id="pre-go" class="btn btn-primary btn-xl" type="button">Jetzt beitreten</button>
+      </div>
+    </div>
+  </main>
+
+  <main id="v-room" class="mt-room" hidden>
+    <div class="mt-bar"><strong id="room-title"></strong><span id="room-discord" class="mt-chip" hidden></span></div>
+    <div class="mt-stage">
+      <div id="grid" class="mt-grid" role="list" aria-label="Teilnehmende"></div>
+      <aside id="chat" class="mt-chat card" hidden aria-label="Chat">
+        <div id="chat-log" class="mt-log" aria-live="polite"></div>
+        <form id="f-chat" class="mt-row"><input id="chat-in" type="text" maxlength="500" placeholder="Nachricht" aria-label="Nachricht" autocomplete="off"><button class="btn btn-primary" type="submit">Senden</button></form>
+      </aside>
+    </div>
+    <div class="mt-controls" role="toolbar" aria-label="Steuerung">
+      <button id="b-mic" class="mt-btn" type="button" aria-pressed="true" aria-label="Mikrofon"></button>
+      <button id="b-cam" class="mt-btn" type="button" aria-pressed="true" aria-label="Kamera"></button>
+      <button id="b-screen" class="mt-btn" type="button" aria-pressed="false" aria-label="Bildschirm teilen"></button>
+      <button id="b-chat" class="mt-btn" type="button" aria-pressed="false" aria-label="Chat"></button>
+      <button id="b-end" class="mt-btn mt-end" type="button" hidden aria-label="Meeting für alle beenden">Beenden</button>
+      <button id="b-leave" class="mt-btn mt-leave" type="button" aria-label="Verlassen"></button>
+    </div>
+  </main>
+
+  <main id="v-err" class="mt-wrap" hidden>
+    <h1>Das hat nicht <span class="chrome">geklappt.</span></h1>
+    <p id="err-text" class="mt-lead"></p>
+    <a class="btn btn-xl" href="/">Zur Startseite</a>
+  </main>
+</body>
+</html>

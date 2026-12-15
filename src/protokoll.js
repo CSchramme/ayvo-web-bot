@@ -202,7 +202,7 @@ export async function stop(guild, reason = 'manuell') {
 async function start(i) {
   if (!key()) return 'Das Protokoll ist aus: OPENAI_API_KEY fehlt in der .env des Bots. Danach den Bot neu starten.';
   if (sessions.has(i.guildId)) return 'Es läuft schon ein Protokoll. Beende es zuerst mit /protokoll stop.';
-  if (getVoiceConnection(i.guildId)) return 'Der Bot ist gerade im Sprach-Support (Warteraum). Versuche es gleich noch einmal.';
+  if (getVoiceConnection(i.guildId)) return 'Der Bot ist gerade im Sprach-Support (Warteraum) oder in einem Meeting. Versuche es gleich noch einmal.';
   if (usedSeconds() >= LIMIT_MIN() * 60) return `Das Monatslimit von ${LIMIT_MIN()} Minuten ist erreicht. Es gilt wieder ab dem nächsten Monat, oder das Limit mit PROTOKOLL_MINUTEN_MAX erhöhen.`;
   const channel = i.options.getChannel('kanal') ?? i.member.voice?.channel;
   if (!channel || ![ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(channel.type)) return 'Wähle einen Sprachkanal aus oder gehe selbst in einen.';

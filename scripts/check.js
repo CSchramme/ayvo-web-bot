@@ -16,6 +16,7 @@ import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
 import { codeFor } from '../src/demoapp.js';
+import { Mixer, down as meetDown, up as meetUp } from '../src/meet.js';
 import { NDA_SECTIONS, ndaPdf as betaNdaPdf, signNda, signedNda } from '../src/nda.js';
 import { clean as cleanReply, submit as submitSupport, supportMailEnabled } from '../src/websupport.js';
 
@@ -407,6 +408,19 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.ok(signNda(id, 'T', { fullName: 'Anders Name', over18: true, agree: true })[1].again && signedNda(id).at === at && signedNda(id).name === 'Max Muster', 'zweites Zustimmen ändert nichts');
   assert.ok((await betaNdaPdf(id)).length > 1500, 'PDF wird erzeugt');
   delete state.nda[id];
+}
+
+// Meet: Mischer addiert Quellen, Umrechnung zwischen 16 kHz Mono (Browser) und 48 kHz Stereo (Discord) behält die Länge
+{
+  const mx = new Mixer();
+  mx.push('a', Int16Array.from({ length: 320 }, () => 1000)); mx.push('b', Int16Array.from({ length: 320 }, () => 2000));
+  assert.equal(mx.pull(320)[0], 3000, 'zwei Quellen werden addiert');
+  assert.equal(mx.pull(320), null, 'ohne Daten gibt es keinen Block');
+  mx.push('c', Int16Array.from({ length: 320 }, () => 30000)); mx.push('d', Int16Array.from({ length: 320 }, () => 30000));
+  assert.equal(mx.pull(320)[0], 32767, 'Übersteuern wird begrenzt');
+  assert.equal(meetUp(new Int16Array(320)).length, 320 * 12);
+  assert.equal(meetDown(Buffer.alloc(320 * 12)).length, 320);
+  assert.ok(COMMANDS.some((c) => c.name === 'meeting'));
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');
