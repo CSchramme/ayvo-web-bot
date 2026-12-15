@@ -1283,3 +1283,45 @@ body:has(.workspace.big) { overflow: hidden; }
   .brand { gap: 10px; }
   .me { gap: 8px; }
 }
+
+/* ---------- Leitstand: eine Handschrift für Panel, Formulare und Verwaltung ----------
+   Flache Flächen mit Haarlinie statt Glas, Kennzahlen als ein durchgehender Streifen,
+   Zahlen in Mono mit Tabellenziffern, Chrom nur für Wordmark und Hauptaktion. */
+:root { --surface: #0b0c0e; --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; --r: 12px; }
+.card { background: var(--surface); border-radius: var(--r); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.topbar { background: rgba(5, 5, 6, 0.88); }
+.brand-label { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; }
+.sidebar { padding-top: 28px; }
+.nav-label { margin-bottom: 8px; letter-spacing: 0.14em; font-size: 10.5px; }
+.nav-group + .nav-group { padding-top: 18px; border-top: 1px solid var(--line); }
+.side-nav { gap: 18px; }
+.side-nav .tab { border-radius: 8px; }
+.side-nav .tab[aria-current="page"] { background: var(--raise-2); box-shadow: none; }
+.side-nav .tab[aria-current="page"] .icon { color: #fff; }
+
+.page-head { margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.page-head h1 { font-size: clamp(26px, 2.6vw, 34px); font-weight: 650; letter-spacing: -0.025em; }
+
+/* Kennzahlen als Instrumentenstreifen */
+.stats { gap: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.stats > .card, .stats > .stat, .stats > .voice { border: 0; border-radius: 0; background: transparent; }
+.stats > * + * { border-left: 1px solid var(--line); }
+.stat { padding: 18px 22px 16px; }
+.stat-label .icon { display: none; }
+.stat-value { font: 600 clamp(30px, 3vw, 40px)/1 var(--mono); letter-spacing: -0.03em; background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--text); }
+.voice { padding: 18px 22px 16px; }
+#view-beta .stats { margin-bottom: 0; }
+@media (max-width: 1200px) { .stats { grid-template-columns: repeat(4, 1fr); } .voice { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); } }
+@media (max-width: 900px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .stats > :nth-child(odd) { border-left: 0; }
+  .stats > :nth-child(n+3) { border-top: 1px solid var(--line); }
+}
+
+/* Anmeldung und Formulare: kein Glas, klare Haarlinie, Wordmark als Anker */
+.login-card { background: var(--surface); border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.login .wordmark { font-size: 30px; }
+.eyebrow { letter-spacing: 0.22em; }
+.btn { border-radius: 8px; }
+.btn-lg { border-radius: 10px; }
+.search, .tabs { border-radius: 8px; }
