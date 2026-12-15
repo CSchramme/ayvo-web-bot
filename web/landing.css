@@ -381,3 +381,25 @@ body.home { overflow-x: clip; } /* Raster und Schein ragen seitlich hinaus: kein
 /* Erste Schritte im Team */
 .legal-page .cmd-group ol { padding-left: 22px; display: grid; gap: 8px; }
 .start-page .section-lead { margin-bottom: 8px; }
+
+/* ---------- Warteliste ---------- */
+.wait { display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: center; scroll-margin-top: 72px; }
+.wait .section-lead { margin-bottom: 0; }
+.wait-count { margin: 22px 0 0; color: var(--text-2); font: 600 14px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+.wait-form { display: grid; gap: 14px; }
+.wait-form > label:first-child { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.wait-row { display: flex; gap: 10px; }
+.wait-row input {
+  flex: 1; min-width: 0; height: 50px; padding: 0 16px; border-radius: 13px; font-size: 16px;
+  background: var(--raise); border: 1px solid var(--line-strong); color: var(--text);
+}
+.wait-row input::placeholder { color: var(--dim); }
+.wait-row input:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; }
+.wait-check { display: flex; gap: 12px; align-items: flex-start; color: var(--muted); font-size: 13.5px; line-height: 1.55; cursor: pointer; }
+.wait-check input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: #d4d7dc; cursor: pointer; }
+.wait-check a { color: var(--text-2); }
+.wait-msg { margin: 0; min-height: 1.5em; font-size: 14px; color: var(--text-2); }
+.wait-msg[data-bad="1"] { color: var(--danger); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+@media (max-width: 960px) { .wait { grid-template-columns: 1fr; gap: 28px; } }
+@media (max-width: 640px) { .wait-row { flex-direction: column; } .wait-row .btn, .wait-row input { width: 100%; } .wait-check { padding: 6px 0; } }

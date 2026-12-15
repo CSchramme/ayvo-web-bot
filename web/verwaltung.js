@@ -9,6 +9,7 @@ const ICONS = {
   box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
   truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
   back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>',
 };
@@ -18,8 +19,9 @@ const ico = (n) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="cu
 const eur = (n) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n);
 const when = (t) => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const dec = (n) => (n == null ? '' : String(n).replace('.', ','));
-const STATUS = { neu: 'Neu', bezahlt: 'Bezahlt', versendet: 'Versendet', storniert: 'Storniert' };
-const PAYTEXT = { anfrage: 'Unverbindliche Anfrage', vorkasse: 'Vorkasse per Überweisung' };
+const STATUS = { neu: 'Neu', offen: 'Zahlung offen', bezahlt: 'Bezahlt', versendet: 'Versendet', storniert: 'Storniert' };
+const PAYTEXT = { anfrage: 'Unverbindliche Anfrage', vorkasse: 'Vorkasse per Überweisung', mollie: 'Online-Zahlung (Mollie)' };
+const PAYSTATE = { open: 'offen', pending: 'wird verarbeitet', paid: 'bezahlt', failed: 'fehlgeschlagen', canceled: 'abgebrochen', expired: 'abgelaufen', 'amount-mismatch': 'Betrag stimmt nicht, bitte prüfen' };
 let D = null, sel = null, filter = 'alle';
 
 function toast(msg) {
@@ -50,6 +52,7 @@ function overview() {
       <div class="card vw-panel"><h2>Bestellungen nach Status</h2><ul class="bars">${Object.entries(o.byStatus).map(([k, n]) => `<li><span class="st st-${k}">${STATUS[k]}</span><span class="bar-track"><span class="bar-fill" data-w="${Math.round((n / max) * 100)}"></span></span><b>${n}</b></li>`).join('')}</ul></div>
       <div class="card vw-panel"><h2>Meistbestellt</h2>${top.length ? `<ul class="bars">${top.map((p) => `<li class="one"><span>${esc(p.name)}</span><b>${p.qty}</b></li>`).join('')}</ul>` : '<p class="muted">Noch keine Bestellungen.</p>'}</div>
     </div>
+    ${D.payments.mollieKey && D.payments.mollieTest ? '<p class="alert vw-block" role="status">Mollie läuft im Testmodus: Zahlungen im Shop sind nur Probezahlungen. Für den Verkauf einen Live-Schlüssel (live_…) eintragen.</p>' : ''}
     ${D.payments.vorkasse && !D.payments.bankOk ? '<p class="alert vw-block" role="status">Vorkasse ist eingeschaltet, aber es fehlen Bankdaten. Kunden können Vorkasse erst wählen, wenn du sie unter „Versand und Zahlung“ einträgst.</p>' : ''}`;
   document.querySelectorAll('.bar-fill').forEach((b) => { b.style.width = `${b.dataset.w}%`; }); // Breite per Skript: die CSP erlaubt keine style-Attribute
 }
@@ -74,7 +77,7 @@ function detail(o) {
       <div><dt>Kunde</dt><dd>${esc(c.name)}<br><a href="mailto:${esc(c.email)}">${esc(c.email)}</a>${c.phone ? `<br>${esc(c.phone)}` : ''}</dd></div>
       <div><dt>Lieferadresse</dt><dd>${esc(c.street)}<br>${esc(c.zip)} ${esc(c.city)}<br>${esc(c.country)}</dd></div>
       <div><dt>Versand</dt><dd>${esc(o.shipping.label)}</dd></div>
-      <div><dt>Zahlung</dt><dd>${esc(PAYTEXT[o.payment] ?? o.payment)}${o.payment === 'vorkasse' ? `<br><span class="muted">Verwendungszweck <span class="mono">${esc(o.number)}</span></span>` : ''}</dd></div>
+      <div><dt>Zahlung</dt><dd>${esc(PAYTEXT[o.payment] ?? o.payment)}${o.payment === 'vorkasse' ? `<br><span class="muted">Verwendungszweck <span class="mono">${esc(o.number)}</span></span>` : ''}${o.pay ? `<br><span class="muted">Zahlung ${esc(PAYSTATE[o.pay.status] ?? o.pay.status)}${o.pay.test ? ' (Test)' : ''} · <span class="mono">${esc(o.pay.id)}</span></span>` : ''}</dd></div>
       ${c.note ? `<div class="span2"><dt>Hinweis des Kunden</dt><dd>${esc(c.note)}</dd></div>` : ''}
     </dl>
     <ul class="o-items">${o.items.map((i) => `<li><span>${i.qty} × ${esc(i.name)}<br><small>${esc(i.cfgText)}</small></span><b>${eur(i.line / 100)}</b></li>`).join('')}</ul>
@@ -115,7 +118,7 @@ function settings() {
     <div class="vw-block"><h2>Zahlungsarten</h2><div class="vw-rows">
       <div class="vw-row"><div><h3>Unverbindliche Anfrage</h3><p class="muted small">Kunde zahlt nichts, ihr meldet euch.</p></div><label class="tgl"><input type="checkbox" id="p-anfrage" ${pay.anfrage ? 'checked' : ''}>Aktiv</label></div>
       <div class="vw-row"><div><h3>Vorkasse per Überweisung</h3><p class="muted small">${pay.bankOk ? 'Bankdaten sind hinterlegt.' : 'Nur wählbar, wenn unten Bankdaten stehen.'}</p></div><label class="tgl"><input type="checkbox" id="p-vorkasse" ${pay.vorkasse ? 'checked' : ''}>Aktiv</label></div>
-      ${D.prepared.map((p) => `<div class="vw-row"><div><h3>${esc(p.label)}</h3><p class="muted small">Vorbereitet, aber kein Konto eingerichtet. Im Shop als nicht verfügbar markiert.</p></div><span class="pill">Nicht eingerichtet</span></div>`).join('')}
+      <div class="vw-row"><div><h3>Online bezahlen (Mollie)</h3><p class="muted small">${pay.mollieKey ? `Schlüssel gesetzt: ja · ${pay.mollieTest ? 'Testmodus, es wird nicht wirklich bezahlt' : 'Livemodus'}` : 'Schlüssel gesetzt: nein. Ohne MOLLIE_API_KEY in der .env ist die Zahlungsart im Shop nicht verfügbar.'}</p></div>${pay.mollieKey ? `<label class="tgl"><input type="checkbox" id="p-mollie" ${pay.mollie ? 'checked' : ''}>Aktiv</label>` : '<span class="pill">Nicht eingerichtet</span>'}</div>
     </div></div>
     <div class="vw-block"><h2>Bankdaten für Vorkasse</h2><div class="vw-rows"><div class="bank-grid">
       <label class="field"><span>Kontoinhaber</span><input id="b-holder" value="${esc(b.holder)}" maxlength="80" autocomplete="off"></label>
@@ -126,14 +129,30 @@ function settings() {
     <div class="vw-save"><button class="btn btn-primary" type="submit">${ico('save')}Speichern</button><span class="vw-err" id="e-settings" role="alert"></span></div></form>`;
 }
 
+// ---------- Warteliste (Landingpage), lädt eigene Zahlen ----------
+async function waitlist() {
+  const el = $('#pane-waitlist');
+  try {
+    const r = await fetch('/api/waitlist'); if (!r.ok) throw new Error();
+    const w = await r.json(), pct = Math.min(100, Math.round((w.count / w.goal) * 100)), max = Math.max(1, ...w.days.map((d) => d.n));
+    el.innerHTML = `<div class="vw-panel card"><p class="muted small">Bestätigte Einträge</p>
+      <p class="wl-big"><strong>${w.count.toLocaleString('de-DE')}</strong><span> von ${w.goal.toLocaleString('de-DE')}</span></p>
+      <div class="wl-bar" role="img" aria-label="${pct} Prozent des Ziels"><i style="width:${pct}%"></i></div>
+      <p class="muted small">${w.pending ? `${w.pending} warten noch auf die Bestätigung per Mail. ` : ''}${w.mail ? '' : 'Es ist kein Mail-Versand eingerichtet (NOREPLY_PASS): Einträge zählen sofort, ohne Bestätigung.'}</p></div>
+      <div class="vw-panel card" style="margin-top:14px"><p class="muted small">Neue Einträge, letzte 14 Tage</p>
+      <div class="wl-days">${w.days.map((d) => `<span title="${d.day}: ${d.n}"><i style="height:${Math.max(3, Math.round((d.n / max) * 100))}%"></i></span>`).join('')}</div></div>
+      <p style="margin-top:14px"><a class="btn" href="/api/waitlist.csv">${ico('save')}Liste als CSV herunterladen</a></p>`;
+  } catch { el.innerHTML = '<p class="muted">Die Zahlen konnten nicht geladen werden.</p>'; }
+}
+
 // ---------- Ereignisse ----------
 const val = (root, k) => root.querySelector(`[data-k="${k}"]`);
 async function reload() { D = await call(''); paint(); }
 function paint() {
   $('#me-name').textContent = D.name;
-  overview(); orders(); products(); settings();
+  overview(); orders(); products(); settings(); waitlist();
 }
-const PANES = { overview: ['Übersicht', 'Der Shop in Zahlen'], orders: ['Bestellungen', 'Eingänge bearbeiten und Status setzen'], products: ['Produkte und Preise', 'Was der Shop anbietet und was es kostet'], settings: ['Versand und Zahlung', 'Versandarten, Zahlungsarten und Bankdaten'] };
+const PANES = { overview: ['Übersicht', 'Der Shop in Zahlen'], waitlist: ['Warteliste', 'Wer auf Ayvo wartet'], orders: ['Bestellungen', 'Eingänge bearbeiten und Status setzen'], products: ['Produkte und Preise', 'Was der Shop anbietet und was es kostet'], settings: ['Versand und Zahlung', 'Versandarten, Zahlungsarten und Bankdaten'] };
 function navOpen(open) {
   $('.shell').classList.toggle('nav-open', open);
   $('#nav-toggle').setAttribute('aria-expanded', String(open));
@@ -173,7 +192,7 @@ document.addEventListener('submit', async (e) => {
     if (f.id === 'f-settings') {
       $('#e-settings').textContent = '';
       const shipping = [...f.querySelectorAll('[data-s]')].map((r) => ({ id: r.dataset.s, label: val(r, 'label').value, text: val(r, 'text').value, price: val(r, 'price').value, freeFrom: val(r, 'freeFrom').value, active: val(r, 'active').checked }));
-      await call('/settings', { shipping, payments: { anfrage: $('#p-anfrage').checked, vorkasse: $('#p-vorkasse').checked }, bank: { holder: $('#b-holder').value, iban: $('#b-iban').value, bic: $('#b-bic').value, bank: $('#b-bank').value } });
+      await call('/settings', { shipping, payments: { anfrage: $('#p-anfrage').checked, vorkasse: $('#p-vorkasse').checked, mollie: $('#p-mollie') ? $('#p-mollie').checked : D.payments.mollie }, bank: { holder: $('#b-holder').value, iban: $('#b-iban').value, bic: $('#b-bic').value, bank: $('#b-bank').value } });
       await reload(); toast('Einstellungen gespeichert.');
     }
   } catch (err) { const el = f.id === 'f-products' ? $('#e-products') : $('#e-settings'); el.textContent = err.message; }

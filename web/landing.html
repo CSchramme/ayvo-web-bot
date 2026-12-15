@@ -40,6 +40,7 @@
     </a>
     <nav class="nav" aria-label="Seitenbereiche">
       <a href="#ayvo">Ayvo</a>
+      <a href="#warteliste">Warteliste</a>
       <a href="#community">Community</a>
       <a href="#team">Team</a>
       <a href="%SHOP%">Shop</a>
@@ -54,8 +55,8 @@
         <h1><span class="line"><span>Dein Zuhause,</span></span><span class="line"><span class="chrome sheen">auf einen Blick.</span></span></h1>
         <p class="hero-lead">Ayvo ist die ruhige Oberfläche für Home Assistant: Licht, Klima, Energie und Automatisierung an einem Ort, zu Hause im eigenen Netz oder unterwegs über die Cloud. Hier triffst du die Community und das Team dahinter.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-xl invite" href="#community" data-invite><span data-icon="message"></span>Discord beitreten</a>
-          <a class="btn btn-xl" href="#ayvo">Ayvo entdecken<span data-icon="arrow"></span></a>
+          <a class="btn btn-primary btn-xl" href="#warteliste"><span data-icon="bell"></span>Auf die Warteliste</a>
+          <a class="btn btn-xl invite" href="#community" data-invite><span data-icon="message"></span>Discord beitreten</a>
         </div>
         <p id="members" class="hero-meta" hidden><span class="pulse" aria-hidden="true"></span><span id="members-text"></span></p>
       </div>
@@ -106,6 +107,25 @@
           <p>Große Ziele, wenig Text. Auf dem Tablet im Flur genauso wie auf dem Telefon unterwegs.</p>
         </article>
       </div>
+    </section>
+
+    <!-- Warteliste: Eintrag mit Bestätigungsmail, Zähler erst ab 100 sichtbar (src/warteliste.js) -->
+    <section id="warteliste" class="section wait">
+      <div>
+        <h2>Sei von Anfang an dabei.</h2>
+        <p class="section-lead">Trag dich auf die Warteliste ein. Wir schreiben dir einmal, wenn Ayvo startet, und nicht öfter.</p>
+        <p id="wait-count" class="wait-count" hidden></p>
+      </div>
+      <form id="wait-form" class="wait-form" novalidate>
+        <label for="wait-email">E-Mail-Adresse</label>
+        <div class="wait-row">
+          <input id="wait-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" placeholder="du@beispiel.de" required>
+          <button class="btn btn-primary btn-xl" type="submit">Eintragen</button>
+        </div>
+        <input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="wait-check"><input id="wait-consent" type="checkbox"><span>Ich möchte per E-Mail über den Start von Ayvo informiert werden. Abmelden ist jederzeit möglich. Mehr in der <a href="/datenschutz#warteliste">Datenschutzerklärung</a>.</span></label>
+        <p id="wait-msg" class="wait-msg" role="status" aria-live="polite"></p>
+      </form>
     </section>
 
     <!-- Community -->

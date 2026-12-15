@@ -37,7 +37,8 @@ import { betaTeamApi, canDecideBeta } from './beta.js';
 import { voiceStatus } from './voice.js';
 import { canMail, mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
 import { canVault, vaultApi } from './vault.js';
-import { adminApi, placeOrder, publicCatalog } from './shop.js';
+import { adminApi, mollieWebhook, orderStatus, placeOrder, publicCatalog, retryAllowed, startMollie } from './shop.js';
+import * as waitlist from './warteliste.js';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SERVER_PORT setzt Pterodactyl
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -483,7 +484,7 @@ export async function handle(req, res, client, guild) {
     if (req.method === 'GET' && path === '/') return file(res, 'web/landing.html');
     if (req.method === 'GET' && path === '/robots.txt') return text(res, `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
     if (req.method === 'GET' && path === '/sitemap.xml') return text(res, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url><url><loc>${SITE}/impressum</loc></url><url><loc>${SITE}/datenschutz</loc></url><url><loc>${SITE}/agb</loc></url></urlset>\n`, 'application/xml');
-    if (!(req.method === 'GET' && APEX_FILES.includes(path))) return redirect(res, `${PUBLIC_URL}${path}${url.search}`);
+    if (!(req.method === 'GET' && APEX_FILES.includes(path)) && path !== '/api/warteliste' && !path.startsWith('/warteliste/')) return redirect(res, `${PUBLIC_URL}${path}${url.search}`);
   } else if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
     // 302 statt 301: Browser merken sich die Weiterleitung nicht, falls die Domain später eine eigene Seite bekommt
     res.writeHead(302, { ...HEADERS, Location: `${PUBLIC_URL}${path}${url.search}` });
@@ -647,12 +648,41 @@ export async function handle(req, res, client, guild) {
     if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
     const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').pop().trim(); // Caddy hängt die echte Adresse hinten an
     const [code, out] = placeOrder(await jsonBody(req, 20_000), ip);
+    if (code === 200 && out.payment === 'mollie') { // Online-Zahlung: Zahlung bei Mollie anlegen, der Browser geht dorthin
+      try { out.checkoutUrl = await startMollie(out.number, SUB.shop ?? `${PUBLIC_URL}/shop`, SUB.shop ?? PUBLIC_URL); } catch (err) { console.error('[shop]', err.message); out.payError = true; }
+    }
     return send(res, code, out);
+  }
+  if (path === '/api/shop/order-status' && req.method === 'GET') { const [code, out] = await orderStatus(url.searchParams.get('nr'), url.searchParams.get('t')); return send(res, code, out); }
+  if (path === '/api/shop/order/pay' && req.method === 'POST') { // neuer Zahlungsversuch
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const { nr, t } = await jsonBody(req, 500);
+    if (!retryAllowed(nr, t)) return send(res, 404, { error: 'Bestellung nicht gefunden oder schon bezahlt.' });
+    try { return send(res, 200, { checkoutUrl: await startMollie(nr, SUB.shop ?? `${PUBLIC_URL}/shop`, SUB.shop ?? PUBLIC_URL) }); } catch (err) { console.error('[shop]', err.message); return send(res, 502, { error: 'Die Zahlung konnte nicht gestartet werden. Bitte versuche es später noch einmal.' }); }
+  }
+  if (path === '/api/shop/mollie-webhook' && req.method === 'POST') { // Mollie sendet nur id=tr_..., den Status holt shop.js bei Mollie
+    let raw = '';
+    for await (const chunk of req) { raw += chunk; if (raw.length > 500) break; }
+    await mollieWebhook(new URLSearchParams(raw).get('id') ?? '');
+    res.writeHead(200, HEADERS); return res.end();
   }
   const tm = path.match(/^\/transkript\/(\d{17,20})$/);
   if (req.method === 'GET' && tm) return transcriptPage(req, res, url, client, guild, tm[1]);
   const bm = path.match(/^\/bewerbung(?:en|\/(\d{1,6}))$/);
   if (req.method === 'GET' && bm) return applicationsPage(req, res, url, guild, bm[1]);
+  // Warteliste: ohne Login. Eintragen, Bestätigen und Abmelden (src/warteliste.js)
+  if (path === '/api/warteliste' && req.method === 'GET') return send(res, 200, waitlist.publicCount());
+  if (path === '/api/warteliste' && req.method === 'POST') {
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').pop().trim();
+    const [code, out] = waitlist.join(await jsonBody(req, 2_000), ip);
+    return send(res, code, out);
+  }
+  if (req.method === 'GET' && (path === '/warteliste/bestaetigen' || path === '/warteliste/abmelden')) {
+    const ok = (path.endsWith('bestaetigen') ? waitlist.confirm : waitlist.leave)(url.searchParams.get('t'));
+    res.writeHead(302, { ...HEADERS, Location: `${SITE}/?warteliste=${ok ? (path.endsWith('bestaetigen') ? 'ok' : 'weg') : 'fehler'}#warteliste` });
+    return res.end();
+  }
   if (req.method === 'GET' && path === '/api/public') return send(res, 200, { invite: await inviteUrl(guild), members: guild.memberCount });
   // Dauerhaft freigegebene Drive-Datei: lädt ohne Anmeldung
   const dm = path.match(/^\/d\/([\w-]{20,30})$/);
@@ -813,6 +843,14 @@ export async function handle(req, res, client, guild) {
     const people = [...guild.members.cache.filter((m) => isTeam(m)).values()];
     const [code, out] = await storageApi(req.method, req.method === 'POST' ? await jsonBody(req) : {}, guild, me, people);
     return send(res, code, out);
+  }
+
+  // Produkt-Warteliste (Landingpage): Zahlen und Export für die Verwaltung, gleiche Rechte wie Tresor und Shop
+  if (path === '/api/waitlist' && req.method === 'GET') return canVault(me) ? send(res, 200, waitlist.adminStats()) : send(res, 403, { error: 'Keine Berechtigung' });
+  if (path === '/api/waitlist.csv' && req.method === 'GET') {
+    if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
+    res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="warteliste.csv"' });
+    return res.end('\ufeff' + waitlist.csv());
   }
 
   // Beta: Bewerbungen, Plätze, Warteliste und Meldungen (Lead Developer und die Leitung, Rechte prüft beta.js)

@@ -180,12 +180,38 @@ fetch('/api/public').then((r) => (r.ok ? r.json() : null)).then((p) => {
   }
 }).catch(() => {});
 
+// ---------- Warteliste ----------
+const waitForm = document.querySelector('#wait-form');
+if (waitForm) {
+  const msg = document.querySelector('#wait-msg'), btn = waitForm.querySelector('button');
+  const say = (text, bad) => { msg.textContent = text; msg.dataset.bad = bad ? '1' : ''; };
+  const back = { ok: 'Danke, du bist bestätigt und stehst auf der Warteliste.', weg: 'Du wurdest von der Warteliste abgemeldet.', fehler: 'Dieser Link ist nicht mehr gültig.' }[new URLSearchParams(location.search).get('warteliste')];
+  if (back) say(back, new URLSearchParams(location.search).get('warteliste') === 'fehler');
+  fetch('/api/warteliste').then((r) => r.json()).then((w) => {
+    if (w.count >= 100) { const c = document.querySelector('#wait-count'); c.textContent = `${w.count.toLocaleString('de-DE')} Menschen warten schon.`; c.hidden = false; }
+  }).catch(() => {});
+  waitForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = waitForm.email.value.trim();
+    if (!email) return say('Bitte gib deine E-Mail-Adresse ein.', true);
+    if (!waitForm.querySelector('#wait-consent').checked) return say('Bitte stimme der Information per E-Mail zu.', true);
+    btn.disabled = true; say('Einen Moment …');
+    try {
+      const r = await fetch('/api/warteliste', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, consent: true, website: waitForm.website.value }) });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) return say(out.error || 'Das hat nicht geklappt. Bitte versuche es noch einmal.', true);
+      say({ pending: 'Fast geschafft: Wir haben dir eine Mail geschickt. Mit dem Link darin bestätigst du deinen Eintrag.', already: 'Du stehst schon auf der Warteliste.', ok: 'Danke, du stehst auf der Warteliste.' }[out.status] ?? 'Danke!');
+      if (out.status !== 'pending') waitForm.email.value = '';
+    } catch { say('Keine Verbindung. Bitte versuche es noch einmal.', true); } finally { btn.disabled = false; }
+  });
+}
+
 // ---------- Bewegung auf der Startseite (nicht bei „Bewegung reduzieren“) ----------
 if (home && !calm) {
   document.documentElement.classList.add('motion');
 
   // Beim Scrollen hereingleiten, Geschwister gestaffelt
-  const reveal = [...document.querySelectorAll('#ayvo > .eyebrow, #ayvo > h2, .features > *, #community > div > *, .perks > li, .join-text > *, .steps > li, .join > .btn')];
+  const reveal = [...document.querySelectorAll('#ayvo > h2, #warteliste > *, .features > *, #community > div > *, .perks > li, .join-text > *, .steps > li, .join > .btn')];
   reveal.forEach((el) => {
     el.dataset.reveal = '';
     el.style.setProperty('--d', `${Math.min(6, [...el.parentElement.children].indexOf(el)) * 90}ms`);

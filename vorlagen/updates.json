@@ -1,5 +1,14 @@
 [
   {
+    "id": "warteliste-2026-12-15",
+    "title": "Ankündigung: Die Ayvo-Warteliste ist online",
+    "version": "Ankündigung 15.12.2026",
+    "new": "**Warteliste auf ayvo-home.eu**: Trag dich mit deiner E-Mail-Adresse ein und wir schreiben dir einmal, sobald Ayvo startet\n**Bestätigung per Mail**: Du bekommst einen Link, mit dem du deinen Eintrag bestätigst. Erst dann stehst du auf der Liste\n**Jederzeit abmelden**: In jeder Mail steht ein Link zum Austragen",
+    "improved": "",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "og-ende-2026-12-12",
     "title": "Update: OG-Rolle",
     "version": "Update 12.12.2026",

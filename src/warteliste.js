@@ -1,0 +1,91 @@
+// Warteliste für Ayvo (Landingpage): Eintragen mit Bestätigungsmail (Double-Opt-In), Abmelden per Link, Zähler und Export fürs Team.
+// Adressen liegen verschlüsselt in data/state.json (state.waitlist) und zusätzlich als Anhänge-Protokoll in data/warteliste.log,
+// damit ein beschädigter Stand nie die Liste kostet. Ohne NOREPLY_PASS gibt es keine Mail: Einträge zählen dann sofort.
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { limited, seal, unseal } from './mail.js';
+import { mailEnabled, sendSystemMail } from './sysmail.js';
+import { save, state } from './ui.js';
+
+const DIR = new URL('../data/', import.meta.url);
+
+state.waitlist ??= {};
+const W = state.waitlist;
+W.entries ??= {};
+export const GOAL = Number(process.env.WAITLIST_GOAL) || 2000;
+
+const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
+const KEY = secret ? createHash('sha256').update(secret).digest() : null;
+const EMAIL = /^[^\s@<>,;:"()[\]\\]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+const id = (email) => createHmac('sha256', KEY).update(email).digest('hex').slice(0, 32);
+// Öffentliche Hauptadresse wie in web.js: team.<domain> -> <domain>
+const base = () => { const u = (process.env.PUBLIC_URL || '').replace(/\/$/, ''); try { const h = new URL(u).hostname; return /^team\./.test(h) ? `https://${h.slice(5)}` : u; } catch { return u; } };
+
+function log(line) { // Anhänge-Protokoll: nie überschrieben, nur ergänzt
+  try { mkdirSync(DIR, { recursive: true }); appendFileSync(new URL('warteliste.log', DIR), `${JSON.stringify(line)}\n`); } catch (err) { console.error('[warteliste]', err.message); }
+}
+const open = (e) => { try { return unseal(e.e, KEY); } catch { return ''; } };
+
+/** Trägt eine Adresse ein. Gibt [Status, Antwort] zurück. Dieselbe Adresse zweimal ist kein Fehler. */
+export function join(body, ip, now = Date.now()) {
+  if (body?.website) return [200, { status: 'pending' }]; // Köderfeld: Bots füllen es, Menschen sehen es nicht
+  if (limited(`wl:${ip}`, 6, 60 * 60_000) || limited('wl:all', 600, 60 * 60_000)) return [429, { error: 'Zu viele Versuche. Bitte versuche es später noch einmal.' }];
+  const email = String(body?.email ?? '').trim().toLowerCase();
+  if (email.length > 160 || !EMAIL.test(email)) return [400, { error: 'Diese E-Mail-Adresse sieht nicht richtig aus.' }];
+  if (body?.consent !== true) return [400, { error: 'Bitte stimme der Information per E-Mail zu.' }];
+  if (!KEY) return [503, { error: 'Die Warteliste ist gerade nicht verfügbar.' }];
+  const key = id(email);
+  const old = W.entries[key];
+  if (old?.ok) return [200, { status: 'already' }];
+  const mail = mailEnabled();
+  const entry = old ?? { e: seal(email, KEY), at: now, tok: randomBytes(18).toString('hex'), ok: mail ? null : now, mail: 0 };
+  if (mail && now - entry.mail > 10 * 60_000) { // Bestätigungsmail, höchstens alle 10 Minuten je Adresse
+    entry.mail = now;
+    sendSystemMail({
+      to: email, subject: 'Bitte bestätige deinen Eintrag auf der Ayvo-Warteliste',
+      text: `Hallo,\n\njemand hat diese Adresse auf die Warteliste von Ayvo gesetzt. Wenn du das warst, bestätige es mit diesem Link:\n\n${base()}/warteliste/bestaetigen?t=${entry.tok}\n\nDanach melden wir uns, sobald es losgeht. Mehr schicken wir nicht. Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts. Austragen kannst du dich jederzeit hier:\n\n${base()}/warteliste/abmelden?t=${entry.tok}\n\nAyvo`,
+    });
+  }
+  W.entries[key] = entry;
+  save();
+  log({ t: now, k: key, e: entry.e, tok: entry.tok, ok: entry.ok });
+  return [200, { status: mail ? 'pending' : 'ok' }];
+}
+
+const byToken = (t) => Object.entries(W.entries).find(([, e]) => e.tok === t && /^[0-9a-f]{36}$/.test(String(t)));
+
+/** Bestätigungslink: gibt true zurück, wenn die Adresse jetzt oder schon vorher bestätigt war. */
+export function confirm(token, now = Date.now()) {
+  const hit = byToken(token);
+  if (!hit) return false;
+  if (!hit[1].ok) { hit[1].ok = now; save(); log({ t: now, k: hit[0], confirmed: true }); }
+  return true;
+}
+
+/** Abmeldelink: löscht den Eintrag. */
+export function leave(token, now = Date.now()) {
+  const hit = byToken(token);
+  if (!hit) return false;
+  delete W.entries[hit[0]];
+  save();
+  log({ t: now, k: hit[0], left: true });
+  return true;
+}
+
+const confirmed = () => Object.values(W.entries).filter((e) => e.ok);
+/** Öffentlich: Zahl bestätigter Einträge und Ziel. */
+export const publicCount = () => ({ count: confirmed().length, goal: GOAL });
+
+/** Team: Zahlen, letzte 14 Tage je Tag. */
+export function adminStats(now = Date.now()) {
+  const list = confirmed();
+  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(now - (13 - i) * 864e5); return { day: d.toISOString().slice(0, 10), n: 0 }; });
+  for (const e of list) { const d = days.find((x) => x.day === new Date(e.ok).toISOString().slice(0, 10)); if (d) d.n++; }
+  return { count: list.length, pending: Object.keys(W.entries).length - list.length, goal: GOAL, days, mail: mailEnabled() };
+}
+
+/** Export für die Verwaltung: nur bestätigte Adressen, neueste zuletzt. */
+export function csv() {
+  const rows = confirmed().sort((a, b) => a.ok - b.ok).map((e) => `${open(e)};${new Date(e.ok).toISOString()}`);
+  return `E-Mail;Bestätigt am\n${rows.join('\n')}\n`;
+}
