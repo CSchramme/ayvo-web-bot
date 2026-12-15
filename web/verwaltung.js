@@ -137,11 +137,13 @@ async function waitlist() {
     const w = await r.json(), pct = Math.min(100, Math.round((w.count / w.goal) * 100)), max = Math.max(1, ...w.days.map((d) => d.n));
     el.innerHTML = `<div class="vw-panel card"><p class="muted small">Bestätigte Einträge</p>
       <p class="wl-big"><strong>${w.count.toLocaleString('de-DE')}</strong><span> von ${w.goal.toLocaleString('de-DE')}</span></p>
-      <div class="wl-bar" role="img" aria-label="${pct} Prozent des Ziels"><i style="width:${pct}%"></i></div>
+      <div class="wl-bar" role="img" aria-label="${pct} Prozent des Ziels"><i data-w="${pct}"></i></div>
       <p class="muted small">${w.pending ? `${w.pending} warten noch auf die Bestätigung per Mail. ` : ''}${w.mail ? '' : 'Es ist kein Mail-Versand eingerichtet (NOREPLY_PASS): Einträge zählen sofort, ohne Bestätigung.'}</p></div>
-      <div class="vw-panel card" style="margin-top:14px"><p class="muted small">Neue Einträge, letzte 14 Tage</p>
-      <div class="wl-days">${w.days.map((d) => `<span title="${d.day}: ${d.n}"><i style="height:${Math.max(3, Math.round((d.n / max) * 100))}%"></i></span>`).join('')}</div></div>
-      <p style="margin-top:14px"><a class="btn" href="/api/waitlist.csv">${ico('save')}Liste als CSV herunterladen</a></p>`;
+      <div class="vw-panel card wl-gap"><p class="muted small">Neue Einträge, letzte 14 Tage</p>
+      <div class="wl-days">${w.days.map((d) => `<span title="${d.day}: ${d.n}"><i data-h="${Math.max(3, Math.round((d.n / max) * 100))}"></i></span>`).join('')}</div></div>
+      <p class="wl-gap"><a class="btn" href="/api/waitlist.csv">${ico('save')}Liste als CSV herunterladen</a></p>`;
+    el.querySelectorAll('[data-w]').forEach((i) => { i.style.width = `${i.dataset.w}%`; }); // per Skript, Inline-Styles blockiert die CSP
+    el.querySelectorAll('[data-h]').forEach((i) => { i.style.height = `${i.dataset.h}%`; });
   } catch { el.innerHTML = '<p class="muted">Die Zahlen konnten nicht geladen werden.</p>'; }
 }
 
