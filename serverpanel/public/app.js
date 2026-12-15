@@ -1,147 +1,260 @@
-const $ = (s) => document.querySelector(s);
-const toast = (t) => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 3500); };
+// Ayvo Maschinenraum: Oberfläche der Server-Verwaltung. Spricht nur mit /api/… desselben Servers.
+const $ = (s, r = document) => r.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
 const ICONS = {
-  play: '<path d="M7 5l12 7-12 7z"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>', restart: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
-  term: '<path d="M4 5h16v14H4z"/><path d="M8 10l3 2-3 2M13 14h3"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-  git: '<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M6 8v8M18 11c0 4-6 3-12 5"/>', down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>', stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
+  restart: '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.5V9h-4.5"/>', overview: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
+  term: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 10l3 2.5-3 2.5M13 15h3.5"/>',
+  git: '<circle cx="6" cy="6" r="2.25"/><circle cx="6" cy="18" r="2.25"/><circle cx="18" cy="8" r="2.25"/><path d="M6 8.25v7.5M18 10.25c0 3.5-3 4.5-9.5 6"/>',
+  down: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>', copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+  check: '<path d="M5 12.5 10 17.5 19 7"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  load: '<path d="M12 3a9 9 0 1 0 9 9"/>',
 };
-const icon = (n) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.innerHTML = ICONS[n]; return s; };
-const el = (tag, attrs = {}, ...kids) => { const e = Object.assign(document.createElement(tag), attrs); e.append(...kids.filter(Boolean)); return e; };
-const mb = (b) => `${(b / 1048576).toFixed(0)} MB`;
+const icon = (n, cls = '') => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', `i ${cls}`); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICONS[n]; return s; };
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'role') e[k] = v; else e.setAttribute(k, v); }
+  e.append(...kids.flat().filter((x) => x != null && x !== false));
+  return e;
+};
+let toastTimer;
+const toast = (t) => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 3200); };
 
+// ---------- Sprache: Docker-Status auf Deutsch ----------
+const UNITS = { second: 'Sekunde', seconds: 'Sekunden', minute: 'Minute', minutes: 'Minuten', hour: 'Stunde', hours: 'Stunden', day: 'Tag', days: 'Tagen', week: 'Woche', weeks: 'Wochen', month: 'Monat', months: 'Monaten', year: 'Jahr', years: 'Jahren' };
+const span = (t) => t.replace(/About an? (\w+)/i, (_, u) => `etwa einer ${UNITS[u.toLowerCase()] ?? u}`).replace(/Less than a second/i, 'gerade eben')
+  .replace(/(\d+) (\w+)/, (_, n, u) => `${n} ${UNITS[u.toLowerCase()] ?? u}`).replace(/^an? (\w+)/i, (_, u) => `einer ${UNITS[u.toLowerCase()] ?? u}`);
+const STATE = { running: 'Läuft', exited: 'Gestoppt', restarting: 'Startet neu', paused: 'Pausiert', created: 'Angelegt', dead: 'Ausgefallen', fehlt: 'Nicht gefunden' };
+function statusText(s) {
+  const up = s.status.match(/^Up (.+?)( \(.*\))?$/);
+  if (up) return `Läuft seit ${span(up[1])}`;
+  const ex = s.status.match(/^Exited \((\d+)\) (.+) ago$/);
+  if (ex) return `Gestoppt vor ${span(ex[2])}${ex[1] !== '0' ? `, Code ${ex[1]}` : ''}`;
+  return STATE[s.state] ?? s.status;
+}
+const mb = (b) => (b >= 1024 ** 3 ? [(b / 1024 ** 3).toFixed(2).replace('.', ','), 'GB'] : [Math.round(b / 1024 ** 2).toString(), 'MB']);
+const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; };
+
+// ---------- Server ----------
 async function api(path, post) {
-  const r = await fetch(path, post ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' } : {});
-  if (r.status === 401) { $('#login').hidden = false; throw new Error('Nicht angemeldet.'); }
-  const j = await r.json();
+  const r = await fetch(path, post ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' } : { cache: 'no-store' });
+  if (r.status === 401) { $('#gate').hidden = false; throw Object.assign(new Error('Nicht angemeldet.'), { auth: true }); }
+  const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`);
   return j;
 }
 
-const S = { list: [], sel: null, tab: 'info', hist: {} };
-let consoleTimer = null;
+const S = { list: [], sel: null, tab: 'overview', hist: {}, logTimer: null, follow: true, filter: '' };
+const current = () => S.list.find((x) => x.container === S.sel);
 
-function spark(values) {
-  const max = Math.max(...values, 1), w = 200, h = 46;
-  const pts = values.map((v, i) => `${(i / Math.max(values.length - 1, 1)) * w},${h - 2 - (v / max) * (h - 6)}`).join(' ');
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.setAttribute('viewBox', `0 0 ${w} ${h}`); s.setAttribute('class', 'spark'); s.setAttribute('preserveAspectRatio', 'none');
-  s.innerHTML = `<polyline points="${pts}"/>`;
-  return s;
+// ---------- Leiste links ----------
+function renderRack() {
+  $('#rack').replaceChildren(...S.list.map((s, i) => h('li', {}, h('button', {
+    className: 'unit', type: 'button', 'aria-current': String(s.container === S.sel), onclick: () => { S.sel = s.container; history.replaceState(null, '', `#${s.container}`); render(true); },
+  }, h('span', { className: `led ${s.state}`, 'aria-hidden': 'true' }), h('span', { className: 'unit-no' }, String(i + 1).padStart(2, '0')),
+  h('span', {}, h('span', { className: 'unit-name' }, s.label), h('span', { className: 'unit-meta' }, s.state === 'running' && s.mem != null ? `${mb(s.mem).join(' ')} · ${s.cpu.toFixed(1).replace('.', ',')} %` : STATE[s.state] ?? s.state))))));
+  const on = S.list.filter((s) => s.state === 'running').length;
+  const mem = S.list.reduce((t, s) => t + (s.mem ?? 0), 0);
+  $('#pulse').replaceChildren(h('span', { className: 'pulse-item' }, h('b', { className: 'mono' }, `${on}/${S.list.length}`), 'laufen'),
+    h('span', { className: 'pulse-item pulse-mem' }, h('b', { className: 'mono' }, mb(mem).join(' ')), 'belegt'));
 }
 
-async function power(btn, s, what, ask) {
-  if (ask && !confirm(ask)) return;
+// ---------- Schalter ----------
+async function power(btn, s, what) {
   btn.disabled = true;
-  try { await api(`/api/services/${s.container}/${what}`, true); toast(`${s.label}: ${{ restart: 'Neustart', start: 'Start', stop: 'Stopp' }[what]} ausgeführt`); } catch (e) { toast(e.message); }
-  await refresh();
-  render();
+  btn.prepend(icon('load', 'spin'));
+  try { await api(`/api/services/${s.container}/${what}`, true); toast(`${s.label}: ${{ restart: 'neu gestartet', start: 'gestartet', stop: 'gestoppt' }[what]}`); }
+  catch (e) { toast(e.message); }
+  await refresh(); render(false);
+}
+// Neustart: zweimal klicken (der erste Klick fragt im Knopf selbst nach)
+function armed(label, ask, run) {
+  const b = h('button', { className: 'ctl', type: 'button' }, icon('restart'), h('span', {}, label));
+  let t;
+  b.addEventListener('click', () => {
+    if (b.classList.contains('armed')) { clearTimeout(t); return run(b); }
+    b.classList.add('armed'); b.lastChild.textContent = ask;
+    t = setTimeout(() => { b.classList.remove('armed'); b.lastChild.textContent = label; }, 3000);
+  });
+  return b;
+}
+// Stopp: gedrückt halten, damit nichts aus Versehen ausgeht (Maus, Finger und Tastatur)
+function holdStop(s) {
+  const b = h('button', { className: 'ctl ctl-stop', type: 'button', 'aria-label': `${s.label} stoppen, Taste gedrückt halten` }, icon('stop'), h('span', {}, 'Stopp'));
+  let t;
+  const start = (e) => { if (b.disabled || (e.type === 'keydown' && (e.repeat || !['Enter', ' '].includes(e.key)))) return; e.preventDefault(); b.classList.add('holding'); t = setTimeout(() => { b.classList.remove('holding'); power(b, s, 'stop'); }, 900); };
+  const stop = () => { clearTimeout(t); b.classList.remove('holding'); };
+  b.addEventListener('pointerdown', start); b.addEventListener('keydown', start);
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) b.addEventListener(ev, stop);
+  b.addEventListener('click', (e) => e.preventDefault());
+  return b;
 }
 
-function sidebar() {
-  $('#side').replaceChildren(...S.list.map((s) => el('button', { className: 'srv', type: 'button', onclick: () => select(s.container) },
-    Object.assign(el('span', { className: `dot ${s.state}` }), {}), el('span', { textContent: s.label })))
-    .map((b, i) => { b.setAttribute('aria-current', S.list[i].container === S.sel); return b; }));
-}
-
+// ---------- Kopf eines Systems ----------
 function header(s) {
   const run = s.state === 'running';
-  return [
-    el('div', { className: 'head' }, el('span', { className: `dot ${s.state}` }), el('h1', { textContent: s.label }), el('span', { className: 'state', textContent: s.state }),
-      el('div', { className: 'power' },
-        run ? null : el('button', { className: 'btn ok', type: 'button', onclick: (e) => power(e.currentTarget, s, 'start') }, icon('play'), 'Start'),
-        el('button', { className: 'btn', type: 'button', onclick: (e) => power(e.currentTarget, s, 'restart', `${s.label} neu starten?`) }, icon('restart'), 'Neustart'),
-        run ? el('button', { className: 'btn bad', type: 'button', onclick: (e) => power(e.currentTarget, s, 'stop', `${s.label} stoppen?`) }, icon('stop'), 'Stopp') : null)),
-    el('div', { className: 'muted', textContent: s.status }),
-    el('div', { className: 'tabs', role: 'tablist' }, ...[['info', 'Übersicht', 'info'], ['console', 'Konsole', 'term'], ['git', 'GitHub', 'git']].map(([k, t, ic]) =>
-      el('button', { className: 'tab', type: 'button', role: 'tab', onclick: () => { S.tab = k; render(); } }, icon(ic), t))
-      .map((b, i) => { b.setAttribute('aria-selected', ['info', 'console', 'git'][i] === S.tab); return b; })),
-  ];
+  return h('section', { className: 'sys' },
+    h('div', {}, h('div', { className: 'sys-state' }, h('span', { className: `dot ${s.state}`, 'aria-hidden': 'true' }), statusText(s)),
+      h('h1', {}, s.label), h('div', { className: 'sys-id' }, s.container)),
+    h('div', { className: 'ctl-wrap' },
+      h('div', { className: 'controls', role: 'group', 'aria-label': 'Steuerung' },
+        !run && h('button', { className: 'ctl ctl-start', type: 'button', onclick: (e) => power(e.currentTarget, s, 'start') }, icon('play'), h('span', {}, 'Start')),
+        armed('Neustart', 'Wirklich?', (b) => power(b, s, 'restart')),
+        run && holdStop(s)),
+      h('p', { className: 'ctl-note' }, run ? 'Stopp: gedrückt halten · Neustart: zweimal klicken' : 'Neustart: zweimal klicken')));
+}
+function tabs() {
+  const list = [['overview', 'Übersicht', 'overview'], ['console', 'Konsole', 'term'], ['git', 'GitHub', 'git']];
+  const el = h('div', { className: 'tabs', role: 'tablist', 'aria-label': 'Ansicht' }, list.map(([k, t, ic]) =>
+    h('button', { className: 'tab', type: 'button', role: 'tab', id: `tab-${k}`, 'aria-selected': String(S.tab === k), 'aria-controls': 'view', tabIndex: S.tab === k ? 0 : -1, onclick: () => { S.tab = k; render(true); } }, icon(ic), t)));
+  el.addEventListener('keydown', (e) => { // Pfeiltasten zwischen den Reitern
+    const i = list.findIndex(([k]) => k === S.tab);
+    const n = e.key === 'ArrowRight' ? (i + 1) % list.length : e.key === 'ArrowLeft' ? (i + list.length - 1) % list.length : -1;
+    if (n < 0) return;
+    S.tab = list[n][0]; render(true); $(`#tab-${S.tab}`).focus();
+  });
+  return el;
 }
 
-function infoTab(s) {
-  const h = S.hist[s.container] ?? { cpu: [], mem: [] };
-  return el('div', { className: 'grid' },
-    el('div', { className: 'card' }, el('h3', { textContent: 'CPU' }), el('div', { className: 'big', textContent: s.cpu != null ? `${s.cpu.toFixed(1)} %` : '–' }), spark(h.cpu)),
-    el('div', { className: 'card' }, el('h3', { textContent: 'Arbeitsspeicher' }), el('div', { className: 'big', textContent: s.mem != null ? mb(s.mem) : '–' }), spark(h.mem)),
-    el('div', { className: 'card' }, el('h3', { textContent: 'Container' }),
-      el('div', { className: 'row' }, el('span', { className: 'muted', textContent: 'Name' }), el('code', { textContent: s.container })),
-      el('div', { className: 'row' }, el('span', { className: 'muted', textContent: 'Zustand' }), el('span', { textContent: s.status }))));
+// ---------- Übersicht ----------
+function trace(values) {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'trace'); svg.setAttribute('viewBox', '0 0 100 40'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
+  const max = Math.max(...values) * 1.15 || 1, min = Math.min(...values) * 0.85;
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * 100, 38 - ((v - min) / (max - min || 1)) * 30]);
+  const line = pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+  svg.innerHTML = `<defs><linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#cfd5dd" stop-opacity=".16"/><stop offset="1" stop-color="#cfd5dd" stop-opacity="0"/></linearGradient></defs>
+    <polygon class="area" points="0,40 ${line} 100,40"/><polyline class="line" points="${line}"/>`;
+  return svg;
+}
+function gauge(title, val, unit, sub, values) {
+  return h('article', { className: `gauge${values ? '' : ' gauge-text'}` }, h('p', { className: 'eyebrow' }, title),
+    h('div', { className: 'gauge-val' }, val, unit && h('small', {}, unit)), h('div', { className: 'gauge-sub' }, sub),
+    values && (values.length > 2 ? trace(values) : h('div', { className: 'gauge-empty' }, 'Verlauf sammelt sich …')));
+}
+function overview(s) {
+  const hist = S.hist[s.container] ?? { cpu: [], mem: [] };
+  const run = s.state === 'running' && s.cpu != null;
+  const [mv, mu] = run ? mb(s.mem) : ['–', ''];
+  return h('div', {},
+    h('div', { className: 'gauges' },
+      gauge('Prozessor', run ? s.cpu.toFixed(1).replace('.', ',') : '–', run ? '%' : '', run ? 'Anteil aller Kerne' : 'Container läuft nicht', hist.cpu),
+      gauge('Arbeitsspeicher', mv, mu, run ? 'ohne Datei-Cache' : 'Container läuft nicht', hist.mem),
+      gauge('Zustand', STATE[s.state] ?? s.state, '', statusText(s), null)),
+    h('dl', { className: 'facts' },
+      h('div', { className: 'fact' }, h('dt', {}, 'Container'), h('dd', { className: 'mono' }, s.container)),
+      h('div', { className: 'fact' }, h('dt', {}, 'Aktualisieren'), h('dd', {}, s.canUpdate ? 'Über GitHub eingerichtet' : 'Nicht eingerichtet')),
+      h('div', { className: 'fact' }, h('dt', {}, 'Messung'), h('dd', {}, 'alle 8 Sekunden'))));
 }
 
-async function consoleTab(s, box) {
-  const pre = el('div', { className: 'console', textContent: 'Lade …' });
-  box.append(el('div', { className: 'bar' }, el('span', { className: 'muted', textContent: 'Letzte 300 Zeilen, aktualisiert sich alle 3 Sekunden' })), pre);
+// ---------- Konsole ----------
+function paintLog(pre, log) {
+  const q = S.filter.toLowerCase();
+  const lines = log.split('\n').filter(Boolean).filter((l) => !q || l.toLowerCase().includes(q));
+  if (!lines.length) { pre.replaceChildren(h('div', { className: 'term-empty' }, q ? 'Keine Zeile passt zur Suche.' : 'Noch keine Ausgabe.')); return; }
+  pre.replaceChildren(...lines.map((l) => {
+    const m = l.match(/^(\d{4}-\d\d-\d\dT(\d\d:\d\d:\d\d))\S*\s(.*)$/s);
+    const text = m ? m[3] : l;
+    const body = h('span', { className: /error|fehler|exception|failed/i.test(text) ? 'err' : '' });
+    if (q) { const i = text.toLowerCase().indexOf(q); body.append(text.slice(0, i), h('mark', {}, text.slice(i, i + q.length)), text.slice(i + q.length)); } else body.textContent = text;
+    return h('div', { className: 'ln' }, h('span', { className: 'ts', title: m?.[1] ?? '' }, m ? m[2] : ''), body);
+  }));
+}
+function consoleView(s) {
+  const pre = h('div', { className: 'term', id: 'term', role: 'log', 'aria-label': `Ausgabe von ${s.label}`, tabIndex: 0 }, h('div', { className: 'term-empty' }, 'Lade …'));
+  const live = h('span', { className: 'live' }, 'Live · alle 3 Sekunden');
+  let last = '';
+  pre.addEventListener('scroll', () => { S.follow = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40; live.classList.toggle('paused', !S.follow); live.textContent = S.follow ? 'Live · alle 3 Sekunden' : 'Angehalten · nach unten scrollen'; });
   const pull = async () => {
-    try {
-      const { log } = await api(`/api/services/${s.container}/logs`);
-      const bottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
-      pre.textContent = log || '(noch keine Ausgabe)';
-      if (bottom) pre.scrollTop = pre.scrollHeight;
-    } catch (e) { pre.textContent = e.message; }
+    try { const { log } = await api(`/api/services/${s.container}/logs`); if (log === last) return; last = log; paintLog(pre, log); if (S.follow) pre.scrollTop = pre.scrollHeight; }
+    catch (e) { if (!e.auth) pre.replaceChildren(h('div', { className: 'term-empty' }, e.message)); }
   };
-  await pull(); pre.scrollTop = pre.scrollHeight;
-  consoleTimer = setInterval(pull, 3000);
+  const search = h('label', { className: 'search' }, icon('search'), h('span', { className: 'skip' }, 'Logs durchsuchen'),
+    h('input', { type: 'search', placeholder: 'Logs durchsuchen', value: S.filter, oninput: (e) => { S.filter = e.target.value; paintLog(pre, last); } }));
+  S.follow = true;
+  pull();
+  S.logTimer = setInterval(pull, 3000);
+  return h('div', {}, h('div', { className: 'term-bar' }, live, search), pre);
 }
 
-async function gitTab(s, box) {
-  box.append(el('p', { className: 'muted', textContent: 'Lade …' }));
+// ---------- GitHub ----------
+function copyField(text) {
+  const b = h('button', { className: 'icon-btn', type: 'button', 'aria-label': 'Kopieren' }, icon('copy'));
+  b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(text); b.replaceChildren(icon('check')); setTimeout(() => b.replaceChildren(icon('copy')), 1400); } catch { toast('Kopieren nicht möglich.'); } });
+  return h('div', { className: 'copy' }, h('code', {}, text), b);
+}
+async function gitView(s, box) {
+  box.append(h('p', { className: 'empty' }, 'Frage GitHub …'));
   let g;
-  try { g = await api(`/api/services/${s.container}/git`); } catch (e) { box.replaceChildren(el('p', { textContent: e.message })); return; }
-  const rows = [];
+  try { g = await api(`/api/services/${s.container}/git`); } catch (e) { if (!e.auth) box.replaceChildren(h('p', { className: 'empty' }, e.message)); return; }
+  if (S.sel !== s.container || S.tab !== 'git') return;
   if (!g.connected) {
-    box.replaceChildren(el('div', { className: 'card' }, el('h3', { textContent: 'GitHub nicht verbunden' }),
-      el('p', { textContent: g.error ?? 'Für diesen Container ist kein Repository eingetragen.' }),
-      el('p', { className: 'muted' }, 'In ', el('code', { textContent: 'serverpanel/services.json' }), ' beim Container ', el('code', { textContent: '"github": { "repo": "Besitzer/Name", "branch": "main" }' }), ' ergänzen und den Dienst neu starten.')));
+    box.replaceChildren(h('div', { className: 'cards' }, h('article', { className: 'card' }, h('h3', {}, 'Nicht mit GitHub verbunden'),
+      h('p', {}, g.error ?? 'Für dieses System ist kein Repository eingetragen.'),
+      h('p', {}, 'In ', h('code', {}, 'serverpanel/services.json'), ' beim Container ergänzen und die Verwaltung neu starten:'),
+      copyField('"github": { "repo": "Besitzer/Name", "branch": "main" }'))));
     return;
   }
-  const behind = g.behind;
-  const stateText = behind === 0 ? 'Aktuell' : behind == null ? 'Stand unbekannt' : `${behind} Änderung${behind === 1 ? '' : 'en'} neuer auf GitHub`;
-  rows.push(el('div', { className: 'card' }, el('h3', { textContent: 'Repository' }),
-    el('div', { className: 'row' }, el('span', { className: 'muted', textContent: 'Repository' }), el('a', { href: `https://github.com/${g.repo}`, target: '_blank', rel: 'noopener', textContent: `${g.repo} (${g.branch})`, style: 'color:inherit' })),
-    el('div', { className: 'row' }, el('span', { className: 'muted', textContent: 'Auf dem Server' }), el('span', {}, el('code', { textContent: g.local ?? '?' }), ` ${g.localSubject ?? ''}`)),
-    el('div', { className: 'row' }, el('span', { className: 'muted', textContent: 'Neuester auf GitHub' }), el('span', {}, el('code', { textContent: g.remote }), ` ${g.remoteSubject}`)),
-    el('div', { className: 'row' }, el('span', { className: 'muted', textContent: 'Stand' }), el('strong', { textContent: stateText, style: `color:${behind === 0 ? 'var(--ok)' : 'var(--warn)'}` }))));
-  if (s.canUpdate) {
-    rows.push(el('div', { className: 'card' }, el('h3', { textContent: 'Aktualisieren' }),
-      el('p', { className: 'muted', textContent: 'Holt den neuesten Stand von GitHub und baut den Container neu. Das kann einige Minuten dauern.' }),
-      el('button', { className: 'btn primary', type: 'button', onclick: async (e) => {
-        if (!confirm(`${s.label} jetzt aktualisieren?`)) return;
-        const b = e.currentTarget; b.disabled = true;
-        try { const r = await api(`/api/services/${s.container}/update`, true); $('#out-title').textContent = `Update: ${r.ok ? 'fertig' : 'fehlgeschlagen'}`; $('#out-text').textContent = r.output || '(leer)'; $('#out').showModal(); } catch (err) { toast(err.message); }
-        await refresh();
-      } }, icon('down'), 'Jetzt aktualisieren')));
+  const b = g.behind;
+  const bridge = h('div', { className: `bridge ${b === 0 ? 'ok' : b ? 'behind' : ''}` }, h('div', {}, h('b', {}, b == null ? '?' : b === 0 ? '0' : String(b)), h('span', {}, b === 0 ? 'aktuell' : b == null ? 'Stand unbekannt' : b === 1 ? 'Änderung fehlt' : 'Änderungen fehlen')));
+  const upd = s.canUpdate && h('button', { className: 'btn btn-primary', type: 'button' }, icon('down'), h('span', {}, b === 0 ? 'Neu bauen' : 'Jetzt aktualisieren'));
+  if (upd) {
+    let t;
+    upd.addEventListener('click', async () => {
+      if (!upd.classList.contains('armed')) { upd.classList.add('armed'); upd.lastChild.textContent = 'Klick zum Bestätigen'; t = setTimeout(() => { upd.classList.remove('armed'); upd.lastChild.textContent = b === 0 ? 'Neu bauen' : 'Jetzt aktualisieren'; }, 3000); return; }
+      clearTimeout(t); upd.disabled = true; upd.replaceChildren(icon('load', 'spin'), h('span', {}, 'Wird aktualisiert, das dauert einige Minuten …'));
+      try { const r = await api(`/api/services/${s.container}/update`, true); $('#out-title').textContent = r.ok ? 'Aktualisierung fertig' : 'Aktualisierung fehlgeschlagen'; $('#out-text').textContent = r.output || '(keine Ausgabe)'; $('#out').showModal(); }
+      catch (e) { toast(e.message); }
+      await refresh(); render(true);
+    });
   }
-  rows.push(el('div', { className: 'card' }, el('h3', { textContent: 'Automatisch bei jedem Push' }),
-    g.webhook
-      ? el('p', {}, 'Auf GitHub unter Settings > Webhooks einen Webhook anlegen: Adresse ', el('code', { textContent: `${location.origin}/hook/github` }), ', Typ ', el('code', { textContent: 'application/json' }), ', Ereignis „Just the push event“, Geheimnis wie ', el('code', { textContent: 'GITHUB_WEBHOOK_SECRET' }), '. Danach aktualisiert sich der Server bei jedem Push auf ', el('code', { textContent: g.branch }), ' selbst.')
-      : el('p', { className: 'muted' }, 'Ist aus. In serverpanel/.env ', el('code', { textContent: 'GITHUB_WEBHOOK_SECRET' }), ' setzen, um Updates bei jedem Push zu aktivieren.')));
-  box.replaceChildren(el('div', { className: 'grid' }, ...rows));
+  const hook = `${location.origin}/hook/github`;
+  box.replaceChildren(h('div', {},
+    h('div', { className: 'flow' },
+      h('div', { className: 'node' }, h('p', { className: 'eyebrow' }, 'Auf dem Server'), h('div', { className: 'sha' }, g.local ?? '–'), h('div', { className: 'msg' }, g.localSubject ?? 'Projektordner nicht gefunden')),
+      bridge,
+      h('div', { className: 'node' }, h('p', { className: 'eyebrow' }, `GitHub · ${g.branch}`), h('div', { className: 'sha' }, h('a', { href: g.url, target: '_blank', rel: 'noopener', title: 'Commit auf GitHub ansehen' }, g.remote)),
+        h('div', { className: 'msg' }, g.remoteSubject), h('div', { className: 'meta' }, [g.remoteBy, g.remoteAt && ago(g.remoteAt)].filter(Boolean).join(' · ')))),
+    h('div', { className: 'cards' },
+      h('article', { className: 'card' }, h('h3', {}, 'Aktualisieren'),
+        h('p', {}, s.canUpdate ? 'Holt den neuesten Stand und baut das System neu. Während des Baus läuft die alte Version weiter.' : 'Für dieses System ist kein Update-Befehl eingetragen.'),
+        upd, h('dl', { className: 'kv', style: 'margin-top:16px' }, h('dt', {}, 'Repository'), h('dd', {}, h('a', { href: `https://github.com/${g.repo}`, target: '_blank', rel: 'noopener' }, g.repo)))),
+      h('article', { className: 'card' }, h('h3', {}, 'Automatisch bei jedem Push'),
+        g.webhook
+          ? [h('p', {}, `Bei GitHub unter Settings › Webhooks eintragen. Danach aktualisiert sich das System nach jedem Push auf ${g.branch} selbst.`),
+            copyField(hook), h('dl', { className: 'kv' }, h('dt', {}, 'Typ'), h('dd', {}, h('code', {}, 'application/json')), h('dt', {}, 'Geheimnis'), h('dd', {}, h('code', {}, 'GITHUB_WEBHOOK_SECRET')), h('dt', {}, 'Ereignis'), h('dd', {}, 'nur Push'))]
+          : [h('p', {}, 'Ist aus. In serverpanel/.env einen langen Zufallswert setzen und die Verwaltung neu starten:'), copyField('GITHUB_WEBHOOK_SECRET=')]))));
 }
 
-function render() {
-  clearInterval(consoleTimer);
-  const s = S.list.find((x) => x.container === S.sel);
-  sidebar();
-  if (!s) { $('#main').replaceChildren(el('p', { className: 'muted', textContent: 'Keine Container in services.json.' })); return; }
-  const body = el('div');
-  $('#main').replaceChildren(...header(s), body);
-  if (S.tab === 'info') body.append(infoTab(s));
-  else if (S.tab === 'console') consoleTab(s, body);
-  else gitTab(s, body);
+// ---------- Zeichnen ----------
+function render(full) {
+  clearInterval(S.logTimer);
+  renderRack();
+  const s = current();
+  if (!s) { $('#main').replaceChildren(h('p', { className: 'empty' }, 'In serverpanel/services.json ist noch kein System eingetragen.')); return; }
+  if (!full && S.tab !== 'overview') { $('#main').firstChild?.replaceWith(header(s)); return; } // Konsole und GitHub nicht unterbrechen
+  const view = h('div', { className: 'view', id: 'view', role: 'tabpanel', 'aria-labelledby': `tab-${S.tab}` });
+  $('#main').replaceChildren(header(s), tabs(), view);
+  if (S.tab === 'overview') view.append(overview(s));
+  else if (S.tab === 'console') view.append(consoleView(s));
+  else gitView(s, view);
+  if (!full) view.style.animation = 'none';
 }
-
-function select(c) { S.sel = c; render(); }
 
 async function refresh() {
   try {
     const { services } = await api('/api/services');
-    $('#login').hidden = true;
+    $('#gate').hidden = true;
     S.list = services;
-    for (const s of services) { const h = (S.hist[s.container] ??= { cpu: [], mem: [] }); if (s.cpu != null) { h.cpu.push(s.cpu); h.mem.push(s.mem / 1048576); h.cpu = h.cpu.slice(-30); h.mem = h.mem.slice(-30); } }
-    if (!S.sel || !S.list.some((s) => s.container === S.sel)) S.sel = S.list[0]?.container ?? null;
-    // Konsole und GitHub laden sich selbst; nur Übersicht und Kopf neu zeichnen
-    if (S.tab === 'info') render(); else { sidebar(); }
-  } catch (e) { if (e.message !== 'Nicht angemeldet.') toast(e.message); }
+    for (const s of services) {
+      const hs = (S.hist[s.container] ??= { cpu: [], mem: [] });
+      if (s.cpu != null) { hs.cpu = [...hs.cpu, s.cpu].slice(-40); hs.mem = [...hs.mem, s.mem / 1048576].slice(-40); }
+    }
+    const want = location.hash.slice(1);
+    if (!S.list.some((s) => s.container === S.sel)) S.sel = S.list.find((s) => s.container === want)?.container ?? S.list[0]?.container ?? null;
+    return true;
+  } catch (e) { if (!e.auth) toast(e.message); return false; }
 }
-refresh();
-setInterval(() => { if (!document.hidden && !$('#out').open) refresh(); }, 8000);
+
+if (await refresh()) render(true);
+setInterval(async () => { if (document.hidden || $('#out').open || !(await refresh())) return; render(false); }, 8000);
