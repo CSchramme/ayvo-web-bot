@@ -153,7 +153,7 @@ async function waitlist() {
       <div class="wl-days">${w.days.map((d) => `<span title="${d.day}: ${d.n}"><i data-h="${Math.max(3, Math.round((d.n / max) * 100))}"></i></span>`).join('')}</div></div>
       <p class="wl-gap"><a class="btn" href="/api/waitlist.csv">${ico('save')}Liste als CSV herunterladen</a></p>
       <form id="f-news" class="vw-panel card wl-gap" novalidate>
-        <p class="muted small">Newsletter an alle ${w.count.toLocaleString('de-DE')} bestätigten Adressen. Der Abmeldelink wird automatisch angehängt.</p>
+        <p class="muted small">Newsletter an alle ${w.count.toLocaleString('de-DE')} bestätigten Adressen. Der Abmeldelink wird automatisch angehängt. Mit <code>{vorname}</code> im Text wird der Vorname eingesetzt (ohne Vornamen entfällt es).</p>
         <label class="wl-f">Betreff<input id="n-subject" maxlength="140" autocomplete="off"></label>
         <label class="wl-f">Text<textarea id="n-text" rows="9" maxlength="8000" placeholder="Hallo, …"></textarea></label>
         <label class="wl-f">Testadresse<input id="n-test" type="email" placeholder="du@beispiel.de" autocomplete="off"></label>

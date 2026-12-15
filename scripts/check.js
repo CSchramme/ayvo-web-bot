@@ -349,7 +349,8 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.equal([1, 2, 3, 4, 5, 6, 7].map(() => wl.join({ email: 'kaputt' }, 'wl-limit')[0]).pop(), 429, 'Rate-Limit je Adresse');
   assert.ok(!wl.confirm('nope') && !wl.leave('0'.repeat(36)), 'ungültige Links tun nichts');
   assert.equal(JSON.stringify(wl.publicCount()), before, 'abgelehnte Einträge ändern den Zähler nicht');
-  assert.ok(wl.csv().startsWith('E-Mail;'));
+  assert.equal(wl.join({ email: 'a@example.com', consent: true, name: '<b>x</b>' }, 'wl-n')[0], 400, 'Vorname nur mit Buchstaben');
+  assert.ok(wl.csv().startsWith('E-Mail;Vorname;'));
   assert.equal(wl.sendNewsletter({ subject: 'Hallo Welt', text: 'x'.repeat(30) })[0], 400, 'ohne Mail-Versand kein Newsletter');
 }
 

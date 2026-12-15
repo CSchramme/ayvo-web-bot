@@ -25,6 +25,7 @@ function log(line) { // Anhänge-Protokoll: nie überschrieben, nur ergänzt
   try { mkdirSync(DIR, { recursive: true }); appendFileSync(new URL('warteliste.log', DIR), `${JSON.stringify(line)}\n`); } catch (err) { console.error('[warteliste]', err.message); }
 }
 const open = (e) => { try { return unseal(e.e, KEY); } catch { return ''; } };
+const nameOf = (e) => { try { return e.n ? unseal(e.n, KEY) : ''; } catch { return ''; } };
 
 /** Trägt eine Adresse ein. Gibt [Status, Antwort] zurück. Dieselbe Adresse zweimal ist kein Fehler. */
 export function join(body, ip, now = Date.now()) {
@@ -32,18 +33,21 @@ export function join(body, ip, now = Date.now()) {
   if (limited(`wl:${ip}`, 6, 60 * 60_000) || limited('wl:all', 600, 60 * 60_000)) return [429, { error: 'Zu viele Versuche. Bitte versuche es später noch einmal.' }];
   const email = String(body?.email ?? '').trim().toLowerCase();
   if (email.length > 160 || !EMAIL.test(email)) return [400, { error: 'Diese E-Mail-Adresse sieht nicht richtig aus.' }];
+  const name = String(body?.name ?? '').trim().replace(/\s+/g, ' ');
+  if (name && !/^\p{L}[\p{L} '.-]{0,39}$/u.test(name)) return [400, { error: 'Bitte gib nur deinen Vornamen an (Buchstaben, höchstens 40 Zeichen).' }];
   if (body?.consent !== true) return [400, { error: 'Bitte stimme der Information per E-Mail zu.' }];
   if (!KEY) return [503, { error: 'Die Warteliste ist gerade nicht verfügbar.' }];
   const key = id(email);
   const old = W.entries[key];
   if (old?.ok) return [200, { status: 'already' }];
   const mail = mailEnabled();
-  const entry = old ?? { e: seal(email, KEY), at: now, tok: randomBytes(18).toString('hex'), ok: mail ? null : now, mail: 0 };
+  const entry = old ?? { e: seal(email, KEY), n: name ? seal(name, KEY) : '', at: now, tok: randomBytes(18).toString('hex'), ok: mail ? null : now, mail: 0 };
+  if (old && name && !old.ok) entry.n = seal(name, KEY); // erneuter Versuch mit Vornamen ergänzt den Eintrag
   if (mail && now - entry.mail > 10 * 60_000) { // Bestätigungsmail, höchstens alle 10 Minuten je Adresse
     entry.mail = now;
     sendSystemMail({
       to: email, subject: 'Bitte bestätige deinen Eintrag auf der Ayvo-Warteliste',
-      text: `Hallo,\n\njemand hat diese Adresse auf die Warteliste von Ayvo gesetzt. Wenn du das warst, bestätige es mit diesem Link:\n\n${base()}/warteliste/bestaetigen?t=${entry.tok}\n\nDanach melden wir uns, wenn Ayvo startet, und gelegentlich mit Neuigkeiten (Newsletter). Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts. Austragen kannst du dich jederzeit hier:\n\n${base()}/warteliste/abmelden?t=${entry.tok}\n\nAyvo`,
+      text: `Hallo${name ? ` ${name}` : ''},\n\njemand hat diese Adresse auf die Warteliste von Ayvo gesetzt. Wenn du das warst, bestätige es mit diesem Link:\n\n${base()}/warteliste/bestaetigen?t=${entry.tok}\n\nDanach melden wir uns, wenn Ayvo startet, und gelegentlich mit Neuigkeiten (Newsletter). Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts. Austragen kannst du dich jederzeit hier:\n\n${base()}/warteliste/abmelden?t=${entry.tok}\n\nAyvo`,
     });
   }
   W.entries[key] = entry;
@@ -86,8 +90,8 @@ export function adminStats(now = Date.now()) {
 
 /** Export für die Verwaltung: nur bestätigte Adressen, neueste zuletzt. */
 export function csv() {
-  const rows = confirmed().sort((a, b) => a.ok - b.ok).map((e) => `${open(e)};${new Date(e.ok).toISOString()}`);
-  return `E-Mail;Bestätigt am\n${rows.join('\n')}\n`;
+  const rows = confirmed().sort((a, b) => a.ok - b.ok).map((e) => `${open(e)};${nameOf(e)};${new Date(e.ok).toISOString()}`);
+  return `E-Mail;Vorname;Bestätigt am\n${rows.join('\n')}\n`;
 }
 
 // ---------- Newsletter: Team schreibt, Versand an alle bestätigten Adressen (Abmeldelink in jeder Mail) ----------
@@ -119,7 +123,9 @@ export function sendNewsletter(body, by = '') {
     try {
       for (const e of list) {
         const to = open(e);
-        if (to) sendSystemMail({ to, subject, text: text + footer(e), headers: { 'List-Unsubscribe': `<${base()}/warteliste/abmelden?t=${tokenOf(e)}>` } });
+        const first = nameOf(e); // {vorname} im Text: ohne Vornamen entfällt der Platzhalter samt Leerzeichen davor
+        const personal = first ? text.replace(/\{vorname\}/gi, first) : text.replace(/ ?\{vorname\}/gi, '');
+        if (to) sendSystemMail({ to, subject, text: personal + footer(e), headers: { 'List-Unsubscribe': `<${base()}/warteliste/abmelden?t=${tokenOf(e)}>` } });
         await new Promise((r) => setTimeout(r, 330));
       }
     } finally { sending = false; }

@@ -198,7 +198,7 @@ if (waitForm) {
     if (!waitForm.querySelector('#wait-consent').checked) return say('Bitte stimme der Information per E-Mail zu.', true);
     btn.disabled = true; say('Einen Moment …');
     try {
-      const r = await fetch('/api/warteliste', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, consent: true, website: waitForm.website.value }) });
+      const r = await fetch('/api/warteliste', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, name: waitForm.name.value.trim(), consent: true, website: waitForm.website.value }) });
       const out = await r.json().catch(() => ({}));
       if (!r.ok) return say(out.error || 'Das hat nicht geklappt. Bitte versuche es noch einmal.', true);
       say({ pending: 'Fast geschafft: Wir haben dir eine Mail geschickt. Mit dem Link darin bestätigst du deinen Eintrag.', already: 'Du stehst schon auf der Warteliste.', ok: 'Danke, du stehst auf der Warteliste.' }[out.status] ?? 'Danke!');

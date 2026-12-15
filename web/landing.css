@@ -431,3 +431,10 @@ body.home { overflow-x: clip; } /* Raster und Schein ragen seitlich hinaus: kein
 .wl-faq dt:first-child { margin-top: 0; }
 .wl-faq dd { margin: 0; color: var(--muted); line-height: 1.65; max-width: 62ch; }
 .wl-faq a { color: var(--text-2); }
+
+/* Warteliste: Vorname */
+.wait-form .opt { font-weight: 400; color: var(--dim); }
+.wait-name { height: 50px; padding: 0 16px; border-radius: 13px; font-size: 16px; background: var(--raise); border: 1px solid var(--line-strong); color: var(--text); }
+.wait-name::placeholder { color: var(--dim); }
+.wait-name:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; }
+.wait-form .wait-l2 { margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--text-2); }

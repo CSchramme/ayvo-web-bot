@@ -33,7 +33,9 @@
       <p class="wl-lead">Ayvo ist die ruhige Oberfläche für Home Assistant. Trag dich ein, dann erfährst du als Erstes, wann es losgeht.</p>
 
       <form id="wait-form" class="wait-form wl-form" novalidate>
-        <label for="wait-email">E-Mail-Adresse</label>
+        <label for="wait-name">Vorname <span class="opt">(optional)</span></label>
+        <input id="wait-name" class="wait-name" name="name" type="text" autocomplete="given-name" maxlength="40" placeholder="Dein Vorname">
+        <label for="wait-email" class="wait-l2">E-Mail-Adresse</label>
         <div class="wait-row">
           <input id="wait-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" placeholder="du@beispiel.de" required>
           <button class="btn btn-primary btn-xl" type="submit">Eintragen</button>
