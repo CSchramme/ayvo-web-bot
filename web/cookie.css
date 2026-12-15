@@ -16,6 +16,27 @@
 }
 .ck-btn:hover { filter: brightness(1.07); }
 .ck-btn:focus-visible, .ck-text a:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; }
-@keyframes ck-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes ck-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (max-width: 520px) { .ck { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px; } }
 @media (prefers-reduced-motion: reduce) { .ck { animation: none; transition: none; } }
+
+/* Hilfe-Ecke unten links */
+.hh { position: fixed; z-index: 55; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 4px;
+  padding: 6px 6px 6px 6px; border-radius: 999px; background: rgba(13, 14, 18, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 40px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); font: 13.5px/1.3 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  animation: hh-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) 1.2s both; }
+.hh-link { display: flex; align-items: center; gap: 12px; padding-right: 12px; color: #f8f9fc; text-decoration: none; border-radius: 999px; min-height: 44px; }
+.hh-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(155deg, rgba(255, 255, 255, 0.97), rgba(226, 230, 238, 0.86)); color: #090a0e; flex: none; }
+.hh-text { display: grid; }
+.hh-text strong { font-weight: 600; font-size: 14px; }
+.hh-text small { color: rgba(248, 249, 252, 0.62); font-size: 12.5px; }
+.hh-link:hover .hh-ico { filter: brightness(1.06); }
+.hh-x { display: grid; place-items: center; width: 32px; height: 32px; margin-right: 4px; border: 0; border-radius: 50%; background: transparent; color: rgba(248, 249, 252, 0.5); cursor: pointer; }
+.hh-x:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.hh-link:focus-visible, .hh-x:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; }
+@keyframes hh-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+/* Handy: nur das Symbol, damit nichts verdeckt wird */
+@media (max-width: 640px) { .hh { padding: 0; background: transparent; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; } .hh-text, .hh-x { display: none; } .hh-link { padding: 0; } .hh-ico { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); } }
+/* Der Cookie-Hinweis hat Vorrang: die Hilfe rückt darüber */
+@media (max-width: 1000px) { body.has-ck .hh { bottom: 116px; } }
+@media (prefers-reduced-motion: reduce) { .hh { animation: none; } }
