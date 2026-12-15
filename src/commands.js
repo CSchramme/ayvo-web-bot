@@ -151,7 +151,7 @@ export const HELP = [
     demozugang: 'Postet in #allgemein eine Nachricht mit Link. Wer darauf klickt, meldet sich mit Discord an und bekommt einen persönlichen Zugangscode für die Ayvo-Demo, jede Person nur einen. Geht erst, wenn die Demo-Datei in der Verwaltung hochgeladen ist.',
   }],
   ['Sprach-Protokoll', 'Founder, Co-Founder, Discord Manager, Management', 'In jedem Kanal, das Protokoll erscheint dort, wo du startest', {
-    protokoll: 'start: Der Bot tritt dem Sprachkanal bei (kanal wählen oder leer lassen, dann ist es dein Kanal), weist im Kanal darauf hin, dass aufgenommen wird, und schreibt mit. stop: Der Bot geht und postet die Zusammenfassung mit Beschlüssen und Aufgaben, das rohe Transkript und die Zusammenfassung als Dateien und die Aufnahme als MP3 (bei langen Besprechungen in mehreren Teilen). status: zeigt, ob es läuft und wie viel Monatskontingent frei ist. Der Bot beendet selbst nach 3 Stunden oder wenn alle gegangen sind.',
+    protokoll: 'start: Der Bot tritt dem Sprachkanal bei (kanal wählen oder leer lassen, dann ist es dein Kanal), weist im Kanal darauf hin, dass aufgenommen wird, und schreibt mit. stop: Der Bot geht. Zusammenfassung mit Beschlüssen und Aufgaben, rohes Transkript, Zusammenfassung als Datei und die Aufnahme als MP3 (bei langen Besprechungen in mehreren Teilen) gehen nur per Direktnachricht an den Discord Manager, in keinen Kanal. status: zeigt, ob es läuft und wie viel Monatskontingent frei ist. Der Bot beendet selbst nach 3 Stunden oder wenn alle gegangen sind.',
   }],
   ['Server', 'Founder und Discord Manager', 'In jedem Kanal', {
     server: 'Übernimmt neue Kanäle, Rollen, AutoMod-Regeln und Panels aus der Konfiguration. Löscht nichts.',

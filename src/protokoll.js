@@ -1,11 +1,13 @@
 // Sprach-Protokoll: Der Bot tritt einem Sprachkanal bei, wandelt Gesprochenes über OpenAI in Text um und schickt am Ende
-// ein Protokoll in den Kanal, in dem /protokoll start lief: Zusammenfassung, rohes Transkript (Datei) und die Aufnahme als MP3 (mehrere Teile, wenn sie zu groß für einen Upload ist).
+// ein Protokoll per Direktnachricht an den Discord Manager (nie in einen Kanal): Zusammenfassung, rohes Transkript (Datei) und die Aufnahme als MP3 (mehrere Teile, wenn sie zu groß für einen Upload ist).
 // Die Aufnahme liegt nur im Arbeitsspeicher und wird laufend zu MP3 umgewandelt, auf der Festplatte des Servers bleibt nichts.
 // Nur mit OPENAI_API_KEY. Starten dürfen Founder, Co-Founder, Discord Manager und Management (wie beim Passwort-Tresor).
 import { AttachmentBuilder, ChannelType } from 'discord.js';
 import { EndBehaviorType, VoiceConnectionStatus, entersState, getVoiceConnection, joinVoiceChannel } from '@discordjs/voice';
 import prism from 'prism-media';
 import lamejs from '@breezystack/lamejs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { MANAGER_ID } from './config.js';
 import { canVault } from './vault.js';
 import { ephemeral, save, state } from './ui.js';
 
@@ -71,7 +73,7 @@ async function summarize(transcript) {
 }
 
 // ---------- Aufnahme: alle Stimmen auf einer Zeitleiste mischen und laufend zu MP3 umwandeln ----------
-const partLimit = (guild) => ({ 3: 85_000_000, 2: 42_000_000 }[guild.premiumTier] ?? 8_500_000); // Upload-Grenze je Server-Stufe, mit Luft
+const partLimit = () => 8_500_000; // Direktnachrichten haben die kleine Upload-Grenze (10 MB), mit Luft
 
 const newMix = (limit) => ({ blocks: new Map(), next: 0, limit, parts: [], cur: [], curBytes: 0, enc: new lamejs.Mp3Encoder(1, RATE, KBPS) });
 
@@ -163,11 +165,26 @@ async function publish(s, reason) {
     new AttachmentBuilder(Buffer.from(`${title}\nKanal: ${s.channelName}\n\n${summary}\n`, 'utf8'), { name: `${base}-zusammenfassung.md` }),
   ] : [];
   const text = (head + (lines.length ? summary : 'Es wurde nichts gesprochen, das sich umwandeln ließ.')).slice(0, 1990);
-  await s.out.send({ content: text, files, allowedMentions: { parse: [] } }).catch(console.error);
-  for (const [n, buf] of parts.entries()) { // Aufnahme als MP3, je Teil eine Nachricht
-    await s.out.send({ content: parts.length > 1 ? `Aufnahme, Teil ${n + 1} von ${parts.length}` : 'Aufnahme', files: [new AttachmentBuilder(buf, { name: `${base}-aufnahme${parts.length > 1 ? `-teil${n + 1}` : ''}.mp3` })], allowedMentions: { parse: [] } })
-      .catch((err) => { console.error('[protokoll]', err.message); return s.out.send({ content: `Der Upload von Teil ${n + 1} der Aufnahme ist fehlgeschlagen (${err.message}).` }).catch(() => {}); });
+  // Nur per Direktnachricht: an den Discord Manager, ersatzweise an die Person, die gestartet hat. Nie in einen Kanal.
+  const client = s.guild.client;
+  let to = null;
+  for (const id of [...new Set([MANAGER_ID, s.startedBy])]) {
+    const u = await client.users.fetch(id).catch(() => null);
+    if (u && await u.send({ content: text, files, allowedMentions: { parse: [] } }).then(() => true).catch(() => false)) { to = u; break; }
   }
+  let failed = !to;
+  for (const [n, buf] of parts.entries()) { // Aufnahme als MP3, je Teil eine Nachricht
+    const name = `${base}-aufnahme${parts.length > 1 ? `-teil${n + 1}` : ''}.mp3`;
+    const ok = to && await to.send({ content: parts.length > 1 ? `Aufnahme, Teil ${n + 1} von ${parts.length}` : 'Aufnahme', files: [new AttachmentBuilder(buf, { name })] }).then(() => true).catch((err) => { console.error('[protokoll]', err.message); return false; });
+    if (!ok) { failed = true; saveLocal(base, name, buf); }
+  }
+  if (!to) { saveLocal(base, `${base}-roh.txt`, Buffer.from(`${title}\n\n${raw}\n`)); saveLocal(base, `${base}-zusammenfassung.md`, Buffer.from(`${title}\n\n${summary}\n`)); }
+  if (failed) await s.out.send({ content: `Das Protokoll vom ${title.replace('Protokoll ', '')} konnte nicht per Direktnachricht zugestellt werden (DMs geschlossen oder Datei zu groß). Die Dateien liegen auf dem Server in data/protokolle/${base}. Gesprochenes steht hier nicht.`, allowedMentions: { parse: [] } }).catch(() => {});
+}
+
+/** Notfall, wenn die Direktnachricht nicht ankommt: Datei auf den Server legen, damit nichts verloren geht. */
+function saveLocal(base, name, buf) {
+  try { const dir = new URL(`../data/protokolle/${base}/`, import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL(name, dir), buf); } catch (err) { console.error('[protokoll] Notfall-Speicher:', err.message); }
 }
 
 export async function stop(guild, reason = 'manuell') {
@@ -194,7 +211,7 @@ async function start(i) {
   if (!perms?.has(['ViewChannel', 'Connect'])) return `Der Bot darf ${channel} nicht betreten (Rechte „Kanal ansehen“ und „Verbinden“ fehlen).`;
   const conn = joinVoiceChannel({ channelId: channel.id, guildId: i.guildId, adapterCreator: i.guild.voiceAdapterCreator, selfDeaf: false, selfMute: true });
   try { await entersState(conn, VoiceConnectionStatus.Ready, 20_000); } catch { conn.destroy(); return 'Der Bot kommt nicht in den Kanal. Bitte versuche es noch einmal.'; }
-  const s = { guild: i.guild, mix: newMix(partLimit(i.guild)), conn, channelId: channel.id, channelName: channel.name, out: i.channel, startedBy: i.user.id, startedAt: Date.now(), lines: [], active: new Set(), pending: 0, errors: 0 };
+  const s = { guild: i.guild, mix: newMix(partLimit()), conn, channelId: channel.id, channelName: channel.name, out: i.channel, startedBy: i.user.id, startedAt: Date.now(), lines: [], active: new Set(), pending: 0, errors: 0 };
   sessions.set(i.guildId, s);
   conn.receiver.speaking.on('start', (userId) => { if (!i.guild.members.cache.get(userId)?.user.bot) listen(s, userId); });
   conn.on(VoiceConnectionStatus.Disconnected, async () => { // wurde aus dem Kanal geworfen: nicht wieder verbinden
@@ -209,8 +226,8 @@ async function start(i) {
     else if (emptySince && Date.now() - emptySince > EMPTY_MS) stop(i.guild, 'leer');
   }, 15_000);
   // Hinweis an alle im Kanal (der Sprachkanal hat einen eigenen Text-Chat)
-  await channel.send({ content: `**Ayvo nimmt dieses Gespräch auf.** Das Gesprochene wird in Text umgewandelt, als Protokoll mit Aufnahme (MP3) im Team gepostet und nicht weitergegeben. Wer das nicht möchte, verlässt bitte jetzt den Kanal.`, allowedMentions: { parse: [] } }).catch(() => {});
-  return `Der Bot schreibt jetzt in ${channel} mit. Zusammenfassung, rohes Transkript und die Aufnahme als MP3 kommen hierher, wenn du /protokoll stop eingibst. Den Hinweis auf die Aufnahme habe ich im Kanal gepostet.`;
+  await channel.send({ content: `**Ayvo nimmt dieses Gespräch auf.** Das Gesprochene wird in Text umgewandelt und mit der Aufnahme (MP3) per Direktnachricht an den Discord Manager geschickt, nicht in einen Kanal und nicht weitergegeben. Wer das nicht möchte, verlässt bitte jetzt den Kanal.`, allowedMentions: { parse: [] } }).catch(() => {});
+  return `Der Bot schreibt jetzt in ${channel} mit. Zusammenfassung, rohes Transkript und die Aufnahme als MP3 gehen nach /protokoll stop (oder am Ende der Besprechung) nur als Direktnachricht an den Discord Manager, nie in einen Kanal. Den Hinweis auf die Aufnahme habe ich im Sprachkanal gepostet.`;
 }
 
 export async function protokollCommand(i) {
@@ -221,7 +238,7 @@ export async function protokollCommand(i) {
     const s = sessions.get(i.guildId);
     if (!s) return i.editReply('Es läuft gerade kein Protokoll.');
     await stop(i.guild, 'manuell');
-    return i.editReply('Das Protokoll ist beendet und wurde gepostet.');
+    return i.editReply('Das Protokoll ist beendet und geht per Direktnachricht an den Discord Manager.');
   }
   if (sub === 'status') {
     const s = sessions.get(i.guildId), left = Math.max(0, LIMIT_MIN() * 60 - usedSeconds());

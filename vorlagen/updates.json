@@ -12,7 +12,7 @@
     "id": "team-protokoll-2026-12-15",
     "title": "Team-Update: Sprach-Protokoll",
     "version": "Team-Update 15.12.2026",
-    "new": "**/protokoll**: Der Bot tritt einem Sprachkanal bei und nimmt die Besprechung auf. Mit **/protokoll stop** gibt es die Zusammenfassung mit Beschlüssen und Aufgaben, das rohe Transkript und die Aufnahme als MP3\n**Hinweis im Kanal**: Beim Start postet der Bot, dass aufgenommen wird\n**Wer darf**: Founder, Co-Founder, Discord Manager und Management",
+    "new": "**/protokoll**: Der Bot tritt einem Sprachkanal bei und nimmt die Besprechung auf. Zusammenfassung mit Beschlüssen und Aufgaben, rohes Transkript und die Aufnahme als MP3 gehen **nur per Direktnachricht an den Discord Manager**, nie in einen Kanal\n**Hinweis im Kanal**: Beim Start postet der Bot, dass aufgenommen wird\n**Wer darf starten**: Founder, Co-Founder, Discord Manager und Management",
     "improved": "",
     "fixed": "",
     "removed": ""
