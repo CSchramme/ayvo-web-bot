@@ -13,7 +13,8 @@ const DIR = new URL('../data/legal/', import.meta.url);
 const MAX = 25 * 1024 ** 2; // 25 MB pro Dokument (Scans, PDFs)
 export const LEGAL_KINDS = { nda: 'Verschwiegenheitserklärung', contract: 'Vertrag', parents: 'Einverständnis der Eltern', other: 'Sonstiges' };
 state.legal ??= { docs: {} }; // id -> { user, name, kind, size, at, by }
-state.legal.email ??= 'cschramme@outlook.de'; // Kontakt-E-Mail für Impressum, Datenschutz und AGB, im Team-Panel änderbar
+state.legal.email ??= 'co-founder@ayvo-home.eu'; // Kontakt-E-Mail für Impressum, Datenschutz, AGB und die Beta-Geheimhaltung, im Team-Panel änderbar
+if (state.legal.email === 'cschramme@outlook.de') state.legal.email = 'co-founder@ayvo-home.eu'; // früherer Standard wird ersetzt, eigene Eingaben bleiben
 
 export const contactEmail = () => state.legal.email;
 /** POST /api/legal/email: neue Kontakt-E-Mail. Streng geprüft, weil sie roh in die Seiten eingesetzt wird. */
