@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support · Ayvo</title>
+  <meta name="description" content="Schreib dem Ayvo-Team. Wir antworten dir per E-Mail, ohne Discord.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#050507">
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/landing.css">
+  <link rel="stylesheet" href="/glass.css">
+  <script src="/landing.js" defer></script>
+  <script src="/support.js" defer></script>
+  <script src="/cookie.js" defer></script>
+</head>
+<body class="landing">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Ayvo Startseite"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
+    <a class="btn" href="/"><span data-icon="arrow-left"></span>Zur Startseite</a>
+  </header>
+
+  <main class="sp">
+    <h1>Wir helfen <span class="chrome">dir weiter.</span></h1>
+    <p class="sp-lead">Schreib uns, was du brauchst. Wir antworten dir per E-Mail, du brauchst dafür kein Discord. Auf unsere Mails kannst du einfach antworten.</p>
+
+    <form id="sp-form" class="sp-form" novalidate>
+      <div class="sp-grid">
+        <label class="sp-f">Name<input name="name" type="text" autocomplete="name" maxlength="60" required></label>
+        <label class="sp-f">E-Mail-Adresse<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" required></label>
+      </div>
+      <label class="sp-f">Worum geht es?
+        <select name="category" required>
+          <option value="general">Allgemeine Frage</option>
+          <option value="tech">Technischer Support</option>
+          <option value="bug">Fehler melden</option>
+          <option value="shop">Shop und Bestellung</option>
+        </select>
+      </label>
+      <label class="sp-f">Betreff<input name="subject" type="text" maxlength="120" required></label>
+      <label class="sp-f">Deine Nachricht<textarea name="message" rows="7" maxlength="4000" required></textarea></label>
+      <input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label class="wait-check"><input name="consent" type="checkbox"><span>Ich stimme zu, dass Ayvo meine Angaben verarbeitet, um mein Anliegen zu bearbeiten, und mir dazu per E-Mail antwortet. Mehr in der <a href="/datenschutz#support">Datenschutzerklärung</a>.</span></label>
+      <p id="sp-msg" class="wait-msg" role="status" aria-live="polite"></p>
+      <button class="btn btn-primary btn-xl" type="submit">Nachricht senden</button>
+    </form>
+
+    <section id="sp-done" class="sp-done card" hidden>
+      <h2>Danke, wir haben deine Nachricht.</h2>
+      <p>Dein Ticket hat die Nummer <strong id="sp-num"></strong>. Wir melden uns per E-Mail. Schau auch im Spam-Ordner nach, falls nichts ankommt.</p>
+      <a class="btn btn-xl" href="/">Zur Startseite</a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>
+    <nav class="footer-links" aria-label="Weitere Seiten">
+      <a href="/">Startseite</a>
+      <a href="/impressum">Impressum</a>
+      <a href="/datenschutz">Datenschutz</a>
+      <a href="/agb">AGB</a>
+    </nav>
+    <p class="muted small">© <span id="year">2026</span> Ayvo</p>
+  </footer>
+</body>
+</html>

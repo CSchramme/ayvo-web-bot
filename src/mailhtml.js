@@ -35,7 +35,9 @@ export function body(text) {
  * Komplette HTML-Mail. opts: { title (große Überschrift), text (Markdown), preheader, site (https://ayvo-home.eu), unsubscribe (Link oder ''),
  * reason (Satz, warum man die Mail bekommt) }.
  */
-export function render({ title, text, preheader = '', site, unsubscribe = '', reason = '' }) {
+export const plainBody = (text) => String(text).replace(/\r/g, '').split(/\n{2,}/).map((p) => `<p style="margin:0 0 18px;font:400 16px/1.65 ${FONT};color:${C.text}">${esc(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
+
+export function render({ title, text, bodyHtml = '', preheader = '', site, unsubscribe = '', reason = '' }) {
   const logo = `${site}/logo.png`;
   const foot = [
     reason && `<p style="margin:0 0 10px">${esc(reason)}${unsubscribe ? ` <a href="${esc(unsubscribe)}" style="color:${C.mute};text-decoration:underline">Abmelden</a>` : ''}</p>`,
@@ -54,7 +56,7 @@ export function render({ title, text, preheader = '', site, unsubscribe = '', re
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="3" bgcolor="#5b7be0" style="height:3px;font-size:0;line-height:0;background:linear-gradient(90deg,#3c64dc,#8a5ae6)">&nbsp;</td></tr>
 <tr><td style="padding:36px 34px 30px">
 <h1 style="margin:0 0 22px;font:650 28px/1.2 ${FONT};letter-spacing:-0.02em;color:${C.head}">${esc(title)}</h1>
-${body(text)}
+${bodyHtml || body(text)}
 </td></tr></table></td></tr>
 <tr><td style="padding:22px 8px 0;font:400 12.5px/1.6 ${FONT};color:${C.mute};text-align:center">${foot}</td></tr>
 </table></td></tr></table></body></html>`;

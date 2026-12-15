@@ -14,6 +14,7 @@ import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { protokollCommand } from './protokoll.js';
 import { demoCommand } from './demoapp.js';
+import { startInbox } from './websupport.js';
 import { onVoiceTime, startVoiceTime } from './voicetime.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
@@ -69,6 +70,7 @@ client.once(Events.ClientReady, async () => {
   await resumeVoice(guild);
   startVoiceTime(guild);
   syncTeam(guild).catch(console.error);
+  startInbox(client); // Online-Support: Antworten der Kunden aus dem Postfach holen
   backfillDots(client).catch(console.error); // Statuspunkt an alten offenen Tickets nachziehen
   backfillApplications(guild).catch(console.error); // laufende Bewerbungen ohne KI-Zusammenfassung nachholen
   refreshPeoplePanels(guild); // feste Büros, Rezeption und Zuständigkeiten nach dem Start abgleichen

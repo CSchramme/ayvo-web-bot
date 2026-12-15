@@ -3,6 +3,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, PermissionFlagsBits,
   TextInputStyle, ThreadAutoArchiveDuration,
 } from 'discord.js';
+import { mailClosed, mailReply } from './websupport.js';
 import { APPLY_PING, CALLS, DEV_ROLES, DEV_TICKET_TYPES, STAFF, TICKET_PING, TICKET_TYPES } from './config.js';
 import { withEmojis } from './posts.js';
 import { awayNow } from './away.js';
@@ -162,6 +163,43 @@ export async function openThread(guild, member, type, subject, details, pingKeys
   return thread;
 }
 
+/** Ticket von der Website (Online-Support): Der Kunde ist nicht auf Discord, alles läuft über E-Mail. Gibt den Ticket-Eintrag zurück. */
+export async function openWebThread(guild, { name, email, label, subject, message }) {
+  const num = String(++state.ticketCount).padStart(4, '0');
+  save();
+  const support = guild.channels.cache.get(state.channels.support);
+  const thread = await support.threads.create({
+    name: dotName(`${num} · Online · ${name}`, 'open'), type: ChannelType.PrivateThread, invitable: false,
+    autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek, reason: `Online-Support ${num}`,
+  });
+  const ticket = state.tickets[thread.id] = {
+    num, type: 'online', subject, details: message, createdAt: Date.now(),
+    user: `web:${num}`, userName: name, userTag: 'Online-Support', userAvatar: null, web: { e: email, ids: [] },
+  };
+  save();
+  const pick = (await activeTeam(guild, ticket)).sort((a, b) => openLoad(a.id) - openLoad(b.id) || lastActive.get(b.id) - lastActive.get(a.id))[0];
+  if (pick) {
+    Object.assign(ticket, { claimedBy: pick.id, claimedByName: pick.displayName, claimedAt: Date.now(), assignedAuto: true });
+    save();
+    await thread.members.add(pick.id).catch(() => {});
+    setDot(thread, 'work');
+  }
+  const ping = teamPing(TICKET_PING.filter((k) => k !== 'moderator'));
+  await thread.send(card({
+    sections: [
+      `## ${em('ticket')} Ticket #${num} · Online-Support\n**Von:** ${name} (schreibt per E-Mail, kein Discord)\n**Kategorie:** ${label}\n**Betreff:** ${subject}` +
+        (pick ? `\n<@${pick.id}> kümmert sich darum.` : ''),
+      `>>> ${message.slice(0, 3500)}`,
+      'Jede Antwort in diesem Thread geht automatisch per E-Mail an den Kunden, auch Antworten aus dem Team-Panel. Eine interne Notiz beginnt mit `//`, sie bleibt hier im Team. Antwortet der Kunde, erscheint seine Mail hier.',
+    ],
+    rows: [new ActionRowBuilder().addComponents(button('ticket:claim', 'Übernehmen', 'support'), button('ticket:close', 'Ticket schließen', 'schloss', ButtonStyle.Danger))],
+    mentions: { users: pick ? [pick.id] : [] },
+  }));
+  if (ping.ids.length) await thread.send({ content: `${ping.text} · neues Online-Ticket`, allowedMentions: { roles: ping.ids } }).catch(console.error);
+  log(guild, card({ sections: [`### ${em('ticket')} Online-Ticket #${num} eröffnet\n**Von:** ${name}\n**Kategorie:** ${label}\n**Betreff:** ${subject}\n**Thread:** ${thread}`] }));
+  return ticket;
+}
+
 /** Offenes Ticket eines Users (für die Website ohne Interaction). */
 export const openTicketFor = (client, userId) => openTicketOf(client, userId);
 
@@ -285,7 +323,8 @@ Danke, dass du dich an den Ayvo Support gewandt hast. ` +
 von <@${member.id}> · <#${id}>${why}${file ? '' : '\n-# Kein Transkript: Der Verlauf konnte nicht gelesen werden.'}`],
     attachments: file ? [file] : [],
   }));
-  if (file) {
+  if (t.web) mailClosed(t).catch(console.error);
+  else if (file) {
     client.users.send(t.user, card({
       sections: [`### ${em('schloss')} Dein Ticket #${t.num} wurde geschlossen${why}
 Im Anhang findest du den kompletten Verlauf zum Nachlesen. Neue Fragen? Öffne jederzeit ein neues Ticket in <#${state.channels.support}>.`],
@@ -447,6 +486,10 @@ export async function onTicketActivity(msg) {
 }
 
 export async function notifyOwner(thread, t, from, content = '') {
+  if (t.web) { // Online-Support: jede Antwort als Mail, ohne Pause
+    const text = String(content).trim() || '(Anhang oder Bild: Das Team hat eine Datei geschickt. Bitte frag in deiner Antwort nach, wir senden sie dir dann zu.)';
+    return mailReply(t, from, text).catch(() => thread.send({ content: 'Die Mail an den Kunden konnte nicht gesendet werden. Bitte versuche es gleich noch einmal oder melde das dem Management.' }).catch(() => {}));
+  }
   const now = Date.now();
   if (now - (ownerSeen.get(thread.id) ?? t.createdAt ?? 0) < AWAY_MS || now - (dmSent.get(thread.id) ?? 0) < AWAY_MS) return;
   dmSent.set(thread.id, now);

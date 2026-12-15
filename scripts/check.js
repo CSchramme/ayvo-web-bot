@@ -16,6 +16,7 @@ import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
 import { codeFor } from '../src/demoapp.js';
+import { clean as cleanReply, submit as submitSupport, supportMailEnabled } from '../src/websupport.js';
 
 // Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
 const roleKeys = new Set(ROLES.map((r) => r.key));
@@ -382,6 +383,14 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   const nobody = { id: '1'.repeat(17), roles: { cache: { has: () => false } } };
   const [code, out] = codeFor(nobody.id, 'Test', { create: true }, nobody);
   assert.ok(code === 403 && out.locked || code === 503, 'nicht freigeschaltete Personen bekommen keinen Code');
+}
+
+// Online-Support: ohne Postfach kein Ticket, Antwortmails werden vom Zitat befreit
+{
+  assert.ok(!supportMailEnabled(), 'in der Prüfung ist kein Support-Postfach eingerichtet');
+  assert.equal((await submitSupport({ name: 'A', email: 'a@example.com', category: 'tech', subject: 'Hallo', message: 'x'.repeat(20), consent: true }, 'sup-ip', null, null))[0], 503, 'ohne Postfach meldet das Formular, dass es nicht erreichbar ist');
+  assert.equal(cleanReply('Danke, das klappt.\n\nAm 3.1.2027 schrieb Ayvo Support:\n> alter Text\nmehr alter Text'), 'Danke, das klappt.', 'Zitat wird abgeschnitten');
+  assert.equal(cleanReply('Ja\n> zitiert\nNein'), 'Ja\nNein', 'Zitatzeilen fallen weg');
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

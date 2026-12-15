@@ -385,6 +385,7 @@ export const TICKET_TYPES = {
   tech:    { label: 'Technischer Support', emoji: 'einstellungen' },
   bug:     { label: 'Fehler melden', emoji: 'bug' },
   partner: { label: 'Partnerschaft & Presse', emoji: 'link' },
+  online:  { label: 'Online-Support', emoji: 'info', web: true }, // kommt von der Website, nie aus dem Discord-Panel
   apply:   { label: 'Bewerbung', emoji: 'community',
     subject: ['Für welche Rolle?', 'z.B. Support, Moderator oder Developer'],
     details: ['Über dich', 'Alter, Erfahrung, warum du ins Team möchtest und wie viel Zeit du hast'] },

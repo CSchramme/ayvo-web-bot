@@ -21,7 +21,8 @@ import { runSetup } from './setup.js';
 import { adminSetTeamData, requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { awayList, endAway, setAway } from './away.js';
-import { activeTeam, assign, claim, close, closeRequest, isStaff, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
+import { activeTeam, assign, claim, close, closeRequest, isStaff, openWebThread, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
+import { submit as submitSupport } from './websupport.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
 import { canDev, devApi, isDevLead } from './devboard.js';
@@ -53,7 +54,7 @@ const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
 // Die Hauptdomain ohne team. (z.B. ayvo-home.eu) zeigt die öffentliche Seite, bis es dort eine eigene Produktseite gibt
 const APEX = /^team\./.test(new URL(PUBLIC_URL).hostname) ? new URL(PUBLIC_URL).hostname.slice(5) : null;
-const APEX_FILES = ['/app.css', '/landing.css', '/landing.js', '/cookie.js', '/cookie.css', '/glass.css', '/logo.png', '/ayvo-standard.woff2', '/favicon.png', '/og.png', '/api/public', '/impressum', '/datenschutz', '/agb'];
+const APEX_FILES = ['/app.css', '/landing.css', '/landing.js', '/cookie.js', '/cookie.css', '/glass.css', '/support.js', '/logo.png', '/ayvo-standard.woff2', '/favicon.png', '/og.png', '/api/public', '/impressum', '/datenschutz', '/agb'];
 // Öffentliche Hauptadresse für Suchmaschinen (canonical, Sitemap, Vorschaubild)
 const SITE = APEX ? `https://${APEX}` : PUBLIC_URL;
 // Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.
@@ -111,7 +112,7 @@ const FILES = {
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
-  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
+  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/support': 'web/support.html', '/support.js': 'web/support.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
 };
@@ -494,7 +495,7 @@ export async function handle(req, res, client, guild) {
     if (req.method === 'GET' && path === '/') return file(res, 'web/landing.html');
     if (req.method === 'GET' && path === '/robots.txt') return text(res, `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
     if (req.method === 'GET' && path === '/sitemap.xml') return text(res, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url><url><loc>${SITE}/warteliste</loc></url><url><loc>${SITE}/impressum</loc></url><url><loc>${SITE}/datenschutz</loc></url><url><loc>${SITE}/agb</loc></url></urlset>\n`, 'application/xml');
-    if (!(req.method === 'GET' && APEX_FILES.includes(path)) && path !== '/api/warteliste' && path !== '/warteliste' && !path.startsWith('/warteliste/')) return redirect(res, `${PUBLIC_URL}${path}${url.search}`);
+    if (!(req.method === 'GET' && APEX_FILES.includes(path)) && path !== '/api/warteliste' && path !== '/warteliste' && path !== '/support' && path !== '/api/support' && !path.startsWith('/warteliste/')) return redirect(res, `${PUBLIC_URL}${path}${url.search}`);
   } else if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
     // 302 statt 301: Browser merken sich die Weiterleitung nicht, falls die Domain später eine eigene Seite bekommt
     res.writeHead(302, { ...HEADERS, Location: `${PUBLIC_URL}${path}${url.search}` });
@@ -700,6 +701,12 @@ export async function handle(req, res, client, guild) {
   const bm = path.match(/^\/bewerbung(?:en|\/(\d{1,6}))$/);
   if (req.method === 'GET' && bm) return applicationsPage(req, res, url, guild, bm[1]);
   // Warteliste: ohne Login. Eintragen, Bestätigen und Abmelden (src/warteliste.js)
+  if (path === '/api/support' && req.method === 'POST') { // Online-Support: ohne Login, Ticket im Discord, Antworten per Mail
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').pop().trim();
+    const [code, out] = await submitSupport(await jsonBody(req, 10_000), ip, guild, openWebThread);
+    return send(res, code, out);
+  }
   if (path === '/api/warteliste' && req.method === 'GET') return send(res, 200, waitlist.publicCount());
   if (path === '/api/warteliste' && req.method === 'POST') {
     if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });

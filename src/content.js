@@ -78,7 +78,7 @@ export const supportPanel = () => card({
   footer: 'Bitte teile niemals Passwörter oder Zugangsdaten, auch nicht im Ticket.',
   // Zweite Zeile: höchstens 5 Buttons pro Zeile
   // Bewerbung: mit Team-Panel über das Formular auf der Website (PDF für das Team), sonst als Ticket.
-  rows: [row(...Object.entries(TICKET_TYPES).map(([k, t]) => (k === 'apply' && webUrl('/bewerben')
+  rows: [row(...Object.entries(TICKET_TYPES).filter(([, t]) => !t.web).map(([k, t]) => (k === 'apply' && webUrl('/bewerben')
     ? linkButton(t.label, webUrl('/bewerben'), t.emoji)
     : button(`ticket:open:${k}`, t.label, t.emoji)))),
     row(button('complaint:open', 'Teambeschwerde', 'warnung'))],
