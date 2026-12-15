@@ -1,7 +1,8 @@
 // Ayvo Shop (Server): Katalog, Bestellungen und Verwaltung. Preise rechnet immer der Server, der Browser schickt nur Auswahl und Mengen.
 // Alles liegt in data/state.json unter state.shop (nicht im Repo). Es gibt keinen Zahlungsanbieter: nur Anfrage und Vorkasse.
+import { createHash } from 'node:crypto';
 import { contactEmail } from './legal.js';
-import { limited } from './mail.js';
+import { limited, seal, unseal } from './mail.js';
 import { mailEnabled, sendSystemMail } from './sysmail.js';
 import { save, state } from './ui.js';
 import { canVault } from './vault.js';
@@ -10,6 +11,16 @@ state.shop ??= {};
 const S = state.shop;
 S.seq ??= 0; S.orders ??= {}; S.products ??= {}; S.mounts ??= {}; S.extras ??= {}; S.bank ??= {};
 S.shipping ??= {}; S.payments ??= { anfrage: true, vorkasse: true };
+
+// Kundendaten liegen verschlüsselt (AES-256-GCM) in state.json. Schlüssel: SHOP_SECRET, sonst VAULT_SECRET oder MAIL_SECRET. Ohne Schlüssel keine Bestellungen.
+const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
+const KEY = secret ? createHash('sha256').update(secret).digest() : null;
+const sealCustomer = (c) => seal(JSON.stringify(c), KEY);
+const openCustomer = (c) => {
+  if (typeof c !== 'string') return c; // älterer Eintrag im Klartext
+  try { return JSON.parse(unseal(c, KEY)); } catch { return { name: '(nicht lesbar: Schlüssel geändert?)', email: '', phone: '', street: '', zip: '', city: '', country: '', note: '' }; }
+};
+if (KEY) { let moved = false; for (const o of Object.values(S.orders)) if (typeof o.customer !== 'string') { o.customer = sealCustomer(o.customer); moved = true; } if (moved) save(); }
 
 /** Verwaltung: wer auch den Passwort-Tresor sieht (Founder, Co-Founder, Discord Manager, Management). */
 export const canShopAdmin = canVault;
@@ -105,9 +116,10 @@ export function placeOrder(body, ip) {
   if (customer.street.length < 3 || !/^[0-9A-Za-z -]{4,10}$/.test(customer.zip) || customer.city.length < 2) return [400, { error: 'Bitte gib Straße, Postleitzahl und Ort an.' }];
   if (body.agree !== true) return [400, { error: 'Bitte bestätige AGB und Datenschutz.' }];
 
+  if (!KEY) return [503, { error: 'Bestellungen sind gerade nicht möglich: Der Shop ist noch nicht fertig eingerichtet.' }];
   const number = `AY-${new Date().getFullYear()}-${String(++S.seq).padStart(4, '0')}`;
   const at = Date.now();
-  S.orders[number] = { number, at, status: 'neu', note: '', customer, items, itemsCents, shipping: { id: ship.id, label: ship.label, cents: shipCents },
+  S.orders[number] = { number, at, status: 'neu', note: '', customer: sealCustomer(customer), items, itemsCents, shipping: { id: ship.id, label: ship.label, cents: shipCents },
     totalCents: itemsCents + shipCents, payment: pay.id, history: [{ at, status: 'neu', by: 'Shop' }] };
   save();
   const o = S.orders[number];
@@ -132,7 +144,7 @@ const ibanOk = (s) => { // Prüfsumme nach ISO 13616
 };
 
 function adminView() {
-  const orders = Object.values(S.orders).sort((a, b) => b.at - a.at);
+  const orders = Object.values(S.orders).sort((a, b) => b.at - a.at).map((o) => ({ ...o, customer: openCustomer(o.customer) }));
   const live = orders.filter((o) => o.status !== 'storniert');
   const sum = (list) => list.reduce((s, o) => s + o.totalCents, 0) / 100;
   const byProduct = {};
