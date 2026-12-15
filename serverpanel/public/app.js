@@ -51,7 +51,7 @@ const current = () => S.list.find((x) => x.container === S.sel);
 function renderRack() {
   $('#rack').replaceChildren(...S.list.map((s, i) => h('li', {}, h('button', {
     className: 'unit', type: 'button', 'aria-current': String(s.container === S.sel), onclick: () => { S.sel = s.container; history.replaceState(null, '', `#${s.container}`); render(true); },
-  }, h('span', { className: `led ${s.state}`, 'aria-hidden': 'true' }), h('span', { className: 'unit-no' }, String(i + 1).padStart(2, '0')),
+  }, h('span', { className: `led ${s.state}`, 'aria-hidden': 'true' }),
   h('span', {}, h('span', { className: 'unit-name' }, s.label), h('span', { className: 'unit-meta' }, s.state === 'running' && s.mem != null ? `${mb(s.mem).join(' ')} · ${s.cpu.toFixed(1).replace('.', ',')} %` : STATE[s.state] ?? s.state))))));
   const on = S.list.filter((s) => s.state === 'running').length;
   const mem = S.list.reduce((t, s) => t + (s.mem ?? 0), 0);

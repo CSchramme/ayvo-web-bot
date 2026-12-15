@@ -68,20 +68,19 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .section h2 { font-size: clamp(30px, 3.6vw, 44px); font-weight: 650; line-height: 1.1; }
 .section-lead { margin: 18px 0 30px; max-width: 520px; color: var(--text-2); font-size: 16.5px; line-height: 1.65; }
 
-.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 44px; }
-.feature { padding: 30px; transition: border-color 0.2s, transform 0.2s; }
-.feature:hover { border-color: var(--line-strong); transform: translateY(-3px); }
-.feature-icon {
-  width: 48px; height: 48px; margin-bottom: 22px; border-radius: 14px; display: grid; place-items: center;
-  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line-strong);
-}
-.feature-icon .icon { width: 22px; height: 22px; }
-.feature h3 { font-size: 19px; font-weight: 600; }
-.feature p { margin: 10px 0 0; color: var(--muted); line-height: 1.6; }
+/* Merkmale als ruhige Zeilen wie ein Datenblatt, keine Kachelreihe */
+.features { margin-top: 56px; border-top: 1px solid var(--line-strong); }
+.feature { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; align-items: baseline; padding: 34px 0; border-bottom: 1px solid var(--line); }
+.feature:last-child { border-bottom: 0; }
+.feature-icon { color: var(--muted); transition: color 0.25s; }
+.feature-icon .icon { width: 24px; height: 24px; translate: 0 4px; }
+.feature:hover .feature-icon { color: var(--text); }
+.feature h3 { font-size: clamp(22px, 2.3vw, 30px); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.feature p { margin: 0; max-width: 52ch; color: var(--text-2); font-size: 16.5px; line-height: 1.65; }
 
 .split { display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: center; }
-.perks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.perks li { display: flex; gap: 14px; padding: 22px; }
+.perks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+.perks li { display: flex; gap: 16px; padding: 24px 0; border-top: 1px solid var(--line); }
 .perks .icon { width: 22px; height: 22px; margin-top: 2px; color: var(--text-2); }
 .perks b { font-weight: 600; }
 .perks p { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
@@ -116,7 +115,8 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   .hero, .split, .join { grid-template-columns: 1fr; }
   .hero { min-height: 0; padding-top: 40px; gap: 48px; }
   .device { transform: none; }
-  .features { grid-template-columns: 1fr; }
+  .feature { grid-template-columns: 32px minmax(0, 1fr); gap: 10px 16px; padding: 26px 0; }
+  .feature p { grid-column: 2; }
   .join > .btn { grid-column: auto; }
   .steps { grid-row: auto; }
 }
@@ -134,7 +134,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .pulse { animation: none; }
-  .feature, .feature:hover { transition: none; transform: none; }
+  .feature-icon { transition: none; }
 }
 
 /* ---------- Bewegung auf der Startseite ----------
@@ -252,13 +252,12 @@ body.home { overflow-x: clip; } /* Raster und Schein ragen seitlich hinaus: kein
     opacity: 1; translate: none;
     transition: opacity 0.9s var(--ease-out) var(--d, 0ms), translate 0.9s var(--ease-out) var(--d, 0ms), border-color 0.2s, transform 0.25s var(--ease-out);
   }
-  .motion .feature:hover, .motion .perks li:hover { transform: translateY(-4px); }
   .motion .steps::before { transform: scaleY(0); transition: transform 1.4s var(--ease-out) 0.3s; }
   .motion .steps.in::before { transform: none; }
   .motion .steps li::before { transform: scale(0); transition: transform 0.6s var(--ease-spring) var(--d, 0ms); }
   .motion .steps li.in::before { transform: none; }
-  .motion .feature-icon { transition: transform 0.4s var(--ease-spring), background 0.3s; }
-  .motion .feature:hover .feature-icon { transform: rotate(-6deg) scale(1.08); background: rgba(255, 255, 255, 0.1); }
+  .motion .feature-icon .icon { transition: transform 0.4s var(--ease-spring); }
+  .motion .feature:hover .feature-icon .icon { transform: rotate(-6deg) scale(1.08); }
   .home .btn-primary.btn-xl { position: relative; overflow: hidden; }
   .home .btn-primary.btn-xl::after { /* Lichtstreif über die Hauptknöpfe */
     content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%) skewX(-20deg);
