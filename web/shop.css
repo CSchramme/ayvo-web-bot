@@ -74,7 +74,7 @@ section { padding: clamp(56px, 9vw, 112px) 0 0; }
 /* Vier Eigenschaften, groß gesetzt */
 .feats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 3vw, 44px); padding-top: clamp(64px, 10vw, 128px); }
 .feat .icon { width: 30px; height: 30px; margin-bottom: 18px; color: var(--text-2); }
-.feat h3 { font-size: clamp(20px, 2vw, 24px); line-height: 1.15; margin-bottom: 10px; }
+.feat h2 { font-size: clamp(20px, 2vw, 24px); line-height: 1.15; margin-bottom: 10px; }
 .feat p { margin: 0; color: var(--muted); line-height: 1.55; }
 
 /* Konfigurator: Bild bleibt stehen, Auswahl scrollt */
