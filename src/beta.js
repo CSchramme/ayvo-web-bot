@@ -173,7 +173,7 @@ function view(userId, head) {
     button(`beta:accept:${userId}`, 'Annehmen', 'erfolg', ButtonStyle.Success),
     button(`beta:decline:${userId}`, 'Ablehnen', 'fehler', ButtonStyle.Danger));
   if (b.status === 'offen') return card({ sections: [head], rows: [buttons] });
-  if (b.status === 'ausgelost') return card({ sections: [head, `${em('info')} **Ausgelost** <t:${Math.floor(b.drawnAt / 1000)}:R> · ${signedNda(userId) ? 'Geheimhaltungsvereinbarung bestätigt' : 'wartet auf die Geheimhaltungsvereinbarung'}`], rows: [new ActionRowBuilder().addComponents(button(`beta:decline:${userId}`, 'Zurückziehen', 'fehler', ButtonStyle.Danger))] });
+  if (b.status === 'ausgelost') return card({ sections: [head, `${em('info')} **Ausgelost** <t:${Math.floor(b.drawnAt / 1000)}:R> · ${signedNda(userId) ? 'Geheimhaltungsvereinbarung bestätigt' : 'wartet auf die Geheimhaltungsvereinbarung'}\nDiscord-ID: \`${userId}\``], rows: [new ActionRowBuilder().addComponents(button(`beta:decline:${userId}`, 'Zurückziehen', 'fehler', ButtonStyle.Danger))] });
   if (b.status === 'warteliste') return card({ sections: [head, `${em('info')} **Warteliste** seit <t:${Math.floor(b.waitAt / 1000)}:R>, gesetzt von <@${b.by}>${note}`], rows: [buttons] });
   return card({ sections: [head, `${em(b.status === 'angenommen' ? 'erfolg' : 'fehler')} **${STATUS[b.status]}** von <@${b.by}> <t:${Math.floor(b.decidedAt / 1000)}:R>${note}`] });
 }
@@ -195,7 +195,7 @@ export async function submitBeta(i) {
   state.betaApps[i.user.id] = { at: Date.now(), status: 'offen', name: i.member.displayName, setup: raw('setup'), why: raw('why'), time: raw('time') };
   save();
   const head = `### ${em('beta')} Beta-Bewerbung von <@${i.user.id}>\n` +
-    `Auf dem Server seit <t:${Math.floor(i.member.joinedTimestamp / 1000)}:D>\n\n` +
+    `Auf dem Server seit <t:${Math.floor(i.member.joinedTimestamp / 1000)}:D> · Discord-ID: \`${i.user.id}\`\n\n` +
     `**Setup**\n${f('setup')}\n\n**Warum testen**\n${f('why')}\n\n**Zeit**\n${f('time')}`;
   const msg = await channel.send(view(i.user.id, head));
   state.betaApps[i.user.id].msg = msg.id;

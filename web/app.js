@@ -1805,6 +1805,7 @@ function renderDemoAccess() {
   $('#da-list').replaceChildren(...(d.rows.length ? d.rows.map((r) => h('div', { class: 'da-row' }, avatar(r, 'sm'),
     h('div', { class: 'da-main' }, h('strong', {}, r.name), h('span', { class: 'muted small' }, [r.source === 'beta' ? 'Beta-Tester' : r.allowed ? 'von Hand freigeschaltet' : '', r.nda ? 'NDA bestätigt' : 'NDA offen', r.hasCode ? `Code geholt am ${day(r.codeAt)}` : 'noch kein Code', r.blocked ? 'gesperrt' : ''].filter(Boolean).join(' · '))),
     h('div', { class: 'da-actions' },
+      h('button', { class: 'btn btn-icon', type: 'button', title: 'Discord-ID kopieren', 'aria-label': `Discord-ID von ${r.name} kopieren`, onclick: () => copyText(r.id, `Discord-ID von ${r.name} kopiert.`) }, icon('copy')),
       r.blocked ? btn('Entsperren', () => demoAct({ userId: r.id, action: 'unblock' })) : [
         r.hasCode ? btn('Zurücksetzen', () => confirm(`Den Code von ${r.name} löschen? Er gilt danach nicht mehr, die Person kann einen neuen holen.`) && demoAct({ userId: r.id, action: 'reset' })) : null,
         r.allowed ? btn('Freigabe entfernen', () => demoAct({ userId: r.id, action: 'unallow' })) : null,
@@ -1820,7 +1821,7 @@ function setupDemoAccess() {
       try {
         const { people } = await api('/api/demo/access', { action: 'search', q });
         $('#da-results').replaceChildren(...people.map((p) => h('div', { class: 'da-row' }, avatar(p, 'sm'), h('div', { class: 'da-main' }, h('strong', {}, p.name), h('span', { class: 'muted small' }, `@${p.tag}`)),
-          h('div', { class: 'da-actions' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: async () => { $('#da-search').value = ''; $('#da-results').replaceChildren(); await demoAct({ userId: p.id, action: 'allow' }); toast(`${p.name} ist freigeschaltet.`); } }, 'Freischalten')))));
+          h('div', { class: 'da-actions' }, h('button', { class: 'btn btn-icon', type: 'button', title: 'Discord-ID kopieren', 'aria-label': `Discord-ID von ${p.name} kopieren`, onclick: () => copyText(p.id, `Discord-ID von ${p.name} kopiert.`) }, icon('copy')), h('button', { class: 'btn btn-primary', type: 'button', onclick: async () => { $('#da-search').value = ''; $('#da-results').replaceChildren(); await demoAct({ userId: p.id, action: 'allow' }); toast(`${p.name} ist freigeschaltet.`); } }, 'Freischalten')))));
       } catch (err) { toast(err.message); }
     }, 250);
   });
@@ -1866,6 +1867,7 @@ function renderBeta() {
     return h('article', { class: 'card beta-item' },
       h('div', { class: 'beta-item-head' }, avatar(a), h('strong', {}, a.name),
         a.pos ? h('span', { class: 'dev-tag' }, `Platz ${a.pos}`) : null,
+        h('button', { class: 'btn btn-icon', type: 'button', title: 'Discord-ID kopieren', 'aria-label': `Discord-ID von ${a.name} kopieren`, onclick: () => copyText(a.id, `Discord-ID von ${a.name} kopiert.`) }, icon('copy')),
         h('span', { class: `status ${BT_CLS[a.status]}` }, d.labels[a.status]),
         a.url && h('a', { class: 'btn btn-icon', href: a.url, target: '_blank', rel: 'noopener', title: 'In Discord ansehen', 'aria-label': 'In Discord ansehen' }, icon('external'))),
       h('p', { class: 'muted small' }, [`Beworben ${rel(a.at)}`,
