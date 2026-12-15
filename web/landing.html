@@ -176,20 +176,31 @@
     <button type="button" class="assistant-btn" aria-expanded="false" aria-controls="assistant-panel" aria-label="Ayvo Assistent öffnen"><span class="eyes" aria-hidden="true"><i></i><i></i></span></button>
   </div>
 
-  <footer class="footer">
-    <div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>
-    <nav class="footer-links" aria-label="Weitere Seiten">
-      <a href="#community" data-invite>Discord</a>
+  <footer class="footer footer-grid">
+    <div class="footer-brand">
+      <div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>
+      <p class="muted small">Die ruhige Oberfläche für Home Assistant.</p>
+    </div>
+    <nav class="footer-col" aria-labelledby="fc-ayvo">
+      <h2 id="fc-ayvo">Ayvo</h2>
+      <a href="#warteliste">Warteliste</a>
       <a href="%SHOP%">Shop</a>
-      <a href="/befehle">Wer macht was</a>
+      <a href="#community" data-invite>Discord</a>
+    </nav>
+    <nav class="footer-col" aria-labelledby="fc-team">
+      <h2 id="fc-team">Team</h2>
       <a href="/bewerben">Bewerben</a>
+      <a href="/befehle">Wer macht was</a>
       <a href="/panel">Team-Panel</a>
       <a href="/teamdaten">Teamdaten</a>
+    </nav>
+    <nav class="footer-col" aria-labelledby="fc-recht">
+      <h2 id="fc-recht">Rechtliches</h2>
       <a href="/impressum">Impressum</a>
       <a href="/datenschutz">Datenschutz</a>
       <a href="/agb">AGB</a>
     </nav>
-    <p class="muted small">© <span id="year">2026</span> Ayvo</p>
+    <p class="footer-copy muted small">© <span id="year">2026</span> Ayvo</p>
   </footer>
 </body>
 </html>
