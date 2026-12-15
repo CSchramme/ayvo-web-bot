@@ -7,6 +7,7 @@ import {
 import { ActionRowBuilder, ButtonStyle, ChannelType, PermissionFlagsBits as P } from 'discord.js';
 import { STAFF, TICKET_PING } from './config.js';
 import { ACTIVE_MINUTES, activeTeam, isStaff } from './tickets.js';
+import { isRecording } from './protokoll.js';
 import { asset, button, card, em, ephemeral, save, state, teamPing } from './ui.js';
 
 const REMINDER_MS = 60_000;     // Erinnerungsansage, solange jemand wartet
@@ -56,6 +57,7 @@ async function notify(member, channel) {
 
 async function joined(member, channel) {
   await notify(member, channel); // zuerst das Team informieren, auch falls die Ansage scheitert
+  if (isRecording(channel.guild.id)) return; // der Bot schreibt gerade in einem anderen Kanal mit und kann nicht zugleich im Warteraum sein
   await connect(channel);
   await new Promise((r) => setTimeout(r, 1000)); // der Client des Users braucht kurz, bis er Audio empfängt
   play('warteraum');

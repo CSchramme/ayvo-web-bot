@@ -1,5 +1,5 @@
 // Slash-Commands (nur auf dem Ayvo-Server). Der Bot registriert sie, die Website zeigt sie unter /befehle.
-import { InteractionContextType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { ChannelType, InteractionContextType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { CALLS } from './config.js';
 
 const pingOption = (c) => c.addBooleanOption((o) => o.setName('ping').setDescription('Abonnenten der Rolle benachrichtigen'));
@@ -80,6 +80,12 @@ export const COMMANDS = [
   new SlashCommandBuilder().setName('wieder-da').setDescription('Abmeldung beenden: du bekommst wieder Tickets zugeteilt').setContexts(InteractionContextType.Guild),
   new SlashCommandBuilder().setName('woran').setDescription('Eintragen, woran du gerade arbeitest, oder sehen, wer woran arbeitet').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('was').setDescription('Leer lassen für die Übersicht').setMaxLength(100)),
+  // Sprach-Protokoll: Bot schreibt in einem Sprachkanal mit (Founder, Co-Founder, Discord Manager, Management; prüft src/protokoll.js)
+  new SlashCommandBuilder().setName('protokoll').setDescription('Der Bot schreibt in einem Sprachkanal mit und erstellt ein Protokoll').setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('start').setDescription('Dem Sprachkanal beitreten und mitschreiben')
+      .addChannelOption((o) => o.setName('kanal').setDescription('Sprachkanal (leer: der Kanal, in dem du gerade bist)').addChannelTypes(ChannelType.GuildVoice, ChannelType.GuildStageVoice)))
+    .addSubcommand((s) => s.setName('stop').setDescription('Beenden und das Protokoll hier posten'))
+    .addSubcommand((s) => s.setName('status').setDescription('Läuft ein Protokoll? Wie viel Kontingent ist noch frei?')),
   new SlashCommandBuilder().setName('giveaway').setDescription('Giveaways in #giveaways').setContexts(InteractionContextType.Guild)
     .addSubcommand((s) => s.setName('start').setDescription('Neues Giveaway in #giveaways starten')
       .addStringOption((o) => o.setName('preis').setDescription('Was gibt es zu gewinnen?').setRequired(true).setMaxLength(100))
@@ -138,6 +144,9 @@ export const HELP = [
   }],
   ['Giveaways', 'Founder, Discord Manager, Management, Social Media Leitung', 'In jedem Kanal, das Giveaway erscheint in #giveaways', {
     giveaway: 'start: Preis, Dauer (z.B. 30m, 2h, 1d12h, höchstens 30 Tage), Anzahl Gewinner, optional eine Beschreibung und ein Mindest-Level (XP aus /level). Mitglieder machen per Button mit, der Bot lost am Ende selbst aus und gratuliert. beenden: jetzt auslosen. stoppen: abbrechen, ohne Gewinner. reroll: neue Gewinner ziehen, wer schon gewonnen hat, wird nicht nochmal gezogen.',
+  }],
+  ['Sprach-Protokoll', 'Founder, Co-Founder, Discord Manager, Management', 'In jedem Kanal, das Protokoll erscheint dort, wo du startest', {
+    protokoll: 'start: Der Bot tritt dem Sprachkanal bei (kanal wählen oder leer lassen, dann ist es dein Kanal), postet einen Hinweis in dessen Chat und schreibt mit. Die Aufnahme wird nicht gespeichert. stop: Der Bot geht und postet Zusammenfassung, Beschlüsse, Aufgaben und das Transkript als Datei. status: zeigt, ob es läuft und wie viel Monatskontingent frei ist. Der Bot beendet selbst nach 3 Stunden oder wenn alle gegangen sind.',
   }],
   ['Server', 'Founder und Discord Manager', 'In jedem Kanal', {
     server: 'Übernimmt neue Kanäle, Rollen, AutoMod-Regeln und Panels aus der Konfiguration. Löscht nichts.',

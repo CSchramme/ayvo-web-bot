@@ -14,6 +14,7 @@ import { validateTeamData } from '../src/teamdata.js';
 import { PermissionFlagsBits as P } from 'discord.js';
 import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
+import { toWav } from '../src/protokoll.js';
 
 // Schlüssel eindeutig, Rechte verweisen nur auf existierende Rollen
 const roleKeys = new Set(ROLES.map((r) => r.key));
@@ -350,6 +351,17 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.equal(JSON.stringify(wl.publicCount()), before, 'abgelehnte Einträge ändern den Zähler nicht');
   assert.ok(wl.csv().startsWith('E-Mail;'));
   assert.equal(wl.sendNewsletter({ subject: 'Hallo Welt', text: 'x'.repeat(30) })[0], 400, 'ohne Mail-Versand kein Newsletter');
+}
+
+// Sprach-Protokoll: Discord-Audio (48 kHz Stereo) wird zu 16 kHz Mono WAV, Stille wird erkannt
+{
+  const sec = 1, pcm = Buffer.alloc(48000 * 4 * sec);
+  for (let n = 0; n < 48000 * sec; n++) { const v = Math.round(8000 * Math.sin((2 * Math.PI * 440 * n) / 48000)); pcm.writeInt16LE(v, n * 4); pcm.writeInt16LE(v, n * 4 + 2); }
+  const w = toWav(pcm);
+  assert.equal(w.wav.subarray(0, 4).toString(), 'RIFF');
+  assert.ok(Math.abs(w.seconds - 1) < 0.01 && w.rms > 4000, 'Sprache wird erkannt, Länge stimmt');
+  assert.ok(toWav(Buffer.alloc(48000 * 4)).rms < 1, 'Stille hat keine Lautstärke');
+  assert.ok(COMMANDS.some((c) => c.name === 'protokoll'), 'Befehl /protokoll ist registriert');
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

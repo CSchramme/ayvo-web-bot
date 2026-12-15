@@ -12,6 +12,7 @@ import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeam
 import { backfillDots, claimTicket, closeCommand, closeTicket, createTicket, keepTicket, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
+import { protokollCommand } from './protokoll.js';
 import { onVoiceTime, startVoiceTime } from './voicetime.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
@@ -269,6 +270,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'testaufgabe') return await devTaskCommand(i);
       if (i.commandName === 'giveaway') return await giveawayCommand(i);
       if (i.commandName === 'tb') return await tbCommand(i);
+      if (i.commandName === 'protokoll') return await protokollCommand(i);
       if (i.commandName === 'website') return await websiteCommand(i);
       if (['claim', 'unclaim', 'call', 'zuweisen', 'add'].includes(i.commandName)) return await ticketCommand(i);
       if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);

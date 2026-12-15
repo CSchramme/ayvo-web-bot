@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-protokoll-2026-12-15",
+    "title": "Team-Update: Sprach-Protokoll",
+    "version": "Team-Update 15.12.2026",
+    "new": "**/protokoll**: Der Bot tritt einem Sprachkanal bei und schreibt die Besprechung mit. Mit **/protokoll stop** gibt es eine Zusammenfassung mit Beschlüssen und Aufgaben, dazu das Transkript als Datei\n**Hinweis im Kanal**: Beim Start postet der Bot, dass mitgeschrieben wird. Die Aufnahme selbst wird nicht gespeichert\n**Wer darf**: Founder, Co-Founder, Discord Manager und Management",
+    "improved": "",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "warteliste-2026-12-15",
     "title": "Ankündigung: Die Ayvo-Warteliste ist online",
     "version": "Ankündigung 15.12.2026",
