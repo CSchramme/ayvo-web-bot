@@ -16,7 +16,7 @@ const sha = (s) => createHash('sha256').update(s).digest('hex');
 /** Vorlagen für „Anbieter hinzufügen“. up = Modellname beim Anbieter, id = Name, den Clients benutzen. Die Namen kann das Management ändern. */
 export const PRESETS = {
   openai: { name: 'OpenAI (ChatGPT)', type: 'openai', baseUrl: 'https://api.openai.com/v1', models: [{ id: 'gpt-4o-mini', up: 'gpt-4o-mini' }, { id: 'gpt-4.1-mini', up: 'gpt-4.1-mini' }, { id: 'gpt-4o', up: 'gpt-4o' }] },
-  nexlo: { name: 'Nexlo', type: 'openai', baseUrl: 'https://chat.nexlolabs.eu/v1', models: [{ id: 'gry-flash', up: 'gry-flash' }] },
+  nexlo: { name: 'Nexlo (Gry)', type: 'openai', baseUrl: 'https://chat.nexlolabs.eu/v1', models: [{ id: 'gry-flash', up: 'gry-flash' }] },
   anthropic: { name: 'Anthropic (Claude)', type: 'anthropic', baseUrl: 'https://api.anthropic.com', models: [{ id: 'claude-sonnet-5-5', up: 'claude-sonnet-5-5' }, { id: 'claude-haiku-5-5', up: 'claude-haiku-5-5' }] },
   gemini: { name: 'Google (Gemini)', type: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com', models: [{ id: 'gemini-2.5-flash', up: 'gemini-2.5-flash' }, { id: 'gemini-2.5-pro', up: 'gemini-2.5-pro' }] },
 };
@@ -54,9 +54,16 @@ export const fromGemini = (alias, j) => {
 };
 
 async function call(url, headers, payload) {
-  let res;
-  try { res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload), signal: AbortSignal.timeout(120_000) }); } catch (err) { throw fail(504, err.name === 'TimeoutError' ? 'Der Anbieter hat nicht rechtzeitig geantwortet.' : `Der Anbieter ist nicht erreichbar (${err.message}).`, 'upstream_unreachable'); }
-  const raw = await res.text(); let j; try { j = JSON.parse(raw); } catch { j = null; }
+  let res, raw;
+  const signal = AbortSignal.timeout(120_000);
+  try {
+    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload), signal });
+    raw = await res.text();
+  } catch {
+    throw fail(504, signal.aborted ? 'Der Anbieter hat nicht rechtzeitig geantwortet.' : 'Der Anbieter ist nicht erreichbar.', 'upstream_unreachable');
+  }
+  let j;
+  try { j = JSON.parse(raw); } catch { j = null; }
   if (!res.ok) throw fail(res.status === 401 || res.status === 403 ? 502 : res.status, `Anbieter meldet Fehler ${res.status}${j?.error?.message ? `: ${String(j.error.message).slice(0, 200)}` : ''}`, 'upstream_error');
   if (!j) throw fail(502, 'Der Anbieter hat keine lesbare Antwort geschickt.', 'upstream_bad');
   return j;
@@ -72,16 +79,26 @@ const keyOf = (p) => { try { return p.key ? unseal(p.key, KEY) : ''; } catch { r
 /** Eine Anfrage im OpenAI-Format an den passenden Anbieter. Gibt die Antwort im OpenAI-Format zurück. */
 export async function complete(body) {
   const alias = String(body?.model ?? '');
-  if (!Array.isArray(body?.messages) || !body.messages.length || body.messages.length > 200) throw fail(400, 'messages fehlt oder ist zu lang.', 'invalid_request');
+  if (!alias || !Array.isArray(body?.messages) || !body.messages.length || body.messages.length > 200 || body.messages.some((m) => !m || typeof m.role !== 'string')) {
+    throw fail(400, 'model und 1 bis 200 Nachrichten mit Rolle sind erforderlich.', 'invalid_request');
+  }
+  if (body.stream != null && typeof body.stream !== 'boolean') throw fail(400, 'stream muss ein boolescher Wert sein.', 'invalid_request');
   const hit = findModel(alias);
   if (!hit) throw fail(404, `Das Modell „${alias}“ gibt es nicht oder der Anbieter ist aus.`, 'model_not_found');
-  const { p, m } = hit, key = keyOf(p);
+  return completeWithProvider(body, hit.p, hit.m);
+}
+
+async function completeWithProvider(body, p, m) {
+  const alias = m.id, key = keyOf(p);
   if (!key) throw fail(503, 'Für diesen Anbieter ist kein Schlüssel hinterlegt.', 'no_provider_key');
   const base = p.baseUrl.replace(/\/$/, '');
   if (p.type === 'anthropic') return fromAnthropic(alias, await call(`${base}/v1/messages`, { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, toAnthropic(body, m.up)));
   if (p.type === 'gemini') return fromGemini(alias, await call(`${base}/v1beta/models/${encodeURIComponent(m.up)}:generateContent`, { 'x-goog-api-key': key }, toGemini(body)));
   const { stream, ...rest } = body; // eslint-disable-line no-unused-vars
   const j = await call(`${base}/chat/completions`, { Authorization: `Bearer ${key}` }, { ...rest, model: m.up });
+  if (!Array.isArray(j.choices) || !j.choices[0]?.message) {
+    throw fail(502, 'Der Anbieter hat keine Chat-Antwort geliefert.', 'upstream_bad');
+  }
   return { ...j, model: alias };
 }
 
@@ -97,7 +114,8 @@ export function authorize(header) {
   return rec;
 }
 export function record(rec, alias, usage) {
-  const n = usage?.total_tokens ?? 0;
+  const total = usage?.total_tokens;
+  const n = typeof total === 'number' && Number.isFinite(total) && total >= 0 ? total : 0;
   rec.tokens = (rec.tokens ?? 0) + n; rec.requests = (rec.requests ?? 0) + 1; rec.lastUsed = Date.now();
   const u = (H.usage ??= {}); u[`${month()}:${alias}`] = (u[`${month()}:${alias}`] ?? 0) + n;
   save();
@@ -130,8 +148,10 @@ const parseModels = (list) => {
 
 /** Verwaltung des Hubs. path: '', 'provider', 'provider/delete', 'key', 'key/revoke', 'test'. Rechte prüft web.js. Gibt [Status, Antwort] zurück. */
 export async function hubAdmin(method, path, body) {
-  if (!KEY) return [503, { error: 'Es fehlt ein Schlüssel zum Verschlüsseln (MAIL_SECRET oder VAULT_SECRET in der .env).' }];
+  if (!KEY) return [503, { error: 'Es fehlt ein Schlüssel zum Verschlüsseln (SHOP_SECRET, VAULT_SECRET oder MAIL_SECRET in der .env).' }];
   if (method === 'GET') return [200, view()];
+  if (method !== 'POST') return [405, { error: 'Methode nicht erlaubt.' }];
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return [400, { error: 'JSON-Objekt erwartet.' }];
   if (path === 'provider') {
     const id = String(body.id ?? '').trim(), old = H.providers[id];
     if (!SLUG.test(id)) return [400, { error: 'Kennung: 2 bis 30 Zeichen, nur kleine Buchstaben, Zahlen und Bindestrich.' }];
@@ -155,12 +175,23 @@ export async function hubAdmin(method, path, body) {
     save();
     return [200, { ...view(), created: tok }];
   }
-  if (path === 'key/revoke') { const hit = Object.entries(H.keys).find(([h]) => h.startsWith(String(body.id))); if (hit) { hit[1].revoked = true; save(); } return [200, view()]; }
+  if (path === 'key/revoke') {
+    const id = String(body.id ?? '');
+    const hit = /^[a-f0-9]{12}$/.test(id) && Object.entries(H.keys).find(([h]) => h.startsWith(id));
+    if (!hit) return [404, { error: 'Zugang nicht gefunden.' }];
+    hit[1].revoked = true;
+    save();
+    return [200, view()];
+  }
   if (path === 'test') {
-    const p = H.providers[String(body.id)];
-    if (!p) return [404, { error: 'Anbieter nicht gefunden.' }];
-    const t0 = Date.now(), was = p.enabled; p.enabled = true;
-    try { const r = await complete({ model: p.models[0].id, messages: [{ role: 'user', content: 'Antworte nur mit dem Wort ok.' }], max_tokens: 16 }); return [200, { ok: true, ms: Date.now() - t0, text: r.choices[0].message.content.slice(0, 80), model: p.models[0].id }]; } catch (err) { return [200, { ok: false, error: err.message }]; } finally { p.enabled = was; }
+    const id = String(body.id ?? '');
+    if (!Object.hasOwn(H.providers, id)) return [404, { error: 'Anbieter nicht gefunden.' }];
+    const p = H.providers[id], m = p.models[0];
+    const t0 = Date.now();
+    try {
+      const r = await completeWithProvider({ messages: [{ role: 'user', content: 'Antworte nur mit dem Wort ok.' }], max_tokens: 16 }, p, m);
+      return [200, { ok: true, ms: Date.now() - t0, text: text(r.choices[0].message.content).slice(0, 80), model: m.id }];
+    } catch (err) { return [200, { ok: false, error: err.message }]; }
   }
   return [404, { error: 'Nicht gefunden.' }];
 }

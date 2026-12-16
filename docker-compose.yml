@@ -7,6 +7,8 @@ services:
     container_name: ayvo-bot
     restart: unless-stopped
     env_file: .env
+    environment:
+      API_URL: ${API_URL-https://api.${DOMAIN}}
     volumes:
       - ./data:/app/data
     expose: ["3000"]

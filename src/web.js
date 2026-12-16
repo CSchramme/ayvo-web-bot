@@ -119,7 +119,13 @@ const FILES = {
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
 };
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
+const HUB_FILES = new Map([
+  ['/docs', 'web/api-docs.html'], ['/docs/', 'web/api-docs.html'],
+  ['/api-docs.css', 'web/api-docs.css'], ['/api-docs.js', 'web/api-docs.js'],
+  ['/openapi.json', 'web/api-openapi.json'],
+  ...['/app.css', '/logo.png', '/favicon.png', '/ayvo-standard.woff2'].map((path) => [path, FILES[path]]),
+]);
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
 async function file(res, path) {
   let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
   if (path === 'web/landing.html' || path === 'web/warteliste.html') data = String(data).replaceAll('%SITE%', SITE).replaceAll('%SHOP%', SUB.shop ?? `${PUBLIC_URL}/shop`); // absolute Adressen für canonical und Vorschau
@@ -537,11 +543,12 @@ export async function handle(req, res, client, guild) {
   if (SUB.api && host === new URL(SUB.api).hostname) {
     const err = (status, message, code) => send(res, status, { error: { message, type: 'ayvo_hub', code } });
     try {
-      if (req.method === 'GET' && path === '/') return send(res, 200, { name: 'Ayvo KI-Hub', chat: '/v1/chat/completions', models: '/v1/models' });
+      if (req.method === 'GET' && path === '/') return send(res, 200, { name: 'Ayvo KI-Hub', chat: '/v1/chat/completions', models: '/v1/models', docs: '/docs', openapi: '/openapi.json' });
+      if (req.method === 'GET' && HUB_FILES.has(path)) return await file(res, HUB_FILES.get(path));
       if (req.method === 'GET' && path === '/v1/models') { authorize(req.headers.authorization); return send(res, 200, modelList()); }
       if (req.method === 'POST' && path === '/v1/chat/completions') {
         const rec = authorize(req.headers.authorization);
-        if (!req.headers['content-type']?.startsWith('application/json')) return err(415, 'Content-Type muss application/json sein.', 'invalid_request');
+        if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') return err(415, 'Content-Type muss application/json sein.', 'invalid_request');
         const body = await jsonBody(req, 400_000);
         const out = await complete(body);
         record(rec, out.model, out.usage);
@@ -549,7 +556,7 @@ export async function handle(req, res, client, guild) {
         return send(res, 200, out);
       }
       return err(404, 'Nicht gefunden.', 'not_found');
-    } catch (e) { return err(e.status ?? 500, e.status ? e.message : 'Interner Fehler', e.code ?? 'server_error'); }
+    } catch (e) { return err(e.status ?? 500, e.status ? e.message : 'Interner Fehler', e.code ?? (e.status ? 'invalid_request' : 'server_error')); }
   }
   // Meet auf eigener Subdomain: Startseite und Räume sind eine Seite (web/meet.html), Gäste brauchen kein Konto
   const meetHost = SUB.meet && host === new URL(SUB.meet).hostname;

@@ -1,0 +1,62 @@
+body { --mono: ui-monospace, Consolas, monospace; font-size: 16px; }
+body::after { display: none; }
+code, pre, .docs-method { font-family: var(--mono); overflow-wrap: anywhere; }
+main { min-width: 0; }
+main section { scroll-margin-top: 96px; padding-block: 34px; border-bottom: 1px solid var(--line-strong); }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(2.15rem, 6vw, 3.75rem); line-height: 1.08; letter-spacing: -.05em; }
+h2 { font-size: clamp(1.45rem, 4vw, 1.9rem); line-height: 1.2; letter-spacing: -.025em; }
+main p { margin-top: 14px; color: var(--text-2); max-width: 66ch; }
+.docs-top {
+  position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; min-height: 70px; padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+  background: #09090bef; border-bottom: 1px solid var(--line-strong); backdrop-filter: blur(16px);
+}
+.docs-brand { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
+.docs-brand img { object-fit: contain; }
+.docs-brand .wordmark { font-size: 1.1rem; }
+.docs-top .btn, .docs-code .btn, .docs-actions .btn { min-height: 44px; }
+.docs-layout {
+  width: min(1120px, 100%); margin-inline: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr);
+  gap: clamp(28px, 6vw, 84px);
+  padding: clamp(18px, 5vw, 56px) max(16px, env(safe-area-inset-right)) max(64px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.docs-nav { align-self: start; position: sticky; top: 94px; display: grid; border-inline-end: 1px solid var(--line-strong); }
+.docs-nav a { display: flex; align-items: center; min-height: 44px; padding: 6px 12px; color: var(--text-2); text-decoration: none; }
+.docs-nav a:hover { background: var(--raise); color: var(--text); }
+.docs-intro { padding-top: 0; }
+.docs-intro > p:first-of-type { font-size: 1.125rem; }
+.docs-config { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1px; overflow: hidden; margin: 24px 0; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--line-strong); }
+.docs-config > div { background: var(--raise); min-width: 0; padding: 14px 16px; }
+.docs-config dt { font-weight: 600; }
+.docs-config dd { margin: 4px 0 0; font-size: .875rem; }
+.docs-endpoint { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.docs-method { color: #a7e6cb; background: #172f29; padding: 4px 8px; border-radius: 6px; font-size: .8rem; font-weight: 700; }
+.docs-method.is-post { color: #d3cbff; background: #292440; }
+.docs-code, .docs-form { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 14px; padding: 14px; margin: 16px 0 0; }
+.docs-code .btn { display: flex; margin-inline-start: auto; }
+.docs-code pre, #test-output { margin: 8px 0 0; white-space: pre-wrap; font-size: .875rem; }
+.docs-errors { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }
+.docs-errors dt { font-family: var(--mono); }
+.docs-errors dd { margin: 0; color: var(--text-2); }
+.docs-form { display: grid; gap: 10px; }
+.docs-form label { font-weight: 600; }
+.docs-form input, .docs-form textarea {
+  width: 100%; min-height: 44px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px;
+  padding: 10px 12px; font: 1rem/1.5 var(--mono);
+}
+.docs-form textarea { resize: vertical; }
+.docs-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.docs-actions .docs-primary { color: var(--bg); background: linear-gradient(135deg, #fff, #b9bec8); }
+.docs-actions .btn:disabled { opacity: .55; cursor: default; }
+#test-status { margin-top: 0; }
+#test-status:empty { margin-top: -10px; }
+#test-output { max-height: 28rem; overflow: auto; }
+@media (max-width: 720px) {
+  .docs-layout { display: block; }
+  .docs-nav { position: static; display: flex; flex-wrap: wrap; margin-bottom: 24px; border-inline-end: 0; border-bottom: 1px solid var(--line-strong); }
+  .docs-nav a { padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .docs-top *, .docs-layout * { transition: none; }
+}

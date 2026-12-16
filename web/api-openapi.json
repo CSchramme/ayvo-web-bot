@@ -1,0 +1,171 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ayvo KI-Hub",
+    "version": "1.0.0",
+    "description": "OpenAI-kompatible Schnittstelle für Modelllisten und Chat-Antworten."
+  },
+  "externalDocs": { "description": "Ayvo API-Referenz", "url": "/docs" },
+  "security": [{ "HubKey": [] }],
+  "paths": {
+    "/v1/models": {
+      "get": {
+        "operationId": "listModels",
+        "summary": "Modelle aktivierter Anbieter abrufen",
+        "responses": {
+          "200": {
+            "description": "Modellliste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["object", "data"],
+                  "properties": {
+                    "object": { "const": "list" },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "object", "owned_by"],
+                        "properties": {
+                          "id": { "type": "string" },
+                          "object": { "const": "model" },
+                          "owned_by": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/Limited" }
+        }
+      }
+    },
+    "/v1/chat/completions": {
+      "post": {
+        "operationId": "createChatCompletion",
+        "summary": "Chat-Antwort erzeugen",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ChatRequest" },
+              "example": { "model": "gry-flash", "messages": [{ "role": "user", "content": "Hallo!" }] }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chat-Antwort",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ChatCompletion" }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Bei stream=true. Der Hub sendet die fertige Antwort als Chat-Chunk, gefolgt von einem Abschluss-Chunk und [DONE]."
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/Limited" },
+          "default": {
+            "description": "Ungültige Anfrage, unbekanntes Modell oder Anbieterfehler.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "HubKey": { "type": "http", "scheme": "bearer", "description": "Hub-Schlüssel aus der Ayvo-Verwaltung." }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Hub-Schlüssel fehlt, ist ungültig oder gesperrt.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "Limited": {
+        "description": "Anfragelimit pro Minute oder Tokenlimit des laufenden UTC-Monats erreicht.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "schemas": {
+      "ChatRequest": {
+        "type": "object",
+        "required": ["model", "messages"],
+        "properties": {
+          "model": { "type": "string", "minLength": 1, "description": "Modell-ID aus GET /v1/models." },
+          "messages": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": ["role", "content"],
+              "properties": {
+                "role": { "type": "string", "enum": ["system", "user", "assistant"] },
+                "content": { "type": "string" }
+              }
+            }
+          },
+          "stream": { "type": "boolean", "default": false },
+          "temperature": { "type": "number", "description": "Der unterstützte Wertebereich hängt vom Anbieter ab." },
+          "max_tokens": { "type": "integer", "minimum": 1, "description": "Obergrenze für Antwort-Tokens, sofern der Anbieter sie unterstützt." }
+        }
+      },
+      "ChatCompletion": {
+        "type": "object",
+        "required": ["model", "choices"],
+        "properties": {
+          "model": { "type": "string" },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "object",
+                  "properties": {
+                    "role": { "type": "string" },
+                    "content": { "type": ["string", "null"] }
+                  }
+                },
+                "finish_reason": { "type": ["string", "null"] }
+              }
+            }
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "prompt_tokens": { "type": "integer" },
+              "completion_tokens": { "type": "integer" },
+              "total_tokens": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["message", "code", "type"],
+            "properties": {
+              "message": { "type": "string" },
+              "type": { "const": "ayvo_hub" },
+              "code": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

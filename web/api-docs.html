@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Die API-Referenz des Ayvo KI-Hubs für Modelllisten und Chat-Antworten.">
+  <meta name="theme-color" content="#050506">
+  <title>API-Referenz · Ayvo KI-Hub</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/api-docs.css">
+  <script src="/api-docs.js" defer></script>
+</head>
+<body>
+  <header class="docs-top">
+    <a class="docs-brand" href="/docs">
+      <img src="/logo.png" width="28" height="28" alt="">
+      <span class="wordmark chrome">AYVO</span>
+      <span>KI-Hub</span>
+    </a>
+    <a class="btn" href="/openapi.json" download>OpenAPI JSON</a>
+  </header>
+  <div class="docs-layout">
+    <nav class="docs-nav" aria-label="In dieser Referenz">
+      <a href="#start">Schnellstart</a>
+      <a href="#models">Modelle</a>
+      <a href="#chat">Chat</a>
+      <a href="#fehler">Fehlercodes</a>
+      <a href="#test">API testen</a>
+      <a href="https://chat.nexlolabs.eu/docs" target="_blank" rel="noopener noreferrer">Nexlo / Gry API</a>
+    </nav>
+    <main>
+      <section id="start" class="docs-intro">
+        <h1>Ayvo API-Referenz</h1>
+        <p>Rufe Modelle von Nexlo, OpenAI, Claude und Gemini über dieselbe OpenAI-kompatible Schnittstelle auf. Welche Modelle du nutzen kannst, legt das Ayvo-Team in der Verwaltung fest.</p>
+        <dl class="docs-config">
+          <div><dt>Basis-URL für SDKs</dt><dd><code id="api-base">/v1</code></dd></div>
+          <div><dt>Authentifizierung</dt><dd><code>Authorization: Bearer &lt;Hub-Schlüssel&gt;</code></dd></div>
+        </dl>
+        <p>Erstelle in der Verwaltung unter <strong>KI-Hub → Zugänge für Anwendungen</strong> einen Hub-Schlüssel und hinterlege ihn als <code>AYVO_HUB_KEY</code> in deiner Anwendung. Mit der Modellliste findest du die gültigen Modellnamen.</p>
+      </section>
+
+      <section id="models">
+        <h2>Modelle abrufen</h2>
+        <div class="docs-endpoint"><span class="docs-method">GET</span><code>/v1/models</code></div>
+        <p>Unter <code>data</code> stehen die Modelle aktivierter Anbieter. Verwende die <code>id</code> des gewünschten Modells im Chat-Aufruf.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/models" \
+  -H "Authorization: Bearer $AYVO_HUB_KEY"</code></pre>
+        </div>
+      </section>
+
+      <section id="chat">
+        <h2>Chat-Antwort erzeugen</h2>
+        <div class="docs-endpoint"><span class="docs-method is-post">POST</span><code>/v1/chat/completions</code></div>
+        <p>Sende JSON mit einem Modellnamen und 1 bis 200 Nachrichten. Für providerübergreifende Text-Chats verwende <code>system</code>, <code>user</code> und <code>assistant</code> mit Text in <code>content</code>.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/chat/completions" \
+  -H "Authorization: Bearer $AYVO_HUB_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"gry-flash","messages":[{"role":"user","content":"Hallo!"}]}'</code></pre>
+        </div>
+        <p>Die Antwort steht in <code>choices[0].message.content</code>. Mit <code>stream: true</code> liefert der Hub die fertige Antwort als Server-Sent Events mit einem Textblock und <code>[DONE]</code>.</p>
+      </section>
+
+      <section id="fehler">
+        <h2>Fehlercodes</h2>
+        <p>API-Fehler enthalten <code>error.message</code> und <code>error.code</code>.</p>
+        <dl class="docs-errors">
+          <dt>400</dt><dd>JSON oder Anfrage ist ungültig.</dd>
+          <dt>401</dt><dd>Hub-Schlüssel fehlt, ist ungültig oder gesperrt.</dd>
+          <dt>404</dt><dd>Endpunkt oder aktives Modell fehlt.</dd>
+          <dt>413 / 415</dt><dd>Anfrage ist zu groß oder hat einen anderen Medientyp als JSON.</dd>
+          <dt>429</dt><dd>Anfragelimit erreicht. Der Hub prüft bis zu 60 Anfragen pro Minute und das konfigurierte Tokenlimit des laufenden UTC-Monats.</dd>
+          <dt>502–504</dt><dd>Der Anbieter ist nicht erreichbar, meldet einen Fehler oder braucht einen gültigen Schlüssel.</dd>
+        </dl>
+      </section>
+
+      <section id="test">
+        <h2>API testen</h2>
+        <p>Der Test verwendet deinen Hub-Schlüssel für die Anfrage an diese Domain. Ein Chat-Aufruf zählt zum normalen Verbrauch.</p>
+        <form class="docs-form" id="api-test" method="post">
+          <label for="hub-key">Hub-Schlüssel</label>
+          <input id="hub-key" type="password" placeholder="ayhub_…" required autocomplete="off" spellcheck="false">
+          <label for="chat-body">JSON für die Chat-Anfrage</label>
+          <textarea id="chat-body" rows="7" spellcheck="false">{
+  "model": "gry-flash",
+  "messages": [
+    { "role": "user", "content": "Hallo!" }
+  ]
+}</textarea>
+          <div class="docs-actions">
+            <button type="submit" class="btn" value="models" disabled>Modelle abrufen</button>
+            <button type="submit" class="btn docs-primary" value="chat" disabled>Chat-Anfrage senden</button>
+          </div>
+          <p id="test-status" role="status"></p>
+          <pre id="test-output" tabindex="0" aria-label="API-Antwort" hidden></pre>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

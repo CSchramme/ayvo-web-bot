@@ -170,10 +170,11 @@ const TYPES = { openai: 'OpenAI-Format', anthropic: 'Claude-Format', gemini: 'Ge
 async function hub(data) {
   const el = $('#pane-hub');
   let d; try { d = data ?? await hubCall(''); } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
-  const url = d.apiUrl ? `${d.apiUrl}/v1/chat/completions` : null, first = d.providers.find((p) => p.enabled)?.models[0]?.id ?? 'modellname';
+  const url = d.apiUrl ? `${d.apiUrl}/v1/chat/completions` : null, first = d.providers.find((p) => p.enabled && p.hasKey)?.models[0]?.id ?? 'modellname';
   const curl = url ? `curl ${url} \\\n  -H "Authorization: Bearer DEIN_HUB_SCHLUESSEL" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${first}","messages":[{"role":"user","content":"Hallo"}]}'` : 'API_URL fehlt in der .env, dann gibt es hier die Adresse.';
   const used = Object.entries(d.usage).map(([k, n]) => `${esc(k.slice(8))}: ${n.toLocaleString('de-DE')}`).join(' · ');
   el.innerHTML = `<div class="vw-panel card"><p class="muted small">Adresse für Anwendungen (OpenAI-kompatibel)</p><pre class="hub-code" id="hub-curl">${esc(curl)}</pre>
+    <p class="wl-gap">${d.apiUrl ? `<a class="btn" href="${esc(d.apiUrl)}/docs" target="_blank" rel="noopener noreferrer">API-Referenz</a> ` : ''}<a class="btn" href="https://chat.nexlolabs.eu/docs" target="_blank" rel="noopener noreferrer">Nexlo / Gry API</a></p>
     <p class="muted small">${used ? `Tokens diesen Monat: ${used}` : 'Diesen Monat noch nichts verbraucht.'}</p></div>
     <h3 class="vw-h">Anbieter</h3><div id="hub-prov"></div>
     <div class="vw-panel card wl-gap"><label class="wl-f">Anbieter hinzufügen<select id="hub-preset">${Object.entries(d.presets).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('')}<option value="">Anderer (OpenAI-Format)</option></select></label><p class="wl-gap"><button class="btn" id="hub-add" type="button">Hinzufügen</button></p></div>
@@ -197,8 +198,19 @@ async function hub(data) {
       const models = f.models.value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [id, up] = l.split('='); return { id: id.trim(), up: (up ?? id).trim() }; });
       try { await hub(await hubCall('/provider', { id: f.id.value, name: f.name.value, type: f.type.value, baseUrl: f.baseUrl.value, key: f.key.value, models, enabled: f.enabled.checked })); toast('Gespeichert.'); } catch (x) { err.textContent = x.message; }
     });
-    c.querySelector('[data-hub=del]')?.addEventListener('click', async () => { if (confirm(`${p.name} löschen? Anwendungen mit diesen Modellen bekommen dann Fehler.`)) hub(await hubCall('/provider/delete', { id: p.id })); });
-    c.querySelector('[data-hub=test]')?.addEventListener('click', async (e) => { const m = c.querySelector('[data-hub=msg]'); e.currentTarget.disabled = true; m.textContent = 'Teste …'; const r = await hubCall('/test', { id: p.id }).catch((x) => ({ ok: false, error: x.message })); m.textContent = r.ok ? `Läuft: ${r.model} antwortet in ${r.ms} ms („${r.text}“)` : `Fehler: ${r.error}`; e.currentTarget.disabled = false; });
+    const message = c.querySelector('[data-hub=msg]');
+    c.querySelector('[data-hub=del]')?.addEventListener('click', async () => {
+      if (!confirm(`${p.name} löschen? Anwendungen mit diesen Modellen bekommen dann Fehler.`)) return;
+      try { await hub(await hubCall('/provider/delete', { id: p.id })); } catch (x) { message.textContent = x.message; }
+    });
+    c.querySelector('[data-hub=test]')?.addEventListener('click', async (e) => {
+      const button = e.currentTarget;
+      button.disabled = true;
+      message.textContent = 'Teste …';
+      const r = await hubCall('/test', { id: p.id }).catch((x) => ({ ok: false, error: x.message }));
+      message.textContent = r.ok ? `Läuft: ${r.model} antwortet in ${r.ms} ms („${r.text}“)` : `Fehler: ${r.error}`;
+      button.disabled = false;
+    });
     return c; };
   d.providers.forEach((p) => prov.append(card(p, false)));
   $('#hub-add').addEventListener('click', () => { const k = $('#hub-preset').value, pr = d.presets[k] ?? { name: '', type: 'openai', baseUrl: 'https://', models: [] }; prov.prepend(card({ id: k || '', ...pr, enabled: true, hasKey: false }, true)); });
@@ -206,7 +218,10 @@ async function hub(data) {
   keys.innerHTML = `${d.keys.length ? d.keys.map((k) => `<div class="hub-key"><div><strong>${esc(k.name)}</strong><span class="muted small"> ${esc(k.prefix)}… · ${k.requests} Anfragen · ${k.tokens.toLocaleString('de-DE')} Tokens im Monat${k.limit ? ` von ${k.limit.toLocaleString('de-DE')}` : ''}${k.lastUsed ? ` · zuletzt ${when(k.lastUsed)}` : ''}${k.revoked ? ' · gesperrt' : ''}</span></div>${k.revoked ? '' : `<button class="btn btn-danger" data-rev="${k.id}" type="button">Sperren</button>`}</div>`).join('') : '<p class="muted">Noch kein Zugang. Jede Anwendung bekommt einen eigenen Schlüssel.</p>'}
     <form id="hub-newkey" class="hub-grid wl-gap"><label class="wl-f">Name der Anwendung<input name="name" maxlength="60" autocomplete="off"></label><label class="wl-f">Monatslimit in Tokens (0 = unbegrenzt)<input name="limit" type="number" min="0" value="0"></label></form>
     <p><button class="btn btn-primary" id="hub-mk" type="button">Zugang anlegen</button> <span class="vw-err" id="hub-err" role="alert"></span></p>${d.created ? `<div class="hub-new"><strong>Dein neuer Schlüssel, er wird nur jetzt angezeigt:</strong><pre class="hub-code" id="hub-tok">${esc(d.created)}</pre></div>` : ''}`;
-  keys.querySelectorAll('[data-rev]').forEach((b) => b.addEventListener('click', async () => { if (confirm('Diesen Zugang sperren?')) hub(await hubCall('/key/revoke', { id: b.dataset.rev })); }));
+  keys.querySelectorAll('[data-rev]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('Diesen Zugang sperren?')) return;
+    try { await hub(await hubCall('/key/revoke', { id: b.dataset.rev })); } catch (x) { $('#hub-err').textContent = x.message; }
+  }));
   $('#hub-mk').addEventListener('click', async () => { const f = $('#hub-newkey'); try { await hub(await hubCall('/key', { name: f.name.value, limit: f.limit.value })); } catch (x) { $('#hub-err').textContent = x.message; } });
   $('#hub-tok')?.addEventListener('click', () => { navigator.clipboard?.writeText(d.created).then(() => toast('Kopiert.')).catch(() => {}); });
 }

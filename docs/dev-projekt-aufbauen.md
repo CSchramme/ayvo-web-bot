@@ -72,6 +72,8 @@ cd /opt/ayvo && git pull && docker compose up -d --build
 
 Der Hub ist eine eigene OpenAI-kompatible Schnittstelle. Dein Projekt spricht nur mit ihm und kennt keine Anbieterschlüssel.
 
+Mit konfiguriertem `API_URL` gibt es eine [API-Referenz mit Testformular](https://api.ayvo-home.eu/docs) und ein [OpenAPI-Schema](https://api.ayvo-home.eu/openapi.json). Die Basis-URL für OpenAI-SDKs ist `API_URL/v1`. Für Nexlo gibt es in der Verwaltung die Gry-Vorlage mit `https://chat.nexlolabs.eu/v1` und einen Link zur [Nexlo-API-Referenz](https://chat.nexlolabs.eu/docs).
+
 **Einrichten (Management, in der Verwaltung unter KI-Hub):**
 1. Anbieter eintragen (OpenAI, Claude, Gemini, Nexlo oder ein anderer im OpenAI-Format) mit Schlüssel und Modellnamen. „Testen“ prüft die Verbindung.
 2. Für dein Projekt einen **Zugang** anlegen (Name der Anwendung, optional Monatslimit in Tokens). Der Schlüssel wird nur einmal angezeigt.
