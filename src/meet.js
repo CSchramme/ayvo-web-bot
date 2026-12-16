@@ -73,13 +73,13 @@ export function down(buf) {
 
 // ---------- Meetings anlegen und beenden ----------
 const roomOf = (id) => { let r = rooms.get(id); if (!r) { r = { peers: new Map(), bridge: null, emptySince: Date.now() }; rooms.set(id, r); } return r; };
-const peersOut = (r) => [...r.peers.values()].map((p) => ({ id: p.id, name: p.name }));
+const peersOut = (r) => [...r.peers.values()].map((p) => ({ id: p.id, name: p.name, avatar: p.avatar }));
 const send = (ws, msg) => { try { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); } catch { /* Verbindung weg */ } };
 const broadcast = (r, msg, except) => { for (const p of r.peers.values()) if (p.id !== except) send(p.ws, msg); };
 
 function discordNames(guild, m) {
   const ch = m.channelId && guild.channels.cache.get(m.channelId);
-  return ch ? [...ch.members.values()].filter((x) => !x.user.bot).map((x) => x.displayName) : [];
+  return ch ? [...ch.members.values()].filter((x) => !x.user.bot).map((x) => ({ id: x.id, name: x.displayName, avatar: x.displayAvatarURL({ size: 128, extension: 'png' }) })) : []; // wer im Discord-Kanal sitzt, mit Profilbild
 }
 
 /** Legt ein Meeting an. opts: { name, open (Sprachkanal für alle Mitglieder sichtbar), discord (Sprachkanal anlegen) }. Gibt den Eintrag zurück. */
@@ -139,9 +139,10 @@ async function startBridge(guild, m) {
     heard.add(uid);
     const opus = conn.receiver.subscribe(uid, { end: { behavior: EndBehaviorType.AfterSilence, duration: 800 } });
     const dec = new prism.opus.Decoder({ rate: 48000, channels: 2, frameSize: 960 });
-    const done = () => heard.delete(uid);
+    let talking = false;
+    const done = () => { heard.delete(uid); if (talking) broadcast(r, { t: 'speak', id: uid, on: false }); talking = false; };
     opus.on('error', done); dec.on('error', done); dec.on('end', done);
-    dec.on('data', (c) => toWeb.push(uid, down(c)));
+    dec.on('data', (c) => { if (!talking) { talking = true; broadcast(r, { t: 'speak', id: uid, on: true }); } toWeb.push(uid, down(c)); });
     opus.pipe(dec);
   };
   conn.receiver.speaking.on('start', listen);
@@ -222,10 +223,10 @@ export function attachMeet(server, guild, idOf) {
             if (meeting.channelId && vm?.voice.channelId === meeting.channelId) { send(ws, { t: 'error', code: 'discord', text: 'Du bist schon im Discord-Sprachkanal dieses Meetings. Bleib dort oder verlasse ihn zuerst.' }); return ws.close(); }
             if ([...room.peers.values()].some((p) => p.discordId === discordId)) { send(ws, { t: 'error', code: 'double', text: 'Du bist mit diesem Konto schon im Meeting (anderer Tab oder Gerät).' }); return ws.close(); }
           }
-          me = { id: randomBytes(5).toString('hex'), ws, name, discordId };
+          me = { id: randomBytes(5).toString('hex'), ws, name, discordId, avatar: discordId ? guild.members.cache.get(discordId)?.displayAvatarURL({ size: 128, extension: 'png' }) ?? null : null };
           room.peers.set(me.id, me); room.emptySince = 0;
           send(ws, { t: 'welcome', id: me.id, name: meeting.name, peers: peersOut(room).filter((p) => p.id !== me.id), bridge: !!room.bridge, discord: meeting.channelId ? discordNames(guild, meeting) : null });
-          broadcast(room, { t: 'peer-join', id: me.id, name }, me.id);
+          broadcast(room, { t: 'peer-join', id: me.id, name, avatar: me.avatar }, me.id);
           return;
         }
         if (msg.t === 'signal') { const to = room.peers.get(String(msg.to)); if (to && JSON.stringify(msg.data ?? '').length < 30_000) send(to.ws, { t: 'signal', from: me.id, data: msg.data }); }

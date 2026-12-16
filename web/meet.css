@@ -63,3 +63,9 @@
   .mt-tile { aspect-ratio: 3 / 4; }
 }
 @media (prefers-reduced-motion: reduce) { .mt-btn { transition: none; } }
+
+/* Profilbilder und Discord-Kacheln */
+.mt-av img { width: clamp(72px, 14vw, 120px); height: clamp(72px, 14vw, 120px); border-radius: 50%; object-fit: cover; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+.mt-tile.dc .mt-av { background: radial-gradient(circle at 50% 40%, #1a2040, #0a0b0e 70%); }
+.mt-tile.dc::after { content: ""; position: absolute; top: 12px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: #7289da; box-shadow: 0 0 10px #7289da; }
+.mt-tile.talk { border-color: rgba(255, 255, 255, 0.7); box-shadow: 0 0 0 2px rgba(120, 168, 255, 0.55); }

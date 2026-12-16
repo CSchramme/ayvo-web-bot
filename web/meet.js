@@ -68,7 +68,7 @@ async function pre(id) {
   show('#v-pre');
   $('#pre-title').textContent = info.name;
   $('#pre-sub').textContent = `Von ${info.byName}. Du brauchst kein Konto, gib einfach einen Namen an.`;
-  if (info.discord) { const d = $('#pre-discord'); d.hidden = false; d.textContent = `${info.discord.length ? `Im Discord-Kanal: ${info.discord.join(', ')}. ` : ''}Du kannst auch im Discord-Sprachkanal sein, aber nicht gleichzeitig im Browser und in Discord.`; }
+  if (info.discord) { const d = $('#pre-discord'); d.hidden = false; d.textContent = `${info.discord.length ? `Im Discord-Kanal: ${info.discord.map((u) => u.name).join(', ')}. ` : ''}Du kannst auch im Discord-Sprachkanal sein, aber nicht gleichzeitig im Browser und in Discord.`; }
   $('#pre-name').value = me.loggedIn ? me.name : (localStorage.getItem('meetName') ?? '');
   await getMedia();
   const draw = () => { setBtn($('#pre-mic'), media.mic, 'mic', 'micOff', 'Mikrofon aus', 'Mikrofon an'); setBtn($('#pre-cam'), media.cam, 'cam', 'camOff', 'Kamera aus', 'Kamera an'); $('#pv-off').hidden = media.cam && media.stream?.getVideoTracks().length > 0; };
@@ -89,14 +89,29 @@ async function getMedia() {
 
 // ---------- Raum ----------
 const peers = new Map(); // id -> { pc, name, tile, polite, making, ignore }
+let joined = false, sfx = null;
+/** Kurzer Ton, wenn jemand kommt oder geht (erzeugt, keine Datei). Erst nach dem eigenen Beitritt. */
+function beep(kind) {
+  if (!joined) return;
+  try {
+    sfx ??= new AudioContext();
+    const t = sfx.currentTime, notes = kind === 'join' ? [660, 880] : [660, 440];
+    notes.forEach((f, i) => {
+      const o = sfx.createOscillator(), g = sfx.createGain();
+      o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + i * 0.11); g.gain.exponentialRampToValueAtTime(0.12, t + i * 0.11 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.11 + 0.18);
+      o.connect(g).connect(sfx.destination); o.start(t + i * 0.11); o.stop(t + i * 0.11 + 0.2);
+    });
+  } catch { /* ohne Ton geht es auch */ }
+}
 let ws, myId, iceServers = [], micTrack, camTrack, screenTrack, discordN = 0, bridge = null, myName = '';
 const send = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 
-function tile(id, name, mine) {
-  const f = document.createElement('figure'); f.className = `mt-tile${mine ? ' me' : ''}`; f.setAttribute('role', 'listitem'); f.dataset.id = id;
-  const v = document.createElement('video'); v.autoplay = true; v.playsInline = true; if (mine) v.muted = true;
-  const av = document.createElement('div'); av.className = 'mt-av'; av.textContent = (name || '?').slice(0, 1).toUpperCase();
-  const cap = document.createElement('figcaption'); cap.textContent = mine ? `${name} (du)` : name;
+function tile(id, name, mine, avatar, kind) {
+  const f = document.createElement('figure'); f.className = `mt-tile${mine ? ' me' : ''}${kind ? ` ${kind}` : ''}`; f.setAttribute('role', 'listitem'); f.dataset.id = id;
+  const v = document.createElement('video'); v.autoplay = true; v.playsInline = true; if (mine || kind === 'dc') v.hidden = true; if (mine) v.muted = true;
+  const av = document.createElement('div'); av.className = 'mt-av';
+  if (avatar) { const im = document.createElement('img'); im.src = avatar; im.alt = ''; im.referrerPolicy = 'no-referrer'; av.append(im); } else av.textContent = (name || '?').slice(0, 1).toUpperCase();
+  const cap = document.createElement('figcaption'); cap.textContent = mine ? `${name} (du)` : kind === 'dc' ? `${name} · Discord` : name;
   f.append(v, av, cap); $('#grid').append(f);
   v.addEventListener('loadedmetadata', () => f.classList.toggle('has-video', v.videoWidth > 0));
   return { f, v, cap };
@@ -104,6 +119,7 @@ function tile(id, name, mine) {
 
 async function join(name) {
   myName = name; $('#pre-go').disabled = true; $('#pre-msg').textContent = 'Verbinde …';
+  sfx ??= new AudioContext(); sfx.resume?.(); // der Klick auf Beitreten erlaubt den Ton
   try { iceServers = (await (await fetch('/api/meet/config')).json()).iceServers; } catch { iceServers = [{ urls: 'stun:stun.l.google.com:19302' }]; }
   micTrack = media.stream.getAudioTracks()[0]; camTrack = media.stream.getVideoTracks()[0];
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/meet/${roomId}`);
@@ -118,14 +134,16 @@ function handle(m) {
   if (m.t === 'error') { $('#pre-go').disabled = false; if ($('#v-room').hidden) { $('#pre-msg').textContent = m.text; } else fail(m.text); return; }
   if (m.t === 'welcome') {
     myId = m.id; show('#v-room'); $('#room-title').textContent = m.name; document.title = `${m.name} · Ayvo Meet`;
-    const t = tile('me', myName, true); t.v.srcObject = media.stream;
-    for (const p of m.peers) addPeer(p.id, p.name);
-    discord(m.discord); if (m.bridge) startBridge();
+    const t = tile('me', myName, true, me.avatar); t.v.srcObject = media.stream;
+    for (const p of m.peers) addPeer(p.id, p.name, p.avatar);
+    discord(m.discord, true); if (m.bridge) startBridge();
+    joined = true;
     setBtn($('#b-mic'), media.mic, 'mic', 'micOff', 'Mikrofon aus', 'Mikrofon an'); setBtn($('#b-cam'), media.cam, 'cam', 'camOff', 'Kamera aus', 'Kamera an');
     setBtn($('#b-screen'), false, 'screen', 'screen', 'Teilen beenden', 'Bildschirm teilen'); $('#b-chat').innerHTML = ico('chat'); $('#b-chat').setAttribute('aria-pressed', 'false'); $('#b-leave').innerHTML = ico('leave');
     if (me.team) $('#b-end').hidden = false;
-  } else if (m.t === 'peer-join') addPeer(m.id, m.name);
-  else if (m.t === 'peer-leave') dropPeer(m.id);
+  } else if (m.t === 'peer-join') { addPeer(m.id, m.name, m.avatar); beep('join'); }
+  else if (m.t === 'peer-leave') { dropPeer(m.id); beep('leave'); }
+  else if (m.t === 'speak') document.querySelector(`.mt-tile[data-id="d:${m.id}"]`)?.classList.toggle('talk', m.on);
   else if (m.t === 'signal') onSignal(m.from, m.data);
   else if (m.t === 'chat') chatLine(m);
   else if (m.t === 'discord') discord(m.users);
@@ -133,16 +151,20 @@ function handle(m) {
   else if (m.t === 'ended') fail('Das Meeting wurde beendet.');
 }
 
-function discord(users) {
+function discord(users, first) {
   discordN = users?.length ?? 0;
   const c = $('#room-discord');
-  c.hidden = users == null; c.textContent = users?.length ? `In Discord: ${users.join(', ')}` : 'Discord-Kanal ist leer';
+  c.hidden = users == null; c.textContent = users?.length ? `In Discord: ${users.map((u) => u.name).join(', ')}` : 'Discord-Kanal ist leer';
+  const have = new Set([...document.querySelectorAll('.mt-tile.dc')].map((x) => x.dataset.id));
+  const now = new Set((users ?? []).map((u) => `d:${u.id}`));
+  for (const u of users ?? []) if (!have.has(`d:${u.id}`)) { tile(`d:${u.id}`, u.name, false, u.avatar, 'dc'); if (!first) beep('join'); } // wer neu im Discord-Kanal ist, bekommt eine Kachel mit Profilbild
+  for (const id of have) if (!now.has(id)) { document.querySelector(`.mt-tile[data-id="${id}"]`)?.remove(); beep('leave'); }
 }
 
-function addPeer(id, name) {
+function addPeer(id, name, avatar) {
   if (peers.has(id)) return peers.get(id);
   const pc = new RTCPeerConnection({ iceServers });
-  const p = { pc, name, tile: tile(id, name, false), polite: myId < id, making: false, ignore: false, stream: new MediaStream() };
+  const p = { pc, name, tile: tile(id, name, false, avatar), polite: myId < id, making: false, ignore: false, stream: new MediaStream() };
   peers.set(id, p);
   p.tile.v.srcObject = p.stream;
   for (const t of [micTrack, screenTrack ?? camTrack]) if (t) pc.addTrack(t, media.stream);
