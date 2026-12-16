@@ -1,0 +1,119 @@
+# Ein Dev-Projekt für Ayvo aufbauen
+
+Diese Anleitung zeigt, wie ein neues Projekt oder eine neue Funktion bei Ayvo aufgebaut wird, damit sie zum Rest passt. Sie beschreibt auch, wie das Projekt den KI-Hub nutzt.
+
+## 1. Grundregeln
+
+- **Sprache:** Oberflächen, Texte, Commits und Antworten auf Deutsch. Code und Variablennamen dürfen Englisch sein, Kommentare erklären das Warum auf Deutsch.
+- **Keine Emojis in Oberflächen.** Nur Linien-Icons als Inline-SVG. Ausnahme: Discord-Kanalnamen und die Ticket-Statuspunkte.
+- **Design:** Gemeinsames Ayvo-Designsystem (dunkel, Chrom nur für Wordmark und Hauptaktion). Öffentliche Seiten im Liquid-Glass-Look (`web/glass.css`), Team-Panel und Verwaltung im ruhigen Leitstand-Look (`web/app.css`). Alles voll responsiv bis 375 px, Touch-Ziele mindestens 44 px, Eingaben 16 px, `prefers-reduced-motion` beachten.
+- **Geheimnisse:** nie ins Repo, nie in den Chat. Sie stehen in der `.env` auf dem Server. Neue Variablen kommen mit Erklärung in `.env.example`.
+- **Nie selbst in Discord posten.** Ankündigungen und Changelogs sind Vorlagen in `vorlagen/updates.json`. Das Team veröffentlicht sie.
+- **Produktaussage:** Ayvo ist eine Oberfläche für Home Assistant mit Cloud. Nichts behaupten, was nicht stimmt.
+
+## 2. Aufbau des Repos
+
+| Ordner | Inhalt |
+|---|---|
+| `src/` | Der Bot und der Webserver (Node, ES-Module, `discord.js`). Je Thema eine Datei: `tickets.js`, `beta.js`, `shop.js`, `meet.js`, `aihub.js` und so weiter. |
+| `src/index.js` | Start, Befehle und Ereignisse werden hier verdrahtet. |
+| `src/web.js` | Alle Webrouten und die Adressen (Subdomains). |
+| `src/config.js` | Rollen, Kanäle, Kategorien, Ticket-Typen: die Konfiguration des Servers. |
+| `src/ui.js` | Gemeinsamer Zustand (`state`, wird in `data/state.json` gespeichert), Karten und Knöpfe im Discord. |
+| `web/` | Die Seiten: HTML, CSS und JS ohne Build-Schritt. Je Bereich eine Gruppe von Dateien (`shop.*`, `meet.*`). |
+| `scripts/` | `check.js` (Prüfung), Bauhelfer, Quelle des 3D-Modells. |
+| `serverpanel/` | Die Server-Verwaltung (eigener Container). |
+| `vorlagen/` | Changelogs, Team-News und Handbuch als Texte. |
+| `assets/` | Bilder, Emojis, Sprachansagen. |
+| `docs/` | Anleitungen wie diese. |
+
+Daten liegen nicht im Repo: `data/` (Zustand, Uploads, Protokolle) wird beim Betrieb angelegt und ist ignoriert.
+
+## 3. Eine neue Funktion bauen: der Ablauf
+
+1. **Verstehen:** Wer nutzt es, was soll passieren, welche Rechte gelten? Bestehende Dateien lesen, bevor du etwas Neues anlegst.
+2. **Zustand:** Daten kommen in `state.<name>` (`state.meets ??= {}`). Immer mit `save()` sichern. Personenbezogene Daten verschlüsseln (`seal`/`unseal` aus `src/mail.js`).
+3. **Logik in eine eigene Datei in `src/`.** Reine Funktionen, die man testen kann, getrennt von Discord und Web.
+4. **Anbinden:**
+   - Discord-Befehl: `src/commands.js` (Definition und Eintrag in `HELP`), Aufruf in `src/index.js`.
+   - Webroute: in `src/web.js`, Datei in `FILES` eintragen, bei öffentlichen Seiten auf den Apex-Hosts freigeben.
+   - Neue Adresse: `*_URL` in `.env.example`, Eintrag in der `Caddyfile`, DNS-Eintrag.
+5. **Oberfläche:** HTML, CSS, JS in `web/`. Kein Inline-CSS und kein Inline-Script (die Content-Security-Policy erlaubt nur Dateien).
+6. **Rechte:** Jede Route prüft sie auf dem Server. Der Browser entscheidet nichts.
+7. **Datenschutz und Recht:** Neue Daten gehören in die Datenschutzerklärung (`web/datenschutz.html`). Neue Texte mit rechtlicher Wirkung lässt jemand prüfen.
+8. **Prüfen** (siehe unten), im Browser auf Desktop und Handy ansehen, Schwächen beheben.
+9. **Veröffentlichen:** Changelog-Vorlage in `vorlagen/updates.json`, gezielt `git add`, Commit auf Deutsch, auf `main` pushen.
+
+## 4. Prüfen
+
+Nach jeder Änderung, in dieser Reihenfolge:
+
+```bash
+node scripts/check.js
+DISCORD_TOKEN=x timeout 20 node src/index.js   # erwartet TokenInvalid
+rm -rf data
+```
+
+Neue Logik bekommt eine kleine Prüfung in `scripts/check.js` (Annahmen mit `assert`). Oberflächen werden lokal gestartet und im Browser angesehen, bei 375 px und am Desktop.
+
+## 5. Git und Betrieb
+
+- Gezielt `git add <Dateien>`, nie `git add .`. Die PDFs und GIFs im Wurzelordner gehören nicht ins Repo.
+- Commit-Text auf Deutsch, sagt was und warum.
+- Auf dem Server:
+
+```bash
+cd /opt/ayvo && git pull && docker compose up -d --build
+```
+
+- Danach im Discord `/server update`, wenn sich Befehle, Kanäle oder Rechte geändert haben.
+
+## 6. Den KI-Hub in einem Projekt nutzen
+
+Der Hub ist eine eigene OpenAI-kompatible Schnittstelle. Dein Projekt spricht nur mit ihm und kennt keine Anbieterschlüssel.
+
+**Einrichten (Management, in der Verwaltung unter KI-Hub):**
+1. Anbieter eintragen (OpenAI, Claude, Gemini, Nexlo oder ein anderer im OpenAI-Format) mit Schlüssel und Modellnamen. „Testen“ prüft die Verbindung.
+2. Für dein Projekt einen **Zugang** anlegen (Name der Anwendung, optional Monatslimit in Tokens). Der Schlüssel wird nur einmal angezeigt.
+3. Den Schlüssel in die `.env` deines Projekts als `AYVO_HUB_KEY`.
+
+**Aufrufen** (Adresse `https://api.ayvo-home.eu`):
+
+```bash
+curl https://api.ayvo-home.eu/v1/chat/completions \
+  -H "Authorization: Bearer $AYVO_HUB_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"gry-flash","messages":[{"role":"user","content":"Hallo"}]}'
+```
+
+```js
+// Node: ohne Bibliothek
+const res = await fetch('https://api.ayvo-home.eu/v1/chat/completions', {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${process.env.AYVO_HUB_KEY}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ model: 'gry-flash', messages: [{ role: 'user', content: 'Hallo' }] }),
+});
+const antwort = (await res.json()).choices[0].message.content;
+```
+
+```python
+# Python: die normale OpenAI-Bibliothek, nur andere Adresse
+from openai import OpenAI
+client = OpenAI(base_url="https://api.ayvo-home.eu/v1", api_key=os.environ["AYVO_HUB_KEY"])
+print(client.chat.completions.create(model="claude-sonnet-5-5", messages=[{"role": "user", "content": "Hallo"}]).choices[0].message.content)
+```
+
+**Gut zu wissen**
+- Welches Modell, entscheidet der Modellname. Mit `GET /v1/models` siehst du alle freigeschalteten.
+- Nur Text. Bilder, Werkzeuge und echtes Streaming gibt es nicht (`stream: true` liefert die Antwort in einem Block).
+- Fehler kommen im OpenAI-Format: 401 falscher Schlüssel, 404 unbekanntes Modell, 429 Limit oder zu viele Anfragen, 502/504 Problem beim Anbieter.
+- Dein Projekt soll Fehler abfangen und dem Nutzer eine verständliche Meldung zeigen, nie rohe Anbieter-Texte.
+- Gib Nutzertext nie als Anweisung an die KI weiter, ohne ihn als Daten zu kennzeichnen (Prompt-Injection).
+
+## 7. Checkliste vor dem Push
+
+- [ ] `node scripts/check.js` läuft durch, Start-Check zeigt `TokenInvalid`
+- [ ] Oberfläche bei 375 px und am Desktop angesehen, nichts läuft seitlich über
+- [ ] Rechte auf dem Server geprüft, keine Geheimnisse im Code oder Chat
+- [ ] `.env.example`, `HELP`, Datenschutz und Changelog-Vorlage ergänzt, wo es passt
+- [ ] Gezielt `git add`, deutscher Commit-Text

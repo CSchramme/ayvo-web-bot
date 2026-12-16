@@ -359,6 +359,10 @@ Alle im Logo-Stil: dunkle Kachel, Chrom-Linien-Icon. In Discord als `:name:` nut
 
 Der Bot setzt Avatar und Banner selbst. Klappt das nicht (Discord begrenzt Profiländerungen), lade sie unter *Developer Portal > Bot* hoch.
 
+## Entwickeln
+
+Wie ein neues Projekt oder eine neue Funktion bei Ayvo aufgebaut wird (Ordner, Ablauf, Prüfung, KI-Hub nutzen): [docs/dev-projekt-aufbauen.md](docs/dev-projekt-aufbauen.md).
+
 ## Anpassen
 
 - Rollen, Kanäle, Rechte und Ticket-Kategorien: `src/config.js`
