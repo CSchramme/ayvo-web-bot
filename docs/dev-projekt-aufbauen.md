@@ -74,10 +74,11 @@ Der Hub ist eine eigene OpenAI-kompatible Schnittstelle. Dein Projekt spricht nu
 
 Mit konfiguriertem `API_URL` gibt es eine [API-Referenz mit Testformular](https://api.ayvo-home.eu/docs) und ein [OpenAPI-Schema](https://api.ayvo-home.eu/openapi.json). Die Basis-URL für OpenAI-SDKs ist `API_URL/v1`. Für Nexlo gibt es in der Verwaltung die Gry-Vorlage mit `https://chat.nexlolabs.eu/v1` und einen Link zur [Nexlo-API-Referenz](https://chat.nexlolabs.eu/docs).
 
-**Einrichten (Management, in der Verwaltung unter KI-Hub):**
-1. Anbieter eintragen (OpenAI, Claude, Gemini, Nexlo oder ein anderer im OpenAI-Format) mit Schlüssel und Modellnamen. „Testen“ prüft die Verbindung.
-2. Für dein Projekt einen **Zugang** anlegen (Name der Anwendung, optional Monatslimit in Tokens). Der Schlüssel wird nur einmal angezeigt.
-3. Den Schlüssel in die `.env` deines Projekts als `AYVO_HUB_KEY`.
+**Einrichten in der Verwaltung unter KI-Hub**
+
+1. Anbieter mit Schlüssel und Modellnamen eintragen. „Testen“ prüft die Verbindung für Text. Für Prisma braucht der Anbieter ein Modell mit OpenAI-kompatibler Bildschnittstelle.
+2. Unter **Ayvo-Modelle** die automatische Zuordnung verwenden oder für Impuls, Fokus, Atlas und Prisma jeweils ein Ziel hinterlegen.
+3. Für dein Projekt einen **Zugang** mit optionalem Token-Monatslimit anlegen. Den einmalig angezeigten Schlüssel als `AYVO_HUB_KEY` in der `.env` deines Projekts hinterlegen.
 
 **Aufrufen** (Adresse `https://api.ayvo-home.eu`):
 
@@ -85,7 +86,7 @@ Mit konfiguriertem `API_URL` gibt es eine [API-Referenz mit Testformular](https:
 curl https://api.ayvo-home.eu/v1/chat/completions \
   -H "Authorization: Bearer $AYVO_HUB_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model":"gry-flash","messages":[{"role":"user","content":"Hallo"}]}'
+  -d '{"messages":[{"role":"user","content":"Hallo"}]}'
 ```
 
 ```js
@@ -93,21 +94,23 @@ curl https://api.ayvo-home.eu/v1/chat/completions \
 const res = await fetch('https://api.ayvo-home.eu/v1/chat/completions', {
   method: 'POST',
   headers: { Authorization: `Bearer ${process.env.AYVO_HUB_KEY}`, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ model: 'gry-flash', messages: [{ role: 'user', content: 'Hallo' }] }),
+  body: JSON.stringify({ messages: [{ role: 'user', content: 'Hallo' }] }),
 });
 const antwort = (await res.json()).choices[0].message.content;
 ```
 
 ```python
 # Python: die normale OpenAI-Bibliothek, nur andere Adresse
+import os
 from openai import OpenAI
 client = OpenAI(base_url="https://api.ayvo-home.eu/v1", api_key=os.environ["AYVO_HUB_KEY"])
-print(client.chat.completions.create(model="claude-sonnet-5-5", messages=[{"role": "user", "content": "Hallo"}]).choices[0].message.content)
+print(client.chat.completions.create(model="ayvo-auto", messages=[{"role": "user", "content": "Hallo"}]).choices[0].message.content)
 ```
 
 **Gut zu wissen**
-- Welches Modell, entscheidet der Modellname. Mit `GET /v1/models` siehst du alle freigeschalteten.
-- Nur Text. Bilder, Werkzeuge und echtes Streaming gibt es nicht (`stream: true` liefert die Antwort in einem Block).
+- Der Hub stuft Textanfragen automatisch als **Impuls**, **Fokus** oder **Atlas** ein. Bei vorübergehenden Anbieterfehlern versucht der Hub die nächste höhere Stufe. Die Antwort nennt das genutzte Ayvo-Profil.
+- `GET /v1/models` zeigt alle Ayvo-Profile und ihre Verfügbarkeit. `POST /v1/images/generations` nimmt mit **Ayvo Prisma** einen Bildprompt an.
+- Bei Textanfragen mit `stream: true` liefert der Hub die fertige Antwort als Server-Sent Events in einem Textblock.
 - Fehler kommen im OpenAI-Format: 401 falscher Schlüssel, 404 unbekanntes Modell, 429 Limit oder zu viele Anfragen, 502/504 Problem beim Anbieter.
 - Dein Projekt soll Fehler abfangen und dem Nutzer eine verständliche Meldung zeigen, nie rohe Anbieter-Texte.
 - Gib Nutzertext nie als Anweisung an die KI weiter, ohne ihn als Daten zu kennzeichnen (Prompt-Injection).

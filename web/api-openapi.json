@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Ayvo KI-Hub",
-    "version": "1.0.0",
-    "description": "OpenAI-kompatible Schnittstelle für Modelllisten und Chat-Antworten."
+    "version": "1.1.0",
+    "description": "OpenAI-kompatible Schnittstelle für Text- und Bildanfragen mit automatischer Anbieterwahl."
   },
   "externalDocs": { "description": "Ayvo API-Referenz", "url": "/docs" },
   "security": [{ "HubKey": [] }],
@@ -11,7 +11,7 @@
     "/v1/models": {
       "get": {
         "operationId": "listModels",
-        "summary": "Modelle aktivierter Anbieter abrufen",
+        "summary": "Ayvo-Profile und deren Verfügbarkeit abrufen",
         "responses": {
           "200": {
             "description": "Modellliste",
@@ -26,11 +26,14 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["id", "object", "owned_by"],
+                        "required": ["id", "name", "object", "owned_by", "modality", "available"],
                         "properties": {
-                          "id": { "type": "string" },
+                          "id": { "enum": ["ayvo-impuls", "ayvo-fokus", "ayvo-atlas", "ayvo-prisma"] },
+                          "name": { "type": "string" },
                           "object": { "const": "model" },
-                          "owned_by": { "type": "string" }
+                          "owned_by": { "const": "ayvo" },
+                          "modality": { "enum": ["text", "image"] },
+                          "available": { "type": "boolean" }
                         }
                       }
                     }
@@ -47,13 +50,13 @@
     "/v1/chat/completions": {
       "post": {
         "operationId": "createChatCompletion",
-        "summary": "Chat-Antwort erzeugen",
+        "summary": "Chat-Antwort mit automatischer Profilwahl erzeugen",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": { "$ref": "#/components/schemas/ChatRequest" },
-              "example": { "model": "gry-flash", "messages": [{ "role": "user", "content": "Hallo!" }] }
+              "example": { "messages": [{ "role": "user", "content": "Hallo!" }] }
             }
           }
         },
@@ -80,6 +83,54 @@
           }
         }
       }
+    },
+    "/v1/images/generations": {
+      "post": {
+        "operationId": "generateImage",
+        "summary": "Mit Ayvo Prisma ein Bild aus Text erzeugen",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ImageRequest" },
+              "example": { "prompt": "Ein Leuchtturm im Nebel", "size": "1024x1024" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generiertes Bild",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["model", "data"],
+                  "properties": {
+                    "model": { "const": "ayvo-prisma" },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "b64_json": { "type": "string", "contentEncoding": "base64" },
+                          "url": { "type": "string", "format": "uri" }
+                        }
+                      }
+                    },
+                    "usage": { "type": "object" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/Limited" },
+          "default": {
+            "description": "Ungültige Anfrage oder Anbieterfehler.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -99,9 +150,9 @@
     "schemas": {
       "ChatRequest": {
         "type": "object",
-        "required": ["model", "messages"],
+        "required": ["messages"],
         "properties": {
-          "model": { "type": "string", "minLength": 1, "description": "Modell-ID aus GET /v1/models." },
+          "model": { "type": "string", "default": "ayvo-auto", "description": "Optionales Feld für OpenAI-SDKs. Der Hub stuft die Anfrage ein und wählt Profil und Anbieter." },
           "messages": {
             "type": "array",
             "minItems": 1,
@@ -118,6 +169,18 @@
           "stream": { "type": "boolean", "default": false },
           "temperature": { "type": "number", "description": "Der unterstützte Wertebereich hängt vom Anbieter ab." },
           "max_tokens": { "type": "integer", "minimum": 1, "description": "Obergrenze für Antwort-Tokens, sofern der Anbieter sie unterstützt." }
+        }
+      },
+      "ImageRequest": {
+        "type": "object",
+        "required": ["prompt"],
+        "properties": {
+          "model": { "const": "ayvo-prisma", "default": "ayvo-prisma" },
+          "prompt": { "type": "string", "minLength": 1, "maxLength": 32000 },
+          "size": { "type": "string", "description": "Bildgröße, sofern vom Zielmodell unterstützt." },
+          "quality": { "type": "string", "description": "Bildqualität, sofern vom Zielmodell unterstützt." },
+          "output_format": { "type": "string", "description": "Dateiformat, sofern vom Zielmodell unterstützt." },
+          "n": { "const": 1, "default": 1 }
         }
       },
       "ChatCompletion": {

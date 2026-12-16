@@ -25,6 +25,7 @@
       <a href="#start">Schnellstart</a>
       <a href="#models">Modelle</a>
       <a href="#chat">Chat</a>
+      <a href="#bilder">Bilder</a>
       <a href="#fehler">Fehlercodes</a>
       <a href="#test">API testen</a>
       <a href="https://chat.nexlolabs.eu/docs" target="_blank" rel="noopener noreferrer">Nexlo / Gry API</a>
@@ -32,7 +33,7 @@
     <main>
       <section id="start" class="docs-intro">
         <h1>Ayvo API-Referenz</h1>
-        <p>Rufe Modelle von Nexlo, OpenAI, Claude und Gemini über dieselbe OpenAI-kompatible Schnittstelle auf. Welche Modelle du nutzen kannst, legt das Ayvo-Team in der Verwaltung fest.</p>
+        <p>Sende eine Text- oder Bildanfrage über die OpenAI-kompatible Schnittstelle. Der Ayvo-Hub wählt das Profil und den Anbieter automatisch.</p>
         <dl class="docs-config">
           <div><dt>Basis-URL für SDKs</dt><dd><code id="api-base">/v1</code></dd></div>
           <div><dt>Authentifizierung</dt><dd><code>Authorization: Bearer &lt;Hub-Schlüssel&gt;</code></dd></div>
@@ -43,7 +44,13 @@
       <section id="models">
         <h2>Modelle abrufen</h2>
         <div class="docs-endpoint"><span class="docs-method">GET</span><code>/v1/models</code></div>
-        <p>Unter <code>data</code> stehen die Modelle aktivierter Anbieter. Verwende die <code>id</code> des gewünschten Modells im Chat-Aufruf.</p>
+        <p>Unter <code>data</code> stehen die Ayvo-Profile. <code>available</code> zeigt, ob ein Ziel eingerichtet und aktiv ist.</p>
+        <dl class="docs-errors">
+          <dt>Ayvo Impuls</dt><dd>Einfache Fragen und kurze Aufgaben · <code>ayvo-impuls</code></dd>
+          <dt>Ayvo Fokus</dt><dd>Mittlere Aufgaben wie Vergleiche, Analysen und Code · <code>ayvo-fokus</code></dd>
+          <dt>Ayvo Atlas</dt><dd>Komplexe Aufgaben und langer Kontext · <code>ayvo-atlas</code></dd>
+          <dt>Ayvo Prisma</dt><dd>Bildgenerierung aus Text · <code>ayvo-prisma</code></dd>
+        </dl>
         <div class="docs-code">
           <button type="button" class="btn" data-copy hidden>Kopieren</button>
           <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/models" \
@@ -54,15 +61,29 @@
       <section id="chat">
         <h2>Chat-Antwort erzeugen</h2>
         <div class="docs-endpoint"><span class="docs-method is-post">POST</span><code>/v1/chat/completions</code></div>
-        <p>Sende JSON mit einem Modellnamen und 1 bis 200 Nachrichten. Für providerübergreifende Text-Chats verwende <code>system</code>, <code>user</code> und <code>assistant</code> mit Text in <code>content</code>.</p>
+        <p>Sende JSON mit 1 bis 200 Nachrichten. Der Hub stuft die Anfrage anhand von Inhalt und Länge ein. Bei vorübergehenden Anbieterfehlern versucht er die nächste verfügbare höhere Stufe in der Reihenfolge Impuls, Fokus, Atlas.</p>
+        <p>Wenn dein SDK eine Modell-ID verlangt, verwende <code>ayvo-auto</code>. Das Feld <code>model</code> dient der Client-Kompatibilität. In der Antwort steht das tatsächlich genutzte Ayvo-Profil.</p>
         <div class="docs-code">
           <button type="button" class="btn" data-copy hidden>Kopieren</button>
           <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/chat/completions" \
   -H "Authorization: Bearer $AYVO_HUB_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model":"gry-flash","messages":[{"role":"user","content":"Hallo!"}]}'</code></pre>
+  -d '{"messages":[{"role":"user","content":"Hallo!"}]}'</code></pre>
         </div>
         <p>Die Antwort steht in <code>choices[0].message.content</code>. Mit <code>stream: true</code> liefert der Hub die fertige Antwort als Server-Sent Events mit einem Textblock und <code>[DONE]</code>.</p>
+      </section>
+
+      <section id="bilder">
+        <h2>Bild erzeugen</h2>
+        <div class="docs-endpoint"><span class="docs-method is-post">POST</span><code>/v1/images/generations</code></div>
+        <p>Sende einen <code>prompt</code> an Ayvo Prisma. Mit <code>size</code>, <code>quality</code> und <code>output_format</code> kannst du die Ausgabe einstellen, sofern das Zielmodell die Werte unterstützt. Das Ergebnis enthält ein Bild in <code>data[0]</code>, in der Regel als <code>b64_json</code>.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/images/generations" \
+  -H "Authorization: Bearer $AYVO_HUB_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"Ein Leuchtturm im Nebel","size":"1024x1024"}'</code></pre>
+        </div>
       </section>
 
       <section id="fehler">
@@ -71,7 +92,7 @@
         <dl class="docs-errors">
           <dt>400</dt><dd>JSON oder Anfrage ist ungültig.</dd>
           <dt>401</dt><dd>Hub-Schlüssel fehlt, ist ungültig oder gesperrt.</dd>
-          <dt>404</dt><dd>Endpunkt oder aktives Modell fehlt.</dd>
+          <dt>404</dt><dd>Endpunkt oder Modell-ID ist unbekannt.</dd>
           <dt>413 / 415</dt><dd>Anfrage ist zu groß oder hat einen anderen Medientyp als JSON.</dd>
           <dt>429</dt><dd>Anfragelimit erreicht. Der Hub prüft bis zu 60 Anfragen pro Minute und das konfigurierte Tokenlimit des laufenden UTC-Monats.</dd>
           <dt>502–504</dt><dd>Der Anbieter ist nicht erreichbar, meldet einen Fehler oder braucht einen gültigen Schlüssel.</dd>
@@ -80,22 +101,27 @@
 
       <section id="test">
         <h2>API testen</h2>
-        <p>Der Test verwendet deinen Hub-Schlüssel für die Anfrage an diese Domain. Ein Chat-Aufruf zählt zum normalen Verbrauch.</p>
+        <p>Der Test verwendet deinen Hub-Schlüssel für die Anfrage an diese Domain. Chat- und Bildanfragen zählen zum normalen Verbrauch.</p>
         <form class="docs-form" id="api-test" method="post">
           <label for="hub-key">Hub-Schlüssel</label>
           <input id="hub-key" type="password" placeholder="ayhub_…" required autocomplete="off" spellcheck="false">
-          <label for="chat-body">JSON für die Chat-Anfrage</label>
-          <textarea id="chat-body" rows="7" spellcheck="false">{
-  "model": "gry-flash",
+          <label for="test-endpoint">Endpunkt</label>
+          <select id="test-endpoint">
+            <option value="chat">Chat-Antwort erzeugen</option>
+            <option value="images">Bild erzeugen</option>
+            <option value="models">Modelle abrufen</option>
+          </select>
+          <label for="test-body">JSON für die Anfrage</label>
+          <textarea id="test-body" rows="7" spellcheck="false">{
   "messages": [
     { "role": "user", "content": "Hallo!" }
   ]
 }</textarea>
           <div class="docs-actions">
-            <button type="submit" class="btn" value="models" disabled>Modelle abrufen</button>
-            <button type="submit" class="btn docs-primary" value="chat" disabled>Chat-Anfrage senden</button>
+            <button type="submit" class="btn docs-primary" disabled>Anfrage senden</button>
           </div>
           <p id="test-status" role="status"></p>
+          <img id="test-image" alt="Ergebnis der Bildgenerierung" hidden>
           <pre id="test-output" tabindex="0" aria-label="API-Antwort" hidden></pre>
         </form>
       </section>

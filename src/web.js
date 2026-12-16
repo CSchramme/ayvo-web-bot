@@ -23,7 +23,7 @@ import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { awayList, endAway, setAway } from './away.js';
 import { activeTeam, assign, claim, close, closeRequest, isStaff, openWebThread, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
 import { submit as submitSupport } from './websupport.js';
-import { asStream, authorize, complete, hubAdmin, modelList, record } from './aihub.js';
+import { asStream, authorize, complete, generateImage, hubAdmin, modelList, record } from './aihub.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
@@ -543,16 +543,17 @@ export async function handle(req, res, client, guild) {
   if (SUB.api && host === new URL(SUB.api).hostname) {
     const err = (status, message, code) => send(res, status, { error: { message, type: 'ayvo_hub', code } });
     try {
-      if (req.method === 'GET' && path === '/') return send(res, 200, { name: 'Ayvo KI-Hub', chat: '/v1/chat/completions', models: '/v1/models', docs: '/docs', openapi: '/openapi.json' });
+      if (req.method === 'GET' && path === '/') return send(res, 200, { name: 'Ayvo KI-Hub', chat: '/v1/chat/completions', images: '/v1/images/generations', models: '/v1/models', docs: '/docs', openapi: '/openapi.json' });
       if (req.method === 'GET' && HUB_FILES.has(path)) return await file(res, HUB_FILES.get(path));
       if (req.method === 'GET' && path === '/v1/models') { authorize(req.headers.authorization); return send(res, 200, modelList()); }
-      if (req.method === 'POST' && path === '/v1/chat/completions') {
+      if (req.method === 'POST' && (path === '/v1/chat/completions' || path === '/v1/images/generations')) {
         const rec = authorize(req.headers.authorization);
         if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') return err(415, 'Content-Type muss application/json sein.', 'invalid_request');
         const body = await jsonBody(req, 400_000);
-        const out = await complete(body);
+        const isChat = path === '/v1/chat/completions';
+        const out = await (isChat ? complete(body) : generateImage(body));
         record(rec, out.model, out.usage);
-        if (body.stream) { res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(asStream(out)); }
+        if (isChat && body.stream) { res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(asStream(out)); }
         return send(res, 200, out);
       }
       return err(404, 'Nicht gefunden.', 'not_found');

@@ -41,7 +41,7 @@ main p { margin-top: 14px; color: var(--text-2); max-width: 66ch; }
 .docs-errors dd { margin: 0; color: var(--text-2); }
 .docs-form { display: grid; gap: 10px; }
 .docs-form label { font-weight: 600; }
-.docs-form input, .docs-form textarea {
+.docs-form input, .docs-form textarea, .docs-form select {
   width: 100%; min-height: 44px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px;
   padding: 10px 12px; font: 1rem/1.5 var(--mono);
 }
@@ -52,6 +52,7 @@ main p { margin-top: 14px; color: var(--text-2); max-width: 66ch; }
 #test-status { margin-top: 0; }
 #test-status:empty { margin-top: -10px; }
 #test-output { max-height: 28rem; overflow: auto; }
+#test-image { max-width: min(100%, 512px); height: auto; border-radius: 8px; }
 @media (max-width: 720px) {
   .docs-layout { display: block; }
   .docs-nav { position: static; display: flex; flex-wrap: wrap; margin-bottom: 24px; border-inline-end: 0; border-bottom: 1px solid var(--line-strong); }

@@ -1,26 +1,33 @@
 // KI-Hub: eine eigene, OpenAI-kompatible Schnittstelle (api.<domain>/v1/chat/completions), hinter der beliebig viele Anbieter hängen:
 // OpenAI (ChatGPT), Anthropic (Claude), Google (Gemini) und alles, was das OpenAI-Format spricht (zum Beispiel Nexlo, chat.nexlolabs.eu).
 // Anbieter und Modellnamen pflegt das Management in der Verwaltung. Clients bekommen eigene Hub-Schlüssel (nur als Hash gespeichert), mit Monatslimit.
-// Schlüssel der Anbieter liegen verschlüsselt in state.json. Nur Text: keine Bilder, keine Werkzeuge. stream:true wird als ein einzelner Block geliefert.
+// Schlüssel der Anbieter liegen verschlüsselt in state.json. Anwendungen sehen Ayvo-Profile. Chat-SSE liefert einen fertigen Textblock.
 import { createHash, randomBytes } from 'node:crypto';
 import { limited, seal, unseal } from './mail.js';
 import { save, state } from './ui.js';
 
 state.aiHub ??= {};
 const H = state.aiHub;
-H.providers ??= {}; H.keys ??= {};
+H.providers ??= {}; H.keys ??= {}; H.routes ??= {};
 const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
 const KEY = secret ? createHash('sha256').update(secret).digest() : null;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
-/** Vorlagen für „Anbieter hinzufügen“. up = Modellname beim Anbieter, id = Name, den Clients benutzen. Die Namen kann das Management ändern. */
+/** Vorlagen für „Anbieter hinzufügen“. up ist der Modellname beim Anbieter, id die Kennung für die Modellzuordnung. */
 export const PRESETS = {
-  openai: { name: 'OpenAI (ChatGPT)', type: 'openai', baseUrl: 'https://api.openai.com/v1', models: [{ id: 'gpt-4o-mini', up: 'gpt-4o-mini' }, { id: 'gpt-4.1-mini', up: 'gpt-4.1-mini' }, { id: 'gpt-4o', up: 'gpt-4o' }] },
+  openai: { name: 'OpenAI (ChatGPT)', type: 'openai', baseUrl: 'https://api.openai.com/v1', imageModel: 'gpt-image-2.5-flare', models: [{ id: 'gpt-4o-mini', up: 'gpt-4o-mini' }, { id: 'gpt-4.1-mini', up: 'gpt-4.1-mini' }, { id: 'gpt-4o', up: 'gpt-4o' }] },
   nexlo: { name: 'Nexlo (Gry)', type: 'openai', baseUrl: 'https://chat.nexlolabs.eu/v1', models: [{ id: 'gry-flash', up: 'gry-flash' }] },
   anthropic: { name: 'Anthropic (Claude)', type: 'anthropic', baseUrl: 'https://api.anthropic.com', models: [{ id: 'claude-sonnet-5-5', up: 'claude-sonnet-5-5' }, { id: 'claude-haiku-5-5', up: 'claude-haiku-5-5' }] },
   gemini: { name: 'Google (Gemini)', type: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com', models: [{ id: 'gemini-2.5-flash', up: 'gemini-2.5-flash' }, { id: 'gemini-2.5-pro', up: 'gemini-2.5-pro' }] },
 };
 if (!Object.keys(H.providers).length) { for (const [id, p] of Object.entries(PRESETS)) H.providers[id] = { ...p, key: '', enabled: false }; save(); }
+
+const CHAT_PROFILES = [
+  { id: 'ayvo-impuls', name: 'Ayvo Impuls', level: 'Einfach', preferred: ['gry-flash', 'gpt-4o-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
+  { id: 'ayvo-fokus', name: 'Ayvo Fokus', level: 'Mittel', preferred: ['gpt-4.1-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
+  { id: 'ayvo-atlas', name: 'Ayvo Atlas', level: 'Hochleistung', preferred: ['claude-sonnet-5-5', 'gemini-2.5-pro', 'gpt-4o'] },
+];
+const IMAGE_PROFILE = { id: 'ayvo-prisma', name: 'Ayvo Prisma', level: 'Bildgenerierung' };
 
 const month = () => new Date().toISOString().slice(0, 7);
 const text = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((p) => p?.type === 'text').map((p) => p.text).join('\n') : String(c ?? ''));
@@ -53,53 +60,110 @@ export const fromGemini = (alias, j) => {
   return reply(alias, (c?.content?.parts ?? []).map((p) => p.text ?? '').join(''), c?.finishReason === 'MAX_TOKENS' ? 'length' : 'stop', j.usageMetadata?.promptTokenCount ?? 0, j.usageMetadata?.candidatesTokenCount ?? 0);
 };
 
-async function call(url, headers, payload) {
+async function call(url, headers, payload, signal = AbortSignal.timeout(120_000)) {
   let res, raw;
-  const signal = AbortSignal.timeout(120_000);
   try {
     res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload), signal });
     raw = await res.text();
   } catch {
-    throw fail(504, signal.aborted ? 'Der Anbieter hat nicht rechtzeitig geantwortet.' : 'Der Anbieter ist nicht erreichbar.', 'upstream_unreachable');
+    throw Object.assign(fail(504, signal.aborted ? 'Der Anbieter hat nicht rechtzeitig geantwortet.' : 'Der Anbieter ist nicht erreichbar.', 'upstream_unreachable'), { retryable: true });
   }
   let j;
   try { j = JSON.parse(raw); } catch { j = null; }
-  if (!res.ok) throw fail(res.status === 401 || res.status === 403 ? 502 : res.status, `Anbieter meldet Fehler ${res.status}${j?.error?.message ? `: ${String(j.error.message).slice(0, 200)}` : ''}`, 'upstream_error');
+  if (!res.ok) {
+    const status = res.status === 401 || res.status === 403 ? 502 : res.status;
+    throw Object.assign(fail(status, `Anbieter meldet Fehler ${res.status}${j?.error?.message ? `: ${String(j.error.message).slice(0, 200)}` : ''}`, 'upstream_error'), {
+      retryable: res.status === 429 || res.status >= 500,
+    });
+  }
   if (!j) throw fail(502, 'Der Anbieter hat keine lesbare Antwort geschickt.', 'upstream_bad');
   return j;
 }
 
-/** Findet den Anbieter zum Modellnamen. */
-export function findModel(alias) {
-  for (const [id, p] of Object.entries(H.providers)) { if (!p.enabled) continue; const m = p.models.find((x) => x.id === alias); if (m) return { id, p, m }; }
-  return null;
-}
 const keyOf = (p) => { try { return p.key ? unseal(p.key, KEY) : ''; } catch { return ''; } };
+const imageModelOf = (p) => p.type === 'openai' ? p.imageModel ?? (p.baseUrl === PRESETS.openai.baseUrl ? PRESETS.openai.imageModel : '') : '';
+const readyProviders = () => Object.entries(H.providers).filter(([, p]) => p.enabled && keyOf(p));
 
-/** Eine Anfrage im OpenAI-Format an den passenden Anbieter. Gibt die Antwort im OpenAI-Format zurück. */
+export function chatTier(messages) {
+  const prompt = messages.map((m) => text(m.content)).join('\n');
+  if (prompt.length >= 6500 || messages.length >= 16 || /\b(architektur|architecture|beweise|proof|trade-?offs|mehrstufig|multi-?step)\b/i.test(prompt)) return 2;
+  if (prompt.length >= 700 || messages.length >= 6 || /```|\b(analysier\w*|analy[sz]e\w*|vergleich\w*|compare|debug\w*|strategie|strategy)\b/i.test(prompt)) return 1;
+  return 0;
+}
+
+function chatRoutes() {
+  const models = readyProviders().flatMap(([id, p]) => p.models.map((m) => ({ id, p, m })));
+  const unassigned = new Set(models);
+  return CHAT_PROFILES.map((profile) => {
+    const configured = H.routes[profile.id];
+    const available = [...unassigned];
+    const target = configured
+      ? models.find(({ m }) => m.id === configured)
+      : profile.preferred.map((alias) => available.find(({ m }) => m.id === alias)).find(Boolean) ?? available[0] ?? models.at(-1);
+    unassigned.delete(target);
+    return { profile, target };
+  });
+}
+
+function imageRoute() {
+  const configured = H.routes[IMAGE_PROFILE.id];
+  return readyProviders().find(([id, p]) => imageModelOf(p) && (!configured || id === configured));
+}
+
+/** Wählt die Textstufe und versucht bei vorübergehenden Anbieterfehlern die nächste verfügbare Stufe. */
 export async function complete(body) {
-  const alias = String(body?.model ?? '');
-  if (!alias || !Array.isArray(body?.messages) || !body.messages.length || body.messages.length > 200 || body.messages.some((m) => !m || typeof m.role !== 'string')) {
-    throw fail(400, 'model und 1 bis 200 Nachrichten mit Rolle sind erforderlich.', 'invalid_request');
+  if (!Array.isArray(body?.messages) || !body.messages.length || body.messages.length > 200 || body.messages.some((m) => !m || typeof m.role !== 'string')) {
+    throw fail(400, '1 bis 200 Nachrichten mit Rolle sind erforderlich.', 'invalid_request');
   }
   if (body.stream != null && typeof body.stream !== 'boolean') throw fail(400, 'stream muss ein boolescher Wert sein.', 'invalid_request');
-  const hit = findModel(alias);
-  if (!hit) throw fail(404, `Das Modell „${alias}“ gibt es nicht oder der Anbieter ist aus.`, 'model_not_found');
-  return completeWithProvider(body, hit.p, hit.m);
+  const model = body.model ?? 'ayvo-auto';
+  const legacy = Object.values(H.providers).some((p) => p.models.some((m) => m.id === model));
+  if (model === IMAGE_PROFILE.id || (model !== 'ayvo-auto' && !CHAT_PROFILES.some((profile) => profile.id === model) && !legacy)) throw fail(404, 'Unbekanntes Chatmodell.', 'model_not_found');
+  const attempts = new Set();
+  const signal = AbortSignal.timeout(120_000);
+  let lastError;
+  for (const { profile, target } of chatRoutes().slice(chatTier(body.messages))) {
+    if (!target || attempts.has(`${target.id}:${target.m.up}`)) continue;
+    attempts.add(`${target.id}:${target.m.up}`);
+    try { return await completeWithProvider(body, target.p, target.m, profile.id, signal); } catch (err) {
+      if (!err.retryable || signal.aborted) throw err;
+      lastError = err;
+    }
+  }
+  throw lastError ?? fail(503, 'Für diese Textstufe ist kein Anbieter verfügbar.', 'no_provider');
 }
 
-async function completeWithProvider(body, p, m) {
-  const alias = m.id, key = keyOf(p);
+async function completeWithProvider(body, p, m, alias = m.id, signal) {
+  const key = keyOf(p);
   if (!key) throw fail(503, 'Für diesen Anbieter ist kein Schlüssel hinterlegt.', 'no_provider_key');
   const base = p.baseUrl.replace(/\/$/, '');
-  if (p.type === 'anthropic') return fromAnthropic(alias, await call(`${base}/v1/messages`, { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, toAnthropic(body, m.up)));
-  if (p.type === 'gemini') return fromGemini(alias, await call(`${base}/v1beta/models/${encodeURIComponent(m.up)}:generateContent`, { 'x-goog-api-key': key }, toGemini(body)));
+  if (p.type === 'anthropic') return fromAnthropic(alias, await call(`${base}/v1/messages`, { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, toAnthropic(body, m.up), signal));
+  if (p.type === 'gemini') return fromGemini(alias, await call(`${base}/v1beta/models/${encodeURIComponent(m.up)}:generateContent`, { 'x-goog-api-key': key }, toGemini(body), signal));
   const { stream, ...rest } = body; // eslint-disable-line no-unused-vars
-  const j = await call(`${base}/chat/completions`, { Authorization: `Bearer ${key}` }, { ...rest, model: m.up });
+  const j = await call(`${base}/chat/completions`, { Authorization: `Bearer ${key}` }, { ...rest, model: m.up }, signal);
   if (!Array.isArray(j.choices) || !j.choices[0]?.message) {
     throw fail(502, 'Der Anbieter hat keine Chat-Antwort geliefert.', 'upstream_bad');
   }
   return { ...j, model: alias };
+}
+
+export async function generateImage(body) {
+  if (typeof body?.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 32_000) {
+    throw fail(400, 'prompt muss 1 bis 32.000 Zeichen enthalten.', 'invalid_request');
+  }
+  if (body.model != null && body.model !== IMAGE_PROFILE.id) throw fail(404, 'Unbekanntes Bildmodell.', 'model_not_found');
+  if ((body.n != null && body.n !== 1) || (body.stream != null && body.stream !== false)) {
+    throw fail(400, 'Bildanfragen unterstützen ein Bild pro Anfrage als JSON.', 'invalid_request');
+  }
+  const route = imageRoute();
+  if (!route) throw fail(503, 'Für Ayvo Prisma ist kein Bildanbieter verfügbar.', 'no_provider');
+  const [, p] = route;
+  const { prompt, size, quality, output_format } = body;
+  const j = await call(`${p.baseUrl.replace(/\/$/, '')}/images/generations`, { Authorization: `Bearer ${keyOf(p)}` }, {
+    model: imageModelOf(p), prompt, n: 1, size, quality, output_format,
+  });
+  if (!Array.isArray(j.data) || !j.data.length) throw fail(502, 'Der Anbieter hat kein Bild geliefert.', 'upstream_bad');
+  return { ...j, model: IMAGE_PROFILE.id };
 }
 
 // ---------- Schlüssel der Clients ----------
@@ -120,7 +184,13 @@ export function record(rec, alias, usage) {
   const u = (H.usage ??= {}); u[`${month()}:${alias}`] = (u[`${month()}:${alias}`] ?? 0) + n;
   save();
 }
-export const modelList = () => ({ object: 'list', data: Object.values(H.providers).filter((p) => p.enabled).flatMap((p) => p.models.map((m) => ({ id: m.id, object: 'model', owned_by: p.name }))) });
+export const modelList = () => ({
+  object: 'list',
+  data: [
+    ...chatRoutes().map(({ profile, target }) => ({ id: profile.id, name: profile.name, modality: 'text', available: !!target })),
+    { id: IMAGE_PROFILE.id, name: IMAGE_PROFILE.name, modality: 'image', available: !!imageRoute() },
+  ].map((model) => ({ ...model, object: 'model', owned_by: 'ayvo' })),
+});
 
 /** SSE-Antwort aus einer fertigen Antwort (ein Block), für Clients, die stream:true erwarten. */
 export function asStream(r) {
@@ -132,9 +202,13 @@ export function asStream(r) {
 const SLUG = /^[a-z0-9-]{2,30}$/, ALIAS = /^[\w.:-]{1,60}$/;
 const okUrl = (u) => { try { const x = new URL(u); return x.protocol === 'https:' || (x.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(x.hostname)); } catch { return false; } };
 const view = () => ({
-  providers: Object.entries(H.providers).map(([id, p]) => ({ id, name: p.name, type: p.type, baseUrl: p.baseUrl, enabled: p.enabled, hasKey: !!p.key, models: p.models })),
+  providers: Object.entries(H.providers).map(([id, p]) => ({ id, name: p.name, type: p.type, baseUrl: p.baseUrl, enabled: p.enabled, hasKey: !!keyOf(p), models: p.models, imageModel: imageModelOf(p) })),
+  routes: [
+    ...chatRoutes().map(({ profile: { id, name, level }, target }) => ({ id, name, level, configured: H.routes[id] ?? '', active: target?.m.id ?? '' })),
+    { ...IMAGE_PROFILE, modality: 'image', configured: H.routes[IMAGE_PROFILE.id] ?? '', active: imageRoute()?.[0] ?? '' },
+  ],
   keys: Object.entries(H.keys).map(([id, k]) => ({ id: id.slice(0, 12), name: k.name, prefix: k.prefix, at: k.at, lastUsed: k.lastUsed ?? null, requests: k.requests ?? 0, tokens: k.month === month() ? k.tokens ?? 0 : 0, limit: k.limit ?? 0, revoked: !!k.revoked })).sort((a, b) => b.at - a.at),
-  usage: Object.fromEntries(Object.entries(H.usage ?? {}).filter(([k]) => k.startsWith(month()))), presets: Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [k, { name: p.name, type: p.type, baseUrl: p.baseUrl, models: p.models }])),
+  usage: Object.fromEntries(Object.entries(H.usage ?? {}).filter(([k]) => k.startsWith(month()))), presets: PRESETS,
 });
 const parseModels = (list) => {
   const out = [], seen = new Set();
@@ -146,22 +220,38 @@ const parseModels = (list) => {
   return out;
 };
 
-/** Verwaltung des Hubs. path: '', 'provider', 'provider/delete', 'key', 'key/revoke', 'test'. Rechte prüft web.js. Gibt [Status, Antwort] zurück. */
+/** Verwaltung des Hubs. Rechte prüft web.js. Gibt [Status, Antwort] zurück. */
 export async function hubAdmin(method, path, body) {
   if (!KEY) return [503, { error: 'Es fehlt ein Schlüssel zum Verschlüsseln (SHOP_SECRET, VAULT_SECRET oder MAIL_SECRET in der .env).' }];
   if (method === 'GET') return [200, view()];
   if (method !== 'POST') return [405, { error: 'Methode nicht erlaubt.' }];
   if (!body || typeof body !== 'object' || Array.isArray(body)) return [400, { error: 'JSON-Objekt erwartet.' }];
+  if (path === 'routes') {
+    const routes = {};
+    for (const { id } of [...CHAT_PROFILES, IMAGE_PROFILE]) {
+      const target = String(body[id] ?? '');
+      const exists = id === IMAGE_PROFILE.id
+        ? Object.hasOwn(H.providers, target) && !!imageModelOf(H.providers[target])
+        : Object.values(H.providers).some((p) => p.models.some((m) => m.id === target));
+      if (target && !exists) return [400, { error: 'Das ausgewählte Ziel ist nicht mehr verfügbar.' }];
+      if (target) routes[id] = target;
+    }
+    H.routes = routes;
+    save();
+    return [200, view()];
+  }
   if (path === 'provider') {
     const id = String(body.id ?? '').trim(), old = H.providers[id];
     if (!SLUG.test(id)) return [400, { error: 'Kennung: 2 bis 30 Zeichen, nur kleine Buchstaben, Zahlen und Bindestrich.' }];
     if (!['openai', 'anthropic', 'gemini'].includes(body.type)) return [400, { error: 'Unbekannter Typ.' }];
     if (!okUrl(body.baseUrl)) return [400, { error: 'Die Adresse muss mit https:// beginnen.' }];
     const models = parseModels(body.models);
-    if (!models?.length) return [400, { error: 'Mindestens ein Modell, Namen nur mit Buchstaben, Zahlen und . _ : -' }];
+    const imageModel = body.type === 'openai' ? String(body.imageModel ?? (old && imageModelOf(old)) ?? '').trim() : '';
+    if (!models || (!models.length && !imageModel)) return [400, { error: 'Mindestens ein gültiges Text- oder Bildmodell ist erforderlich. Erlaubt sind Buchstaben, Zahlen und . _ : -' }];
+    if (imageModel && !ALIAS.test(imageModel)) return [400, { error: 'Ungültiger Name für das Bildmodell.' }];
     for (const [oid, p] of Object.entries(H.providers)) if (oid !== id && p.models.some((m) => models.some((x) => x.id === m.id))) return [409, { error: 'Ein Modellname gibt es schon bei einem anderen Anbieter.' }];
     const key = String(body.key ?? '').trim();
-    H.providers[id] = { name: String(body.name ?? id).trim().slice(0, 60) || id, type: body.type, baseUrl: String(body.baseUrl).trim().replace(/\/$/, ''), models, enabled: body.enabled !== false, key: key ? seal(key, KEY) : old?.key ?? '' };
+    H.providers[id] = { name: String(body.name ?? id).trim().slice(0, 60) || id, type: body.type, baseUrl: String(body.baseUrl).trim().replace(/\/$/, ''), models, imageModel, enabled: body.enabled !== false, key: key ? seal(key, KEY) : old?.key ?? '' };
     save();
     return [200, view()];
   }
@@ -187,6 +277,7 @@ export async function hubAdmin(method, path, body) {
     const id = String(body.id ?? '');
     if (!Object.hasOwn(H.providers, id)) return [404, { error: 'Anbieter nicht gefunden.' }];
     const p = H.providers[id], m = p.models[0];
+    if (!m) return [200, { ok: false, error: 'Bildanfragen kannst du in der API-Referenz testen.' }];
     const t0 = Date.now();
     try {
       const r = await completeWithProvider({ messages: [{ role: 'user', content: 'Antworte nur mit dem Wort ok.' }], max_tokens: 16 }, p, m);

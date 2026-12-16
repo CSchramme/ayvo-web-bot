@@ -19,28 +19,47 @@ document.querySelectorAll('[data-copy]').forEach((button) => {
 
 const form = document.querySelector('#api-test');
 const key = document.querySelector('#hub-key');
-const chat = document.querySelector('#chat-body');
+const endpoint = document.querySelector('#test-endpoint');
+const body = document.querySelector('#test-body');
 const status = document.querySelector('#test-status');
 const output = document.querySelector('#test-output');
-const buttons = form.querySelectorAll('button');
-const busy = (value) => buttons.forEach((button) => { button.disabled = value; });
+const image = document.querySelector('#test-image');
+const submit = form.querySelector('button');
+const paths = { chat: '/v1/chat/completions', images: '/v1/images/generations', models: '/v1/models' };
+const samples = { chat: body.value, images: JSON.stringify({ prompt: 'Ein Leuchtturm im Nebel', output_format: 'png' }, null, 2) };
+let selected = endpoint.value;
+const busy = (value) => { submit.disabled = value; endpoint.disabled = value; };
+function clearResult() {
+  output.hidden = true;
+  output.textContent = '';
+  image.hidden = true;
+  image.removeAttribute('src');
+  status.textContent = '';
+}
+endpoint.addEventListener('change', () => {
+  if (selected !== 'models') samples[selected] = body.value;
+  selected = endpoint.value;
+  document.querySelector('label[for=test-body]').hidden = body.hidden = selected === 'models';
+  body.value = samples[selected] ?? '';
+  clearResult();
+});
 busy(false);
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const isChat = event.submitter?.value === 'chat';
+  const isPost = selected !== 'models';
   const token = key.value.trim();
-  output.hidden = true;
-  output.textContent = '';
+  clearResult();
   if (!token.startsWith('ayhub_')) {
     status.textContent = 'Gib einen Hub-Schlüssel mit dem Präfix ayhub_ ein.';
     key.focus();
     return;
   }
-  if (isChat) {
-    try { JSON.parse(chat.value); } catch {
-      status.textContent = 'Prüfe das JSON der Chat-Anfrage.';
-      chat.focus();
+  let payload;
+  if (isPost) {
+    try { payload = JSON.parse(body.value); } catch {
+      status.textContent = 'Prüfe das JSON der Anfrage.';
+      body.focus();
       return;
     }
   }
@@ -48,11 +67,11 @@ form.addEventListener('submit', async (event) => {
   busy(true);
   status.textContent = 'Anfrage läuft …';
   const headers = { Authorization: `Bearer ${token}` };
-  if (isChat) headers['Content-Type'] = 'application/json';
+  if (isPost) headers['Content-Type'] = 'application/json';
   try {
-    const response = await fetch(isChat ? '/v1/chat/completions' : '/v1/models', {
-      method: isChat ? 'POST' : 'GET',
-      body: isChat ? chat.value : undefined,
+    const response = await fetch(paths[selected], {
+      method: isPost ? 'POST' : 'GET',
+      body: isPost ? body.value : undefined,
       headers,
       credentials: 'omit',
       redirect: 'error',
@@ -60,12 +79,17 @@ form.addEventListener('submit', async (event) => {
     const isJson = response.headers.get('Content-Type')?.startsWith('application/json');
     const result = isJson ? await response.json() : await response.text();
     status.textContent = `HTTP ${response.status}`;
+    if (selected === 'images' && response.ok && Array.isArray(result?.data)) {
+      const format = payload?.output_format ?? 'png';
+      const b64 = result.data[0]?.b64_json;
+      if (['png', 'webp', 'jpeg', 'gif'].includes(format) && typeof b64 === 'string') {
+        image.src = `data:image/${format};base64,${b64}`;
+        image.hidden = false;
+      }
+      result.data = result.data.map((item) => item?.b64_json ? { ...item, b64_json: `[${item.b64_json.length} Base64-Zeichen]` } : item);
+    }
     output.textContent = isJson ? JSON.stringify(result, null, 2) : result;
     output.hidden = false;
-    const firstModel = response.ok && !isChat && isJson ? result.data?.[0]?.id : null;
-    if (firstModel && chat.value === chat.defaultValue) {
-      chat.value = JSON.stringify({ ...JSON.parse(chat.defaultValue), model: firstModel }, null, 2);
-    }
   } catch {
     status.textContent = 'Die API-Anfrage konnte nicht abgeschlossen werden.';
   } finally {

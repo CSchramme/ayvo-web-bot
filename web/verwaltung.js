@@ -170,16 +170,36 @@ const TYPES = { openai: 'OpenAI-Format', anthropic: 'Claude-Format', gemini: 'Ge
 async function hub(data) {
   const el = $('#pane-hub');
   let d; try { d = data ?? await hubCall(''); } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
-  const url = d.apiUrl ? `${d.apiUrl}/v1/chat/completions` : null, first = d.providers.find((p) => p.enabled && p.hasKey)?.models[0]?.id ?? 'modellname';
-  const curl = url ? `curl ${url} \\\n  -H "Authorization: Bearer DEIN_HUB_SCHLUESSEL" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${first}","messages":[{"role":"user","content":"Hallo"}]}'` : 'API_URL fehlt in der .env, dann gibt es hier die Adresse.';
+  const url = d.apiUrl ? `${d.apiUrl}/v1/chat/completions` : null;
+  const curl = url ? `curl ${url} \\\n  -H "Authorization: Bearer DEIN_HUB_SCHLUESSEL" \\\n  -H "Content-Type: application/json" \\\n  -d '{"messages":[{"role":"user","content":"Hallo"}]}'` : 'API_URL fehlt in der .env, dann gibt es hier die Adresse.';
   const used = Object.entries(d.usage).map(([k, n]) => `${esc(k.slice(8))}: ${n.toLocaleString('de-DE')}`).join(' · ');
   el.innerHTML = `<div class="vw-panel card"><p class="muted small">Adresse für Anwendungen (OpenAI-kompatibel)</p><pre class="hub-code" id="hub-curl">${esc(curl)}</pre>
     <p class="wl-gap">${d.apiUrl ? `<a class="btn" href="${esc(d.apiUrl)}/docs" target="_blank" rel="noopener noreferrer">API-Referenz</a> ` : ''}<a class="btn" href="https://chat.nexlolabs.eu/docs" target="_blank" rel="noopener noreferrer">Nexlo / Gry API</a></p>
     <p class="muted small">${used ? `Tokens diesen Monat: ${used}` : 'Diesen Monat noch nichts verbraucht.'}</p></div>
+    <h3 class="vw-h">Ayvo-Modelle</h3><form class="vw-panel card" id="hub-routes"></form>
     <h3 class="vw-h">Anbieter</h3><div id="hub-prov"></div>
     <div class="vw-panel card wl-gap"><label class="wl-f">Anbieter hinzufügen<select id="hub-preset">${Object.entries(d.presets).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('')}<option value="">Anderer (OpenAI-Format)</option></select></label><p class="wl-gap"><button class="btn" id="hub-add" type="button">Hinzufügen</button></p></div>
     <h3 class="vw-h">Zugänge für Anwendungen</h3><div class="vw-panel card" id="hub-keys"></div>`;
   $('#hub-curl').addEventListener('click', () => { navigator.clipboard?.writeText(curl).then(() => toast('Kopiert.')).catch(() => {}); });
+  const routes = $('#hub-routes');
+  routes.innerHTML = `<p class="muted small">Der Hub stuft Textanfragen ein und wählt den Anbieter. Für Prisma braucht ein Anbieter ein Bildmodell mit OpenAI-kompatibler Bildschnittstelle.</p>
+    <div class="hub-grid wl-gap">${d.routes.map((route) => {
+      const options = route.modality === 'image'
+        ? d.providers.filter((p) => p.imageModel).map((p) => ({ id: p.id, label: `${p.name} · ${p.imageModel}` }))
+        : d.providers.flatMap((p) => p.models.map((m) => ({ id: m.id, label: `${p.name} · ${m.id}` })));
+      const missing = route.configured && !options.some((option) => option.id === route.configured);
+      return `<label class="wl-f"><span>${esc(route.name)} · ${esc(route.level)}</span>
+        <select name="${esc(route.id)}"><option value="">Automatisch</option>
+        ${missing ? `<option value="${esc(route.configured)}" selected>${esc(route.configured)} · fehlt</option>` : ''}
+        ${options.map((option) => `<option value="${esc(option.id)}" ${option.id === route.configured ? 'selected' : ''}>${esc(option.label)}</option>`).join('')}</select>
+        <span class="muted small">${route.active ? `Aktives Ziel: ${esc(route.active)}` : 'Kein aktives Ziel'}</span></label>`;
+    }).join('')}</div>
+    <div class="vw-save"><button class="btn btn-primary" type="submit">Modellzuordnung speichern</button><span class="vw-err" role="alert"></span></div>`;
+  routes.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await hub(await hubCall('/routes', Object.fromEntries(new FormData(routes)))); toast('Gespeichert.'); }
+    catch (x) { routes.querySelector('[role=alert]').textContent = x.message; }
+  });
   const prov = $('#hub-prov');
   const form = (p, isNew) => `<form class="hub-form" data-id="${esc(p.id)}"><div class="hub-grid">
     <label class="wl-f">Kennung<input name="id" value="${esc(p.id)}" ${isNew ? '' : 'readonly'} maxlength="30" autocomplete="off"></label>
@@ -188,15 +208,21 @@ async function hub(data) {
     <label class="wl-f">Adresse<input name="baseUrl" value="${esc(p.baseUrl)}" autocomplete="off"></label></div>
     <label class="wl-f">Schlüssel des Anbieters ${p.hasKey ? '(gesetzt, leer lassen = behalten)' : '(fehlt noch)'}<input name="key" type="password" autocomplete="new-password" placeholder="${p.hasKey ? 'nicht ändern' : 'hier einfügen'}"></label>
     <label class="wl-f">Modelle, eine Zeile je Modell: Name=Name beim Anbieter<textarea name="models" rows="4">${esc(p.models.map((m) => (m.id === m.up ? m.id : `${m.id}=${m.up}`)).join('\n'))}</textarea></label>
+    <label class="wl-f" data-image-model>Bildmodell beim Anbieter (optional)<input name="imageModel" value="${esc(p.imageModel ?? '')}" maxlength="60" autocomplete="off"></label>
     <label class="wait-check"><input name="enabled" type="checkbox" ${p.enabled ? 'checked' : ''}><span>Aktiv</span></label>
     <div class="vw-save"><button class="btn btn-primary" type="submit">Speichern</button><span class="vw-err" role="alert"></span></div></form>`;
   const card = (p, isNew) => { const c = document.createElement('details'); c.className = 'vw-panel card hub-prov'; if (isNew) c.open = true;
     c.innerHTML = `<summary><strong>${esc(p.name)}</strong> <span class="muted small">${TYPES[p.type]} · ${p.models.map((m) => esc(m.id)).join(', ') || 'keine Modelle'}</span> <span class="hub-st ${p.enabled && p.hasKey ? 'on' : ''}">${!p.hasKey ? 'Schlüssel fehlt' : p.enabled ? 'aktiv' : 'aus'}</span></summary>${form(p, isNew)}
     ${isNew ? '' : '<p class="wl-gap"><button class="btn" data-hub="test" type="button">Testen</button> <button class="btn btn-danger" data-hub="del" type="button">Löschen</button> <span class="muted small" data-hub="msg"></span></p>'}`;
-    c.querySelector('form').addEventListener('submit', async (e) => {
-      e.preventDefault(); const f = e.target, err = f.querySelector('.vw-err'); err.textContent = '';
+    const f = c.querySelector('form');
+    const imageField = f.querySelector('[data-image-model]');
+    const showImageField = () => { imageField.hidden = f.type.value !== 'openai'; };
+    f.type.addEventListener('change', showImageField);
+    showImageField();
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); const err = f.querySelector('.vw-err'); err.textContent = '';
       const models = f.models.value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [id, up] = l.split('='); return { id: id.trim(), up: (up ?? id).trim() }; });
-      try { await hub(await hubCall('/provider', { id: f.id.value, name: f.name.value, type: f.type.value, baseUrl: f.baseUrl.value, key: f.key.value, models, enabled: f.enabled.checked })); toast('Gespeichert.'); } catch (x) { err.textContent = x.message; }
+      try { await hub(await hubCall('/provider', { id: f.id.value, name: f.name.value, type: f.type.value, baseUrl: f.baseUrl.value, key: f.key.value, models, imageModel: f.imageModel.value, enabled: f.enabled.checked })); toast('Gespeichert.'); } catch (x) { err.textContent = x.message; }
     });
     const message = c.querySelector('[data-hub=msg]');
     c.querySelector('[data-hub=del]')?.addEventListener('click', async () => {

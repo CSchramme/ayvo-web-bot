@@ -16,7 +16,7 @@ import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
 import { codeFor } from '../src/demoapp.js';
-import { asStream, fromAnthropic, fromGemini, toAnthropic, toGemini } from '../src/aihub.js';
+import { asStream, chatTier, fromAnthropic, fromGemini, modelList, toAnthropic, toGemini } from '../src/aihub.js';
 import { Mixer, down as meetDown, up as meetUp } from '../src/meet.js';
 import { NDA_SECTIONS, ndaPdf as betaNdaPdf, signNda, signedNda } from '../src/nda.js';
 import { clean as cleanReply, submit as submitSupport, supportMailEnabled } from '../src/websupport.js';
@@ -436,6 +436,13 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   const r2 = fromGemini('g', { candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 1 } });
   assert.equal(r2.choices[0].message.content, 'ok'); assert.equal(r2.usage.total_tokens, 3);
   assert.ok(asStream(r2).includes('"delta":{"role":"assistant","content":"ok"}') && asStream(r2).endsWith('data: [DONE]\n\n'));
+  const tier = (content) => chatTier([{ role: 'user', content }]);
+  assert.equal(tier('Sag hallo.'), 0);
+  assert.equal(tier('Vergleiche diese Varianten.'), 1);
+  assert.equal(tier('Entwirf eine Architektur.'), 2);
+  assert.deepEqual(modelList().data.map(({ id, modality }) => [id, modality]), [
+    ['ayvo-impuls', 'text'], ['ayvo-fokus', 'text'], ['ayvo-atlas', 'text'], ['ayvo-prisma', 'image'],
+  ]);
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');
