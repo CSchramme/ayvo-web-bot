@@ -16,6 +16,7 @@ import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
 import { codeFor } from '../src/demoapp.js';
+import { asStream, fromAnthropic, fromGemini, toAnthropic, toGemini } from '../src/aihub.js';
 import { Mixer, down as meetDown, up as meetUp } from '../src/meet.js';
 import { NDA_SECTIONS, ndaPdf as betaNdaPdf, signNda, signedNda } from '../src/nda.js';
 import { clean as cleanReply, submit as submitSupport, supportMailEnabled } from '../src/websupport.js';
@@ -421,6 +422,20 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.equal(meetUp(new Int16Array(320)).length, 320 * 12);
   assert.equal(meetDown(Buffer.alloc(320 * 12)).length, 320);
   assert.ok(COMMANDS.some((c) => c.name === 'meeting'));
+}
+
+// KI-Hub: Umsetzung zwischen OpenAI-, Claude- und Gemini-Format
+{
+  const body = { model: 'x', max_tokens: 50, temperature: 0.2, messages: [{ role: 'system', content: 'Sei kurz.' }, { role: 'user', content: 'Hallo' }, { role: 'assistant', content: 'Hi' }, { role: 'user', content: [{ type: 'text', text: 'Und?' }] }] };
+  const an = toAnthropic(body, 'claude-x');
+  assert.equal(an.system, 'Sei kurz.'); assert.equal(an.messages.length, 3); assert.equal(an.messages[2].content, 'Und?'); assert.equal(an.max_tokens, 50);
+  const ge = toGemini(body);
+  assert.equal(ge.systemInstruction.parts[0].text, 'Sei kurz.'); assert.deepEqual(ge.contents.map((c) => c.role), ['user', 'model', 'user']); assert.equal(ge.generationConfig.maxOutputTokens, 50);
+  const r1 = fromAnthropic('alias', { content: [{ type: 'text', text: 'Hallo ' }, { type: 'text', text: 'Welt' }], stop_reason: 'max_tokens', usage: { input_tokens: 3, output_tokens: 4 } });
+  assert.equal(r1.choices[0].message.content, 'Hallo Welt'); assert.equal(r1.choices[0].finish_reason, 'length'); assert.equal(r1.usage.total_tokens, 7); assert.equal(r1.model, 'alias');
+  const r2 = fromGemini('g', { candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 1 } });
+  assert.equal(r2.choices[0].message.content, 'ok'); assert.equal(r2.usage.total_tokens, 3);
+  assert.ok(asStream(r2).includes('"delta":{"role":"assistant","content":"ok"}') && asStream(r2).endsWith('data: [DONE]\n\n'));
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

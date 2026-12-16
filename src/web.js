@@ -23,6 +23,7 @@ import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { awayList, endAway, setAway } from './away.js';
 import { activeTeam, assign, claim, close, closeRequest, isStaff, openWebThread, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
 import { submit as submitSupport } from './websupport.js';
+import { asStream, authorize, complete, hubAdmin, modelList, record } from './aihub.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
@@ -50,7 +51,7 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replac
 // Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
 // Eigene Subdomains: DEV_URL (Entwickler-Dashboard) und DRIVE_URL (Drive) laufen hier mit, Startseite jeweils der passende Bereich.
 // BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel). MAIL_URL: Webmail (src/mail.js). SHOP_URL: Shop (web/shop.html), VERWALTUNG_URL: Verwaltung von Shop und Bestellungen (web/verwaltung.html, src/shop.js)
-const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['demo', process.env.DEMO_URL], ['meet', process.env.MEET_URL], ['verwaltung', process.env.VERWALTUNG_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
+const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['demo', process.env.DEMO_URL], ['meet', process.env.MEET_URL], ['api', process.env.API_URL], ['verwaltung', process.env.VERWALTUNG_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
 const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean), ...Object.values(SUB)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
@@ -532,6 +533,24 @@ export async function handle(req, res, client, guild) {
     return res.end(html ?? '<!doctype html><meta charset="utf-8"><title>Ayvo Demo</title><body style="background:#050507;color:#f8f9fc;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0"><p>Die Demo ist noch nicht verfügbar.</p>');
   }
   if (demoHost && path !== '/manifest.webmanifest' && path !== '/favicon.png') return redirect(res, path === '/zugang' ? `${PUBLIC_URL}/zugang` : '/');
+  // KI-Hub auf eigener Subdomain: OpenAI-kompatible Schnittstelle für Anwendungen, Anmeldung mit Hub-Schlüssel (src/aihub.js)
+  if (SUB.api && host === new URL(SUB.api).hostname) {
+    const err = (status, message, code) => send(res, status, { error: { message, type: 'ayvo_hub', code } });
+    try {
+      if (req.method === 'GET' && path === '/') return send(res, 200, { name: 'Ayvo KI-Hub', chat: '/v1/chat/completions', models: '/v1/models' });
+      if (req.method === 'GET' && path === '/v1/models') { authorize(req.headers.authorization); return send(res, 200, modelList()); }
+      if (req.method === 'POST' && path === '/v1/chat/completions') {
+        const rec = authorize(req.headers.authorization);
+        if (!req.headers['content-type']?.startsWith('application/json')) return err(415, 'Content-Type muss application/json sein.', 'invalid_request');
+        const body = await jsonBody(req, 400_000);
+        const out = await complete(body);
+        record(rec, out.model, out.usage);
+        if (body.stream) { res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(asStream(out)); }
+        return send(res, 200, out);
+      }
+      return err(404, 'Nicht gefunden.', 'not_found');
+    } catch (e) { return err(e.status ?? 500, e.status ? e.message : 'Interner Fehler', e.code ?? 'server_error'); }
+  }
   // Meet auf eigener Subdomain: Startseite und Räume sind eine Seite (web/meet.html), Gäste brauchen kein Konto
   const meetHost = SUB.meet && host === new URL(SUB.meet).hostname;
   if (meetHost && req.method === 'GET' && (path === '/' || path === '/anmeldung' || /^\/r\/[a-z0-9]{12}$/.test(path))) {
@@ -957,6 +976,12 @@ export async function handle(req, res, client, guild) {
     if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
     if (req.method === 'POST') setDemo((await jsonBody(req, 200)).on === true);
     return send(res, 200, { on: demoOn() });
+  }
+  if (path === '/api/hub' || path.startsWith('/api/hub/')) { // KI-Hub verwalten, gleiche Rechte wie Tresor und Shop
+    if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
+    if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const [code, out] = await hubAdmin(req.method, path.slice(9), req.method === 'POST' ? await jsonBody(req, 20_000) : {});
+    return send(res, code, code === 200 ? { ...out, apiUrl: SUB.api ?? null } : out);
   }
   if (path === '/api/waitlist' && req.method === 'GET') return canVault(me) ? send(res, 200, waitlist.adminStats()) : send(res, 403, { error: 'Keine Berechtigung' });
   if (path === '/api/waitlist/preview') { // Vorschau der Mail: erst ablegen (POST), dann im Rahmen anzeigen (GET), mit eigener, lockerer CSP nur für diese Antwort
