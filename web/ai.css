@@ -161,3 +161,23 @@
 .ai-opt small { color: var(--muted, #a1a1aa); font-size: 12px; }
 .ai-opt:hover { background: rgba(255, 255, 255, 0.07); }
 .ai-opt[aria-checked="true"] { background: rgba(255, 255, 255, 0.12); font-weight: 600; }
+
+/* Feinschliff Modell-Fenster */
+.ai-pop { width: 360px; padding: 22px 20px 18px; background: #16161c; backdrop-filter: none; border-color: rgba(255, 255, 255, 0.12); box-shadow: 0 30px 80px -10px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.ai-pop-title { margin-bottom: 14px; font-size: 16px; }
+.ai-range-labels { margin: 0 4px 18px; }
+.ai-pop-h { margin: 0 0 6px 6px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #a1a1aa); }
+.ai-models { gap: 2px; }
+.ai-opt { align-items: center; position: relative; padding: 0 14px 0 18px; border-radius: 12px; }
+.ai-opt span { font-size: 15px; }
+.ai-opt::before { content: ""; position: absolute; left: 6px; top: 50%; width: 3px; height: 0; border-radius: 2px; background: #6f85ff; transform: translateY(-50%); transition: height 0.3s var(--ease-spring); }
+.ai-opt[aria-checked="true"]::before { height: 20px; }
+.ai-opt[aria-checked="true"] { background: rgba(255, 255, 255, 0.08); font-weight: 600; }
+.ai-tools { align-items: center; justify-content: space-between; margin-top: 14px; padding: 14px 16px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); }
+.ai-tools > span { flex: 1; }
+.ai-switch { appearance: none; -webkit-appearance: none; position: relative; width: 46px; height: 28px; margin: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.16); cursor: pointer; transition: background 0.3s; flex: none; }
+.ai-switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); transition: transform 0.35s var(--ease-spring); }
+.ai-switch:checked { background: #3d6bff; }
+.ai-switch:checked::after { transform: translateX(18px); }
+.ai-switch:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 3px; }
+.ai-switch:disabled { opacity: 0.4; cursor: not-allowed; }

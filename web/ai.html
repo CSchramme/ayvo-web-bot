@@ -50,8 +50,9 @@
             <p class="ai-pop-title"><b id="pop-model">Automatisch</b> <span id="pop-effort">Mittel</span></p>
             <input id="effort" class="ai-range" type="range" min="0" max="4" step="1" value="2" aria-label="Denkaufwand" aria-valuetext="Mittel">
             <div class="ai-range-labels" aria-hidden="true"><span id="range-lo">Kurz</span><span id="range-hi">Gründlich</span></div>
+            <p class="ai-pop-h">Modell</p>
             <div id="models" class="ai-models" role="radiogroup" aria-label="Modell"></div>
-            <label id="tools-row" class="ai-tools" hidden><input id="tools" type="checkbox"><span><b>Werkzeuge</b><small>Websuche, Seiten lesen, Rechnen, Discord-Zahlen. Verbraucht mehr Token. Nicht bei Bildern.</small></span></label>
+            <label id="tools-row" class="ai-tools" hidden><span><b>Werkzeuge</b><small>Websuche, Seiten lesen, Rechnen, Discord-Zahlen. Verbraucht mehr Token. Nicht bei Bildern.</small></span><input id="tools" class="ai-switch" type="checkbox" role="switch"></label>
           </div>
         </div>
         <button id="send" class="btn btn-primary" type="submit">Senden</button>
