@@ -15,6 +15,8 @@ const use = (id) => { const u = (state.aiUse[id] ??= { day: today(), tokens: 0 }
 const total = () => { const u = (state.aiUse._all ??= { day: today(), tokens: 0 }); if (u.day !== today()) { u.day = today(); u.tokens = 0; } return u; };
 const limitOf = (team) => (team ? aiLimits().team : aiLimits().member);
 const fail = (code, error) => [code, { error }];
+/** Verbrauch buchen: bei der Person nie über das Limit hinaus (genau dort ist Schluss), beim Gesamtbudget der echte Wert. */
+const spend = (u, all, n, limit) => { u.tokens = limit ? Math.min(limit, u.tokens + n) : u.tokens + n; all.tokens += n; };
 
 export function aiMe(m, team) {
   const limit = limitOf(team);
@@ -42,14 +44,22 @@ export async function aiApi(method, sub, body, m, team, ctx = {}) {
   if (body.chatId && !chat) return fail(404, 'Diesen Chat gibt es nicht.');
   if (!chat) { chat = { id: randomBytes(6).toString('hex'), title: text.slice(0, 48), at: Date.now(), msgs: [] }; chats.unshift(chat); chats.splice(MAX_CHATS); }
   if (chat.msgs.length >= MAX_MSGS) return fail(400, 'Dieser Chat ist voll. Starte einen neuen.');
+  // Der Verlauf wird bei jeder Frage mitgeschickt und zählt mit: erst prüfen, ob der Rest reicht, und die Antwort darauf begrenzen
+  const left = Math.min(limit ? limit - u.tokens : Infinity, cap ? cap - all.tokens : Infinity);
+  const inTok = Math.ceil((chat.msgs.reduce((n, x) => n + x.content.length, 0) + text.length + 500) / 4);
+  if (!image && left < inTok + 16) return fail(429, Number.isFinite(left) && left > 0 && chat.msgs.length ? 'Dein Rest an Token reicht für diesen langen Chat nicht mehr. Starte einen neuen Chat oder warte bis morgen.' : 'Dein Tageslimit ist fast aufgebraucht. Morgen geht es weiter.');
+  const maxOut = Number.isFinite(left) ? Math.max(16, Math.min(2000, left - inTok)) : 0;
+  if (image && left < (IMAGE_COST[body.effort] ?? 2000)) return fail(429, 'Dein Rest an Token reicht für dieses Bild nicht mehr.');
+  const t0 = Date.now();
   try {
     let reply;
-    if (image) { const cost = IMAGE_COST[body.effort] ?? 2000; const r = await ayvoImage({ prompt: text, effort: body.effort }); u.tokens += cost; all.tokens += cost; reply = { content: 'Hier ist dein Bild.', image: r.image }; } else {
+    if (image) { const cost = IMAGE_COST[body.effort] ?? 2000; const r = await ayvoImage({ prompt: text, effort: body.effort }); spend(u, all, cost, limit); reply = { content: 'Hier ist dein Bild.', image: r.image, model: 'ayvo-prisma', tokens: cost }; } else {
       const ask = { model: body.model, effort: body.effort, messages: [...chat.msgs, { role: 'user', content: text }] };
-      const r = body.tools && team ? await chatWithTools(ask, ctx) : await ayvoChat(ask); // Werkzeuge nur fürs Team, Mitglieder bekommen sie nie
-      u.tokens += r.tokens; all.tokens += r.tokens; reply = { content: r.text, steps: r.steps };
+      const r = body.tools && team ? await chatWithTools(ask, ctx, left) : await ayvoChat(ask, '', maxOut); // Werkzeuge nur fürs Team, Mitglieder bekommen sie nie
+      spend(u, all, r.tokens, limit); reply = { content: r.text, steps: r.steps, model: r.model, tokens: r.tokens };
     }
-    chat.msgs.push({ role: 'user', content: text }, { role: 'assistant', content: reply.content }); // Bilder werden nicht gespeichert
+    reply.ms = Date.now() - t0;
+    chat.msgs.push({ role: 'user', content: text }, { role: 'assistant', content: reply.content, ms: reply.ms, model: reply.model, tokens: reply.tokens }); // Bilder werden nicht gespeichert
     chat.at = Date.now();
     save();
     return [200, { chatId: chat.id, title: chat.title, ...reply, used: u.tokens, limit }];

@@ -86,10 +86,12 @@ const TOOLS = {
 };
 
 /** Chat mit Werkzeugen. Gibt { text, model, tokens, steps } zurück. Fehler eines Werkzeugs gehen als Text ans Modell zurück. */
-export async function chatWithTools(body, ctx) {
+export async function chatWithTools(body, ctx, budget = Infinity) {
   const msgs = [...body.messages]; let tokens = 0; const steps = [];
   for (let i = 0; i <= MAX_STEPS; i++) {
-    const r = await ayvoChat({ ...body, messages: msgs }, TOOL_PROMPT);
+    const left = budget - tokens; // Limit der Person: kein weiterer Schritt, wenn nichts mehr übrig ist
+    if (i > 0 && left < 400) return { text: 'Dein Token-Limit reicht für weitere Schritte nicht mehr. Hier ist der bisherige Stand der Recherche.', model: body.model, tokens, steps };
+    const r = await ayvoChat({ ...body, messages: msgs }, TOOL_PROMPT, Number.isFinite(left) ? Math.max(64, Math.min(2000, left)) : 0);
     tokens += r.tokens;
     const m = /<tool>\s*(\{[\s\S]*?\})\s*<\/tool>/.exec(r.text);
     if (!m || i === MAX_STEPS) return { text: r.text.replace(/<tool>[\s\S]*?<\/tool>/g, '').trim() || 'Ich konnte dazu keine Antwort finden.', model: r.model, tokens, steps };
