@@ -170,9 +170,11 @@ export async function generateImage(body) {
 // ---------- Ayvo AI: der Chat fürs Team, ohne Hub-Schlüssel (Anmeldung im Panel genügt) ----------
 const AYVO_AI = 'Du bist Ayvo AI, der Assistent des Ayvo-Teams. Ayvo ist eine Home-Assistant-Oberfläche mit Cloud. Antworte auf Deutsch, klar und knapp, es sei denn, jemand schreibt in einer anderen Sprache. Erfinde keine Fakten über Ayvo; wenn du etwas nicht weißt, sag es.';
 const EFFORT = {
-  schnell: { model: 'ayvo-impuls', hint: ' Antworte so kurz wie möglich, in wenigen Sätzen, ohne Umschweife.' },
-  normal: { model: '', hint: '' },
-  gruendlich: { model: 'ayvo-atlas', hint: ' Gehe die Aufgabe sorgfältig Schritt für Schritt durch, prüfe dein Ergebnis noch einmal und antworte ausführlich und genau.' },
+  min: { model: 'ayvo-impuls', hint: ' Antworte so kurz wie möglich, in ein bis zwei Sätzen, ohne Umschweife.' },
+  low: { model: 'ayvo-impuls', hint: ' Antworte kurz und auf den Punkt.' },
+  mid: { model: '', hint: '' },
+  high: { model: 'ayvo-atlas', hint: ' Gehe die Aufgabe sorgfältig Schritt für Schritt durch, prüfe dein Ergebnis noch einmal und antworte ausführlich und genau.' },
+  max: { model: 'ayvo-atlas', hint: ' Nimm dir maximal Zeit: zerlege die Aufgabe, wäge mehrere Lösungswege gegeneinander ab, prüfe Annahmen und das Ergebnis kritisch und antworte sehr gründlich und ausführlich.' },
 };
 /** Chat für eingeloggte Teammitglieder. Gibt { text, model } zurück. Rolle und Länge werden geprüft, den Systemtext setzt immer der Server. */
 export async function ayvoChat(body) {
@@ -181,7 +183,7 @@ export async function ayvoChat(body) {
     .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
   if (!msgs.length || msgs.at(-1).role !== 'user') throw fail(400, 'Schreib erst eine Nachricht.', 'invalid_request');
   // Denkaufwand: bei „Automatisch“ wählt er die Stufe, sonst ändert er nur, wie gründlich die Antwort wird
-  const effort = EFFORT[body.effort] ? body.effort : 'normal';
+  const effort = EFFORT[body.effort] ? body.effort : 'mid';
   const picked = CHAT_PROFILES.some((p) => p.id === body.model) ? body.model : 'ayvo-auto';
   const model = picked === 'ayvo-auto' && EFFORT[effort].model ? EFFORT[effort].model : picked;
   const r = await complete({ model, messages: [{ role: 'system', content: AYVO_AI + EFFORT[effort].hint }, ...msgs] });

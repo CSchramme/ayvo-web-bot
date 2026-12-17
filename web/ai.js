@@ -42,7 +42,27 @@ function add(role, text, image, typed) {
   $('#log').append(m); toEnd();
   return typed ? typeInto(m, p, text).then(() => m) : m;
 }
-$('#mode').addEventListener('change', () => { $('#effort').disabled = $('#mode').value === 'image'; });
+const MODELS = [['ayvo-auto', 'Automatisch', 'Wählt selbst'], ['ayvo-impuls', 'Impuls', 'Einfach'], ['ayvo-fokus', 'Fokus', 'Mittel'], ['ayvo-atlas', 'Atlas', 'Stark'], ['image', 'Prisma', 'Bild erzeugen']];
+const LEVELS = [['min', 'Minimal'], ['low', 'Niedrig'], ['mid', 'Mittel'], ['high', 'Hoch'], ['max', 'Maximal']];
+const P = { model: 'ayvo-auto', level: 2 };
+const modelName = () => MODELS.find((m) => m[0] === P.model)[1];
+function syncPick() {
+  const img = P.model === 'image', range = $('#effort');
+  range.disabled = img; range.style.setProperty('--p', `${P.level * 25}%`); range.setAttribute('aria-valuetext', LEVELS[P.level][1]);
+  $('#pop-model').textContent = modelName(); $('#pop-effort').textContent = img ? 'Bild' : LEVELS[P.level][1];
+  $('#model-label').textContent = img ? 'Prisma (Bild)' : `${modelName()} · ${LEVELS[P.level][1]}`;
+  for (const b of $('#models').children) b.setAttribute('aria-checked', String(b.dataset.id === P.model));
+}
+for (const [id, name, sub] of MODELS) {
+  const b = el('button', 'ai-opt'); b.type = 'button'; b.dataset.id = id; b.setAttribute('role', 'radio');
+  b.append(el('span', '', name), el('small', '', sub)); b.addEventListener('click', () => { P.model = id; syncPick(); }); $('#models').append(b);
+}
+$('#effort').addEventListener('input', (e) => { P.level = Number(e.target.value); syncPick(); });
+const pop = (open) => { $('#model-pop').hidden = !open; $('#model-btn').setAttribute('aria-expanded', String(open)); };
+$('#model-btn').addEventListener('click', (e) => { e.stopPropagation(); pop($('#model-pop').hidden); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.ai-model')) pop(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { pop(false); $('#model-btn').focus(); } });
+syncPick();
 const IDEAS = ['Schreib eine freundliche Ankündigung für ein Update', 'Erkläre mir Home Assistant in drei Sätzen', 'Gib mir Ideen für einen Discord-Event', 'Verbessere diesen Text für mich'];
 function empty() {
   const d = el('div', 'ai-empty'), chips = el('div', 'ai-chips');
@@ -94,7 +114,7 @@ $('#form').addEventListener('submit', async (e) => {
   S.busy = true; $('#send').disabled = true; $('#send').classList.add('loading'); input.value = ''; input.style.height = 'auto';
   add('user', text); const wait = add('bot wait', 'Ayvo AI denkt nach …');
   try {
-    const r = await call('send', { chatId: S.chatId, text, mode: $('#mode').value === 'image' ? 'image' : 'chat', model: $('#mode').value, effort: $('#effort').value });
+    const r = await call('send', { chatId: S.chatId, text, mode: P.model === 'image' ? 'image' : 'chat', model: P.model, effort: LEVELS[P.level][0] });
     wait.remove(); await add('bot', r.content, r.image, true); meter(r.used, r.limit);
     if (!S.chatId) { S.chatId = r.chatId; $('#title').textContent = r.title; } loadChats();
   } catch (err) { wait.remove(); add('bot err', err.message); } finally { S.busy = false; $('#send').disabled = false; $('#send').classList.remove('loading'); input.focus(); }
