@@ -131,3 +131,7 @@
 
 .hub-scopes { border: 0; padding: 0; margin: 0; }
 .hub-scopes legend { padding: 0; margin-bottom: 6px; }
+
+.hub-ex { margin-top: 8px; }
+.hub-ex summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--muted); }
+.hub-ex .wait-check { margin: 4px 0; }

@@ -9,6 +9,7 @@ import { save, state } from './ui.js';
 state.aiHub ??= {};
 const H = state.aiHub;
 H.providers ??= {}; H.keys ??= {}; H.routes ??= {};
+H.exclude ??= {}; // profileId -> [Modellnamen], die bei „Automatisch“ für diese Stufe nie gewählt werden
 H.aiLimits ??= {}; // Ayvo AI: Tokens pro Person und Tag und für alle zusammen, 0 = unbegrenzt
 if (H.aiLimits.member === 30_000 && H.aiLimits.team === 300_000) H.aiLimits = {}; // alte Voreinstellung war zu hoch
 H.aiLimits.member ??= 2_000; H.aiLimits.team ??= 10_000; H.aiLimits.total ??= 30_000;
@@ -99,10 +100,11 @@ function chatRoutes() {
   const unassigned = new Set(models);
   return CHAT_PROFILES.map((profile) => {
     const configured = H.routes[profile.id];
-    const available = [...unassigned];
+    const ex = new Set(H.exclude[profile.id] ?? []);
+    const available = [...unassigned].filter(({ m }) => !ex.has(m.id));
     const target = configured
       ? models.find(({ m }) => m.id === configured)
-      : profile.preferred.map((alias) => available.find(({ m }) => m.id === alias)).find(Boolean) ?? available[0] ?? models.at(-1);
+      : profile.preferred.map((alias) => available.find(({ m }) => m.id === alias)).find(Boolean) ?? available[0] ?? models.filter(({ m }) => !ex.has(m.id)).at(-1);
     unassigned.delete(target);
     return { profile, target };
   });
@@ -247,7 +249,7 @@ const view = () => ({
     { ...IMAGE_PROFILE, modality: 'image', configured: H.routes[IMAGE_PROFILE.id] ?? '', active: imageRoute()?.[0] ?? '' },
   ],
   keys: Object.entries(H.keys).map(([id, k]) => ({ id: id.slice(0, 12), name: k.name, prefix: k.prefix, scopes: k.scopes ?? ['ai'], at: k.at, lastUsed: k.lastUsed ?? null, requests: k.requests ?? 0, tokens: k.month === month() ? k.tokens ?? 0 : 0, limit: k.limit ?? 0, revoked: !!k.revoked })).sort((a, b) => b.at - a.at),
-  aiLimits: H.aiLimits,
+  aiLimits: H.aiLimits, exclude: H.exclude,
   usage: Object.fromEntries(Object.entries(H.usage ?? {}).filter(([k]) => k.startsWith(month()))), presets: PRESETS,
 });
 const parseModels = (list) => {
@@ -277,6 +279,8 @@ export async function hubAdmin(method, path, body) {
       if (target) routes[id] = target;
     }
     H.routes = routes;
+    const known = new Set(Object.values(H.providers).flatMap((p) => p.models.map((m) => m.id)));
+    H.exclude = Object.fromEntries(CHAT_PROFILES.map(({ id }) => [id, [...new Set(body.exclude?.[id] ?? [])].filter((m) => known.has(m))]).filter(([, l]) => l.length));
     save();
     return [200, view()];
   }

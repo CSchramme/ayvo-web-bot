@@ -183,17 +183,19 @@ async function hub(data) {
     <h3 class="vw-h">Zugänge für Anwendungen</h3><div class="vw-panel card" id="hub-keys"></div>`;
   $('#hub-curl').addEventListener('click', () => { navigator.clipboard?.writeText(curl).then(() => toast('Kopiert.')).catch(() => {}); });
   const routes = $('#hub-routes');
-  routes.innerHTML = `<p class="muted small">Der Hub stuft Textanfragen ein und wählt den Anbieter. Für Prisma braucht ein Anbieter ein Bildmodell mit OpenAI-kompatibler Bildschnittstelle.</p>
+  routes.innerHTML = `<p class="muted small">Der Hub stuft Textanfragen ein und wählt den Anbieter. Unter „ausschließen“ legst du fest, welche Modelle eine Stufe bei „Automatisch“ nie bekommt (zum Beispiel ein teures Modell für einfache Fragen). Für Prisma braucht ein Anbieter ein Bildmodell mit OpenAI-kompatibler Bildschnittstelle.</p>
     <div class="hub-grid wl-gap">${d.routes.map((route) => {
       const options = route.modality === 'image'
         ? d.providers.filter((p) => p.imageModel).map((p) => ({ id: p.id, label: `${p.name} · ${p.imageModel}` }))
         : d.providers.flatMap((p) => p.models.map((m) => ({ id: m.id, label: `${p.name} · ${m.id}` })));
       const missing = route.configured && !options.some((option) => option.id === route.configured);
-      return `<label class="wl-f"><span>${esc(route.name)} · ${esc(route.level)}</span>
+      return `<div class="wl-f"><label class="wl-f"><span>${esc(route.name)} · ${esc(route.level)}</span>
         <select name="${esc(route.id)}"><option value="">Automatisch</option>
         ${missing ? `<option value="${esc(route.configured)}" selected>${esc(route.configured)} · fehlt</option>` : ''}
         ${options.map((option) => `<option value="${esc(option.id)}" ${option.id === route.configured ? 'selected' : ''}>${esc(option.label)}</option>`).join('')}</select>
-        <span class="muted small">${route.active ? `Aktives Ziel: ${esc(route.active)}` : 'Kein aktives Ziel'}</span></label>`;
+        <span class="muted small">${route.active ? `Aktives Ziel: ${esc(route.active)}` : 'Kein aktives Ziel'}</span></label>
+        ${route.modality === 'image' ? '' : `<details class="hub-ex"><summary>Bei „Automatisch“ ausschließen${(d.exclude[route.id] ?? []).length ? ` (${d.exclude[route.id].length})` : ''}</summary>
+          ${options.map((option) => `<label class="wait-check"><input type="checkbox" data-ex="${esc(route.id)}" value="${esc(option.id)}" ${(d.exclude[route.id] ?? []).includes(option.id) ? 'checked' : ''}><span>${esc(option.label)}</span></label>`).join('') || '<span class="muted small">Noch keine Modelle.</span>'}</details>`}</div>`;
     }).join('')}</div>
     <div class="vw-save"><button class="btn btn-primary" type="submit">Modellzuordnung speichern</button><span class="vw-err" role="alert"></span></div>`;
   const lim = $('#hub-ailimits');
@@ -205,7 +207,9 @@ async function hub(data) {
   lim.addEventListener('submit', async (e) => { e.preventDefault(); try { await hub(await hubCall('/ailimits', { member: lim.member.value, team: lim.team.value, total: lim.total.value })); toast('Gespeichert.'); } catch (x) { toast(x.message); } });
   routes.addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { await hub(await hubCall('/routes', Object.fromEntries(new FormData(routes)))); toast('Gespeichert.'); }
+    try { const exclude = {};
+      for (const c of routes.querySelectorAll('input[data-ex]:checked')) (exclude[c.dataset.ex] ??= []).push(c.value);
+      await hub(await hubCall('/routes', { ...Object.fromEntries(new FormData(routes)), exclude })); toast('Gespeichert.'); }
     catch (x) { routes.querySelector('[role=alert]').textContent = x.message; }
   });
   const prov = $('#hub-prov');
