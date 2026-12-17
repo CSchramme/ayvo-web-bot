@@ -2,6 +2,7 @@
 // Die Modelle und Anbieter kommen aus dem KI-Hub (aihub.js), die Limits stellt das Management in der Verwaltung ein.
 import { randomBytes } from 'node:crypto';
 import { aiLimits, aiReady, ayvoChat, ayvoImage } from './aihub.js';
+import { chatWithTools } from './aitools.js';
 import { limited } from './mail.js';
 import { save, state } from './ui.js';
 
@@ -16,11 +17,11 @@ const fail = (code, error) => [code, { error }];
 
 export function aiMe(m, team) {
   const limit = limitOf(team);
-  return { loggedIn: true, name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), team, limit, used: use(m.id).tokens, ...aiReady() };
+  return { loggedIn: true, name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), team, tools: team, limit, used: use(m.id).tokens, ...aiReady() };
 }
 
 /** Anfragen der Seite. m = angemeldetes Server-Mitglied. Gibt [Status, Antwort] zurück. */
-export async function aiApi(method, sub, body, m, team) {
+export async function aiApi(method, sub, body, m, team, ctx = {}) {
   const chats = (state.aiChats[m.id] ??= []);
   if (sub === 'me' && method === 'GET') return [200, aiMe(m, team)];
   if (sub === 'chats' && method === 'GET') return [200, chats.map(({ id, title, at }) => ({ id, title, at })).sort((a, b) => b.at - a.at)];
@@ -43,8 +44,9 @@ export async function aiApi(method, sub, body, m, team) {
   try {
     let reply;
     if (image) { const r = await ayvoImage({ prompt: text }); u.tokens += IMAGE_COST; all.tokens += IMAGE_COST; reply = { content: 'Hier ist dein Bild.', image: r.image }; } else {
-      const r = await ayvoChat({ model: body.model, effort: body.effort, messages: [...chat.msgs, { role: 'user', content: text }] });
-      u.tokens += r.tokens; all.tokens += r.tokens; reply = { content: r.text };
+      const ask = { model: body.model, effort: body.effort, messages: [...chat.msgs, { role: 'user', content: text }] };
+      const r = body.tools && team ? await chatWithTools(ask, ctx) : await ayvoChat(ask); // Werkzeuge nur fürs Team, Mitglieder bekommen sie nie
+      u.tokens += r.tokens; all.tokens += r.tokens; reply = { content: r.text, steps: r.steps };
     }
     chat.msgs.push({ role: 'user', content: text }, { role: 'assistant', content: reply.content }); // Bilder werden nicht gespeichert
     chat.at = Date.now();

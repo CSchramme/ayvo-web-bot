@@ -34,23 +34,26 @@ function typeInto(m, p, text) {
     go();
   });
 }
-function add(role, text, image, typed) {
+function add(role, text, image, typed, steps) {
   $('#log .ai-empty')?.remove();
   const m = el('div', `ai-msg ${role}`), p = el('p', '', typed ? '' : text); m.append(p);
   if (role.includes('wait')) { p.textContent = ''; const d = el('span', 'ai-dots'); d.append(el('i'), el('i'), el('i')); d.setAttribute('role', 'status'); d.setAttribute('aria-label', 'Ayvo AI denkt nach'); p.append(d); }
+  if (steps?.length) { const w = el('div', 'ai-steps'); steps.forEach((s, n) => { const c = el('span', s.ok ? 'ai-step' : 'ai-step bad', s.label); c.style.setProperty('--i', n); w.append(c); }); m.prepend(w); }
   if (image) { const i = el('img'); i.alt = 'Von Ayvo AI erzeugtes Bild'; i.addEventListener('load', toEnd); i.src = image; m.append(i); }
   $('#log').append(m); toEnd();
   return typed ? typeInto(m, p, text).then(() => m) : m;
 }
 const MODELS = [['ayvo-auto', 'Automatisch', 'Wählt selbst'], ['ayvo-impuls', 'Impuls', 'Einfach'], ['ayvo-fokus', 'Fokus', 'Mittel'], ['ayvo-atlas', 'Atlas', 'Stark'], ['image', 'Prisma', 'Bild erzeugen']];
 const LEVELS = [['min', 'Minimal'], ['low', 'Niedrig'], ['mid', 'Mittel'], ['high', 'Hoch'], ['max', 'Maximal']];
-const P = { model: 'ayvo-auto', level: 2 };
+const P = { model: 'ayvo-auto', level: 2, tools: false };
+$('#tools').addEventListener('change', (e) => { P.tools = e.target.checked; syncPick(); });
 const modelName = () => MODELS.find((m) => m[0] === P.model)[1];
 function syncPick() {
   const img = P.model === 'image', range = $('#effort');
   range.disabled = img; range.style.setProperty('--p', `${P.level * 25}%`); range.setAttribute('aria-valuetext', LEVELS[P.level][1]);
   $('#pop-model').textContent = modelName(); $('#pop-effort').textContent = img ? 'Bild' : LEVELS[P.level][1];
-  $('#model-label').textContent = img ? 'Prisma (Bild)' : `${modelName()} · ${LEVELS[P.level][1]}`;
+  $('#model-label').textContent = img ? 'Prisma (Bild)' : `${modelName()} · ${LEVELS[P.level][1]}${P.tools ? ' · Werkzeuge' : ''}`;
+  $('#tools').disabled = img;
   for (const b of $('#models').children) b.setAttribute('aria-checked', String(b.dataset.id === P.model));
 }
 for (const [id, name, sub] of MODELS) {
@@ -97,7 +100,7 @@ async function init() {
   }
   if (location.pathname !== '/') history.replaceState(null, '', '/');
   $('#v-app').hidden = false; $('#me-name').textContent = me.name; if (me.avatar) $('#me-av').src = me.avatar; else $('#me-av').hidden = true;
-  meter(me.used, me.limit); S.ready = me.chat;
+  meter(me.used, me.limit); S.ready = me.chat; $('#tools-row').hidden = !me.tools;
   if (!me.chat) { $('#notice').hidden = false; $('#notice').textContent = 'Ayvo AI ist gerade nicht eingerichtet. Bitte versuch es später noch einmal.'; }
   empty(); loadChats();
 }
@@ -114,8 +117,8 @@ $('#form').addEventListener('submit', async (e) => {
   S.busy = true; $('#send').disabled = true; $('#send').classList.add('loading'); input.value = ''; input.style.height = 'auto';
   add('user', text); const wait = add('bot wait', 'Ayvo AI denkt nach …');
   try {
-    const r = await call('send', { chatId: S.chatId, text, mode: P.model === 'image' ? 'image' : 'chat', model: P.model, effort: LEVELS[P.level][0] });
-    wait.remove(); await add('bot', r.content, r.image, true); meter(r.used, r.limit);
+    const r = await call('send', { chatId: S.chatId, text, mode: P.model === 'image' ? 'image' : 'chat', model: P.model, effort: LEVELS[P.level][0], tools: P.tools });
+    wait.remove(); await add('bot', r.content, r.image, true, r.steps); meter(r.used, r.limit);
     if (!S.chatId) { S.chatId = r.chatId; $('#title').textContent = r.title; } loadChats();
   } catch (err) { wait.remove(); add('bot err', err.message); } finally { S.busy = false; $('#send').disabled = false; $('#send').classList.remove('loading'); input.focus(); }
 });

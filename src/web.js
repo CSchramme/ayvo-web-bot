@@ -712,7 +712,7 @@ export async function handle(req, res, client, guild) {
     const m = await memberOf(req, guild);
     if (!m || m.user.bot) return send(res, path === '/api/aichat/me' ? 200 : 401, { loggedIn: false, error: 'Bitte mit Discord anmelden.' });
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
-    const [code, out] = await aiApi(req.method, path.slice(12), req.method === 'POST' ? await jsonBody(req, 20_000) : {}, m, canPanel(m));
+    const [code, out] = await aiApi(req.method, path.slice(12), req.method === 'POST' ? await jsonBody(req, 20_000) : {}, m, canPanel(m), { stats: () => discordStats(client, guild) });
     return send(res, code, out);
   }
   if (path.startsWith('/api/meet/')) { // Ayvo Meet: Räume. Gäste brauchen kein Konto, Anlegen darf nur das Team

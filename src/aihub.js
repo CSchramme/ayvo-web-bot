@@ -179,7 +179,7 @@ const EFFORT = {
   max: { model: 'ayvo-atlas', hint: ' Nimm dir maximal Zeit: zerlege die Aufgabe, wäge mehrere Lösungswege gegeneinander ab, prüfe Annahmen und das Ergebnis kritisch und antworte sehr gründlich und ausführlich.' },
 };
 /** Chat für eingeloggte Teammitglieder. Gibt { text, model } zurück. Rolle und Länge werden geprüft, den Systemtext setzt immer der Server. */
-export async function ayvoChat(body) {
+export async function ayvoChat(body, extraSystem = '') {
   const msgs = (Array.isArray(body?.messages) ? body.messages : []).slice(-30)
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
     .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
@@ -188,7 +188,7 @@ export async function ayvoChat(body) {
   const effort = EFFORT[body.effort] ? body.effort : 'mid';
   const picked = CHAT_PROFILES.some((p) => p.id === body.model) ? body.model : 'ayvo-auto';
   const model = picked === 'ayvo-auto' && EFFORT[effort].model ? EFFORT[effort].model : picked;
-  const r = await complete({ model, messages: [{ role: 'system', content: AYVO_AI + EFFORT[effort].hint }, ...msgs] });
+  const r = await complete({ model, messages: [{ role: 'system', content: AYVO_AI + EFFORT[effort].hint + extraSystem }, ...msgs] });
   const out = text(r.choices[0].message.content);
   return { text: out, model: r.model, tokens: r.usage?.total_tokens ?? Math.ceil((msgs.reduce((n, m) => n + m.content.length, 0) + out.length) / 4) };
 }
