@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { canUse, demux, findService, hookTargets, sign, verify, verifyHook } from './lib.js';
+import { canUse, parseBranch, parseRepo, demux, findService, hookTargets, sign, verify, verifyHook } from './lib.js';
 
 const S = 'x'.repeat(32);
 const t = sign(S, '123', 1000, 5000);
@@ -29,4 +29,10 @@ assert.deepEqual(hookTargets(gs, 'andere/repo', 'refs/heads/main'), []);
 const adm = new Set(['1']), shop = { container: 's', users: ['2'] };
 assert.ok(canUse(adm, '1', shop) && canUse(adm, '2', shop), 'Leitung und freigegebene Person');
 assert.ok(!canUse(adm, '3', shop) && !canUse(adm, '2', { container: 'x' }) && !canUse(adm, '2', { container: 'x', users: ['9'] }), 'alle anderen nicht, auch nicht bei fremden Containern');
+assert.equal(parseRepo('ayvohome/ayvo-shop'), 'ayvohome/ayvo-shop');
+assert.equal(parseRepo('https://github.com/CSchramme/ayvo-web-bot.git'), 'CSchramme/ayvo-web-bot');
+assert.equal(parseRepo('github.com/x/y/tree/main'), 'x/y');
+for (const bad of ['../x', 'a/b;rm -rf /', 'nur-name', 'a/b c', '', 'a/..']) assert.equal(parseRepo(bad), null, `kein Repository: ${bad}`);
+assert.equal(parseBranch('feature/x-1'), 'feature/x-1');
+for (const bad of ['-x', 'a..b', 'a b', '', 'a;b']) assert.equal(parseBranch(bad), null, `kein Branch: ${bad}`);
 console.log('serverpanel ok');

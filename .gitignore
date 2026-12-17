@@ -7,3 +7,4 @@ desktop/dist/
 # Server-Verwaltung (Docker-Betrieb)
 serverpanel/.env
 serverpanel/services.json
+serverpanel/data/

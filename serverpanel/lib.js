@@ -38,4 +38,10 @@ export const hookTargets = (services, repo, ref) => services.filter((s) => s.upd
 export const findService = (services, name) => services.find((s) => s.container === name) ?? null;
 /** Wer einen Container sehen und steuern darf: die Leitung (ADMIN_IDS) alles, andere nur, was in services.json bei users für sie steht. */
 export const canUse = (admins, id, s) => admins.has(id) || (Array.isArray(s.users) && s.users.includes(id));
+/** „Besitzer/Name“ aus Eingabe oder GitHub-Adresse (auch .git oder /tree/...). Gibt null zurück, wenn es keins ist. */
+export const parseRepo = (v) => {
+  const m = /^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9-]{1,39})\/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?(?:\/.*)?$/.exec(String(v ?? '').trim());
+  return m && m[2] !== '.' && m[2] !== '..' ? `${m[1]}/${m[2]}` : null;
+};
+export const parseBranch = (v) => (/^[A-Za-z0-9][A-Za-z0-9._/-]{0,59}$/.test(String(v ?? '').trim()) && !String(v).includes('..') ? String(v).trim() : null);
 export const ACTIONS = ['start', 'stop', 'restart'];

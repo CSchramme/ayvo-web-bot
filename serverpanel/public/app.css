@@ -227,3 +227,8 @@ dialog .term { border: 0; border-radius: 0 0 18px 18px; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .ctl-stop.holding::after { transition-duration: .9s !important; }
 }
+
+/* Repository ändern */
+.fld { display: grid; gap: 6px; margin-bottom: var(--s3); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.fld input { height: 44px; padding: 0 var(--s3); border-radius: var(--r-sm); border: 1px solid var(--line-2, var(--line)); background: var(--bg, #050506); color: var(--text); font: 16px var(--mono); letter-spacing: 0; text-transform: none; }
+.fld input:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; }

@@ -54,3 +54,7 @@ cd /opt/ayvo && docker compose --profile shop up -d --build shop
 
 In `serverpanel/services.json` steht dann der Eintrag `ayvo-shop` (Vorlage in `services.example.json`): Mit `"users": ["<Discord-ID>"]` dürfen genau diese Personen den Shop-Container in der Verwaltung sehen, starten, stoppen, Logs lesen und per GitHub aktualisieren, aber **keine anderen Container**. Die Leitung (`ADMIN_IDS`) sieht alles. Die Person meldet sich mit Discord an, auch ohne in `ADMIN_IDS` zu stehen. Für automatische Updates bei jedem Push im Shop-Repository dort denselben Webhook eintragen wie beim Bot (`/hook/github`, gleiches Geheimnis).
 
+## Repository im Browser ändern
+
+Im Reiter **GitHub** gibt es die Karte **Repository ändern** (nur für die Leitung, nicht für freigegebene Einzelpersonen). Dort trägst du Besitzer/Name (oder die GitHub-Adresse) und den Branch ein. Beim Speichern stellt die Verwaltung auch den Projektordner (`dir`) um: `git remote set-url`, `git fetch` und `git checkout -f -B <Branch> origin/<Branch>`. Änderungen an versionierten Dateien in diesem Ordner gehen dabei verloren, nicht versionierte Dateien wie `.env` bleiben. Klappt das nicht, wird nichts gespeichert. Die Einstellung steht in `serverpanel/data/github.json` und gilt vor `services.json`, auch nach einem Neustart. Private Repositories brauchen `GITHUB_TOKEN`.
+

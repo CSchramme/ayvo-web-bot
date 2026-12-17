@@ -37,7 +37,7 @@ const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 600
 
 // ---------- Server ----------
 async function api(path, post) {
-  const r = await fetch(path, post ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' } : { cache: 'no-store' });
+  const r = await fetch(path, post ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: post === true ? '{}' : JSON.stringify(post) } : { cache: 'no-store' });
   if (r.status === 401) { $('#gate').hidden = false; throw Object.assign(new Error('Nicht angemeldet.'), { auth: true }); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`);
@@ -183,6 +183,25 @@ function copyField(text) {
   b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(text); b.replaceChildren(icon('check')); setTimeout(() => b.replaceChildren(icon('copy')), 1400); } catch { toast('Kopieren nicht möglich.'); } });
   return h('div', { className: 'copy' }, h('code', {}, text), b);
 }
+/** Repository und Branch im Browser ändern (nur Leitung): stellt auch den Projektordner auf dem Server um. */
+function repoCard(s, g) {
+  if (!s.admin) return null;
+  const repo = h('input', { type: 'text', value: g.repo ?? '', placeholder: 'Besitzer/Name oder GitHub-Adresse', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Repository' });
+  const branch = h('input', { type: 'text', value: g.branch ?? 'main', placeholder: 'main', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Branch' });
+  const save = h('button', { className: 'btn btn-primary', type: 'button' }, icon('check'), h('span', {}, 'Speichern'));
+  save.addEventListener('click', async () => {
+    if (!confirm(`Auf ${repo.value.trim()} (${branch.value.trim() || 'main'}) umstellen? Der Projektordner auf dem Server wird auf diesen Stand gesetzt. Änderungen an versionierten Dateien dort gehen verloren.`)) return;
+    save.disabled = true;
+    try {
+      const r = await api(`/api/services/${s.container}/github`, { repo: repo.value, branch: branch.value });
+      $('#out-title').textContent = r.ok ? 'Repository umgestellt' : 'Umstellen fehlgeschlagen'; $('#out-text').textContent = r.output || r.error || '(keine Ausgabe)'; $('#out').showModal();
+    } catch (e) { toast(e.message); }
+    save.disabled = false; await refresh(); render(true);
+  });
+  return h('article', { className: 'card' }, h('h3', {}, 'Repository ändern'),
+    h('p', {}, 'Welches GitHub-Repository und welcher Branch gelten für dieses System. Die Einstellung bleibt nach einem Neustart erhalten. Private Repositories brauchen GITHUB_TOKEN.'),
+    h('label', { className: 'fld' }, h('span', {}, 'Repository'), repo), h('label', { className: 'fld' }, h('span', {}, 'Branch'), branch), save);
+}
 async function gitView(s, box) {
   box.append(h('p', { className: 'empty' }, 'Frage GitHub …'));
   let g;
@@ -192,7 +211,8 @@ async function gitView(s, box) {
     box.replaceChildren(h('div', { className: 'cards' }, h('article', { className: 'card' }, h('h3', {}, 'Nicht mit GitHub verbunden'),
       h('p', {}, g.error ?? 'Für dieses System ist kein Repository eingetragen.'),
       h('p', {}, 'In ', h('code', {}, 'serverpanel/services.json'), ' beim Container ergänzen und die Verwaltung neu starten:'),
-      copyField('"github": { "repo": "Besitzer/Name", "branch": "main" }'))));
+      s.admin ? h('p', {}, 'Oder gleich hier eintragen:') : copyField('"github": { "repo": "Besitzer/Name", "branch": "main" }')),
+      repoCard(s, g)));
     return;
   }
   const b = g.behind;
@@ -219,6 +239,7 @@ async function gitView(s, box) {
       h('article', { className: 'card' }, h('h3', {}, 'Aktualisieren'),
         h('p', {}, s.canUpdate ? 'Holt den neuesten Stand und baut das System neu. Während des Baus läuft die alte Version weiter.' : 'Für dieses System ist kein Update-Befehl eingetragen.'),
         upd, h('dl', { className: 'kv', style: 'margin-top:16px' }, h('dt', {}, 'Repository'), h('dd', {}, h('a', { href: `https://github.com/${g.repo}`, target: '_blank', rel: 'noopener' }, g.repo)))),
+      repoCard(s, g),
       h('article', { className: 'card' }, h('h3', {}, 'Automatisch bei jedem Push'),
         g.webhook
           ? [h('p', {}, `Bei GitHub unter Settings › Webhooks eintragen. Danach aktualisiert sich das System nach jedem Push auf ${g.branch} selbst.`),

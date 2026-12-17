@@ -23,6 +23,7 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./serverpanel/services.json:/app/services.json:ro
+      - ./serverpanel/data:/app/data   # im Browser geänderte GitHub-Repositories
       - /opt/ayvo:/opt/ayvo   # gleicher Pfad wie auf dem Server, fürs Update: git pull und docker compose im Projektordner
       - /opt/ayvo-shop:/opt/ayvo-shop   # Shop-Repository, damit die Verwaltung dort git pull ausführen kann
     expose: ["3100"]
