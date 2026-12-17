@@ -42,6 +42,7 @@ function add(role, text, image, typed) {
   $('#log').append(m); toEnd();
   return typed ? typeInto(m, p, text).then(() => m) : m;
 }
+$('#mode').addEventListener('change', () => { $('#effort').disabled = $('#mode').value === 'image'; });
 const IDEAS = ['Schreib eine freundliche Ankündigung für ein Update', 'Erkläre mir Home Assistant in drei Sätzen', 'Gib mir Ideen für einen Discord-Event', 'Verbessere diesen Text für mich'];
 function empty() {
   const d = el('div', 'ai-empty'), chips = el('div', 'ai-chips');
@@ -93,7 +94,7 @@ $('#form').addEventListener('submit', async (e) => {
   S.busy = true; $('#send').disabled = true; $('#send').classList.add('loading'); input.value = ''; input.style.height = 'auto';
   add('user', text); const wait = add('bot wait', 'Ayvo AI denkt nach …');
   try {
-    const r = await call('send', { chatId: S.chatId, text, mode: $('#mode').value === 'image' ? 'image' : 'chat', model: $('#mode').value });
+    const r = await call('send', { chatId: S.chatId, text, mode: $('#mode').value === 'image' ? 'image' : 'chat', model: $('#mode').value, effort: $('#effort').value });
     wait.remove(); await add('bot', r.content, r.image, true); meter(r.used, r.limit);
     if (!S.chatId) { S.chatId = r.chatId; $('#title').textContent = r.title; } loadChats();
   } catch (err) { wait.remove(); add('bot err', err.message); } finally { S.busy = false; $('#send').disabled = false; $('#send').classList.remove('loading'); input.focus(); }

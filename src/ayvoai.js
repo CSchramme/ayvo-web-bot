@@ -40,7 +40,7 @@ export async function aiApi(method, sub, body, m, team) {
   try {
     let reply;
     if (image) { const r = await ayvoImage({ prompt: text }); u.tokens += IMAGE_COST; reply = { content: 'Hier ist dein Bild.', image: r.image }; } else {
-      const r = await ayvoChat({ model: body.model, messages: [...chat.msgs, { role: 'user', content: text }] });
+      const r = await ayvoChat({ model: body.model, effort: body.effort, messages: [...chat.msgs, { role: 'user', content: text }] });
       u.tokens += r.tokens; reply = { content: r.text };
     }
     chat.msgs.push({ role: 'user', content: text }, { role: 'assistant', content: reply.content }); // Bilder werden nicht gespeichert

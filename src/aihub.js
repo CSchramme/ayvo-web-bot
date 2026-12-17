@@ -169,14 +169,22 @@ export async function generateImage(body) {
 
 // ---------- Ayvo AI: der Chat fürs Team, ohne Hub-Schlüssel (Anmeldung im Panel genügt) ----------
 const AYVO_AI = 'Du bist Ayvo AI, der Assistent des Ayvo-Teams. Ayvo ist eine Home-Assistant-Oberfläche mit Cloud. Antworte auf Deutsch, klar und knapp, es sei denn, jemand schreibt in einer anderen Sprache. Erfinde keine Fakten über Ayvo; wenn du etwas nicht weißt, sag es.';
+const EFFORT = {
+  schnell: { model: 'ayvo-impuls', hint: ' Antworte so kurz wie möglich, in wenigen Sätzen, ohne Umschweife.' },
+  normal: { model: '', hint: '' },
+  gruendlich: { model: 'ayvo-atlas', hint: ' Gehe die Aufgabe sorgfältig Schritt für Schritt durch, prüfe dein Ergebnis noch einmal und antworte ausführlich und genau.' },
+};
 /** Chat für eingeloggte Teammitglieder. Gibt { text, model } zurück. Rolle und Länge werden geprüft, den Systemtext setzt immer der Server. */
 export async function ayvoChat(body) {
   const msgs = (Array.isArray(body?.messages) ? body.messages : []).slice(-30)
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
     .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
   if (!msgs.length || msgs.at(-1).role !== 'user') throw fail(400, 'Schreib erst eine Nachricht.', 'invalid_request');
-  const model = CHAT_PROFILES.some((p) => p.id === body.model) ? body.model : 'ayvo-auto';
-  const r = await complete({ model, messages: [{ role: 'system', content: AYVO_AI }, ...msgs] });
+  // Denkaufwand: bei „Automatisch“ wählt er die Stufe, sonst ändert er nur, wie gründlich die Antwort wird
+  const effort = EFFORT[body.effort] ? body.effort : 'normal';
+  const picked = CHAT_PROFILES.some((p) => p.id === body.model) ? body.model : 'ayvo-auto';
+  const model = picked === 'ayvo-auto' && EFFORT[effort].model ? EFFORT[effort].model : picked;
+  const r = await complete({ model, messages: [{ role: 'system', content: AYVO_AI + EFFORT[effort].hint }, ...msgs] });
   const out = text(r.choices[0].message.content);
   return { text: out, model: r.model, tokens: r.usage?.total_tokens ?? Math.ceil((msgs.reduce((n, m) => n + m.content.length, 0) + out.length) / 4) };
 }
