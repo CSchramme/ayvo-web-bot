@@ -23,6 +23,7 @@ import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { awayList, endAway, setAway } from './away.js';
 import { activeTeam, assign, claim, close, closeRequest, isStaff, openWebThread, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
 import { submit as submitSupport } from './websupport.js';
+import { aiReady, ayvoChat, ayvoImage } from './aihub.js';
 import { discordStats, publicStats } from './discordstats.js';
 import { asStream, authorize, complete, generateImage, hubAdmin, modelList, record } from './aihub.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
@@ -113,7 +114,7 @@ const FILES = {
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
   '/': 'web/index.html', '/erste-schritte': 'web/erste-schritte.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js', '/warteliste': 'web/warteliste.html', '/cookie.js': 'web/cookie.js', '/glass.css': 'web/glass.css', '/cookie.css': 'web/cookie.css',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
-  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', // eigene Links je Reiter
+  '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', '/panel/ai': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
   '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/support': 'web/support.html', '/support.js': 'web/support.js', '/nda': 'web/nda.html', '/nda.js': 'web/nda.js', '/meet.js': 'web/meet.js', '/meet.css': 'web/meet.css', '/meet-worklet.js': 'web/meet-worklet.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
@@ -881,6 +882,15 @@ export async function handle(req, res, client, guild) {
     const since = Math.max(Number(url.searchParams.get('since')) || 0, Date.now() - 7 * DAY);
     const base = { team: PUBLIC_URL, dev: SUB.dev ?? `${PUBLIC_URL}/panel/entwicklung`, mail: SUB.mail ?? PUBLIC_URL };
     return send(res, 200, { now: Date.now(), items: desktopFeed(me, since).map((i) => ({ ...i, url: i.path ? `${base[i.area]}${i.path}` : base[i.area] })) });
+  }
+  if (path.startsWith('/api/ai/')) { // Ayvo AI fürs Team
+    if (path === '/api/ai/status' && req.method === 'GET') return send(res, 200, aiReady());
+    if (req.method !== 'POST' || !['/api/ai/chat', '/api/ai/image'].includes(path)) return send(res, 404, { error: 'Nicht gefunden' });
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    if (limited(`ai:${me.id}`, path.endsWith('image') ? 10 : 30, 60_000)) return send(res, 429, { error: 'Zu viele Anfragen, bitte kurz warten.' });
+    try { return send(res, 200, await (path.endsWith('image') ? ayvoImage : ayvoChat)(await jsonBody(req, 120_000))); } catch (err) {
+      return send(res, err.status && err.status < 600 ? err.status : 502, { error: err.status ? err.message : 'Ayvo AI ist gerade nicht erreichbar.' });
+    }
   }
   if (req.method === 'GET' && path === '/api/me') {
     const scope = ticketScope(me);

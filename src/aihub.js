@@ -166,6 +166,29 @@ export async function generateImage(body) {
   return { ...j, model: IMAGE_PROFILE.id };
 }
 
+// ---------- Ayvo AI: der Chat fürs Team, ohne Hub-Schlüssel (Anmeldung im Panel genügt) ----------
+const AYVO_AI = 'Du bist Ayvo AI, der Assistent des Ayvo-Teams. Ayvo ist eine Home-Assistant-Oberfläche mit Cloud. Antworte auf Deutsch, klar und knapp, es sei denn, jemand schreibt in einer anderen Sprache. Erfinde keine Fakten über Ayvo; wenn du etwas nicht weißt, sag es.';
+/** Chat für eingeloggte Teammitglieder. Gibt { text, model } zurück. Rolle und Länge werden geprüft, den Systemtext setzt immer der Server. */
+export async function ayvoChat(body) {
+  const msgs = (Array.isArray(body?.messages) ? body.messages : []).slice(-30)
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
+  if (!msgs.length || msgs.at(-1).role !== 'user') throw fail(400, 'Schreib erst eine Nachricht.', 'invalid_request');
+  const model = CHAT_PROFILES.some((p) => p.id === body.model) ? body.model : 'ayvo-auto';
+  const r = await complete({ model, messages: [{ role: 'system', content: AYVO_AI }, ...msgs] });
+  return { text: text(r.choices[0].message.content), model: r.model };
+}
+/** Bild für das Team: gibt eine data:-Adresse oder https-Adresse zurück. */
+export async function ayvoImage(body) {
+  const j = await generateImage({ prompt: body?.prompt });
+  const d = j.data[0];
+  const image = d.b64_json ? `data:image/png;base64,${d.b64_json}` : /^https:\/\//.test(d.url ?? '') ? d.url : '';
+  if (!image) throw fail(502, 'Der Anbieter hat kein Bild geliefert.', 'upstream_bad');
+  return { image };
+}
+/** Ayvo AI ist nutzbar, sobald ein Anbieter mit Schlüssel aktiv ist. */
+export const aiReady = () => ({ chat: readyProviders().length > 0, image: !!imageRoute() });
+
 // ---------- Schlüssel der Clients ----------
 /** Prüft den Hub-Schlüssel aus dem Header und zählt mit. Wirft bei Fehlern. Gibt den Eintrag zurück. */
 export function authorize(header, scope = 'ai') {

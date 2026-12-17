@@ -243,6 +243,7 @@ async function boot() {
   if (me.canTeamData) setupData();
   if (me.canUpdates) setupUpdates();
   if (me.canDev) setupDev();
+  setupAi();
   if (me.canGiveaway) setupGiveaways();
   if (me.canBeta) setupBeta();
   if (me.canMod) setupAutomod();
@@ -753,7 +754,7 @@ function setupViews(me) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') navOpen(false); });
   $('.shell').addEventListener('click', (e) => { if (e.target === e.currentTarget) navOpen(false); });
 }
-const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher', legal: '/panel/rechtliches', vault: '/panel/passwoerter', app: '/panel/app', beta: '/panel/beta' };
+const VIEW_PATHS = { support: '/', team: '/panel/team', data: '/panel/teamdaten', updates: '/panel/updates', dev: '/panel/entwicklung', apps: '/panel/bewerbungen', giveaways: '/panel/giveaways', automod: '/panel/automod', access: '/panel/rechte', cases: '/panel/akten', messages: '/panel/nachrichten', drive: '/panel/drive', storage: '/panel/speicher', legal: '/panel/rechtliches', vault: '/panel/passwoerter', app: '/panel/app', beta: '/panel/beta', ai: '/panel/ai' };
 let TICKETS = false; // Ticket-Ansicht eingerichtet (Support oder Bewerbungs-Tickets)
 let APPS_ONLINE = false; // darf Online-Bewerbungen sehen
 let SUBURL = {}; // eigene Subdomains (Entwicklung, Drive): der Reiter im Team-Panel leitet dorthin weiter
@@ -799,6 +800,7 @@ function showView(view, history = 'push') {
   $('#view-dev').hidden = view !== 'dev';
   $('#view-apps').hidden = view !== 'apps';
   $('#view-giveaways').hidden = view !== 'giveaways';
+  $('#view-ai').hidden = view !== 'ai';
   $('#view-beta').hidden = view !== 'beta';
   $('#view-automod').hidden = view !== 'automod';
   $('#view-access').hidden = view !== 'access';
@@ -818,7 +820,7 @@ function showView(view, history = 'push') {
     if (S.kind !== kind) { S.kind = kind; if (S.selected) deselect(); else renderList(); }
   }
   $('#apps-online-head').hidden = !TICKETS || !APPS_ONLINE;
-  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive', storage: 'Speicher', legal: 'Rechtliches', vault: 'Passwörter', app: 'App und Geräte', beta: 'Beta' }[view];
+  $('#page-title').textContent = { support: 'Support', team: 'Team', data: 'Teamdaten', updates: 'Updates', dev: 'Entwicklung', apps: 'Bewerbungen', giveaways: 'Giveaways', automod: 'AutoMod', access: 'Rechte', cases: 'Akten', messages: 'Nachrichten', drive: 'Drive', storage: 'Speicher', legal: 'Rechtliches', vault: 'Passwörter', app: 'App und Geräte', beta: 'Beta', ai: 'Ayvo AI' }[view];
   $('#page-sub').hidden = view !== 'support';
   if (view === 'team') loadTeam();
   if (view === 'data') loadData();
@@ -835,6 +837,7 @@ function showView(view, history = 'push') {
   if (view === 'app') loadApp();
   if (view === 'giveaways') loadGiveaways();
   if (view === 'beta') loadBeta();
+  if (view === 'ai') { $('#ai-input').focus({ preventScroll: true }); }
   if (view === 'automod') loadAutomod();
 }
 
@@ -1739,6 +1742,42 @@ function setupGiveaways() {
       $('#gw-text').value = '';
       loadGiveaways();
     } catch (err) { toast(err.message); } finally { btn.disabled = false; }
+  });
+}
+
+// ---------- Ayvo AI ----------
+const AI = { msgs: [], busy: false };
+function aiAdd(role, content, image) {
+  const log = $('#ai-log');
+  const el = h('div', { class: `ai-msg ${role}` }, h('p', {}, content));
+  if (image) el.append(h('img', { src: image, alt: 'Von Ayvo AI erzeugtes Bild', loading: 'lazy' }));
+  log.append(el); log.scrollTop = log.scrollHeight;
+  return el;
+}
+function setupAi() {
+  const input = $('#ai-input');
+  const clear = () => { AI.msgs = []; $('#ai-log').replaceChildren(h('p', { class: 'ai-empty' }, 'Ayvo AI hilft dem Team beim Schreiben, Nachdenken und Planen. Frag einfach los.')); };
+  clear(); $('#ai-clear').addEventListener('click', clear);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#ai-form').requestSubmit(); } });
+  input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 160)}px`; });
+  $('#ai-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = input.value.trim(); if (!q || AI.busy) return;
+    AI.busy = true; $('#ai-send').disabled = true; $('#ai-log .ai-empty')?.remove();
+    input.value = ''; input.style.height = 'auto';
+    aiAdd('user', q);
+    const wait = aiAdd('bot wait', 'Ayvo AI denkt nach …');
+    try {
+      if ($('#ai-model').value === 'image') {
+        const r = await api('/api/ai/image', { prompt: q });
+        wait.remove(); aiAdd('bot', 'Hier ist dein Bild.', r.image);
+      } else {
+        AI.msgs.push({ role: 'user', content: q });
+        const r = await api('/api/ai/chat', { messages: AI.msgs, model: $('#ai-model').value });
+        AI.msgs.push({ role: 'assistant', content: r.text });
+        wait.remove(); aiAdd('bot', r.text);
+      }
+    } catch (err) { wait.remove(); if (AI.msgs.at(-1)?.role === 'user') AI.msgs.pop(); aiAdd('bot err', err.message); } finally { AI.busy = false; $('#ai-send').disabled = false; input.focus(); }
   });
 }
 

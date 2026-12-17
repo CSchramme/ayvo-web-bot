@@ -68,6 +68,7 @@
         </div>
         <div class="nav-group">
           <p class="nav-label">Werkzeuge</p>
+          <button class="tab" type="button" data-view="ai"><span data-icon="sparkle"></span>Ayvo AI</button>
           <button class="tab" type="button" data-view="drive" hidden><span data-icon="folder"></span>Drive</button>
           <button class="tab" type="button" data-view="mail" hidden><span data-icon="mail"></span>Mail</button>
           <button class="tab" type="button" data-view="vault" hidden><span data-icon="key"></span>Passwörter</button>
@@ -513,6 +514,17 @@
       </section>
 
       <!-- Beta: Bewerbungen annehmen, Warteliste, ablehnen; Plätze; Beta-Meldungen nur zum Lesen (Lead Developer und die Leitung) -->
+      <section id="view-ai" class="ai" hidden>
+        <div id="ai-log" class="ai-log" aria-live="polite"></div>
+        <form id="ai-form" class="ai-form">
+          <label class="sr-only" for="ai-input">Nachricht an Ayvo AI</label>
+          <textarea id="ai-input" rows="1" maxlength="8000" placeholder="Frag Ayvo AI etwas …" autocomplete="off"></textarea>
+          <label class="sr-only" for="ai-model">Modell</label>
+          <select id="ai-model"><option value="ayvo-auto">Automatisch</option><option value="ayvo-impuls">Impuls (einfach)</option><option value="ayvo-fokus">Fokus (mittel)</option><option value="ayvo-atlas">Atlas (stark)</option><option value="image">Prisma (Bild)</option></select>
+          <button id="ai-send" class="btn btn-primary" type="submit"><span data-icon="send"></span>Senden</button>
+        </form>
+        <p class="muted small"><button id="ai-clear" class="btn" type="button">Neuer Chat</button> Der Verlauf bleibt nur in diesem Fenster. Gib keine Passwörter oder fremden Personendaten ein.</p>
+      </section>
       <section id="view-beta" hidden>
         <div class="stats storage-stats">
           <div class="stat card"><span class="stat-label"><span data-icon="inbox"></span>Offen</span><strong id="bt-offen" class="stat-value chrome">–</strong></div>
