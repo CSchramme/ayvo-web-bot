@@ -197,11 +197,12 @@ async function hub(data) {
     }).join('')}</div>
     <div class="vw-save"><button class="btn btn-primary" type="submit">Modellzuordnung speichern</button><span class="vw-err" role="alert"></span></div>`;
   const lim = $('#hub-ailimits');
-  lim.innerHTML = `<p class="muted small">Jede Person hat ein Limit an Tokens pro Tag auf der Seite Ayvo AI (ein Bild zählt 2.000). 0 heißt ohne Limit. Die Seite braucht AI_URL in der .env.</p>
+  lim.innerHTML = `<p class="muted small">Jede Person hat ein Limit an Tokens pro Tag auf der Seite Ayvo AI, dazu gibt es ein Gesamtbudget pro Tag für alle zusammen (ein Bild zählt 2.000). Ist das Budget aufgebraucht, geht es erst am nächsten Tag weiter. 0 heißt ohne Limit. Die Seite braucht AI_URL in der .env.</p>
     <div class="hub-grid wl-gap"><label class="wl-f">Mitglieder, Tokens pro Tag<input name="member" type="number" min="0" step="1000" value="${d.aiLimits.member}"></label>
-    <label class="wl-f">Team, Tokens pro Tag<input name="team" type="number" min="0" step="1000" value="${d.aiLimits.team}"></label></div>
+    <label class="wl-f">Team, Tokens pro Tag<input name="team" type="number" min="0" step="1000" value="${d.aiLimits.team}"></label>
+    <label class="wl-f">Alle zusammen, Tokens pro Tag<input name="total" type="number" min="0" step="1000" value="${d.aiLimits.total}"></label></div>
     <div class="vw-save"><button class="btn btn-primary" type="submit">Limits speichern</button></div>`;
-  lim.addEventListener('submit', async (e) => { e.preventDefault(); try { await hub(await hubCall('/ailimits', { member: lim.member.value, team: lim.team.value })); toast('Gespeichert.'); } catch (x) { toast(x.message); } });
+  lim.addEventListener('submit', async (e) => { e.preventDefault(); try { await hub(await hubCall('/ailimits', { member: lim.member.value, team: lim.team.value, total: lim.total.value })); toast('Gespeichert.'); } catch (x) { toast(x.message); } });
   routes.addEventListener('submit', async (e) => {
     e.preventDefault();
     try { await hub(await hubCall('/routes', Object.fromEntries(new FormData(routes)))); toast('Gespeichert.'); }

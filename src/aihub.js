@@ -9,7 +9,9 @@ import { save, state } from './ui.js';
 state.aiHub ??= {};
 const H = state.aiHub;
 H.providers ??= {}; H.keys ??= {}; H.routes ??= {};
-H.aiLimits ??= { member: 30_000, team: 300_000 }; // Ayvo AI: Tokens pro Person und Tag, 0 = unbegrenzt
+H.aiLimits ??= {}; // Ayvo AI: Tokens pro Person und Tag und für alle zusammen, 0 = unbegrenzt
+if (H.aiLimits.member === 30_000 && H.aiLimits.team === 300_000) H.aiLimits = {}; // alte Voreinstellung war zu hoch
+H.aiLimits.member ??= 2_000; H.aiLimits.team ??= 10_000; H.aiLimits.total ??= 30_000;
 const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
 const KEY = secret ? createHash('sha256').update(secret).digest() : null;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -296,7 +298,7 @@ export async function hubAdmin(method, path, body) {
   if (path === 'provider/delete') { delete H.providers[String(body.id)]; save(); return [200, view()]; }
   if (path === 'ailimits') { // Ayvo AI: Tokens pro Person und Tag
     const n = (v) => Math.min(10_000_000, Math.max(0, Math.floor(Number(v) || 0)));
-    H.aiLimits = { member: n(body.member), team: n(body.team) };
+    H.aiLimits = { member: n(body.member), team: n(body.team), total: n(body.total) };
     save();
     return [200, view()];
   }

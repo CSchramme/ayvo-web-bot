@@ -10,6 +10,7 @@ state.aiUse ??= {}; // userId -> { day, tokens }
 const MAX_CHATS = 30, MAX_MSGS = 60, IMAGE_COST = 2000;
 const today = () => new Date().toISOString().slice(0, 10);
 const use = (id) => { const u = (state.aiUse[id] ??= { day: today(), tokens: 0 }); if (u.day !== today()) { u.day = today(); u.tokens = 0; } return u; };
+const total = () => { const u = (state.aiUse._all ??= { day: today(), tokens: 0 }); if (u.day !== today()) { u.day = today(); u.tokens = 0; } return u; };
 const limitOf = (team) => (team ? aiLimits().team : aiLimits().member);
 const fail = (code, error) => [code, { error }];
 
@@ -33,15 +34,17 @@ export async function aiApi(method, sub, body, m, team) {
   if (limited(`aichat:${m.id}`, 20, 60_000)) return fail(429, 'Zu viele Anfragen, bitte kurz warten.');
   const u = use(m.id), limit = limitOf(team), image = body.mode === 'image';
   if (limit && u.tokens >= limit) return fail(429, 'Dein Tageslimit ist erreicht. Morgen geht es weiter.');
+  const all = total(), cap = aiLimits().total;
+  if (cap && all.tokens >= cap) return fail(429, 'Ayvo AI hat heute sein Gesamtbudget aufgebraucht. Morgen geht es weiter.');
   let chat = body.chatId ? chats.find((x) => x.id === body.chatId) : null;
   if (body.chatId && !chat) return fail(404, 'Diesen Chat gibt es nicht.');
   if (!chat) { chat = { id: randomBytes(6).toString('hex'), title: text.slice(0, 48), at: Date.now(), msgs: [] }; chats.unshift(chat); chats.splice(MAX_CHATS); }
   if (chat.msgs.length >= MAX_MSGS) return fail(400, 'Dieser Chat ist voll. Starte einen neuen.');
   try {
     let reply;
-    if (image) { const r = await ayvoImage({ prompt: text }); u.tokens += IMAGE_COST; reply = { content: 'Hier ist dein Bild.', image: r.image }; } else {
+    if (image) { const r = await ayvoImage({ prompt: text }); u.tokens += IMAGE_COST; all.tokens += IMAGE_COST; reply = { content: 'Hier ist dein Bild.', image: r.image }; } else {
       const r = await ayvoChat({ model: body.model, effort: body.effort, messages: [...chat.msgs, { role: 'user', content: text }] });
-      u.tokens += r.tokens; reply = { content: r.text };
+      u.tokens += r.tokens; all.tokens += r.tokens; reply = { content: r.text };
     }
     chat.msgs.push({ role: 'user', content: text }, { role: 'assistant', content: reply.content }); // Bilder werden nicht gespeichert
     chat.at = Date.now();
