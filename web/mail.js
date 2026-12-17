@@ -11,6 +11,8 @@ const ICONS = {
   send: '<path d="M14.54 21.69a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.93l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.85 2.15-10.94 10.94"/>',
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
   pen: '<path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
@@ -66,7 +68,7 @@ function when(ts, long = false) {
 const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 const S = { me: null, acc: null, box: 'inbox', page: 0, q: '', draft: null };
-const BOXES = { inbox: 'Posteingang', sent: 'Gesendet', drafts: 'Entwürfe', trash: 'Papierkorb', contacts: 'Kontakte', admin: 'Konten verwalten' };
+const BOXES = { inbox: 'Posteingang', sent: 'Gesendet', drafts: 'Entwürfe', spam: 'Spam', trash: 'Papierkorb', contacts: 'Kontakte', admin: 'Konten verwalten' };
 const PANES = ['list', 'read', 'contacts', 'admin'];
 const account = () => S.me.accounts.find((a) => a.id === S.acc);
 
@@ -131,6 +133,7 @@ async function open(uid) {
         h('button', { class: 'btn', type: 'button', onclick: () => reply(m, false) }, icon('reply'), 'Antworten'),
         h('button', { class: 'btn', type: 'button', onclick: () => reply(m, true) }, icon('replyAll'), 'Allen antworten'),
         h('button', { class: 'btn', type: 'button', onclick: () => forward(m) }, icon('forward'), 'Weiterleiten'),
+        ...(S.box === 'inbox' ? [h('button', { class: 'btn', type: 'button', onclick: () => move(uid, 'spam') }, icon('ban'), 'Spam')] : S.box === 'spam' || S.box === 'trash' ? [h('button', { class: 'btn', type: 'button', onclick: () => move(uid, 'inbox') }, icon('inbox'), S.box === 'spam' ? 'Kein Spam' : 'Wiederherstellen')] : []),
         h('button', { class: 'btn btn-danger btn-icon', type: 'button', title: S.box === 'trash' ? 'Endgültig löschen' : 'Löschen', 'aria-label': 'Löschen', onclick: () => remove(uid) }, icon('trash')))),
     h('h1', { class: 'mail-title' }, m.subject || '(kein Betreff)'),
     h('div', { class: 'mail-meta' },
@@ -142,6 +145,12 @@ async function open(uid) {
     m.attachments.length ? h('div', { class: 'mail-files' }, m.attachments.map((a) =>
       h('a', { class: 'btn', href: `/api/mail/file?${qs({ acc: S.acc, box: S.box, uid, i: a.i })}`, download: a.name }, icon('clip'), `${a.name} · ${size(a.size)}`))) : '');
   if (S.box === 'inbox') api(`/list?${qs({ acc: S.acc, box: 'inbox', page: 0 })}`).then((d) => { $('#unseen').textContent = d.unseen ? String(d.unseen) : ''; }).catch(() => {});
+}
+
+async function move(uid, to) {
+  try { await api('/move', { acc: S.acc, box: S.box, uid, to }); } catch (e) { return toast(e.message); }
+  toast(to === 'spam' ? 'Als Spam markiert.' : 'In den Posteingang verschoben.');
+  list();
 }
 
 async function remove(uid) {

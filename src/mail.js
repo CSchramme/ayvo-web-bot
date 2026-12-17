@@ -59,7 +59,8 @@ export function addresses(raw) {
 
 // ---------- IMAP ----------
 const BOXES = { inbox: ['\\Inbox', /^inbox$/i, 'INBOX'], sent: ['\\Sent', /^(inbox[./])?(sent|gesendet)/i, 'Sent'],
-  drafts: ['\\Drafts', /^(inbox[./])?(drafts?|entw)/i, 'Drafts'], trash: ['\\Trash', /^(inbox[./])?(trash|papierkorb|deleted)/i, 'Trash'] };
+  drafts: ['\\Drafts', /^(inbox[./])?(drafts?|entw)/i, 'Drafts'], trash: ['\\Trash', /^(inbox[./])?(trash|papierkorb|deleted)/i, 'Trash'],
+  spam: ['\\Junk', /^(inbox[./])?(junk|spam)/i, 'Junk'] };
 
 // shortcut: eine neue IMAP-Verbindung pro Anfrage (je etwa 0,5 s). Verbindungen halten, wenn das spürbar bremst.
 async function imap(acc, fn) {
@@ -161,6 +162,17 @@ export async function mailApi(method, sub, b, me, team = []) {
       return m ? [200, m] : [404, { error: 'Diese Nachricht gibt es nicht mehr.' }];
     }
     if (method !== 'POST') return [405, { error: 'Nicht erlaubt' }];
+    if (sub === '/move') { // Als Spam melden (Posteingang -> Spam) oder „Kein Spam“ (zurück in den Posteingang)
+      if (!Number.isInteger(uid) || uid < 1) return [400, { error: 'Ungültige Nachricht.' }];
+      const to = b.to === 'spam' ? 'spam' : 'inbox';
+      if (to === box) return [400, { error: 'Die Mail liegt schon dort.' }];
+      await imap(acc, async (client) => {
+        const [path, dest] = [await boxPath(client, box), await boxPath(client, to)];
+        const lock = await client.getMailboxLock(path);
+        try { await client.messageMove(uid, dest, { uid: true }); } finally { lock.release(); }
+      });
+      return [200, { ok: true }];
+    }
     if (sub === '/delete') { // aus dem Papierkorb endgültig, sonst in den Papierkorb
       if (!Number.isInteger(uid) || uid < 1) return [400, { error: 'Ungültige Nachricht.' }];
       await imap(acc, async (client) => {
