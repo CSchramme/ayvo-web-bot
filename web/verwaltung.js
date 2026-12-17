@@ -177,6 +177,7 @@ async function hub(data) {
     <p class="wl-gap">${d.apiUrl ? `<a class="btn" href="${esc(d.apiUrl)}/docs" target="_blank" rel="noopener noreferrer">API-Referenz</a> ` : ''}<a class="btn" href="https://chat.nexlolabs.eu/docs" target="_blank" rel="noopener noreferrer">Nexlo / Gry API</a></p>
     <p class="muted small">${used ? `Tokens diesen Monat: ${used}` : 'Diesen Monat noch nichts verbraucht.'}</p></div>
     <h3 class="vw-h">Ayvo-Modelle</h3><form class="vw-panel card" id="hub-routes"></form>
+    <h3 class="vw-h">Ayvo AI (Chat für Mitglieder und Team)</h3><form class="vw-panel card" id="hub-ailimits"></form>
     <h3 class="vw-h">Anbieter</h3><div id="hub-prov"></div>
     <div class="vw-panel card wl-gap"><label class="wl-f">Anbieter hinzufügen<select id="hub-preset">${Object.entries(d.presets).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('')}<option value="">Anderer (OpenAI-Format)</option></select></label><p class="wl-gap"><button class="btn" id="hub-add" type="button">Hinzufügen</button></p></div>
     <h3 class="vw-h">Zugänge für Anwendungen</h3><div class="vw-panel card" id="hub-keys"></div>`;
@@ -195,6 +196,12 @@ async function hub(data) {
         <span class="muted small">${route.active ? `Aktives Ziel: ${esc(route.active)}` : 'Kein aktives Ziel'}</span></label>`;
     }).join('')}</div>
     <div class="vw-save"><button class="btn btn-primary" type="submit">Modellzuordnung speichern</button><span class="vw-err" role="alert"></span></div>`;
+  const lim = $('#hub-ailimits');
+  lim.innerHTML = `<p class="muted small">Jede Person hat ein Limit an Tokens pro Tag auf der Seite Ayvo AI (ein Bild zählt 2.000). 0 heißt ohne Limit. Die Seite braucht AI_URL in der .env.</p>
+    <div class="hub-grid wl-gap"><label class="wl-f">Mitglieder, Tokens pro Tag<input name="member" type="number" min="0" step="1000" value="${d.aiLimits.member}"></label>
+    <label class="wl-f">Team, Tokens pro Tag<input name="team" type="number" min="0" step="1000" value="${d.aiLimits.team}"></label></div>
+    <div class="vw-save"><button class="btn btn-primary" type="submit">Limits speichern</button></div>`;
+  lim.addEventListener('submit', async (e) => { e.preventDefault(); try { await hub(await hubCall('/ailimits', { member: lim.member.value, team: lim.team.value })); toast('Gespeichert.'); } catch (x) { toast(x.message); } });
   routes.addEventListener('submit', async (e) => {
     e.preventDefault();
     try { await hub(await hubCall('/routes', Object.fromEntries(new FormData(routes)))); toast('Gespeichert.'); }

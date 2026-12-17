@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ayvo AI</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#050507">
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/landing.css">
+  <link rel="stylesheet" href="/glass.css">
+  <link rel="stylesheet" href="/ai.css">
+  <script src="/ai.js" defer></script>
+</head>
+<body class="landing aipage">
+  <div id="v-login" class="ai-login" hidden>
+    <img src="/logo.png" alt="" width="56" height="56">
+    <h1><span class="chrome">Ayvo AI</span></h1>
+    <p>Die KI der Ayvo-Community. Schreiben, Ideen, Fragen und Bilder, direkt im Browser. Melde dich mit Discord an, du musst auf dem Ayvo-Server sein.</p>
+    <a class="btn btn-primary btn-xl" href="/auth/login?ziel=ai">Mit Discord anmelden</a>
+    <p id="login-err" class="ai-note" role="alert" hidden></p>
+  </div>
+
+  <div id="v-app" class="ai-app" hidden>
+    <aside id="side" class="ai-side" aria-label="Deine Chats">
+      <div class="ai-brand"><img src="/logo.png" alt="" width="28" height="28"><span class="wordmark chrome">AYVO</span><span class="ai-sub">AI</span></div>
+      <button id="new" class="btn btn-primary ai-new" type="button">Neuer Chat</button>
+      <ul id="chats" class="ai-chats"></ul>
+      <div class="ai-me">
+        <img id="me-av" alt="" width="32" height="32"><span id="me-name"></span>
+        <div class="ai-meter"><span id="meter-text"></span><meter id="meter" min="0" max="1" value="0"></meter></div>
+      </div>
+    </aside>
+    <main class="ai-main">
+      <header class="ai-top">
+        <button id="menu" class="btn ai-menu" type="button" aria-expanded="false" aria-controls="side">Chats</button>
+        <h1 id="title">Neuer Chat</h1>
+      </header>
+      <p id="notice" class="ai-note" hidden></p>
+      <div id="log" class="ai-log" aria-live="polite"></div>
+      <form id="form" class="ai-form">
+        <label class="sr-only" for="input">Nachricht an Ayvo AI</label>
+        <textarea id="input" rows="1" maxlength="8000" placeholder="Frag Ayvo AI etwas …" autocomplete="off"></textarea>
+        <label class="sr-only" for="mode">Modell</label>
+        <select id="mode"><option value="ayvo-auto">Automatisch</option><option value="ayvo-impuls">Impuls (einfach)</option><option value="ayvo-fokus">Fokus (mittel)</option><option value="ayvo-atlas">Atlas (stark)</option><option value="image">Prisma (Bild)</option></select>
+        <button id="send" class="btn btn-primary" type="submit">Senden</button>
+      </form>
+      <p class="ai-foot">Ayvo AI kann sich irren. Gib keine Passwörter oder fremden Personendaten ein.</p>
+    </main>
+  </div>
+</body>
+</html>

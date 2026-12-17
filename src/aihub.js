@@ -9,6 +9,7 @@ import { save, state } from './ui.js';
 state.aiHub ??= {};
 const H = state.aiHub;
 H.providers ??= {}; H.keys ??= {}; H.routes ??= {};
+H.aiLimits ??= { member: 30_000, team: 300_000 }; // Ayvo AI: Tokens pro Person und Tag, 0 = unbegrenzt
 const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
 const KEY = secret ? createHash('sha256').update(secret).digest() : null;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -176,7 +177,8 @@ export async function ayvoChat(body) {
   if (!msgs.length || msgs.at(-1).role !== 'user') throw fail(400, 'Schreib erst eine Nachricht.', 'invalid_request');
   const model = CHAT_PROFILES.some((p) => p.id === body.model) ? body.model : 'ayvo-auto';
   const r = await complete({ model, messages: [{ role: 'system', content: AYVO_AI }, ...msgs] });
-  return { text: text(r.choices[0].message.content), model: r.model };
+  const out = text(r.choices[0].message.content);
+  return { text: out, model: r.model, tokens: r.usage?.total_tokens ?? Math.ceil((msgs.reduce((n, m) => n + m.content.length, 0) + out.length) / 4) };
 }
 /** Bild für das Team: gibt eine data:-Adresse oder https-Adresse zurück. */
 export async function ayvoImage(body) {
@@ -187,6 +189,7 @@ export async function ayvoImage(body) {
   return { image };
 }
 /** Ayvo AI ist nutzbar, sobald ein Anbieter mit Schlüssel aktiv ist. */
+export const aiLimits = () => H.aiLimits;
 export const aiReady = () => ({ chat: readyProviders().length > 0, image: !!imageRoute() });
 
 // ---------- Schlüssel der Clients ----------
@@ -232,6 +235,7 @@ const view = () => ({
     { ...IMAGE_PROFILE, modality: 'image', configured: H.routes[IMAGE_PROFILE.id] ?? '', active: imageRoute()?.[0] ?? '' },
   ],
   keys: Object.entries(H.keys).map(([id, k]) => ({ id: id.slice(0, 12), name: k.name, prefix: k.prefix, scopes: k.scopes ?? ['ai'], at: k.at, lastUsed: k.lastUsed ?? null, requests: k.requests ?? 0, tokens: k.month === month() ? k.tokens ?? 0 : 0, limit: k.limit ?? 0, revoked: !!k.revoked })).sort((a, b) => b.at - a.at),
+  aiLimits: H.aiLimits,
   usage: Object.fromEntries(Object.entries(H.usage ?? {}).filter(([k]) => k.startsWith(month()))), presets: PRESETS,
 });
 const parseModels = (list) => {
@@ -280,6 +284,12 @@ export async function hubAdmin(method, path, body) {
     return [200, view()];
   }
   if (path === 'provider/delete') { delete H.providers[String(body.id)]; save(); return [200, view()]; }
+  if (path === 'ailimits') { // Ayvo AI: Tokens pro Person und Tag
+    const n = (v) => Math.min(10_000_000, Math.max(0, Math.floor(Number(v) || 0)));
+    H.aiLimits = { member: n(body.member), team: n(body.team) };
+    save();
+    return [200, view()];
+  }
   if (path === 'key') {
     const name = String(body.name ?? '').trim().slice(0, 60);
     if (!name) return [400, { error: 'Bitte einen Namen angeben, damit du den Zugang wiedererkennst.' }];
