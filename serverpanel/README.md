@@ -41,3 +41,16 @@ aktualisiert sich der Server nach jedem Push auf den eingetragenen Zweig selbst.
 
 Die Postfächer liegen beim Mail-Anbieter, nur die Webmail-Oberfläche läuft im Bot. Ein eigener Mail-Server (Docker) ist nicht Teil davon. Soll einer dazu,
 wird er in `docker-compose.yml` und `services.json` eingetragen, dann steuert ihn die Verwaltung wie die anderen.
+
+## Shop als eigener Container, mit Zugriff für eine Person
+
+Der Shop (Repository `ayvohome/ayvo-shop`) läuft in einem eigenen Container `ayvo-shop` auf `store.<domain>`, getrennt vom Bot. Einrichten auf dem Server:
+
+```bash
+git clone https://github.com/ayvohome/ayvo-shop /opt/ayvo-shop
+cp /opt/ayvo-shop/.env.example /opt/ayvo-shop/.env   # Werte eintragen
+cd /opt/ayvo && docker compose --profile shop up -d --build shop
+```
+
+In `serverpanel/services.json` steht dann der Eintrag `ayvo-shop` (Vorlage in `services.example.json`): Mit `"users": ["<Discord-ID>"]` dürfen genau diese Personen den Shop-Container in der Verwaltung sehen, starten, stoppen, Logs lesen und per GitHub aktualisieren, aber **keine anderen Container**. Die Leitung (`ADMIN_IDS`) sieht alles. Die Person meldet sich mit Discord an, auch ohne in `ADMIN_IDS` zu stehen. Für automatische Updates bei jedem Push im Shop-Repository dort denselben Webhook eintragen wie beim Bot (`/hook/github`, gleiches Geheimnis).
+

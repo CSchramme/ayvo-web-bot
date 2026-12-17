@@ -24,7 +24,26 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./serverpanel/services.json:/app/services.json:ro
       - /opt/ayvo:/opt/ayvo   # gleicher Pfad wie auf dem Server, fürs Update: git pull und docker compose im Projektordner
+      - /opt/ayvo-shop:/opt/ayvo-shop   # Shop-Repository, damit die Verwaltung dort git pull ausführen kann
     expose: ["3100"]
+
+  # Eigener Container für den Shop (Repository ayvohome/ayvo-shop, auf dem Server in /opt/ayvo-shop). Startet mit: docker compose --profile shop up -d --build shop
+  # Die Einstellungen des Shops stehen in /opt/ayvo-shop/.env (Vorlage .env.example im Shop-Repository). Erreichbar auf store.<domain>.
+  shop:
+    build:
+      context: /opt/ayvo-shop
+      dockerfile: /opt/ayvo/shop/Dockerfile
+    container_name: ayvo-shop
+    restart: unless-stopped
+    profiles: ["shop"]
+    env_file:
+      - path: /opt/ayvo-shop/.env
+        required: false
+    environment:
+      BASE_URL: https://store.${DOMAIN}
+    volumes:
+      - /opt/ayvo-shop-data:/data
+    expose: ["3000"]
 
   caddy:
     image: caddy:2

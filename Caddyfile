@@ -4,6 +4,10 @@
 	encode zstd gzip
 	reverse_proxy bot:3000
 }
+store.{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy shop:3000
+}
 server.{$DOMAIN} {
 	reverse_proxy serverpanel:3100
 }

@@ -4,7 +4,7 @@ import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { ACTIONS, demux, findService, hookTargets, sign, verify, verifyHook } from './lib.js';
+import { ACTIONS, canUse, demux, findService, hookTargets, sign, verify, verifyHook } from './lib.js';
 
 const env = (k, d) => process.env[k]?.trim() || d;
 const SECRET = env('SESSION_SECRET'), CLIENT_ID = env('DISCORD_CLIENT_ID'), CLIENT_SECRET = env('DISCORD_CLIENT_SECRET');
@@ -35,9 +35,10 @@ const docker = (method, path) => new Promise((ok, fail) => {
 const json = async (path) => JSON.parse((await docker('GET', path)).body.toString());
 const enc = encodeURIComponent;
 
-async function overview() {
+const known = (id) => ADMINS.has(id) || services.some((s) => canUse(ADMINS, id, s)); // angemeldet bleiben darf, wer mindestens einen Container hat
+async function overview(who) {
   const list = await json('/containers/json?all=1');
-  return Promise.all(services.map(async (s) => {
+  return Promise.all(services.filter((s) => canUse(ADMINS, who, s)).map(async (s) => {
     const c = list.find((x) => x.Names.includes(`/${s.container}`));
     const out = { container: s.container, label: s.label ?? s.container, canUpdate: !!s.update, state: c?.State ?? 'fehlt', status: c?.Status ?? 'Container nicht gefunden' };
     if (c?.State === 'running') {
@@ -123,7 +124,7 @@ createServer(async (req, res) => {
       if (!state || url.searchParams.get('state') !== state || !url.searchParams.get('code')) return send(res, 400, 'Anmeldung fehlgeschlagen. Bitte /login noch einmal öffnen.', 'text/plain');
       const tok = await fetch('https://discord.com/api/oauth2/token', { method: 'POST', body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, grant_type: 'authorization_code', code: url.searchParams.get('code'), redirect_uri: `${PUBLIC_URL}/callback` }) }).then((r) => r.json());
       const me = tok.access_token && await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${tok.access_token}` } }).then((r) => r.json());
-      if (!me?.id || !ADMINS.has(me.id)) { audit(me?.id ?? '?', 'Anmeldung abgelehnt'); return send(res, 403, 'Kein Zugriff. Die Server-Verwaltung ist nur für die Leitung.', 'text/plain'); }
+      if (!me?.id || !known(me.id)) { audit(me?.id ?? '?', 'Anmeldung abgelehnt'); return send(res, 403, 'Kein Zugriff. Die Server-Verwaltung ist nur für die Leitung und freigegebene Personen.', 'text/plain'); }
       audit(me.id, 'angemeldet');
       res.writeHead(302, { ...HEAD, Location: '/', 'Set-Cookie': [cookie('sv', sign(SECRET, me.id, 12 * 3600e3), 12 * 3600), cookie('oauth', '', 0)] });
       return res.end();
@@ -137,14 +138,14 @@ createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/hook/github') return githubHook(req, res);
     if (!path.startsWith('/api/')) return send(res, 404, 'Nicht gefunden', 'text/plain');
     const who = verify(SECRET, cookies(req).sv);
-    if (!who || !ADMINS.has(who)) return send(res, 401, { error: 'Nicht angemeldet.' });
+    if (!who || !known(who)) return send(res, 401, { error: 'Nicht angemeldet.' });
     if (req.method === 'POST') { // CSRF: nur JSON, nur von der eigenen Adresse
       if (!req.headers['content-type']?.startsWith('application/json') || (req.headers.origin && req.headers.origin !== PUBLIC_URL)) return send(res, 403, { error: 'Nicht erlaubt.' });
     }
-    if (req.method === 'GET' && path === '/api/services') return send(res, 200, { services: await overview() });
+    if (req.method === 'GET' && path === '/api/services') return send(res, 200, { services: await overview(who) });
     const m = path.match(/^\/api\/services\/([\w.-]+)\/(logs|git|start|stop|restart|update)$/);
     const s = m && findService(services, m[1]);
-    if (!s) return send(res, 404, { error: 'Container nicht in services.json.' });
+    if (!s || !canUse(ADMINS, who, s)) return send(res, 404, { error: 'Container nicht in services.json.' });
     const [, , act] = m;
     if (act === 'logs' && req.method === 'GET') {
       const r = await docker('GET', `/containers/${enc(s.container)}/logs?stdout=1&stderr=1&tail=300&timestamps=1`);

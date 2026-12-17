@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { demux, findService, hookTargets, sign, verify, verifyHook } from './lib.js';
+import { canUse, demux, findService, hookTargets, sign, verify, verifyHook } from './lib.js';
 
 const S = 'x'.repeat(32);
 const t = sign(S, '123', 1000, 5000);
@@ -26,4 +26,7 @@ assert.ok(!verifyHook('geheim', Buffer.from('{"ref":"x"}'), goodSig), 'veränder
 const gs = [{ container: 'a', update: 'x', github: { repo: 'Org/Repo', branch: 'main' } }, { container: 'b', github: { repo: 'Org/Repo' } }, { container: 'c', update: 'x', github: { repo: 'Org/Repo', branch: 'dev' } }];
 assert.deepEqual(hookTargets(gs, 'org/repo', 'refs/heads/main').map((s) => s.container), ['a'], 'nur passender Zweig mit Update');
 assert.deepEqual(hookTargets(gs, 'andere/repo', 'refs/heads/main'), []);
+const adm = new Set(['1']), shop = { container: 's', users: ['2'] };
+assert.ok(canUse(adm, '1', shop) && canUse(adm, '2', shop), 'Leitung und freigegebene Person');
+assert.ok(!canUse(adm, '3', shop) && !canUse(adm, '2', { container: 'x' }) && !canUse(adm, '2', { container: 'x', users: ['9'] }), 'alle anderen nicht, auch nicht bei fremden Containern');
 console.log('serverpanel ok');

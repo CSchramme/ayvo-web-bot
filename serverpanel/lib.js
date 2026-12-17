@@ -36,4 +36,6 @@ export const hookTargets = (services, repo, ref) => services.filter((s) => s.upd
 
 /** Nur Container aus services.json sind steuerbar; alles andere auf dem Server bleibt unberührt. */
 export const findService = (services, name) => services.find((s) => s.container === name) ?? null;
+/** Wer einen Container sehen und steuern darf: die Leitung (ADMIN_IDS) alles, andere nur, was in services.json bei users für sie steht. */
+export const canUse = (admins, id, s) => admins.has(id) || (Array.isArray(s.users) && s.users.includes(id));
 export const ACTIONS = ['start', 'stop', 'restart'];
