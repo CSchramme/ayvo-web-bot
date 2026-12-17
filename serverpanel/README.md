@@ -44,7 +44,7 @@ wird er in `docker-compose.yml` und `services.json` eingetragen, dann steuert ih
 
 ## Shop als eigener Container, mit Zugriff für eine Person
 
-Der Shop (Repository `ayvohome/ayvo-shop`) läuft in einem eigenen Container `ayvo-shop` auf `store.<domain>`, getrennt vom Bot. Einrichten auf dem Server:
+Der Shop (Repository `ayvohome/ayvo-shop`) läuft in einem eigenen Container `ayvo-shop` auf `shop.<domain>`, getrennt vom Bot. Einrichten auf dem Server:
 
 ```bash
 git clone https://github.com/ayvohome/ayvo-shop /opt/ayvo-shop

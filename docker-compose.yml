@@ -29,7 +29,7 @@ services:
     expose: ["3100"]
 
   # Eigener Container für den Shop (Repository ayvohome/ayvo-shop, auf dem Server in /opt/ayvo-shop). Startet mit: docker compose --profile shop up -d --build shop
-  # Die Einstellungen des Shops stehen in /opt/ayvo-shop/.env (Vorlage .env.example im Shop-Repository). Erreichbar auf store.<domain>.
+  # Die Einstellungen des Shops stehen in /opt/ayvo-shop/.env (Vorlage .env.example im Shop-Repository). Erreichbar auf shop.<domain>.
   shop:
     build:
       context: /opt/ayvo-shop
@@ -41,7 +41,7 @@ services:
       - path: /opt/ayvo-shop/.env
         required: false
     environment:
-      BASE_URL: https://store.${DOMAIN}
+      BASE_URL: https://shop.${DOMAIN}
     volumes:
       - /opt/ayvo-shop-data:/data
     expose: ["3000"]
