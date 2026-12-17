@@ -14,13 +14,14 @@ const today = () => new Date().toISOString().slice(0, 10);
 const use = (id) => { const u = (state.aiUse[id] ??= { day: today(), tokens: 0 }); if (u.day !== today()) { u.day = today(); u.tokens = 0; } return u; };
 const total = () => { const u = (state.aiUse._all ??= { day: today(), tokens: 0 }); if (u.day !== today()) { u.day = today(); u.tokens = 0; } return u; };
 const limitOf = (team) => (team ? aiLimits().team : aiLimits().member);
-const fail = (code, error) => [code, { error }];
+const resetAt = () => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1); }; // Zähler laufen nach UTC-Tag
+const fail = (code, error, extra = {}) => [code, { error, ...extra }];
 /** Verbrauch buchen: bei der Person nie über das Limit hinaus (genau dort ist Schluss), beim Gesamtbudget der echte Wert. */
 const spend = (u, all, n, limit) => { u.tokens = limit ? Math.min(limit, u.tokens + n) : u.tokens + n; all.tokens += n; };
 
 export function aiMe(m, team) {
   const limit = limitOf(team);
-  return { loggedIn: true, name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), team, tools: team, limit, used: use(m.id).tokens, ...aiReady() };
+  return { loggedIn: true, name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), team, tools: team, resetAt: resetAt(), limit, used: use(m.id).tokens, ...aiReady() };
 }
 
 /** Anfragen der Seite. m = angemeldetes Server-Mitglied. Gibt [Status, Antwort] zurück. */
@@ -37,9 +38,9 @@ export async function aiApi(method, sub, body, m, team, ctx = {}) {
   if (!text) return fail(400, 'Schreib erst eine Nachricht.');
   if (limited(`aichat:${m.id}`, 20, 60_000)) return fail(429, 'Zu viele Anfragen, bitte kurz warten.');
   const u = use(m.id), limit = limitOf(team), image = body.mode === 'image';
-  if (limit && u.tokens >= limit) return fail(429, 'Dein Tageslimit ist erreicht. Morgen geht es weiter.');
+  if (limit && u.tokens >= limit) return fail(429, 'Dein Tageslimit ist erreicht.', { limitReached: true, resetAt: resetAt() });
   const all = total(), cap = aiLimits().total;
-  if (cap && all.tokens >= cap) return fail(429, 'Ayvo AI hat heute sein Gesamtbudget aufgebraucht. Morgen geht es weiter.');
+  if (cap && all.tokens >= cap) return fail(429, 'Ayvo AI hat heute sein Gesamtbudget aufgebraucht.', { limitReached: true, resetAt: resetAt() });
   let chat = body.chatId ? chats.find((x) => x.id === body.chatId) : null;
   if (body.chatId && !chat) return fail(404, 'Diesen Chat gibt es nicht.');
   if (!chat) { chat = { id: randomBytes(6).toString('hex'), title: text.slice(0, 48), at: Date.now(), msgs: [] }; chats.unshift(chat); chats.splice(MAX_CHATS); }
@@ -62,7 +63,7 @@ export async function aiApi(method, sub, body, m, team, ctx = {}) {
     chat.msgs.push({ role: 'user', content: text }, { role: 'assistant', content: reply.content, ms: reply.ms, model: reply.model, tokens: reply.tokens }); // Bilder werden nicht gespeichert
     chat.at = Date.now();
     save();
-    return [200, { chatId: chat.id, title: chat.title, ...reply, used: u.tokens, limit }];
+    return [200, { chatId: chat.id, title: chat.title, ...reply, used: u.tokens, limit, resetAt: resetAt() }];
   } catch (err) {
     if (!chat.msgs.length) chats.splice(chats.indexOf(chat), 1);
     return fail(err.status && err.status < 600 ? err.status : 502, err.status ? err.message : 'Ayvo AI ist gerade nicht erreichbar.');

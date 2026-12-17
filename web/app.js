@@ -1758,6 +1758,11 @@ function setupAi() {
   const input = $('#ai-input');
   const clear = () => { AI.msgs = []; $('#ai-log').replaceChildren(h('p', { class: 'ai-empty' }, 'Ayvo AI hilft dem Team beim Schreiben, Nachdenken und Planen. Frag einfach los.')); };
   clear(); $('#ai-clear').addEventListener('click', clear);
+  api('/api/ai/status').then((s) => { // in der Verwaltung ausgeschaltete Modelle sind nicht wählbar
+    const ok = { 'ayvo-auto': s.chat, ...s.models, image: s.image };
+    for (const o of $('#ai-model').options) if (!ok[o.value]) { o.disabled = true; o.textContent += ' (nicht verfügbar)'; }
+    if ($('#ai-model').selectedOptions[0]?.disabled) $('#ai-model').value = [...$('#ai-model').options].find((o) => !o.disabled)?.value ?? 'ayvo-auto';
+  }).catch(() => {});
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#ai-form').requestSubmit(); } });
   input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 160)}px`; });
   $('#ai-form').addEventListener('submit', async (e) => {

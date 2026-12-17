@@ -127,7 +127,11 @@ export async function complete(body) {
   const attempts = new Set();
   const signal = AbortSignal.timeout(120_000);
   let lastError;
-  for (const { profile, target } of chatRoutes().slice(chatTier(body.messages))) {
+  const routes = chatRoutes();
+  const chosen = routes.find(({ profile }) => profile.id === model);
+  // Ein gewähltes Ayvo-Modell gilt nur für sich: ist es ausgeschaltet oder hat kein Ziel, ist es nicht verfügbar (kein Ausweichen auf eine andere Stufe)
+  if (chosen && !chosen.target) throw fail(503, `${chosen.profile.name} ist gerade nicht verfügbar.`, 'model_unavailable');
+  for (const { profile, target } of chosen ? [chosen] : routes.slice(chatTier(body.messages))) {
     if (!target || attempts.has(`${target.id}:${target.m.up}`)) continue;
     attempts.add(`${target.id}:${target.m.up}`);
     try { return await completeWithProvider(body, target.p, target.m, profile.id, signal); } catch (err) {
@@ -205,7 +209,7 @@ export async function ayvoImage(body) {
 }
 /** Ayvo AI ist nutzbar, sobald ein Anbieter mit Schlüssel aktiv ist. */
 export const aiLimits = () => H.aiLimits;
-export const aiReady = () => ({ chat: readyProviders().length > 0, image: !!imageRoute() });
+export const aiReady = () => ({ chat: chatRoutes().some(({ target }) => target), image: !!imageRoute(), models: Object.fromEntries(chatRoutes().map(({ profile, target }) => [profile.id, !!target])) });
 
 // ---------- Schlüssel der Clients ----------
 /** Prüft den Hub-Schlüssel aus dem Header und zählt mit. Wirft bei Fehlern. Gibt den Eintrag zurück. */
