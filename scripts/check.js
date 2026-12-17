@@ -16,6 +16,7 @@ import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
 import { codeFor } from '../src/demoapp.js';
+import { publicStats } from '../src/discordstats.js';
 import { asStream, chatTier, fromAnthropic, fromGemini, modelList, toAnthropic, toGemini } from '../src/aihub.js';
 import { Mixer, down as meetDown, up as meetUp } from '../src/meet.js';
 import { NDA_SECTIONS, ndaPdf as betaNdaPdf, signNda, signedNda } from '../src/nda.js';
@@ -443,6 +444,12 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.deepEqual(modelList().data.map(({ id, modality }) => [id, modality]), [
     ['ayvo-impuls', 'text'], ['ayvo-fokus', 'text'], ['ayvo-atlas', 'text'], ['ayvo-prisma', 'image'],
   ]);
+}
+
+// Öffentliche Discord-Zahlen enthalten nur Zahlen, keine internen Angaben
+{
+  const pub = publicStats({ server: 'x', members: 5, online: 2, voice: { users: 1, channels: 1 }, tickets: { open: 9 }, betaTesters: 3, updatedAt: 't' });
+  assert.deepEqual(Object.keys(pub).sort(), ['members', 'online', 'updatedAt', 'voice'], 'öffentlich nur Mitglieder, Online, Sprachkanal');
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

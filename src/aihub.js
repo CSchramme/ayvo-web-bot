@@ -168,10 +168,11 @@ export async function generateImage(body) {
 
 // ---------- Schlüssel der Clients ----------
 /** Prüft den Hub-Schlüssel aus dem Header und zählt mit. Wirft bei Fehlern. Gibt den Eintrag zurück. */
-export function authorize(header) {
+export function authorize(header, scope = 'ai') {
   const tok = String(header ?? '').replace(/^Bearer\s+/i, '').trim();
   const rec = tok && H.keys[sha(tok)];
   if (!rec || rec.revoked) throw fail(401, 'Ungültiger oder gesperrter Schlüssel.', 'invalid_api_key');
+  if (!(rec.scopes ?? ['ai']).includes(scope)) throw fail(403, 'Dieser Schlüssel darf das nicht (Bereich fehlt).', 'forbidden'); // ältere Schlüssel gelten nur für die KI
   if (limited(`hub:${sha(tok).slice(0, 16)}`, 60, 60_000)) throw fail(429, 'Zu viele Anfragen, bitte langsamer.', 'rate_limit');
   if (rec.month !== month()) Object.assign(rec, { month: month(), tokens: 0 });
   if (rec.limit && rec.tokens >= rec.limit) throw fail(429, 'Das Monatslimit dieses Schlüssels ist erreicht.', 'quota_exceeded');
@@ -207,7 +208,7 @@ const view = () => ({
     ...chatRoutes().map(({ profile: { id, name, level }, target }) => ({ id, name, level, configured: H.routes[id] ?? '', active: target?.m.id ?? '' })),
     { ...IMAGE_PROFILE, modality: 'image', configured: H.routes[IMAGE_PROFILE.id] ?? '', active: imageRoute()?.[0] ?? '' },
   ],
-  keys: Object.entries(H.keys).map(([id, k]) => ({ id: id.slice(0, 12), name: k.name, prefix: k.prefix, at: k.at, lastUsed: k.lastUsed ?? null, requests: k.requests ?? 0, tokens: k.month === month() ? k.tokens ?? 0 : 0, limit: k.limit ?? 0, revoked: !!k.revoked })).sort((a, b) => b.at - a.at),
+  keys: Object.entries(H.keys).map(([id, k]) => ({ id: id.slice(0, 12), name: k.name, prefix: k.prefix, scopes: k.scopes ?? ['ai'], at: k.at, lastUsed: k.lastUsed ?? null, requests: k.requests ?? 0, tokens: k.month === month() ? k.tokens ?? 0 : 0, limit: k.limit ?? 0, revoked: !!k.revoked })).sort((a, b) => b.at - a.at),
   usage: Object.fromEntries(Object.entries(H.usage ?? {}).filter(([k]) => k.startsWith(month()))), presets: PRESETS,
 });
 const parseModels = (list) => {
@@ -260,8 +261,10 @@ export async function hubAdmin(method, path, body) {
     const name = String(body.name ?? '').trim().slice(0, 60);
     if (!name) return [400, { error: 'Bitte einen Namen angeben, damit du den Zugang wiedererkennst.' }];
     const limit = Math.max(0, Math.floor(Number(body.limit) || 0));
+    const scopes = ['ai', 'discord'].filter((s) => (Array.isArray(body.scopes) ? body.scopes : ['ai']).includes(s));
+    if (!scopes.length) return [400, { error: 'Mindestens einen Bereich wählen (KI oder Discord-Daten).' }];
     const tok = `ayhub_${randomBytes(24).toString('hex')}`;
-    H.keys[sha(tok)] = { name, at: Date.now(), prefix: tok.slice(0, 12), limit, month: month(), tokens: 0, requests: 0 };
+    H.keys[sha(tok)] = { name, at: Date.now(), prefix: tok.slice(0, 12), scopes, limit, month: month(), tokens: 0, requests: 0 };
     save();
     return [200, { ...view(), created: tok }];
   }

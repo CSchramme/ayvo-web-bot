@@ -23,6 +23,7 @@ import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { awayList, endAway, setAway } from './away.js';
 import { activeTeam, assign, claim, close, closeRequest, isStaff, openWebThread, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
 import { submit as submitSupport } from './websupport.js';
+import { discordStats, publicStats } from './discordstats.js';
 import { asStream, authorize, complete, generateImage, hubAdmin, modelList, record } from './aihub.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
 export { ticketScope };
@@ -39,7 +40,7 @@ import { REPORT_STATUS, betaApi, betaReportsForDev } from './betaportal.js';
 import { betaTeamApi, canDecideBeta, ndaSigned } from './beta.js';
 import { ndaPdf as betaNdaPdf, ndaView, signNda, signedNda } from './nda.js';
 import { voiceStatus } from './voice.js';
-import { canMail, mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
+import { canMail, limited, mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
 import { canVault, vaultApi } from './vault.js';
 import { adminApi, mollieWebhook, orderStatus, placeOrder, publicCatalog, retryAllowed, startMollie } from './shop.js';
 import * as waitlist from './warteliste.js';
@@ -545,6 +546,14 @@ export async function handle(req, res, client, guild) {
     try {
       if (req.method === 'GET' && path === '/') return send(res, 200, { name: 'Ayvo KI-Hub', chat: '/v1/chat/completions', images: '/v1/images/generations', models: '/v1/models', docs: '/docs', openapi: '/openapi.json' });
       if (req.method === 'GET' && HUB_FILES.has(path)) return await file(res, HUB_FILES.get(path));
+      if (req.method === 'OPTIONS' && path.startsWith('/v1/public/')) { res.writeHead(204, { ...HEADERS, 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Max-Age': '86400' }); return res.end(); }
+      if (req.method === 'GET' && path === '/v1/public/stats') { // ohne Schlüssel, für Websites (Zahlen sind gewollt öffentlich), höchstens 60 Abrufe pro Minute und Adresse
+        const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').pop().trim();
+        if (limited(`pub:${ip}`, 60, 60_000)) return err(429, 'Zu viele Anfragen, bitte langsamer.', 'rate_limit');
+        res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=30', 'Access-Control-Allow-Origin': '*' });
+        return res.end(JSON.stringify(publicStats(await discordStats(client, guild))));
+      }
+      if (req.method === 'GET' && path === '/v1/discord/stats') { authorize(req.headers.authorization, 'discord'); return send(res, 200, await discordStats(client, guild)); }
       if (req.method === 'GET' && path === '/v1/models') { authorize(req.headers.authorization); return send(res, 200, modelList()); }
       if (req.method === 'POST' && (path === '/v1/chat/completions' || path === '/v1/images/generations')) {
         const rec = authorize(req.headers.authorization);

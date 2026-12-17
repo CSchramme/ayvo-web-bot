@@ -25,7 +25,8 @@ const status = document.querySelector('#test-status');
 const output = document.querySelector('#test-output');
 const image = document.querySelector('#test-image');
 const submit = form.querySelector('button');
-const paths = { chat: '/v1/chat/completions', images: '/v1/images/generations', models: '/v1/models' };
+const paths = { chat: '/v1/chat/completions', images: '/v1/images/generations', models: '/v1/models', pubstats: '/v1/public/stats', dcstats: '/v1/discord/stats' };
+const getOnly = new Set(['models', 'pubstats', 'dcstats']);
 const samples = { chat: body.value, images: JSON.stringify({ prompt: 'Ein Leuchtturm im Nebel', output_format: 'png' }, null, 2) };
 let selected = endpoint.value;
 const busy = (value) => { submit.disabled = value; endpoint.disabled = value; };
@@ -37,9 +38,11 @@ function clearResult() {
   status.textContent = '';
 }
 endpoint.addEventListener('change', () => {
-  if (selected !== 'models') samples[selected] = body.value;
+  if (!getOnly.has(selected)) samples[selected] = body.value;
   selected = endpoint.value;
-  document.querySelector('label[for=test-body]').hidden = body.hidden = selected === 'models';
+  document.querySelector('label[for=test-body]').hidden = body.hidden = getOnly.has(selected);
+  document.querySelector('label[for=hub-key]').hidden = key.hidden = selected === 'pubstats';
+  key.required = selected !== 'pubstats';
   body.value = samples[selected] ?? '';
   clearResult();
 });
@@ -47,10 +50,10 @@ busy(false);
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const isPost = selected !== 'models';
+  const isPost = !getOnly.has(selected);
   const token = key.value.trim();
   clearResult();
-  if (!token.startsWith('ayhub_')) {
+  if (selected !== 'pubstats' && !token.startsWith('ayhub_')) {
     status.textContent = 'Gib einen Hub-Schlüssel mit dem Präfix ayhub_ ein.';
     key.focus();
     return;
@@ -66,7 +69,7 @@ form.addEventListener('submit', async (event) => {
 
   busy(true);
   status.textContent = 'Anfrage läuft …';
-  const headers = { Authorization: `Bearer ${token}` };
+  const headers = selected === 'pubstats' ? {} : { Authorization: `Bearer ${token}` };
   if (isPost) headers['Content-Type'] = 'application/json';
   try {
     const response = await fetch(paths[selected], {

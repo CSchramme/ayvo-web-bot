@@ -26,6 +26,7 @@
       <a href="#models">Modelle</a>
       <a href="#chat">Chat</a>
       <a href="#bilder">Bilder</a>
+      <a href="#discord">Discord-Zahlen</a>
       <a href="#fehler">Fehlercodes</a>
       <a href="#test">API testen</a>
       <a href="https://chat.nexlolabs.eu/docs" target="_blank" rel="noopener noreferrer">Nexlo / Gry API</a>
@@ -86,12 +87,39 @@
         </div>
       </section>
 
+      <section id="discord">
+        <h2>Discord-Zahlen für Website und Shop</h2>
+        <p>Der Bot beantwortet, wie viele Mitglieder auf dem Discord-Server sind, wie viele online und wie viele gerade im Sprachkanal. Es gibt nur Zahlen, nie Namen oder Nachrichten. Der Bot fragt Discord höchstens alle 30 Sekunden, deine Anfragen belasten ihn nicht.</p>
+        <div class="docs-endpoint"><span class="docs-method">GET</span><code>/v1/public/stats</code></div>
+        <p><strong>Ohne Schlüssel</strong>, mit CORS für alle Adressen, damit eine Website es direkt im Browser abrufen kann. Höchstens 60 Abrufe pro Minute und Adresse. Antwort: <code>members</code> (Mitglieder), <code>online</code> (gerade online, kann <code>null</code> sein), <code>voice</code> (Personen in Sprachkanälen), <code>updatedAt</code>.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/public/stats"
+
+# {"members":1284,"online":212,"voice":6,"updatedAt":"2026-12-17T10:00:00.000Z"}</code></pre>
+        </div>
+        <p>Auf einer Website, zum Beispiel für den Satz „1.284 Mitglieder auf Discord“:</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>const s = await (await fetch('<span data-api-origin></span>/v1/public/stats')).json();
+document.querySelector('#mitglieder').textContent = s.members.toLocaleString('de-DE');</code></pre>
+        </div>
+        <div class="docs-endpoint"><span class="docs-method">GET</span><code>/v1/discord/stats</code></div>
+        <p>Mehr Zahlen, mit Schlüssel (Bereich <strong>Discord-Zahlen</strong> beim Anlegen des Zugangs in der Verwaltung). Zusätzlich: <code>server</code>, <code>voice.channels</code>, <code>boosts.count</code> und <code>boosts.tier</code>, <code>channels</code>, <code>roles</code>, <code>tickets.open</code> (offene Tickets), <code>betaTesters</code>. Gedacht für Server und Shop, nicht für den Browser, damit der Schlüssel nicht öffentlich wird. Ein KI-Schlüssel ohne diesen Bereich bekommt <code>403</code>.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/discord/stats" \
+  -H "Authorization: Bearer $AYVO_HUB_KEY"</code></pre>
+        </div>
+      </section>
+
       <section id="fehler">
         <h2>Fehlercodes</h2>
         <p>API-Fehler enthalten <code>error.message</code> und <code>error.code</code>.</p>
         <dl class="docs-errors">
           <dt>400</dt><dd>JSON oder Anfrage ist ungültig.</dd>
           <dt>401</dt><dd>Hub-Schlüssel fehlt, ist ungültig oder gesperrt.</dd>
+          <dt>403</dt><dd>Der Schlüssel hat den nötigen Bereich nicht (zum Beispiel Discord-Zahlen).</dd>
           <dt>404</dt><dd>Endpunkt oder Modell-ID ist unbekannt.</dd>
           <dt>413 / 415</dt><dd>Anfrage ist zu groß oder hat einen anderen Medientyp als JSON.</dd>
           <dt>429</dt><dd>Anfragelimit erreicht. Der Hub prüft bis zu 60 Anfragen pro Minute und das konfigurierte Tokenlimit des laufenden UTC-Monats.</dd>
@@ -110,6 +138,8 @@
             <option value="chat">Chat-Antwort erzeugen</option>
             <option value="images">Bild erzeugen</option>
             <option value="models">Modelle abrufen</option>
+            <option value="pubstats">Discord-Zahlen (öffentlich)</option>
+            <option value="dcstats">Discord-Zahlen (mit Schlüssel)</option>
           </select>
           <label for="test-body">JSON für die Anfrage</label>
           <textarea id="test-body" rows="7" spellcheck="false">{
