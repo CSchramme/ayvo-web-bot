@@ -50,9 +50,10 @@ $('#tools').addEventListener('change', (e) => { P.tools = e.target.checked; sync
 const modelName = () => MODELS.find((m) => m[0] === P.model)[1];
 function syncPick() {
   const img = P.model === 'image', range = $('#effort');
-  range.disabled = img; range.style.setProperty('--p', `${P.level * 25}%`); range.setAttribute('aria-valuetext', LEVELS[P.level][1]);
-  $('#pop-model').textContent = modelName(); $('#pop-effort').textContent = img ? 'Bild' : LEVELS[P.level][1];
-  $('#model-label').textContent = img ? 'Prisma (Bild)' : `${modelName()} · ${LEVELS[P.level][1]}${P.tools ? ' · Werkzeuge' : ''}`;
+  range.style.setProperty('--p', `${P.level * 25}%`); range.setAttribute('aria-valuetext', LEVELS[P.level][1]);
+  $('#pop-model').textContent = modelName(); $('#pop-effort').textContent = img ? `Qualität ${LEVELS[P.level][1]}` : LEVELS[P.level][1];
+  $('#range-lo').textContent = img ? 'Schnell, günstig' : 'Kurz'; $('#range-hi').textContent = img ? 'Beste Qualität' : 'Gründlich';
+  $('#model-label').textContent = img ? `Prisma · ${LEVELS[P.level][1]}` : `${modelName()} · ${LEVELS[P.level][1]}${P.tools ? ' · Werkzeuge' : ''}`;
   $('#tools').disabled = img;
   for (const b of $('#models').children) b.setAttribute('aria-checked', String(b.dataset.id === P.model));
 }

@@ -8,7 +8,8 @@ import { save, state } from './ui.js';
 
 state.aiChats ??= {}; // userId -> [{ id, title, at, msgs: [{ role, content }] }]
 state.aiUse ??= {}; // userId -> { day, tokens }
-const MAX_CHATS = 30, MAX_MSGS = 60, IMAGE_COST = 2000;
+const MAX_CHATS = 30, MAX_MSGS = 60;
+const IMAGE_COST = { min: 1000, low: 1000, mid: 2000, high: 3000, max: 3000 }; // Token je Bild, höhere Qualität kostet mehr
 const today = () => new Date().toISOString().slice(0, 10);
 const use = (id) => { const u = (state.aiUse[id] ??= { day: today(), tokens: 0 }); if (u.day !== today()) { u.day = today(); u.tokens = 0; } return u; };
 const total = () => { const u = (state.aiUse._all ??= { day: today(), tokens: 0 }); if (u.day !== today()) { u.day = today(); u.tokens = 0; } return u; };
@@ -43,7 +44,7 @@ export async function aiApi(method, sub, body, m, team, ctx = {}) {
   if (chat.msgs.length >= MAX_MSGS) return fail(400, 'Dieser Chat ist voll. Starte einen neuen.');
   try {
     let reply;
-    if (image) { const r = await ayvoImage({ prompt: text }); u.tokens += IMAGE_COST; all.tokens += IMAGE_COST; reply = { content: 'Hier ist dein Bild.', image: r.image }; } else {
+    if (image) { const cost = IMAGE_COST[body.effort] ?? 2000; const r = await ayvoImage({ prompt: text, effort: body.effort }); u.tokens += cost; all.tokens += cost; reply = { content: 'Hier ist dein Bild.', image: r.image }; } else {
       const ask = { model: body.model, effort: body.effort, messages: [...chat.msgs, { role: 'user', content: text }] };
       const r = body.tools && team ? await chatWithTools(ask, ctx) : await ayvoChat(ask); // Werkzeuge nur fürs Team, Mitglieder bekommen sie nie
       u.tokens += r.tokens; all.tokens += r.tokens; reply = { content: r.text, steps: r.steps };

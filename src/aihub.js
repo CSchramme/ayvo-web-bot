@@ -196,7 +196,8 @@ export async function ayvoChat(body, extraSystem = '') {
 }
 /** Bild für das Team: gibt eine data:-Adresse oder https-Adresse zurück. */
 export async function ayvoImage(body) {
-  const j = await generateImage({ prompt: body?.prompt });
+  const quality = { min: 'low', low: 'low', mid: 'medium', high: 'high', max: 'high' }[body?.effort] ?? 'medium'; // der Regler steuert bei Bildern die Qualität
+  const j = await generateImage({ prompt: body?.prompt, quality });
   const d = j.data[0];
   const image = d.b64_json ? `data:image/png;base64,${d.b64_json}` : /^https:\/\//.test(d.url ?? '') ? d.url : '';
   if (!image) throw fail(502, 'Der Anbieter hat kein Bild geliefert.', 'upstream_bad');
