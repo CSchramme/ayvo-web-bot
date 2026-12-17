@@ -36,7 +36,7 @@
 
     <section class="cmd-group" id="hosting">
       <h2>2. Hosting und Aufruf der Website</h2>
-      <p>Website und Bot laufen auf einem Server unseres Hosting-Anbieters Spawnport. Beim Aufruf einer Seite verarbeitet der Server technisch nötige Verbindungsdaten (z.B. IP-Adresse, Zeitpunkt, aufgerufene Adresse), um die Seite auszuliefern. Unsere Anwendung schreibt diese Daten nicht in eigene Protokolle. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren und funktionierenden Angebot (Art. 6 Abs. 1 lit. f DSGVO).</p>
+      <p>Website, Bot und alle Subdomains laufen auf einem von uns selbst betriebenen Server (Container-Server in der EU). Wir verwalten ihn selbst, es gibt dafür keinen weiteren Dienstleister, der deine Daten einsehen kann. Beim Aufruf einer Seite verarbeitet der Server technisch nötige Verbindungsdaten (z.B. IP-Adresse, Zeitpunkt, aufgerufene Adresse), um die Seite auszuliefern. Unsere Anwendung schreibt diese Daten nicht in eigene Protokolle. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren und funktionierenden Angebot (Art. 6 Abs. 1 lit. f DSGVO).</p>
       <p>Wir verwenden keine Analyse- oder Werbe-Tools, keine Tracking-Pixel und laden keine Schriften oder Skripte von fremden Servern. Profilbilder lädt dein Browser direkt von Discord (cdn.discordapp.com). Dabei erhält Discord deine IP-Adresse.</p>
     </section>
 
@@ -128,18 +128,43 @@
       <p>E-Mails laufen über unseren Mail-Server, Tickets über Discord Inc. (USA). Nach Abschluss des Tickets speichern wir den Verlauf, solange er für Rückfragen nötig ist, und löschen ihn auf Anfrage früher, wenn dem nichts entgegensteht.</p>
     </section>
 
+    <section class="cmd-group" id="ayvo-ai">
+      <h2>15. Ayvo AI und KI-Schnittstelle</h2>
+      <p>Unter ai.ayvo-home.eu kannst du dich mit Discord anmelden und mit einer KI chatten (&bdquo;Ayvo AI&ldquo;). Du sprichst dabei mit einer künstlichen Intelligenz und nicht mit einem Menschen. Antworten können falsch sein. Bitte gib keine Passwörter, Gesundheitsdaten oder Daten anderer Personen ein.</p>
+      <ul>
+        <li><strong>Anmeldung</strong>: Wir erhalten von Discord deine Nutzer-ID, deinen Anzeigenamen und dein Profilbild und prüfen, ob du auf dem Ayvo-Server bist (siehe Abschnitt 4).</li>
+        <li><strong>Chats</strong>: Deine Nachrichten und die Antworten speichern wir auf unserem Server, damit du deinen Verlauf wiederfindest, höchstens 30 Chats mit je 60 Nachrichten. Du kannst jeden Chat jederzeit selbst löschen. Erzeugte Bilder speichern wir nicht.</li>
+        <li><strong>Übermittlung an KI-Anbieter</strong>: Zum Beantworten senden wir den Chatverlauf ohne deinen Namen und ohne deine Discord-ID an einen KI-Anbieter, je nach Modell OpenAI (USA), Google (Gemini), Anthropic (Claude) oder Nexlo Labs. Die Anbieter verarbeiten die Texte, um zu antworten, und können sie nach ihren eigenen Bedingungen kurz speichern.</li>
+        <li><strong>Tageslimit</strong>: Wir zählen, wie viele Token du heute verbraucht hast, um die Nutzung fair zu begrenzen. Der Zähler enthält keine Inhalte.</li>
+      </ul>
+      <p>Rechtsgrundlage ist die Bereitstellung des von dir angefragten Dienstes (Art. 6 Abs. 1 lit. b DSGVO) und unser berechtigtes Interesse an einem sicheren und fair nutzbaren Angebot (lit. f). Für Übermittlungen in die USA gilt Abschnitt 17.</p>
+      <p><strong>Schnittstelle für Anwendungen:</strong> Eigene Programme von Ayvo (zum Beispiel Website, Shop oder die Ayvo-App) können unsere KI-Schnittstelle mit einem geheimen Schlüssel nutzen. Der Schlüssel wird bei uns nur als Prüfwert gespeichert. Anfragen leiten wir an den KI-Anbieter weiter und speichern ihren Inhalt nicht, nur Zähler für Anfragen und Token. Die öffentliche Schnittstelle für Discord-Zahlen liefert ausschließlich Summen (zum Beispiel Mitglieder), keine personenbezogenen Daten.</p>
+    </section>
+
+    <section class="cmd-group" id="meet">
+      <h2>16. Ayvo Meet</h2>
+      <p>Unter meet.ayvo-home.eu können Meetings mit Video, Ton, Bildschirmfreigabe und Chat stattfinden. Das Team legt Meetings an, Gäste treten über einen Link bei und brauchen dafür kein Konto.</p>
+      <ul>
+        <li><strong>Angaben</strong>: dein Anzeigename (bei Discord-Anmeldung dein Discord-Name und Profilbild), dazu technisch nötige Verbindungsdaten wie deine IP-Adresse während der Sitzung.</li>
+        <li><strong>Übertragung</strong>: Video und Ton gehen, soweit möglich, direkt zwischen den Teilnehmenden. Ist das nicht möglich, leitet unser eigener Vermittlungsserver (TURN) die verschlüsselten Daten weiter, ohne sie zu speichern.</li>
+        <li><strong>Keine Aufzeichnung</strong>: Wir zeichnen Meetings nicht auf. Der Chat im Raum wird nicht dauerhaft gespeichert und verschwindet mit dem Meeting.</li>
+        <li><strong>Discord-Brücke</strong>: Ist ein Discord-Sprachkanal verbunden, wird der Ton zwischen Browser und Discord ausgetauscht. Dort gelten zusätzlich die Bedingungen von Discord. Video und Bildschirm werden nicht an Discord übertragen.</li>
+      </ul>
+      <p>Rechtsgrundlage ist die Durchführung des Meetings (Art. 6 Abs. 1 lit. b DSGVO, für Teammitglieder Art. 6 Abs. 1 lit. f DSGVO).</p>
+    </section>
+
     <section class="cmd-group" id="empfaenger">
-      <h2>15. Empfänger und Übermittlung in Drittländer</h2>
-      <p>Innerhalb von Ayvo sehen Daten nur die Personen, die sie für ihre Aufgabe brauchen (z.B. Support für Tickets, Leitung für Bewerbungen). Externe Empfänger sind unser Hosting-Anbieter Spawnport, Discord Inc. (USA) und für die KI-Unterstützung SandAI über Netlify Inc. (USA) sowie für das Sprach-Protokoll OpenAI (USA). Für Übermittlungen in die USA stützen sich diese Anbieter, soweit vorhanden, auf das EU-US Data Privacy Framework oder auf Standardvertragsklauseln der EU-Kommission (Art. 45, 46 DSGVO). Wir verkaufen keine Daten und geben sie nicht zu Werbezwecken weiter.</p>
+      <h2>17. Empfänger und Übermittlung in Drittländer</h2>
+      <p>Innerhalb von Ayvo sehen Daten nur die Personen, die sie für ihre Aufgabe brauchen (z.B. Support für Tickets, Leitung für Bewerbungen). Externe Empfänger sind Discord Inc. (USA), für die KI-Unterstützung SandAI über Netlify Inc. (USA), für das Sprach-Protokoll OpenAI (USA) und für Ayvo AI die jeweils gewählten KI-Anbieter (OpenAI, Google, Anthropic und Nexlo Labs, siehe Abschnitt 15). Unseren eigenen Server betreiben wir selbst. Für Übermittlungen in die USA stützen sich diese Anbieter, soweit vorhanden, auf das EU-US Data Privacy Framework oder auf Standardvertragsklauseln der EU-Kommission (Art. 45, 46 DSGVO). Wir verkaufen keine Daten und geben sie nicht zu Werbezwecken weiter.</p>
     </section>
 
     <section class="cmd-group" id="speicherdauer">
-      <h2>16. Speicherdauer</h2>
+      <h2>18. Speicherdauer</h2>
       <p>Wir speichern Daten nur so lange, wie es der jeweilige Zweck erfordert: Cookies wie oben angegeben, Ticket-Transkripte und Akten, solange sie für Support und Moderation nachvollziehbar sein müssen, Bestellungen für die Dauer der Abwicklung und der gesetzlichen Aufbewahrungsfristen, Bewerbungen bis zum Abschluss des Verfahrens und danach als PDF, solange sie für die Teamverwaltung gebraucht werden, Teamdaten bis zum Ende der Mitarbeit. Gesetzliche Aufbewahrungspflichten bleiben unberührt. Auf Anfrage löschen wir früher, wenn dem nichts entgegensteht.</p>
     </section>
 
     <section class="cmd-group" id="rechte">
-      <h2>17. Deine Rechte</h2>
+      <h2>19. Deine Rechte</h2>
       <p>Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18) und Datenübertragbarkeit (Art. 20). Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen.</p>
       <p><strong>Widerspruchsrecht (Art. 21 DSGVO):</strong> Verarbeiten wir Daten aufgrund unseres berechtigten Interesses, kannst du aus Gründen, die sich aus deiner besonderen Situation ergeben, jederzeit widersprechen.</p>
       <p>Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO), etwa bei der Behörde deines Wohnorts.</p>

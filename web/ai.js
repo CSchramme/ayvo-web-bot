@@ -2,6 +2,7 @@
 // Ayvo AI (Browser): Anmeldung mit Discord, Chats, Tageslimit. Alles Weitere macht src/ayvoai.js.
 const $ = (s) => document.querySelector(s);
 const S = { chatId: null, busy: false, ready: true };
+const input = $('#input');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 async function call(path, body) {
   const r = await fetch(`/api/aichat/${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
@@ -10,37 +11,60 @@ async function call(path, body) {
   return j;
 }
 const fmt = (n) => new Intl.NumberFormat('de-DE').format(n);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let shown = 0;
+/** Zähler und Balken laufen weich zum neuen Wert. */
 function meter(u, limit) {
-  $('#meter').hidden = !limit; $('#meter').max = limit || 1; $('#meter').value = Math.min(u, limit || 1);
-  $('#meter-text').textContent = limit ? `${fmt(u)} von ${fmt(limit)} Token heute` : `${fmt(u)} Token heute, ohne Limit`;
+  const m = $('#meter'), from = shown, t0 = performance.now();
+  m.hidden = !limit; m.max = limit || 1;
+  const text = (v) => { $('#meter-text').textContent = limit ? `${fmt(v)} von ${fmt(limit)} Token heute` : `${fmt(v)} Token heute, ohne Limit`; m.value = Math.min(v, limit || 1); };
+  shown = u;
+  if (calm || from === u) return text(u);
+  const tick = (t) => { const k = Math.min(1, (t - t0) / 900), e = 1 - (1 - k) ** 3; text(Math.round(from + (u - from) * e)); if (k < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
 }
-function add(role, text, image) {
+const toEnd = () => { $('#log').scrollTo({ top: $('#log').scrollHeight, behavior: calm ? 'auto' : 'smooth' }); };
+/** Antwort erscheint Wort für Wort, höchstens etwa drei Sekunden lang. */
+function typeInto(m, p, text) {
+  if (calm) { p.textContent = text; return Promise.resolve(); }
+  const parts = text.match(/\s+|\S+/g) ?? [], step = Math.max(1, Math.ceil(parts.length / 90)); let i = 0;
+  m.classList.add('typing');
+  return new Promise((done) => {
+    const go = () => { i = Math.min(parts.length, i + step); p.textContent = parts.slice(0, i).join(''); toEnd(); if (i < parts.length) setTimeout(go, 32); else { m.classList.remove('typing'); done(); } };
+    go();
+  });
+}
+function add(role, text, image, typed) {
   $('#log .ai-empty')?.remove();
-  const m = el('div', `ai-msg ${role}`); m.append(el('p', '', text));
-  if (image) { const i = el('img'); i.src = image; i.alt = 'Von Ayvo AI erzeugtes Bild'; m.append(i); }
-  $('#log').append(m); $('#log').scrollTop = $('#log').scrollHeight;
-  return m;
+  const m = el('div', `ai-msg ${role}`), p = el('p', '', typed ? '' : text); m.append(p);
+  if (role.includes('wait')) { p.textContent = ''; const d = el('span', 'ai-dots'); d.append(el('i'), el('i'), el('i')); d.setAttribute('role', 'status'); d.setAttribute('aria-label', 'Ayvo AI denkt nach'); p.append(d); }
+  if (image) { const i = el('img'); i.alt = 'Von Ayvo AI erzeugtes Bild'; i.addEventListener('load', toEnd); i.src = image; m.append(i); }
+  $('#log').append(m); toEnd();
+  return typed ? typeInto(m, p, text).then(() => m) : m;
 }
+const IDEAS = ['Schreib eine freundliche Ankündigung für ein Update', 'Erkläre mir Home Assistant in drei Sätzen', 'Gib mir Ideen für einen Discord-Event', 'Verbessere diesen Text für mich'];
 function empty() {
-  const d = el('div', 'ai-empty'); d.append(el('strong', '', 'Wobei kann ich helfen?'), el('span', '', 'Schreiben, Ideen, Fragen zu Ayvo oder ein Bild. Frag einfach los.'));
+  const d = el('div', 'ai-empty'), chips = el('div', 'ai-chips');
+  for (const t of IDEAS) { const b = el('button', '', t); b.type = 'button'; b.addEventListener('click', () => { input.value = t; input.dispatchEvent(new Event('input')); input.focus(); }); chips.append(b); }
+  d.append(el('strong', '', 'Wobei kann ich helfen?'), el('span', '', 'Schreiben, Ideen, Fragen zu Ayvo oder ein Bild. Frag einfach los.'), chips);
   $('#log').replaceChildren(d); $('#title').textContent = 'Neuer Chat';
 }
 async function loadChats() {
   const list = await call('chats'), ul = $('#chats');
-  ul.replaceChildren(...list.map((c) => {
-    const li = el('li'); if (c.id === S.chatId) li.setAttribute('aria-current', 'true');
+  ul.replaceChildren(...list.map((c, n) => {
+    const li = el('li'); li.style.setProperty('--i', n); if (c.id === S.chatId) li.setAttribute('aria-current', 'true');
     const open = el('button', '', c.title); open.type = 'button'; open.addEventListener('click', () => openChat(c.id));
     const del = el('button', 'del', '×'); del.type = 'button'; del.setAttribute('aria-label', `Chat „${c.title}“ löschen`);
-    del.addEventListener('click', async () => { if (!confirm('Diesen Chat löschen?')) return; await call('delete', { id: c.id }); if (S.chatId === c.id) newChat(); loadChats(); });
+    del.addEventListener('click', async () => { if (!confirm('Diesen Chat löschen?')) return; await call('delete', { id: c.id }); li.classList.add('out'); await new Promise((r) => setTimeout(r, calm ? 0 : 340)); if (S.chatId === c.id) newChat(); else li.remove(); });
     li.append(open, del); return li;
   }));
 }
 async function openChat(id) {
   const c = await call(`chat/${id}`); S.chatId = id; $('#log').replaceChildren(); $('#title').textContent = c.title;
   for (const m of c.msgs) add(m.role === 'user' ? 'user' : 'bot', m.content);
-  $('#side').classList.remove('open'); $('#menu').setAttribute('aria-expanded', 'false'); loadChats();
+  side(false); loadChats();
 }
-function newChat() { S.chatId = null; empty(); $('#side').classList.remove('open'); $('#input').focus(); loadChats(); }
+function newChat() { S.chatId = null; empty(); side(false); $('#input').focus(); loadChats(); }
 async function init() {
   const q = new URLSearchParams(location.search);
   let me;
@@ -57,19 +81,21 @@ async function init() {
   empty(); loadChats();
 }
 $('#new').addEventListener('click', newChat);
-$('#menu').addEventListener('click', () => { const o = $('#side').classList.toggle('open'); $('#menu').setAttribute('aria-expanded', String(o)); });
-const input = $('#input');
+function side(open) { $('#side').classList.toggle('open', open); $('#scrim').hidden = !open; $('#menu').setAttribute('aria-expanded', String(open)); }
+$('#menu').addEventListener('click', () => side(!$('#side').classList.contains('open')));
+$('#scrim').addEventListener('click', () => side(false));
+addEventListener('keydown', (e) => { if (e.key === 'Escape') side(false); });
 input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#form').requestSubmit(); } });
 input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 160)}px`; });
 $('#form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = input.value.trim(); if (!text || S.busy) return;
-  S.busy = true; $('#send').disabled = true; input.value = ''; input.style.height = 'auto';
+  S.busy = true; $('#send').disabled = true; $('#send').classList.add('loading'); input.value = ''; input.style.height = 'auto';
   add('user', text); const wait = add('bot wait', 'Ayvo AI denkt nach …');
   try {
     const r = await call('send', { chatId: S.chatId, text, mode: $('#mode').value === 'image' ? 'image' : 'chat', model: $('#mode').value });
-    wait.remove(); add('bot', r.content, r.image); meter(r.used, r.limit);
+    wait.remove(); await add('bot', r.content, r.image, true); meter(r.used, r.limit);
     if (!S.chatId) { S.chatId = r.chatId; $('#title').textContent = r.title; } loadChats();
-  } catch (err) { wait.remove(); add('bot err', err.message); } finally { S.busy = false; $('#send').disabled = false; input.focus(); }
+  } catch (err) { wait.remove(); add('bot err', err.message); } finally { S.busy = false; $('#send').disabled = false; $('#send').classList.remove('loading'); input.focus(); }
 });
 init();

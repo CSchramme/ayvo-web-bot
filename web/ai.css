@@ -48,4 +48,78 @@
   .ai-form { grid-template-columns: 1fr auto; } .ai-form select { grid-column: 1 / -1; grid-row: 2; }
   .ai-msg { max-width: 94%; }
 }
-@media (prefers-reduced-motion: reduce) { .ai-side { transition: none; } }
+
+/* ---------- Bewegung ---------- */
+:root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); }
+.ai-aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.ai-aurora i { position: absolute; width: 56vmax; height: 56vmax; border-radius: 50%; filter: blur(90px); opacity: 0.38; will-change: transform; }
+.ai-aurora i:nth-child(1) { left: -14vmax; top: -18vmax; background: radial-gradient(circle, #3d5cff, transparent 65%); animation: drift-a 26s ease-in-out infinite alternate; }
+.ai-aurora i:nth-child(2) { right: -18vmax; bottom: -22vmax; background: radial-gradient(circle, #8a3dff, transparent 65%); animation: drift-b 32s ease-in-out infinite alternate; }
+.ai-aurora i:nth-child(3) { left: 38%; top: 40%; width: 34vmax; height: 34vmax; background: radial-gradient(circle, #1fb6ff, transparent 65%); opacity: 0.16; animation: drift-c 38s ease-in-out infinite alternate; }
+@keyframes drift-a { to { transform: translate3d(14vmax, 10vmax, 0) scale(1.15); } }
+@keyframes drift-b { to { transform: translate3d(-16vmax, -8vmax, 0) scale(1.1); } }
+@keyframes drift-c { to { transform: translate3d(-10vmax, 12vmax, 0) scale(0.85); } }
+/* Anmeldung: Elemente fahren gestaffelt ein, das Logo schwebt */
+.ai-login > * { animation: rise 0.8s var(--ease-out) both; }
+.ai-login > :nth-child(2) { animation-delay: 0.08s; } .ai-login > :nth-child(3) { animation-delay: 0.16s; } .ai-login > :nth-child(4) { animation-delay: 0.24s; } .ai-login > :nth-child(5) { animation-delay: 0.32s; }
+.ai-login img { animation: rise 0.8s var(--ease-out) both, float 6s ease-in-out 0.8s infinite; filter: drop-shadow(0 8px 28px rgba(120, 130, 255, 0.45)); }
+@keyframes float { 50% { transform: translateY(-8px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
+.ai-app { animation: fade 0.6s ease both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.ai-side { animation: slide-in 0.7s var(--ease-out) both; }
+@keyframes slide-in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+/* Nachrichten: eigene von rechts, Antworten von unten */
+.ai-msg { animation: msg-in 0.5s var(--ease-out) both; transform-origin: left bottom; }
+.ai-msg.user { animation-name: msg-user; transform-origin: right bottom; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes msg-user { from { opacity: 0; transform: translate(18px, 8px) scale(0.94); } to { opacity: 1; transform: none; } }
+.ai-msg.bot:not(.wait):not(.err) { position: relative; }
+.ai-msg.bot:not(.wait):not(.err)::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; background: linear-gradient(135deg, rgba(120, 140, 255, 0.55), rgba(255, 255, 255, 0.04) 40%, rgba(170, 100, 255, 0.45)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; animation: glow-edge 1.4s ease-out both; pointer-events: none; }
+@keyframes glow-edge { 0% { opacity: 1; } 100% { opacity: 0; } }
+.ai-msg.err { animation: msg-in 0.5s var(--ease-out) both, shake 0.5s 0.1s ease; }
+@keyframes shake { 20%, 60% { translate: -5px 0; } 40%, 80% { translate: 5px 0; } }
+/* Denkt nach: drei Punkte */
+.ai-dots { display: inline-flex; gap: 5px; align-items: center; height: 22px; }
+.ai-dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: dot 1.2s ease-in-out infinite; }
+.ai-dots i:nth-child(2) { animation-delay: 0.15s; } .ai-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot { 0%, 70%, 100% { opacity: 0.25; transform: translateY(0) scale(0.8); } 35% { opacity: 1; transform: translateY(-5px) scale(1.1); } }
+/* Schreibcursor beim Erscheinen der Antwort */
+.ai-msg.typing p::after { content: ""; display: inline-block; width: 7px; height: 1.05em; margin-left: 3px; vertical-align: text-bottom; border-radius: 2px; background: currentColor; opacity: 0.7; animation: caret 0.9s steps(2) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+/* Leerer Chat mit Vorschlägen */
+.ai-empty { animation: rise 0.8s var(--ease-out) both; }
+.ai-empty strong { background: var(--chrome, linear-gradient(135deg, #fff, #9aa0aa)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ai-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px; }
+.ai-chips button { min-height: 44px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 99px; background: rgba(255, 255, 255, 0.05); color: inherit; font: 14px var(--font, inherit); cursor: pointer; animation: rise 0.7s var(--ease-out) backwards; transition: transform 0.25s var(--ease-spring), background 0.25s, border-color 0.25s; }
+.ai-chips button:nth-child(1) { animation-delay: 0.15s; } .ai-chips button:nth-child(2) { animation-delay: 0.23s; } .ai-chips button:nth-child(3) { animation-delay: 0.31s; } .ai-chips button:nth-child(4) { animation-delay: 0.39s; }
+.ai-chips button:hover { transform: translateY(-3px); background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.3); }
+.ai-chips button:active { transform: scale(0.96); }
+.ai-chips button:focus-visible { outline: 2px solid #d4d7dc; outline-offset: 2px; }
+/* Chatliste: gestaffelt, Auswahl gleitet, Löschen klappt zu */
+.ai-chats li { animation: rise 0.45s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 35ms); transition: background 0.25s, transform 0.25s var(--ease-out); }
+.ai-chats li:hover { transform: translateX(3px); }
+.ai-chats li.out { animation: collapse 0.35s var(--ease-out) forwards; overflow: hidden; }
+@keyframes collapse { to { opacity: 0; transform: translateX(-24px); max-height: 0; margin: 0; } }
+.ai-chats li { max-height: 60px; }
+/* Eingabe: leuchtender Rand beim Fokus, Senden mit Druckgefühl und Ladering */
+.ai-form textarea { transition: border-color 0.3s, box-shadow 0.4s, background 0.3s; }
+.ai-form textarea:focus { outline: none; border-color: rgba(150, 165, 255, 0.7); background: rgba(255, 255, 255, 0.07); box-shadow: 0 0 0 4px rgba(110, 130, 255, 0.16), 0 12px 40px -8px rgba(110, 130, 255, 0.35); }
+.ai-form .btn { transition: transform 0.2s var(--ease-spring), opacity 0.3s, box-shadow 0.3s; }
+.ai-form .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 30px -6px rgba(180, 190, 255, 0.5); }
+.ai-form .btn:active:not(:disabled) { transform: scale(0.94); }
+.ai-form .btn.loading { position: relative; color: transparent; }
+.ai-form .btn.loading::after { content: ""; position: absolute; inset: 0; margin: auto; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(0, 0, 0, 0.25); border-top-color: #0b0c0e; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ai-meter meter { accent-color: #9aa8ff; transition: opacity 0.3s; }
+.ai-meter meter::-webkit-meter-bar { background: rgba(255, 255, 255, 0.08); border-radius: 99px; }
+.ai-meter meter::-webkit-meter-optimum-value { background: linear-gradient(90deg, #6f85ff, #b27bff); border-radius: 99px; transition: width 0.9s var(--ease-out); }
+/* Seitenleiste am Handy: federnd mit Hintergrund */
+.ai-scrim { position: fixed; inset: 0; z-index: 4; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); animation: fade 0.3s ease both; }
+.ai-scrim[hidden] { display: none; }
+@media (max-width: 760px) { .ai-side { transition: transform 0.5s var(--ease-spring); animation: none; } }
+/* Ruhige Bewegung, wenn gewünscht */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  .ai-aurora i { animation: none; }
+}
