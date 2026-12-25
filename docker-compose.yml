@@ -9,12 +9,13 @@ services:
     env_file: .env
     environment:
       API_URL: ${API_URL-https://api.${DOMAIN}}
+      WATCH_URL: ${WATCH_URL-https://watch.${DOMAIN}}   # Schwachstellen melden, Oberfläche im Repository ayvohome/ayvo-watch
     volumes:
       - ./data:/app/data
     expose: ["3000"]
 
   serverpanel:
-    build: ./serverpanel
+    build: ${SERVERPANEL_DIR:-./serverpanel}   # eigenes Repository: ayvohome/ayvo-server in ./sites/_server
     container_name: ayvo-serverpanel
     restart: unless-stopped
     env_file: serverpanel/.env
@@ -50,7 +51,7 @@ services:
   # Ayvo Payment (Ordner payment/): Dashboard, Bezahlseite, API und Webhooks mit eigener PostgreSQL-Datenbank. Anleitung: payment/README.md
   # Start: docker compose --profile payment up -d --build payment
   payment:
-    build: ./payment
+    build: ${PAYMENT_DIR:-./payment}   # eigenes Repository: ayvohome/ayvo-payment in ./sites/_payment
     container_name: ayvo-payment
     restart: unless-stopped
     profiles: ["payment"]

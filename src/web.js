@@ -46,6 +46,7 @@ import { canMail, limited, mailApi, mailFeed, mailRaw, watchMail } from './mail.
 import { canVault, vaultApi } from './vault.js';
 import { adminApi, mollieWebhook, orderStatus, placeOrder, publicCatalog, retryAllowed, startMollie } from './shop.js';
 import * as waitlist from './warteliste.js';
+import { watchApi } from './watch.js';
 import { DEMO_TEXT, demoOn, setDemo } from './demo.js';
 import { accessApi, appInfo, codeFor, demoHtml, ndaInvited, saveApp } from './demoapp.js';
 
@@ -54,7 +55,7 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replac
 // Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
 // Eigene Subdomains: DEV_URL (Entwickler-Dashboard) und DRIVE_URL (Drive) laufen hier mit, Startseite jeweils der passende Bereich.
 // BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel). MAIL_URL: Webmail (src/mail.js). SHOP_URL: Shop (web/shop.html), PARTNER_URL: Partnerprogramm (web/partner.html), VERWALTUNG_URL: Verwaltung von Shop und Bestellungen (web/verwaltung.html, src/shop.js)
-const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['demo', process.env.DEMO_URL], ['meet', process.env.MEET_URL], ['ai', process.env.AI_URL], ['api', process.env.API_URL], ['verwaltung', process.env.VERWALTUNG_URL], ['partner', process.env.PARTNER_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
+const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['demo', process.env.DEMO_URL], ['meet', process.env.MEET_URL], ['ai', process.env.AI_URL], ['api', process.env.API_URL], ['verwaltung', process.env.VERWALTUNG_URL], ['partner', process.env.PARTNER_URL], ['watch', process.env.WATCH_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
 const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean), ...Object.values(SUB)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
@@ -603,11 +604,11 @@ export async function handle(req, res, client, guild) {
       'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' });
     return res.end(await readFile(fileURLToPath(new URL('../web/ai.html', import.meta.url))));
   }
-  if ((betaHost || mailHost || shopHost || verwaltungHost || meetHost || aiHost) && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
+  if ((betaHost || mailHost || shopHost || verwaltungHost || meetHost || aiHost || (SUB.watch && host === new URL(SUB.watch).hostname)) && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
   // Web-App (PWA): installierbar vom Handy-Startbildschirm, Name je Adresse (Team, Drive, Entwicklung, Mail, Beta)
   if (req.method === 'GET' && path === '/manifest.webmanifest') {
     const area = Object.entries(SUB).find(([, u]) => new URL(u).hostname === host)?.[0];
-    const [name, short] = { dev: ['Ayvo Entwicklung', 'Ayvo Dev'], drive: ['Ayvo Drive', 'Ayvo Drive'], beta: ['Ayvo Beta', 'Ayvo Beta'], mail: ['Ayvo Mail', 'Ayvo Mail'], shop: ['Ayvo Shop', 'Ayvo Shop'], verwaltung: ['Ayvo Verwaltung', 'Ayvo Verwaltung'] }[area] ?? ['Ayvo Team', 'Ayvo Team'];
+    const [name, short] = { dev: ['Ayvo Entwicklung', 'Ayvo Dev'], drive: ['Ayvo Drive', 'Ayvo Drive'], beta: ['Ayvo Beta', 'Ayvo Beta'], mail: ['Ayvo Mail', 'Ayvo Mail'], shop: ['Ayvo Shop', 'Ayvo Shop'], verwaltung: ['Ayvo Verwaltung', 'Ayvo Verwaltung'], watch: ['Ayvo Watch', 'Ayvo Watch'] }[area] ?? ['Ayvo Team', 'Ayvo Team'];
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(JSON.stringify({
       id: '/', name, short_name: short, start_url: '/', scope: '/', display: 'standalone', lang: 'de', background_color: '#0d0e12', theme_color: '#0d0e12',
@@ -636,7 +637,7 @@ export async function handle(req, res, client, guild) {
     const goal = url.searchParams.get('ziel') === 'desktop' && /^\d{4,5}$/.test(port ?? '') && port < 65536 ? `k${port}x`
       : url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
       : url.searchParams.get('ziel') === 'bewerbungen' ? `b${/^\d{1,6}$/.test(nr ?? '') ? nr : ''}x`
-      : { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i' }[url.searchParams.get('ziel')] ?? 'p';
+      : { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i', watch: 'w' }[url.searchParams.get('ziel')] ?? 'p';
     const nonce = goal + randomBytes(16).toString('hex');
     res.setHeader('Set-Cookie', cookie(C.oauth, nonce, 600));
     return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
@@ -648,7 +649,7 @@ export async function handle(req, res, client, guild) {
     const nonce = cookies(req)[C.oauth];
     const home = nonce?.[0] === 'k' ? `http://127.0.0.1:${nonce.slice(1, nonce.indexOf('x'))}/`
       : nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
-      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' }[nonce?.[0]] ?? '/';
+      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' }[nonce?.[0]] ?? '/';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) {
       // Grund in die Konsole (ohne Code/Token): Abbruch bei Discord, fehlendes Cookie (anderer Browser/In-App-Browser) oder abgelaufen
       console.warn(`Login fehlgeschlagen: ${url.searchParams.get('error') ?? (!code ? 'kein Code' : !nonce ? 'Cookie fehlt (anderer Browser oder älter als 10 Minuten)' : 'state passt nicht')}`);
@@ -731,6 +732,13 @@ export async function handle(req, res, client, guild) {
     if (!m || m.user.bot) return send(res, path === '/api/aichat/me' ? 200 : 401, { loggedIn: false, error: 'Bitte mit Discord anmelden.' });
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
     const [code, out] = await aiApi(req.method, path.slice(12), req.method === 'POST' ? await jsonBody(req, 20_000) : {}, m, canPanel(m), { stats: () => discordStats(client, guild) });
+    return send(res, code, out);
+  }
+  if (path.startsWith('/api/watch/')) { // Ayvo Watch: Schwachstellen melden, jedes Server-Mitglied sieht nur seine eigenen Meldungen (src/watch.js)
+    const m = await memberOf(req, guild);
+    if (!m || m.user.bot) return send(res, 401, { error: 'Bitte mit Discord anmelden.' });
+    if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const [code, out] = await watchApi(req.method, path.slice(11), req.method === 'POST' ? await jsonBody(req, 60_000) : {}, m, guild);
     return send(res, code, out);
   }
   if (path.startsWith('/api/meet/')) { // Ayvo Meet: Räume. Gäste brauchen kein Konto, Anlegen darf nur das Team

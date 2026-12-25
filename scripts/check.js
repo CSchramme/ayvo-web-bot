@@ -619,4 +619,26 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.throws(() => aiTools.publicUrl('http://[::ffff:7f00:1]/'), /nicht erreichbar/);
 }
 
+// Ayvo Watch: Rechte je Meldung, Eingaben, interne Notizen
+{
+  const { watchApi } = await import('../src/watch.js');
+  const { state } = await import('../src/ui.js');
+  const before = structuredClone(state.watch), roles = { ...state.roles };
+  Object.assign(state.roles, { security: 'r-sec', securityLead: 'r-lead' });
+  const person = (id, ...r) => ({ id, displayName: `P${id}`, displayAvatarURL: () => '', roles: { cache: new Map(r.map((x) => [x, 1])) } });
+  const anna = person('1'), ben = person('2'), sec = person('3', 'r-sec'), lead = person('4', 'r-lead'), guild = { channels: { cache: new Map() } };
+  const go = (m, a, b) => watchApi(b ? 'POST' : 'GET', a, b, m, guild);
+  const ok = { title: 'Fremde Akten sichtbar', system: 'Team-Panel', kind: 'Daten sichtbar', sev: 'hoch', text: 'Ohne Anmeldung sind die Akten zu sehen.', data: [{ label: 'Adresse', value: '/x' }, { label: '', value: 'y' }], links: ['https://example.com/a'] };
+  for (const [k, v] of [['title', 'x'], ['system', 'Mars'], ['kind', ''], ['sev', 'constructor'], ['text', 'kurz'], ['links', ['javascript:alert(1)']]]) { const r = await go(anna, 'report', { ...ok, [k]: v }); assert.deepEqual([r[0], r[1].field], [400, k], `Watch: ${k}`); }
+  const [c, i] = await go(anna, 'report', ok); assert.equal(c, 200); assert.equal(i.data.length, 1); assert.equal(i.status, 'neu');
+  assert.equal((await go(ben, 'list'))[1].items.length, 0); assert.equal((await go(ben, 'list'))[1].scan, undefined); assert.equal((await go(anna, 'list'))[1].items.length, 1); assert.ok((await go(sec, 'list'))[1].items.some((x) => x.nr === i.nr));
+  for (const a of ['talk', 'data', 'undata', 'change', 'remove']) assert.equal((await go(ben, `${i.nr}/${a}`, { text: 'x', label: 'a', value: 'b' }))[0], 404, `fremde Meldung: ${a}`);
+  assert.equal((await go(anna, `${i.nr}/change`, { status: 'behoben' }))[0], 403); assert.equal((await go(anna, 'adopt', { key: 'x' }))[0], 403); assert.equal((await go(sec, `${i.nr}/remove`, {}))[0], 403); assert.equal((await go(sec, `${i.nr}/change`, { status: 'toString' }))[0], 400);
+  await go(sec, `${i.nr}/talk`, { text: 'nur intern', intern: true }); await go(anna, `${i.nr}/talk`, { text: 'mehr', intern: true }); await go(sec, `${i.nr}/data`, { label: 'CVE', value: 'keine' });
+  const own = (await go(anna, 'list'))[1].items[0]; assert.ok(!JSON.stringify(own).includes('nur intern')); assert.ok(own.talk.some((t) => t.text === 'mehr' && !t.intern)); assert.equal((await go(anna, `${i.nr}/undata`, { id: 2 }))[0], 403); assert.equal((await go(anna, `${i.nr}/undata`, { id: 1 }))[0], 200);
+  const t = (await go(sec, `${i.nr}/change`, { take: true }))[1]; assert.deepEqual([t.status, t.owner], ['geprueft', 'P3']); const z = (await go(sec, `${i.nr}/change`, { status: 'behoben' }))[1]; assert.ok(z.closedAt && z.due === null);
+  assert.equal((await go(lead, `${i.nr}/remove`, {}))[0], 200); assert.equal((await go(anna, 'list'))[1].items.length, 0);
+  state.watch = before; state.roles = roles;
+}
+
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');
