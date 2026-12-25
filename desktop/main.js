@@ -52,7 +52,7 @@ function browserLogin() {
       const code = u.searchParams.get('code'), fehler = u.searchParams.get('fehler');
       if (!code && !fehler) return res.writeHead(404).end();
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(`<!doctype html><meta charset="utf-8"><title>AYVO</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#050506;color:#eceef1;font:16px 'Segoe UI',system-ui,sans-serif"><p>${code ? 'Angemeldet. Du kannst dieses Fenster schließen und zu AYVO zurückkehren.' : 'Mit diesem Discord-Konto gibt es keinen Zugang zum Ayvo-Team.'}</p>`);
+      res.end(`<!doctype html><meta charset="utf-8"><title>AYVO</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0d0e12;color:#ffffff;font:16px 'Segoe UI',system-ui,sans-serif"><p>${code ? 'Angemeldet. Du kannst dieses Fenster schließen und zu AYVO zurückkehren.' : 'Mit diesem Discord-Konto gibt es keinen Zugang zum Ayvo-Team.'}</p>`);
       done({ code, fehler });
     });
     function done(v) {
@@ -110,11 +110,11 @@ async function ready(r, quiet = false) {
 // ---------- Fenster ----------
 function createWindow() {
   win = new BaseWindow({
-    width: 1380, height: 880, minWidth: 1000, minHeight: 640, show: false, title: 'AYVO', icon: ICON, backgroundColor: '#050506',
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#08090b', symbolColor: '#c9ccd1', height: TITLE_H },
+    width: 1380, height: 880, minWidth: 1000, minHeight: 640, show: false, title: 'AYVO', icon: ICON, backgroundColor: '#0d0e12',
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#0d0e12', symbolColor: '#d6d7dc', height: TITLE_H },
   });
   shellView = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
-  shellView.setBackgroundColor('#050506');
+  shellView.setBackgroundColor('#0d0e12');
   win.contentView.addChildView(shellView);
   shellView.webContents.loadFile(path.join(__dirname, 'shell', 'index.html'));
   shellView.webContents.once('did-finish-load', () => { if (!process.argv.includes('--hidden')) { win.show(); introEnd = Date.now() + 2700; } connect(); });
@@ -165,7 +165,7 @@ function open(area, url) {
   if (!urlOf(area)) area = 'team';
   if (!views[area]) {
     const v = new WebContentsView({ webPreferences: { partition: PART, contextIsolation: true, sandbox: true } });
-    v.setBackgroundColor('#050506');
+    v.setBackgroundColor('#0d0e12');
     const wc = v.webContents;
     wc.setUserAgent(`${wc.getUserAgent()} AyvoDesktop/${app.getVersion()}`);
     wc.setWindowOpenHandler(({ url: u }) => { route(u); return { action: 'deny' }; });

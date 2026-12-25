@@ -1,6 +1,6 @@
 // Team-Rollen vergeben und entziehen. Gemeinsam für /teamupdate und das Team-Panel, damit überall dieselben Regeln gelten.
 import { ChannelType, escapeMarkdown, PermissionFlagsBits as P } from 'discord.js';
-import { ASSIGNABLE, STAFF, TEAMS, TEAM_KEYS } from './config.js';
+import { ASSIGNABLE, OWNER_ID, RESTRICTED_GRANTS, STAFF, TEAMS, TEAM_KEYS } from './config.js';
 import { dropTeamData, nickOf, syncNick } from './teamdata.js';
 import { noteTrainee } from './trainees.js';
 import { card, em, state } from './ui.js';
@@ -31,9 +31,13 @@ export function grantable(actor) {
   return ASSIGNABLE.filter((k) => keys.has(k)); // in Hierarchie-Reihenfolge
 }
 
+/** Darf eine besonders geschützte Rolle (RESTRICTED_GRANTS) vergeben. Alle anderen Rollen sind davon nicht betroffen. */
+export const mayGrant = (actor, key) => !RESTRICTED_GRANTS[key] || actor.id === OWNER_ID || RESTRICTED_GRANTS[key].some((k) => actor.roles.cache.has(state.roles[k]));
+
 /** Vergibt (add) oder entzieht eine Rolle. Rückgabe: Fehlertext oder { role, wasTeam, leftTeam }. */
 export async function setTeamRole(actor, member, key, add) {
   if (!grantable(actor).includes(key)) return 'Diese Rolle darfst du nicht vergeben.';
+  if (add && !mayGrant(actor, key)) return RESTRICTED_GRANTS[key].length ? 'Cyber Security vergeben nur der Inhaber und der Security Lead.' : 'Diese Rolle vergibt nur der Inhaber.';
   if (outranked(actor, member)) return `${member.displayName} steht in der Hierarchie nicht unter dir.`;
   const role = roleOf(actor.guild, key);
   const staff = STAFF.map((k) => state.roles[k]);

@@ -20,6 +20,7 @@ services:
     env_file: serverpanel/.env
     environment:
       PUBLIC_URL: https://server.${DOMAIN}
+      DOMAIN: ${DOMAIN}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./serverpanel/services.json:/app/services.json:ro
@@ -46,6 +47,45 @@ services:
       - /opt/ayvo-shop-data:/data
     expose: ["3000"]
 
+  # Ayvo Payment (Ordner payment/): Dashboard, Bezahlseite, API und Webhooks mit eigener PostgreSQL-Datenbank. Anleitung: payment/README.md
+  # Start: docker compose --profile payment up -d --build payment
+  payment:
+    build: ./payment
+    container_name: ayvo-payment
+    restart: unless-stopped
+    profiles: ["payment"]
+    env_file:
+      - path: payment/.env
+        required: false
+    environment:
+      APP_URL: https://payment.${DOMAIN}
+      API_URL: https://api.payment.${DOMAIN}
+      HOOKS_URL: https://hooks.payment.${DOMAIN}
+      DOCS_URL: https://docs.payment.${DOMAIN}
+    depends_on:
+      payment-db:
+        condition: service_healthy
+    networks: [default, payment]
+    expose: ["3000"]
+
+  # Nur für Payment erreichbar (eigenes Netz ohne Zugang nach außen)
+  payment-db:
+    image: postgres:17-alpine
+    container_name: ayvo-payment-db
+    restart: unless-stopped
+    profiles: ["payment"]
+    env_file:
+      - path: payment/.env
+        required: false
+    volumes:
+      - payment_db:/var/lib/postgresql/data
+    networks: [payment]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   caddy:
     image: caddy:2
     container_name: ayvo-caddy
@@ -55,6 +95,7 @@ services:
     ports: ["80:80", "443:443"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites/_routes:/etc/caddy/routes:ro   # Domains mit eigenem Repository, schreibt die Server-Verwaltung
       - caddy_data:/data
       - caddy_config:/config
 
@@ -77,3 +118,8 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+  payment_db:
+
+networks:
+  payment:
+    internal: true

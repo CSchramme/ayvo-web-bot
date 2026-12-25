@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Die API-Referenz des Ayvo KI-Hubs für Modelllisten und Chat-Antworten.">
-  <meta name="theme-color" content="#050506">
+  <meta name="theme-color" content="#0d0e12">
   <title>API-Referenz · Ayvo KI-Hub</title>
   <link rel="icon" href="/favicon.png">
   <link rel="stylesheet" href="/app.css">
@@ -63,6 +63,7 @@
         <h2>Chat-Antwort erzeugen</h2>
         <div class="docs-endpoint"><span class="docs-method is-post">POST</span><code>/v1/chat/completions</code></div>
         <p>Sende JSON mit 1 bis 200 Nachrichten. Der Hub stuft die Anfrage anhand von Inhalt und Länge ein. Bei vorübergehenden Anbieterfehlern versucht er die nächste verfügbare höhere Stufe in der Reihenfolge Impuls, Fokus, Atlas.</p>
+        <p>Brauchst du JSON, sende <code>"response_format": {"type": "json_object"}</code> mit, oder <code>json_schema</code> mit deinem Schema. Dann ist <code>content</code> bei jedem Modell reines JSON. Liefert ein Modell trotzdem keins, bekommst du Status 502 mit <code>invalid_json</code> oder <code>json_truncated</code> statt einer unlesbaren Antwort. Plane für Anfragen mindestens 30 Sekunden Wartezeit ein.</p>
         <p>Wenn dein SDK eine Modell-ID verlangt, verwende <code>ayvo-auto</code>. Das Feld <code>model</code> dient der Client-Kompatibilität. In der Antwort steht das tatsächlich genutzte Ayvo-Profil.</p>
         <div class="docs-code">
           <button type="button" class="btn" data-copy hidden>Kopieren</button>

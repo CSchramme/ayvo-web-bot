@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Ayvo AI</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#050507">
+  <meta name="theme-color" content="#0d0e12">
   <link rel="icon" href="/favicon.png">
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/landing.css">
@@ -14,10 +14,9 @@
   <script src="/ai.js" defer></script>
 </head>
 <body class="landing aipage">
-  <div class="ai-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="v-login" class="ai-login" hidden>
     <img src="/logo.png" alt="" width="56" height="56">
-    <h1><span class="chrome">Ayvo AI</span></h1>
+    <h1>Ayvo AI</h1>
     <p>Die KI der Ayvo-Community. Schreiben, Ideen, Fragen und Bilder, direkt im Browser. Melde dich mit Discord an, du musst auf dem Ayvo-Server sein.</p>
     <a class="btn btn-primary btn-xl" href="/auth/login?ziel=ai">Mit Discord anmelden</a>
     <p id="login-err" class="ai-note" role="alert" hidden></p>
@@ -41,6 +40,7 @@
         <h1 id="title">Neuer Chat</h1>
       </header>
       <p id="notice" class="ai-note" hidden></p>
+      <p id="toast" class="ai-toast" role="status" hidden></p>
       <div id="log" class="ai-log" aria-live="polite"></div>
       <div id="limit" class="ai-limit" role="status" hidden>
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v5l3 2"/></svg>

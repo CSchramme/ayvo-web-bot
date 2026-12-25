@@ -108,6 +108,21 @@ export const COMMANDS = [
     .addSubcommand((s) => s.setName('reroll').setDescription('Neue Gewinner ziehen, z.B. wenn sich jemand nicht meldet')
       .addStringOption((o) => o.setName('giveaway').setDescription('Welches Giveaway?').setRequired(true).setAutocomplete(true))
       .addIntegerOption((o) => o.setName('anzahl').setDescription('Wie viele neu ziehen (Standard 1)').setMinValue(1).setMaxValue(20))),
+  new SlashCommandBuilder().setName('beta').setDescription('Beta-Bewerbungen auslosen, zuteilen und betreuen').setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('auslosen').setDescription('Zufällig Beta-Tester ziehen, auf Wunsch gleich einem Teammitglied zuteilen')
+      .addIntegerOption((o) => o.setName('anzahl').setDescription('Wie viele Personen, z.B. 5').setRequired(true).setMinValue(1).setMaxValue(500))
+      .addUserOption((o) => o.setName('an').setDescription('Optional: dieses Teammitglied betreut alle Gezogenen')))
+    .addSubcommand((s) => s.setName('zuteilen').setDescription('Eine Bewerbung einem Teammitglied geben')
+      .addStringOption((o) => o.setName('bewerbung').setDescription('Welche Bewerbung?').setRequired(true).setAutocomplete(true))
+      .addUserOption((o) => o.setName('an').setDescription('Wer betreut sie? Leer lassen hebt die Zuteilung auf')))
+    .addSubcommand((s) => s.setName('ansehen').setDescription('Eine Bewerbung lesen, annehmen oder ablehnen')
+      .addStringOption((o) => o.setName('bewerbung').setDescription('Welche Bewerbung?').setRequired(true).setAutocomplete(true)))
+    .addSubcommand((s) => s.setName('schreiben').setDescription('Privates Gespräch mit einem Bewerber öffnen')
+      .addStringOption((o) => o.setName('bewerbung').setDescription('Mit wem?').setRequired(true).setAutocomplete(true)))
+    .addSubcommand((s) => s.setName('meine').setDescription('Die Beta-Bewerbungen, die dir zugeteilt sind')),
+  new SlashCommandBuilder().setName('sicherheit').setDescription('Sicherheits-Check des eigenen Systems').setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('pruefen').setDescription('Jetzt prüfen, neue Funde erscheinen in #security-news'))
+    .addSubcommand((s) => s.setName('offen').setDescription('Alle offenen Funde ansehen')),
   new SlashCommandBuilder().setName('testaufgabe').setDescription('Der Person in diesem Ticket die Developer-Testaufgabe geben').setContexts(InteractionContextType.Guild),
   new SlashCommandBuilder().setName('call').setDescription('Jemanden aus Leitung oder Management ins Ticket rufen').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('rolle').setDescription('Wen brauchst du? Dahinter steht, wofür').setRequired(true)
@@ -152,6 +167,12 @@ export const HELP = [
   }],
   ['Giveaways', 'Founder, Discord Manager, Management, Social Media Leitung', 'In jedem Kanal, das Giveaway erscheint in #giveaways', {
     giveaway: 'start: Preis, Dauer (z.B. 30m, 2h, 1d12h, höchstens 30 Tage), Anzahl Gewinner, optional eine Beschreibung und ein Mindest-Level (XP aus /level). Mitglieder machen per Button mit, der Bot lost am Ende selbst aus und gratuliert. beenden: jetzt auslosen. stoppen: abbrechen, ohne Gewinner. reroll: neue Gewinner ziehen, wer schon gewonnen hat, wird nicht nochmal gezogen.',
+  }],
+  ['Beta', 'Auslosen und zuteilen: alle Leitungen (Entwicklung, Support, Moderation und die übrigen) und das Management. Ansehen, schreiben und meine: auch alle, denen etwas zugeteilt ist', 'In jedem Kanal, die Antwort siehst nur du', {
+    beta: 'auslosen: Zieht zufällig so viele Personen aus den offenen Bewerbungen und der Warteliste, wie du angibst. Mit an:… betreut dieses Teammitglied alle Gezogenen. zuteilen: Gibt eine einzelne Bewerbung an ein Teammitglied, ohne an:… wird die Zuteilung aufgehoben. ansehen: Zeigt die Angaben mit Annehmen und Ablehnen. schreiben: Öffnet einen privaten Thread mit dem Bewerber. meine: Zeigt, welche Bewerbungen dir zugeteilt sind. Wer zuständig ist, nimmt an, lehnt ab und schreibt mit den Leuten, auch im Team-Panel unter Beta.',
+  }],
+  ['Sicherheit', 'Cyber Security und die Gründer', 'In jedem Kanal, die Antwort siehst nur du', {
+    sicherheit: 'pruefen: Prüft sofort Pakete, Websites, Einstellungen und Discord-Rechte. Das passiert auch von selbst alle 6 Stunden, Neues und Behobenes steht dann in #security-news. offen: Zeigt alle Funde, die noch offen sind.',
   }],
   ['Meetings', 'Team', 'In jedem Kanal, die Nachricht erscheint dort', {
     meeting: 'start: Legt ein Meeting an und postet den Link. Der Browser-Link (meet.ayvo-home.eu) funktioniert für alle, auch ohne Discord und ohne Team. Dazu gibt es einen Discord-Sprachkanal, beide Seiten hören sich (nur Ton, Video gibt es im Browser). Wer im Discord-Kanal ist, kann nicht zusätzlich im Browser sein und umgekehrt. ende: beendet deine Meetings und löscht den Kanal. Leere Meetings enden nach 15 Minuten von selbst.',

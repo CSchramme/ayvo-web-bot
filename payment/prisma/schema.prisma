@@ -1,0 +1,449 @@
+// Ayvo Payment: Datenmodell. Beträge immer in der kleinsten Einheit (Cent) als Ganzzahl, nie als Kommazahl.
+// environment und provider einer Zahlung stehen beim Anlegen fest und ändern sich nie (Trigger in der Migration).
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+enum Environment {
+  DEMO
+  TEST
+  LIVE
+}
+enum Provider {
+  DEMO
+  MOLLIE
+}
+enum PaymentStatus {
+  CREATED
+  PENDING
+  AUTHORIZED
+  PAID
+  FAILED
+  CANCELED
+  EXPIRED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  COMPLETED
+}
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+enum DeliveryStatus {
+  PENDING
+  DELIVERED
+  RETRYING
+  FAILED
+}
+enum ProductType {
+  ONE_TIME
+  RECURRING
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  key         String           @unique // owner, admin, developer, support
+  name        String
+  users       User[]
+  permissions RolePermission[]
+}
+model Permission {
+  id    String           @id @default(cuid())
+  key   String           @unique // z.B. payments.read, refunds.create, provider.manage
+  roles RolePermission[]
+}
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  @@id([roleId, permissionId])
+}
+model User {
+  id             String          @id @default(cuid())
+  email          String          @unique
+  name           String
+  passwordHash   String
+  roleId         String
+  role           Role            @relation(fields: [roleId], references: [id])
+  active         Boolean         @default(true)
+  totpSecret     String?         // verschlüsselt
+  totpEnabled    Boolean         @default(false)
+  totpLastStep   Int?            // zuletzt benutzter Zeitschritt, ein Code gilt nur einmal
+  failedLogins   Int             @default(0)
+  lockedUntil    DateTime?
+  lastLoginAt    DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  deletedAt      DateTime?
+  sessions       Session[]
+  passwordResets PasswordReset[]
+  memberships    ProjectMember[]
+  auditLogs      AuditLog[]
+  notifications  Notification[]
+}
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  csrfToken  String
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+  @@index([userId])
+}
+model PasswordReset {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+}
+
+model Project {
+  id              String            @id @default(cuid())
+  slug            String            @unique
+  name            String
+  description     String            @default("")
+  websiteUrl      String?
+  supportEmail    String?
+  logoUrl         String?
+  primaryColor    String            @default("#ffffff")
+  accentColor     String            @default("#5dd68a")
+  successUrl      String?
+  cancelUrl       String?
+  allowedMethods  String[]          @default([])
+  active          Boolean           @default(true)
+  isDemoData      Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  deletedAt       DateTime?
+  members         ProjectMember[]
+  apiKeys         ApiKey[]
+  payments        Payment[]
+  customers       Customer[]
+  subscriptions   Subscription[]
+  products        Product[]
+  webhooks        WebhookEndpoint[]
+  requestLogs     ApiRequestLog[]
+  idempotencyKeys IdempotencyKey[]
+}
+model ProjectMember {
+  projectId String
+  userId    String
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([projectId, userId])
+}
+model ApiKey {
+  id          String      @id @default(cuid())
+  projectId   String
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String
+  prefix      String      // sichtbarer Anfang, z.B. ayvo_demo_a1b2
+  last4       String
+  hash        String      @unique
+  environment Environment
+  permissions String[]
+  active      Boolean     @default(true)
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime    @default(now())
+  revokedAt   DateTime?
+  requestLogs ApiRequestLog[]
+  @@index([projectId, environment])
+}
+
+model Customer {
+  id                 String         @id
+  projectId          String
+  project            Project        @relation(fields: [projectId], references: [id])
+  environment        Environment
+  email              String
+  name               String?
+  phone              String?
+  company            String?
+  metadata           Json?
+  providerCustomerId String?
+  isDemoData         Boolean        @default(false)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  deletedAt          DateTime?      // Löschung nach DSGVO: Personendaten werden überschrieben
+  payments           Payment[]
+  subscriptions      Subscription[]
+  @@unique([projectId, environment, email])
+  @@index([environment, createdAt])
+}
+model Product {
+  id           String         @id
+  projectId    String
+  project      Project        @relation(fields: [projectId], references: [id])
+  name         String
+  description  String         @default("")
+  type         ProductType    @default(ONE_TIME)
+  amountMinor  Int
+  currency     String         @default("EUR")
+  interval     String?        // "1 month", "1 year", "14 days"
+  active       Boolean        @default(true)
+  isDemoData   Boolean        @default(false)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  deletedAt    DateTime?
+  payments     Payment[]
+  subscriptions Subscription[]
+  @@index([projectId])
+}
+model Payment {
+  id                String         @id // interne Zahlungsnummer, ayvo_demo_…, ayvo_test_…, ayvo_live_…
+  projectId         String
+  project           Project        @relation(fields: [projectId], references: [id])
+  environment       Environment
+  provider          Provider
+  providerPaymentId String?
+  customerId        String?
+  customer          Customer?      @relation(fields: [customerId], references: [id])
+  productId         String?
+  product           Product?       @relation(fields: [productId], references: [id])
+  subscriptionId    String?
+  subscription      Subscription?  @relation(fields: [subscriptionId], references: [id])
+  orderId           String?
+  description       String
+  amountMinor       Int
+  refundedMinor     Int            @default(0)
+  currency          String
+  method            String?
+  status            PaymentStatus  @default(CREATED)
+  failureReason     String?
+  returnUrl         String?
+  cancelUrl         String?
+  providerCheckoutUrl String?
+  checkoutToken     String         @unique // unerratbar, Adresse der Bezahlseite /checkout/<token>
+  metadata          Json?
+  isDemoData        Boolean        @default(false)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  paidAt            DateTime?
+  expiresAt         DateTime?
+  demoSettleAt      DateTime?      // nur DEMO: "später erfolgreich", die Hintergrundaufgabe bucht dann
+  events            PaymentEvent[]
+  refunds           Refund[]
+  attempts          ProviderAttempt[]
+  @@unique([provider, environment, providerPaymentId])
+  @@index([projectId, environment, createdAt])
+  @@index([environment, status, createdAt])
+  @@index([orderId])
+}
+/// Jede beim Anbieter angelegte Zahlung zu einer internen Zahlung. So geht auch Geld auf eine frühere Anbieter-Nummer nie verloren.
+model ProviderAttempt {
+  id                String        @id @default(cuid())
+  paymentId         String
+  payment           Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  provider          Provider
+  environment       Environment
+  providerPaymentId String
+  method            String?       // gewünschte Zahlungsart, leer = Auswahl beim Anbieter
+  status            PaymentStatus @default(CREATED)
+  checkoutUrl       String?
+  lastCheckedAt     DateTime?
+  createdAt         DateTime      @default(now())
+  @@unique([provider, environment, providerPaymentId])
+  @@index([paymentId])
+  @@index([provider, status, lastCheckedAt])
+}
+model PaymentEvent {
+  id        String        @id @default(cuid())
+  paymentId String
+  payment   Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  type      String        // payment.created …
+  status    PaymentStatus
+  message   String?
+  createdAt DateTime      @default(now())
+  @@index([paymentId, createdAt])
+}
+model Subscription {
+  id                     String             @id
+  projectId              String
+  project                Project            @relation(fields: [projectId], references: [id])
+  environment            Environment
+  provider               Provider
+  providerSubscriptionId String?
+  customerId             String
+  customer               Customer           @relation(fields: [customerId], references: [id])
+  productId              String?
+  product                Product?           @relation(fields: [productId], references: [id])
+  description            String
+  amountMinor            Int
+  currency               String
+  interval               String
+  status                 SubscriptionStatus @default(PENDING)
+  failedPayments         Int                @default(0)
+  nextPaymentAt          DateTime?
+  isDemoData             Boolean            @default(false)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  canceledAt             DateTime?
+  payments               Payment[]
+  @@index([projectId, environment, status])
+  @@index([status, nextPaymentAt])
+}
+model Refund {
+  id               String       @id
+  paymentId        String
+  payment          Payment      @relation(fields: [paymentId], references: [id])
+  environment      Environment
+  provider         Provider
+  providerRefundId String?
+  amountMinor      Int
+  currency         String
+  reason           String?
+  status           RefundStatus @default(PENDING)
+  idempotencyKey   String?      // gleicher Schlüssel = gleiche Rückerstattung
+  createdById      String?      // User-Id oder "api:<keyId>"
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  @@unique([paymentId, idempotencyKey])
+  @@unique([provider, environment, providerRefundId])
+  @@index([environment, createdAt])
+}
+
+model WebhookEndpoint {
+  id          String            @id @default(cuid())
+  projectId   String
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment Environment
+  url         String
+  secretEnc   String            // verschlüsselt, wird zum Signieren gebraucht
+  events      String[]
+  active      Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  deletedAt   DateTime?
+  deliveries  WebhookDelivery[]
+  @@index([projectId, environment])
+}
+model WebhookDelivery {
+  id             String          @id @default(cuid())
+  endpointId     String
+  endpoint       WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  eventId        String          // gleich bei allen Versuchen, damit Empfänger Doppelte erkennen
+  eventType      String
+  payload        Json
+  status         DeliveryStatus  @default(PENDING)
+  attempts       Int             @default(0)
+  responseStatus Int?
+  responseMs     Int?
+  error          String?
+  nextAttemptAt  DateTime?
+  createdAt      DateTime        @default(now())
+  deliveredAt    DateTime?
+  @@unique([endpointId, eventId])
+  @@index([status, nextAttemptAt])
+}
+model ProviderConfiguration {
+  id               String      @id @default("mollie")
+  activeMode       Environment @default(DEMO)
+  testKeyEnc       String?
+  testKeyLast4     String?
+  testCheckedAt    DateTime?
+  testError        String?
+  liveKeyEnc       String?
+  liveKeyLast4     String?
+  liveCheckedAt    DateTime?
+  liveError        String?
+  liveApprovedAt   DateTime?   // ausdrückliche Freigabe durch einen Owner, neuer Live-Key löscht sie
+  liveApprovedById String?
+  liveApprovedKey  String?     // Fingerabdruck des freigegebenen Keys: ein anderer Key (auch aus der Umgebung) ist nie mitfreigegeben
+  testActivatedKey String?     // Fingerabdruck des Test-Keys, der TEST schon einmal selbst aktiviert hat
+  testRetiredEnc   String?     // entfernter Key, nur noch zum Abgleich laufender Zahlungen; wird danach gelöscht
+  liveRetiredEnc   String?
+  updatedAt        DateTime    @updatedAt
+}
+model IdempotencyKey {
+  id           String   @id @default(cuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment  Environment
+  key          String
+  requestHash  String
+  statusCode   Int?
+  responseBody Json?
+  createdAt    DateTime @default(now())
+  @@unique([projectId, environment, key])
+}
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  target    String?
+  details   Json?
+  ip        String?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+model ApiRequestLog {
+  id          String       @id @default(cuid())
+  projectId   String?
+  project     Project?     @relation(fields: [projectId], references: [id])
+  apiKeyId    String?
+  apiKey      ApiKey?      @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  environment Environment?
+  method      String
+  path        String
+  status      Int
+  durationMs  Int
+  errorCode   String?
+  ip          String?
+  isDemoData  Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  @@index([projectId, createdAt])
+  @@index([createdAt])
+}
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String    // info, success, warning, error
+  title     String
+  body      String    @default("")
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  @@index([userId, readAt])
+}
+/// Stand der Hintergrundaufgaben
+model JobState {
+  name      String    @id
+  lastRunAt DateTime?
+  lastOkAt  DateTime?
+  lastError String?
+}
+/// Technische Ereignisse für die Monitoring-Seite, nie mit Geheimnissen
+model SystemEvent {
+  id        String   @id @default(cuid())
+  level     String   // info, warn, error
+  text      String
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+}

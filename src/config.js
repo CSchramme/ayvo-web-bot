@@ -51,6 +51,9 @@ export const ROLES = [
   { key: 'devTrial',     id: '1580214553315123340', name: 'Dev Trainee', color: 0x8ECFC6, color2: 0x4B9C91, hoist: true, icon: 'chip', perms: BASE },
   { key: 'robotLead',    name: 'Robotik-Leader',     color: 0xFDE68A, color2: 0xCA8A04, hoist: true, icon: 'automation', perms: DEV },
   { key: 'robotTeam',    name: 'Robotik-Team',       color: 0xFEF3C7, color2: 0xA16207, hoist: true, icon: 'automation', perms: BASE },
+  // Sicherheit von Server, Bot, Websites und App. Sieht Moderationsprotokoll und App-Meldungen, hat aber bewusst keine Admin- oder Bann-Rechte
+  { key: 'securityLead', name: 'Security Lead',      color: 0x22D3EE, color2: 0x0E7490, hoist: true, icon: 'schloss', perms: DEV },
+  { key: 'security',     name: 'Cyber Security',     color: 0x67E8F9, color2: 0x0891B2, hoist: true, icon: 'schloss', perms: BASE },
   { key: 'modLead',      name: 'Moderations-Leitung', color: 0xFB7185, color2: 0xE11D48, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'moderator',    name: 'Moderator',          color: 0xF43F5E, color2: 0xBE123C, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'supportLead',  name: 'Support-Leitung',    color: 0x86EFAC, color2: 0x16A34A, hoist: true, icon: 'support', perms: [...BASE, P.MoveMembers, P.MuteMembers] },
@@ -80,12 +83,15 @@ export const TEAMS = [
   { lead: 'social', roles: ['socialTeam'] },
   { lead: 'devLead', roles: ['developer', 'devTrial'] },
   { lead: 'robotLead', roles: ['robotTeam'] },
+  { lead: 'securityLead', roles: ['security'] },
   { lead: 'modLead', roles: ['moderator'] },
   { lead: 'supportLead', roles: ['support', 'supportTrial'] },
 ];
 // Rollen, die über Bot und Panel vergeben werden können (Mitglied kommt über die Regeln, Pings über #rollen).
 export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && r.key !== 'member').map((r) => r.key);
-export const STAFF = ['manager', 'botWeb', 'management', 'social', 'socialTeam', 'devLead', 'developer', 'devTrial', 'robotLead', 'robotTeam', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
+export const STAFF = ['manager', 'botWeb', 'management', 'social', 'socialTeam', 'devLead', 'developer', 'devTrial', 'robotLead', 'robotTeam', 'securityLead', 'security', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
+// Diese Rollen vergibt über Bot und Panel nur der Inhaber (OWNER_ID) oder wer eine der genannten Rollen hat, sonst niemand, auch nicht mit Administrator.
+export const RESTRICTED_GRANTS = { securityLead: [], security: ['securityLead'] };
 export const TEAM_KEYS = ['founder', 'coFounder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
@@ -119,6 +125,10 @@ export const DUTIES = [
     ['robotLead', 'Leitet das Robotik-Team und die Roboterentwicklung, nimmt neue Mitglieder ins Robotik-Team auf.'],
     ['robotTeam', 'Entwickelt Roboter im Robotik-Team.'],
   ]],
+  ['Cyber Security', [
+    ['securityLead', 'Leitet Cyber Security, bewertet Sicherheitsvorfälle und entscheidet zusammen mit dem Founder über Bewerbungen für den Bereich.'],
+    ['security', 'Prüft Server, Bot, Websites und App auf Sicherheitslücken, bewertet Meldungen dazu und berät das Team bei Zugängen, Passwörtern und Vorfällen.'],
+  ]],
   ['Moderation', [
     ['modLead', 'Leitet die Moderation, entscheidet über Sperren und Banns, nimmt Moderatoren ins Team.'],
     ['moderator', 'Achtet auf die Regeln, verwarnt, schlichtet Streit, gibt Timeouts.'],
@@ -133,6 +143,7 @@ export const DUTIES = [
 export const CONTACTS = [
   ['Frage zu Ayvo oder Hilfe bei der Einrichtung', 'Ticket „Allgemeine Frage“ oder „Technischer Support“ in #support, oder Sprach-Support im Warteraum'],
   ['Fehler in Ayvo gefunden', 'Ticket „Fehler melden“ in #support. Das landet direkt bei der Entwicklung'],
+  ['Sicherheitslücke gefunden, Konto gehackt oder verdächtiger Link', 'Ticket „Fehler melden“ in #support, bitte nichts davon öffentlich posten. Das Team holt Cyber Security mit /call dazu'],
   ['Jemand hält sich nicht an die Regeln', 'Moderation ansprechen oder ein Ticket öffnen'],
   ['Ärger mit einem Teammitglied', 'Button „Teambeschwerde“ in #support. Nur Founder, Discord Manager und Management lesen mit'],
   ['Partnerschaft, Presse, Kooperation', 'Ticket „Partnerschaft & Presse“ in #support'],
@@ -144,6 +155,7 @@ export const APPLY_VIEWERS = [];
 // Büro (#rezeption): wer mindestens eine dieser Rollen hat, kann dort besucht werden.
 export const OFFICE = ['founder', 'coFounder', 'manager', 'social', 'devLead'];
 // Kategorie Robotik: wer sie sieht
+export const SECURITY_SEE = ['founder', 'coFounder', 'securityLead', 'security']; // Kategorie Security, bewusst ohne Management
 export const ROBOT_SEE = ['founder', 'coFounder', 'manager', 'management', 'robotLead', 'robotTeam'];
 // Kategorie Leitung: wer sie sieht
 export const LEADERSHIP = ['founder', 'coFounder', 'manager', 'management', 'botWeb', 'social', 'devLead', 'modLead', 'supportLead'];
@@ -155,6 +167,7 @@ export const CALLS = [
   ['management', 'Management: Beschwerden, Organisation, Absprachen'],
   ['social', 'Social Media: TikTok, Instagram, Kooperationen, Content'],
   ['devLead', 'Lead Developer: Fehler und Technik, die der Support nicht lösen kann'],
+  ['security', 'Cyber Security: Sicherheitslücken, gehackte Konten, verdächtige Links'],
   ['modLead', 'Moderations-Leitung: Regelverstöße, Sperren, Streit'],
   ['supportLead', 'Support-Leitung: schwierige Support-Fälle, Eskalation'],
 ];
@@ -206,8 +219,8 @@ export const CATEGORIES = [
   { key: 'catSupport', name: 'Support', channels: [
     { key: 'support', emoji: '🎫', name: 'support', topic: 'Ticket eröffnen: Kategorie wählen, Anliegen beschreiben. Die Antwort kommt in deinem privaten Thread.',
       perms: { everyone: { deny: [P.SendMessages, P.CreatePublicThreads, P.CreatePrivateThreads] },
-               // Support-Team und Developer (Fehler-Tickets) verwalten Tickets; Moderation kann es über ihre Server-Rechte.
-               ...Object.fromEntries(['supportLead', 'support', 'supportTrial', ...DEV_ROLES]
+               // Support-Team, Developer und Cyber Security (Fehler-Tickets) verwalten Tickets; Moderation kann es über ihre Server-Rechte.
+               ...Object.fromEntries(['supportLead', 'support', 'supportTrial', 'securityLead', 'security', ...DEV_ROLES]
                  .map((k) => [k, { allow: [P.ManageThreads, P.ManageMessages] }])) } },
     // Wartende hören nur die Ansage. Das Team holt sie per "Annehmen" in einen privaten Raum.
     { key: 'waitingRoom', emoji: '📞', name: 'Warteraum', voice: true,
@@ -246,6 +259,13 @@ export const CATEGORIES = [
     { key: 'robotVoice', emoji: '🔊', name: 'Robotik-Besprechung', voice: true },
     { key: 'robotLab', emoji: '🔧', name: 'Robotik-Werkstatt', voice: true },
   ] },
+  // Cyber Security: nur das Security-Team und die Gründer. Bewerbungen dafür nimmt nur der Inhaber oder der Security Lead an (APPLY_ROUTES).
+  { key: 'catSecurity', name: 'Cyber Security', perms: { everyone: { deny: [P.ViewChannel] }, ...Object.fromEntries(SECURITY_SEE.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
+    { key: 'securityNews', emoji: '📢', name: 'security-news', topic: 'Sicherheitsmeldungen, Vorfälle und Aufgaben für Cyber Security. Der Bot prüft das System alle 6 Stunden und meldet Funde hier, sonst schreiben nur der Security Lead und die Gründer.', perms: { everyone: { deny: WRITE }, ...writers('securityLead') } },
+    { key: 'securityChat', emoji: '🔐', name: 'security-chat', topic: 'Austausch im Security-Team. Alle von Cyber Security schreiben hier. Keine Passwörter oder Schlüssel posten.' },
+    { key: 'securityApps', emoji: '📄', name: 'security-bewerbungen', topic: 'Bewerbungen für Cyber Security als PDF. Annehmen und ablehnen können nur der Inhaber und der Security Lead.',
+      perms: { everyone: { deny: WRITE }, security: { deny: [P.ViewChannel] } } },
+  ] },
   { key: 'catLead', name: 'Leitung', perms: { everyone: { deny: [P.ViewChannel] }, ...Object.fromEntries(LEADERSHIP.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
     // Chat der Leitung. Hier meldet der Bot das Ende der Testphase.
     { key: 'leadChat', emoji: '🗝️', name: 'leitung', topic: 'Austausch der Leitung. Der Bot meldet hier, wenn die Testphase eines Trainees vorbei ist.',
@@ -259,7 +279,8 @@ export const CATEGORIES = [
     // Teambeschwerden sehen nur Founder, Discord Manager und Management (nie das betroffene Teammitglied).
     { key: 'complaints', emoji: '📮', name: 'team-beschwerden', topic: 'Beschwerden über Teammitglieder. Nur Founder, Discord Manager und Management. Antworten gehen per DM.',
       perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'management'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
-    { key: 'betaRequests', emoji: '🧪', name: 'team-beta-anfragen', topic: 'Beta-Bewerbungen. Annehmen und Ablehnen dürfen Lead Developer und die Leitung.', perms: { everyone: { deny: WRITE } } },
+    { key: 'betaRequests', emoji: '🧪', name: 'team-beta-anfragen', topic: 'Beta-Bewerbungen. Entscheiden dürfen alle Leitungen und wem eine Bewerbung zugeteilt ist.', // die beiden Leitungen gehören nicht zur Kategorie, entscheiden hier aber mit
+      perms: { everyone: { deny: WRITE }, robotLead: { allow: [P.ViewChannel] }, securityLead: { allow: [P.ViewChannel] } } },
   ] },
   // Veltron (Partner): nur die Rolle Veltron und die Leitung, andere Partner nicht. Im Chat schreiben alle davon, News nur die Leitung.
   { key: 'catVeltron', name: 'Veltron', perms: { everyone: { deny: [P.ViewChannel] }, veltron: { allow: READ }, ...Object.fromEntries(LEADERSHIP.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
@@ -276,8 +297,8 @@ export const CATEGORIES = [
   { key: 'catLogs', name: 'Protokolle', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
     { key: 'ticketLog', emoji: '📋', name: 'team-ticket-log', topic: 'Protokoll aller Tickets. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     // Webhooks der Ayvo-App (Webhook in den Kanal-Einstellungen unter Integrationen anlegen). Nur Entwicklung und Leitung sehen ihn.
-    { key: 'appHooks', emoji: '📲', name: 'team-app-webhooks', topic: 'Automatische Meldungen der Ayvo-App per Webhook. Nur die App schreibt hier. Sichtbar für Entwicklung und Leitung.',
-      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'botWeb', 'management', 'devLead', 'developer', 'devTrial'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
+    { key: 'appHooks', emoji: '📲', name: 'team-app-webhooks', topic: 'Automatische Meldungen der Ayvo-App per Webhook. Nur die App schreibt hier. Sichtbar für Entwicklung, Cyber Security und Leitung.',
+      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !['manager', 'botWeb', 'management', 'devLead', 'developer', 'devTrial', 'securityLead', 'security'].includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
     { key: 'modLog', emoji: '🛡️', name: 'team-moderation', topic: 'AutoMod-Meldungen und Verwarnungen. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
     { key: 'updates', emoji: '📡', name: 'team-hinweise', topic: 'Meldungen von Discord an die Server-Verwaltung. Nur Discord schreibt hier.', perms: { everyone: { deny: WRITE } } },
   ] },
@@ -304,12 +325,13 @@ export const REMOVED_CHANNELS = ['teamHelp'];
 export const LINKS = [];
 
 // ---------- Bewerbungen über die Website (/bewerben) ----------
-export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Robotik', 'Sonstiges'];
+export const APPLY_POSITIONS = ['Support', 'Moderation', 'Developer', 'Robotik', 'Cyber Security', 'Sonstiges'];
 // Für #faq: ab welchem Alter und mit welchen Voraussetzungen man sich auf welche Stelle bewerben kann. Ändern, dann /server update.
 export const APPLY_REQUIREMENTS = [
   { position: 'Support', minAge: 14, needs: ['Grundwissen zu Smart Home, am besten mit Home Assistant', 'Freundlich und geduldig, auch bei Anfängerfragen', 'Regelmäßig Zeit für Tickets'] },
   { position: 'Developer', minAge: 14, needs: ['Erfahrung mit Webcoding (HTML, CSS, JavaScript) oder Home Assistant', 'Eigene Projekte, die du zeigen kannst (GitHub-Profil ist Pflicht)', 'Lust, im Team an Ayvo mitzubauen'] },
   { position: 'Moderation', minAge: 14, needs: ['Kennst die Regeln und bleibst fair und ruhig', 'Regelmäßig auf dem Server aktiv'] },
+  { position: 'Cyber Security', minAge: 14, needs: ['Grundwissen zu Web- und Serversicherheit', 'Du meldest Lücken vertraulich und testest nur mit Erlaubnis', 'Sorgfältig und verschwiegen'] },
 ];
 // Gilt für alle Stellen
 export const APPLY_EVERYONE = ['Du bist motiviert und hast echtes Interesse an Ayvo', 'Du hast schon ein paar eigene Projekte (egal wie groß)', 'Du bist zuverlässig und meldest dich, wenn du mal keine Zeit hast'];
@@ -373,9 +395,10 @@ export const APPLY_COOLDOWN_DAYS = 7; // so oft darf sich dieselbe Person bewerb
 // Testphase: Trainee-Rolle -> [volle Rolle, zuständige Leitung]. Nach TRIAL_DAYS Tagen meldet der Bot in #leitung.
 export const TRIALS = { devTrial: ['developer', 'devLead'], supportTrial: ['support', 'supportLead'] };
 export const TRIAL_DAYS = 14;
-export const APPLY_ROLES = { Support: 'supportTrial', Moderation: 'moderator', Developer: 'devTrial', Robotik: 'robotTeam' };
-// Stellen mit eigenem Bewerbungskanal und eigenen Zuständigen (statt #team-bewerbungen und APPLY_PING)
-export const APPLY_ROUTES = { Robotik: { channel: 'robotApps', ping: ['robotLead', 'management'] } };
+export const APPLY_ROLES = { Support: 'supportTrial', Moderation: 'moderator', Developer: 'devTrial', Robotik: 'robotTeam', 'Cyber Security': 'security' };
+// Stellen mit eigenem Bewerbungskanal und eigenen Zuständigen (statt #team-bewerbungen und APPLY_PING).
+// deciders: nur diese Rollen und der Inhaber (OWNER_ID) entscheiden, sonst niemand, auch nicht Co-Founder, Management oder Administratoren.
+export const APPLY_ROUTES = { Robotik: { channel: 'robotApps', ping: ['robotLead', 'management'] }, 'Cyber Security': { channel: 'securityApps', ping: ['founder', 'securityLead'], deciders: ['securityLead'] } };
 // Wer über Bewerbungen entscheidet: alle mit "Rollen verwalten" und die Team-Leitungen. Sie werden im Bewerbungs-Ticket gepingt.
 export const APPLY_PING = ['management', 'devLead', 'modLead', 'supportLead'];
 
@@ -386,6 +409,7 @@ export const TICKET_TYPES = {
   bug:     { label: 'Fehler melden', emoji: 'bug' },
   partner: { label: 'Partnerschaft & Presse', emoji: 'link' },
   online:  { label: 'Online-Support', emoji: 'info', web: true }, // kommt von der Website, nie aus dem Discord-Panel
+  beta:    { label: 'Beta-Gespräch', emoji: 'beta', web: true }, // Zuständige und Beta-Bewerber (src/beta.js), nie aus dem Discord-Panel
   apply:   { label: 'Bewerbung', emoji: 'community',
     subject: ['Für welche Rolle?', 'z.B. Support, Moderator oder Developer'],
     details: ['Über dich', 'Alter, Erfahrung, warum du ins Team möchtest und wie viel Zeit du hast'] },

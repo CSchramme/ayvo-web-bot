@@ -8,6 +8,9 @@ COPY assets ./assets
 COPY web ./web
 COPY vorlagen ./vorlagen
 COPY README.md ./
+# Paketlisten von Desktop-App und Payment, nur für den Sicherheits-Check (src/secscan.js)
+COPY desktop/package-lock.json ./desktop/
+COPY payment/package-lock.json ./payment/
 ENV NODE_ENV=production PORT=3000
 EXPOSE 3000
 CMD ["node", "src/index.js"]

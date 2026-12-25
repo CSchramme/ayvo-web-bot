@@ -1,210 +1,197 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-theme="dark">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Ayvo ist die ruhige Oberfläche für Home Assistant: dein Zuhause auf einen Blick, mit App und Cloud. Triff die Community auf Discord und das Team hinter Ayvo.">
-  <title>Ayvo · Oberfläche für Home Assistant | Community und Team</title>
-  <link rel="canonical" href="%SITE%/">
-  <meta name="robots" content="index, follow, max-image-preview:large">
-  <meta name="theme-color" content="#0b0c0e">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Ayvo">
-  <meta property="og:locale" content="de_DE">
-  <meta property="og:url" content="%SITE%/">
-  <meta property="og:title" content="Ayvo · Oberfläche für Home Assistant">
-  <meta property="og:description" content="Dein Zuhause auf einen Blick. Triff die Community auf Discord und das Team hinter Ayvo.">
-  <meta property="og:image" content="%SITE%/og.png">
-  <meta property="og:image:width" content="1360">
-  <meta property="og:image:height" content="480">
-  <meta property="og:image:alt" content="Ayvo">
-  <meta name="twitter:card" content="summary_large_image">
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[
-    {"@type":"Organization","@id":"%SITE%/#org","name":"Ayvo","url":"%SITE%/","logo":"%SITE%/logo.png"},
-    {"@type":"WebSite","@id":"%SITE%/#site","name":"Ayvo","url":"%SITE%/","inLanguage":"de-DE","publisher":{"@id":"%SITE%/#org"}}]}</script>
-  <link rel="icon" href="/favicon.png">
-  <link rel="stylesheet" href="/app.css">
-  <link rel="stylesheet" href="/landing.css">
-  <link rel="stylesheet" href="/glass.css">
-  <script src="/landing.js" defer></script>
-  <script src="/cookie.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ayvo – Dein Zuhause, auf einen Blick</title>
+<meta name="description" content="Ayvo ist eine ruhige Oberfläche für Home Assistant. Licht, Klima, Energie und Automationen an einem Ort, lokal oder über die Cloud.">
+<link rel="canonical" href="%SITE%/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ayvo">
+<meta property="og:locale" content="de_DE">
+<meta property="og:url" content="%SITE%/">
+<meta property="og:title" content="Ayvo – Dein Zuhause, auf einen Blick">
+<meta property="og:description" content="Ayvo ist eine ruhige Oberfläche für Home Assistant. Licht, Klima, Energie und Automationen an einem Ort, lokal oder über die Cloud.">
+<meta property="og:image" content="%SITE%/og.png">
+<meta property="og:image:width" content="1360">
+<meta property="og:image:height" content="480">
+<meta property="og:image:alt" content="Ayvo">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[
+{"@type":"Organization","@id":"%SITE%/#org","name":"Ayvo","url":"%SITE%/","logo":"%SITE%/logo.png"},
+{"@type":"WebSite","@id":"%SITE%/#site","name":"Ayvo","url":"%SITE%/","inLanguage":"de-DE","publisher":{"@id":"%SITE%/#org"}}]}</script>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<script src="/theme.js"></script>
+<script src="/site.js" defer></script>
 </head>
-<body class="landing home">
-  <!-- Intro: die Ayvo-Augen schauen sich um, dann kommt die Seite. Läuft nur mit CSS, einmal pro Sitzung (landing.js), nicht bei „Bewegung reduzieren“ -->
-  <div class="intro" aria-hidden="true"><span class="eyes intro-eyes" aria-hidden="true"><i></i><i></i></span></div>
-  <!-- Bewegtes Licht im Hintergrund (nur Deko) -->
-  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+<body class="p-home">
+%KOPF%
+<main id="main">
 
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="Ayvo, nach oben">
-      <img src="/logo.png" alt="">
-      <span class="wordmark chrome">AYVO</span>
-    </a>
-    <nav class="nav" aria-label="Seitenbereiche">
-      <a href="#ayvo">Ayvo</a>
-      <a href="/warteliste">Warteliste</a>
-      <a href="#community">Community</a>
-      <a href="#team">Team</a>
-    </nav>
-    <a class="btn" href="%SHOP%"><span data-icon="bag"></span>Shop</a>
-  </header>
-
-  <main>
-    <!-- Start -->
-    <section class="hero">
-      <div class="hero-text">
-        <h1><span class="line"><span>Dein Zuhause,</span></span><span class="line"><span class="chrome sheen">auf einen Blick.</span></span></h1>
-        <p class="hero-lead">Ayvo ist die ruhige Oberfläche für Home Assistant: Licht, Klima, Energie und Automatisierung an einem Ort, zu Hause im eigenen Netz oder unterwegs über die Cloud. Hier triffst du die Community und das Team dahinter.</p>
-        <div class="hero-actions">
-          <a class="btn btn-primary btn-xl" href="/warteliste"><span data-icon="bell"></span>Auf die Warteliste</a>
-          <a class="btn btn-xl invite" href="#community" data-invite><span data-icon="message"></span>Discord beitreten</a>
-        </div>
-        <p id="members" class="hero-meta" hidden><span class="pulse" aria-hidden="true"></span><span id="members-text"></span></p>
+<section class="hero">
+  <div class="hero-panel">
+    <div class="hero-text">
+      <p class="hero-badge"><span class="dot"></span>Oberfläche für Home Assistant</p>
+      <h1 class="hero-title">Dein Zuhause, auf einen Blick.</h1>
+      <p class="hero-lead">Ayvo bündelt Licht, Klima, Energie und Automationen an einem Ort. Lokal in deinem eigenen Netz oder unterwegs über die Cloud.</p>
+      <div class="hero-cta">
+        <a class="btn btn-white" href="#warteliste">Auf die Warteliste</a>
+        <a class="btn btn-dark" href="%TEAM%/community">Discord beitreten</a>
       </div>
-
-      <!-- Beispielansicht des Displays zum Ausprobieren (nur auf der Seite, schaltet nichts Echtes) -->
-      <div class="device-wrap">
-      <div class="device" role="group" aria-label="Ayvo zum Ausprobieren: Szene wählen oder Räume an- und ausschalten">
-        <div class="screen">
-          <div class="screen-top">
-            <div><div id="clock" class="clock">18:42</div><div id="date" class="date">Montag, 7. Dezember</div></div>
-            <span class="eyes screen-eyes" aria-hidden="true"><i></i><i></i></span>
-          </div>
-          <div class="scenes">
-            <button type="button" data-scene="abend" class="on" aria-pressed="true">Abend</button>
-            <button type="button" data-scene="morgen" aria-pressed="false">Morgen</button>
-            <button type="button" data-scene="kino" aria-pressed="false">Kino</button>
-            <button type="button" data-scene="aus" aria-pressed="false">Alles aus</button>
-          </div>
-          <div class="tiles">
-            <button type="button" class="tile on" data-room="wohnzimmer" aria-pressed="true"><span data-icon="bulb"></span><b>Wohnzimmer</b><small>21,5 ° · Licht 72 %</small></button>
-            <button type="button" class="tile" data-room="kueche" aria-pressed="false"><span data-icon="bulb"></span><b>Küche</b><small>19,8 ° · Licht aus</small></button>
-            <button type="button" class="tile on" data-room="schlafzimmer" aria-pressed="true"><span data-icon="bulb"></span><b>Schlafzimmer</b><small>18,4 ° · Licht 20 %</small></button>
-            <button type="button" class="tile on" data-room="flur" aria-pressed="true"><span data-icon="bulb"></span><b>Flur</b><small>20,1 ° · Licht 40 %</small></button>
-          </div>
-          <p id="assist" class="assist">Guten Abend. Das Wohnzimmer ist gemütlich gedimmt.</p>
-        </div>
-      </div>
-      </div>
-    </section>
-
-    <!-- Was ist Ayvo -->
-    <section id="ayvo" class="section">
-      <h2>Ein Fenster in dein Home Assistant.</h2>
-      <div class="features">
-        <article class="feature">
-          <div class="feature-icon"><span data-icon="sliders"></span></div>
-          <h3>Alles an einem Ort</h3>
-          <p>Licht und Szenen, Klima pro Raum, Energie und Automationen. Deine Entitäten, so wie du sie angelegt hast.</p>
-        </article>
-        <article class="feature">
-          <div class="feature-icon"><span data-icon="lock"></span></div>
-          <h3>Lokal und in der Cloud</h3>
-          <p>Zu Hause direkt mit deinem eigenen Server, unterwegs über die Cloud. Eine Online-Verwaltung ist bereits in Arbeit.</p>
-        </article>
-        <article class="feature">
-          <div class="feature-icon"><span data-icon="monitor"></span></div>
-          <h3>Gebaut für die Wand</h3>
-          <p>Große Ziele, wenig Text. Auf dem Tablet im Flur genauso wie auf dem Telefon unterwegs.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- Warteliste: Eintrag mit Bestätigungsmail, Zähler erst ab 100 sichtbar (src/warteliste.js) -->
-    <section id="warteliste" class="section wait">
-      <div>
-        <h2>Sei von Anfang an dabei.</h2>
-        <p class="section-lead">Trag dich auf die Warteliste ein. Wir schreiben dir, wenn Ayvo startet, und gelegentlich mit Neuigkeiten.</p>
-        <p id="wait-count" class="wait-count" hidden></p>
-      </div>
-      <form id="wait-form" class="wait-form" novalidate>
-        <label for="wait-name">Vorname <span class="opt">(optional)</span></label>
-        <input id="wait-name" class="wait-name" name="name" type="text" autocomplete="given-name" maxlength="40" placeholder="Dein Vorname">
-        <label for="wait-email" class="wait-l2">E-Mail-Adresse</label>
-        <div class="wait-row">
-          <input id="wait-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" placeholder="du@beispiel.de" required>
-          <button class="btn btn-primary btn-xl" type="submit">Eintragen</button>
-        </div>
-        <input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <label class="wait-check"><input id="wait-consent" type="checkbox"><span>Ich möchte per E-Mail über den Start von Ayvo und Neuigkeiten (Newsletter) informiert werden. Abmelden ist jederzeit mit einem Klick möglich. Mehr in der <a href="/datenschutz#warteliste">Datenschutzerklärung</a>.</span></label>
-        <p id="wait-msg" class="wait-msg" role="status" aria-live="polite"></p>
-      </form>
-    </section>
-
-    <!-- Community -->
-    <section id="community" class="section split">
-      <div>
-        <h2>Treffpunkt auf Discord</h2>
-        <p class="section-lead">Auf unserem Discord-Server triffst du das Team hinter Ayvo und alle, die ihr Zuhause smarter machen.</p>
-        <a class="btn btn-primary btn-xl invite" href="#community" data-invite><span data-icon="message"></span>Discord beitreten</a>
-      </div>
-      <ul class="perks">
-        <li><span data-icon="buoy"></span><div><b>Persönlicher Support</b><p>Ticket öffnen oder im Sprach-Support direkt mit dem Team reden.</p></div></li>
-        <li><span data-icon="bell"></span><div><b>Updates zuerst</b><p>Neue Versionen und Ankündigungen erfährst du dort als Erstes.</p></div></li>
-        <li><span data-icon="flask"></span><div><b>Beta-Programm</b><p>Neue Funktionen vorab testen und mit deinem Feedback mitgestalten.</p></div></li>
-        <li><span data-icon="home"></span><div><b>Setups teilen</b><p>Zeig dein Panel und dein Smart Home, hol dir Ideen von anderen.</p></div></li>
-      </ul>
-    </section>
-
-    <!-- Team -->
-    <section id="team" class="section">
-      <div class="join card">
-        <span class="eyes peek" aria-hidden="true"><i></i><i></i></span>
-        <div class="join-text">
-          <h2>Werde Teil des Ayvo Teams</h2>
-          <p class="section-lead">Wir suchen Menschen, die Home Assistant mögen und anderen gern helfen.</p>
-          <div class="chips"><span>Support</span><span>Moderation</span><span>Developer</span><span>Robotik</span></div>
-        </div>
-        <ol class="steps">
-          <li><b>Mit Discord anmelden</b><p>Du brauchst nur deinen Discord-Account und musst auf unserem Server sein.</p></li>
-          <li><b>Formular ausfüllen</b><p>Ein paar Fragen zu dir, deiner Zeit und deiner Motivation.</p></li>
-          <li><b>Antwort im Ticket</b><p>Das Team meldet sich in einem privaten Ticket auf Discord bei dir.</p></li>
-        </ol>
-        <a class="btn btn-primary btn-xl" href="/bewerben">Jetzt bewerben<span data-icon="arrow"></span></a>
-      </div>
-    </section>
-  </main>
-
-  <!-- Ayvo Assistent: feste Antworten aus den Infos dieser Seite (keine KI, schickt nichts an einen Server) -->
-  <div class="assistant">
-    <div id="assistant-panel" class="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title" hidden>
-      <div class="assistant-head">
-        <span class="eyes" aria-hidden="true"><i></i><i></i></span>
-        <div><b id="assistant-title">Ayvo Assistent</b><small>Fragen rund um Ayvo, Discord und das Team</small></div>
-        <button type="button" class="assistant-close" aria-label="Assistent schließen"><span data-icon="x"></span></button>
-      </div>
-      <div id="assistant-log" class="assistant-log"></div>
-      <div id="assistant-chips" class="assistant-chips" aria-label="Fragen"></div>
+      <p class="hero-note"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Kostenlos eintragen, jederzeit abmelden</p>
     </div>
-    <button type="button" class="assistant-btn" aria-expanded="false" aria-controls="assistant-panel" aria-label="Ayvo Assistent öffnen"><span class="eyes" aria-hidden="true"><i></i><i></i></span></button>
+    <div class="hero-visual"><div class="dash" data-dash>
+  <div class="dash-head">
+    <div><p class="dash-greet" data-greet>Guten Abend</p><p class="dash-sub" data-dash-sub>Im Wohnzimmer ist das Licht abends gedimmt.</p></div>
+    <div class="dash-clock"><span class="dash-time" data-clock>18:42</span><span class="dash-date" data-date>Montag, 7. Dezember</span></div>
   </div>
+  <div class="dash-scenes" role="group" aria-label="Szenen">
+    <button type="button" class="scene" data-scene="morgen" aria-pressed="false">Morgen</button><button type="button" class="scene" data-scene="abend" aria-pressed="false">Abend</button><button type="button" class="scene" data-scene="kino" aria-pressed="false">Kino</button><button type="button" class="scene" data-scene="aus" aria-pressed="false">Alles aus</button>
+  </div>
+  <div class="dash-rooms">
+    <button type="button" class="room" data-room="0" data-light="72" aria-pressed="true">
+      <svg class="ic room-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <span class="room-name">Wohnzimmer</span>
+      <span class="room-meta"><span>21,5 °C</span><span class="room-pct" data-pct>72 %</span></span>
+      <span class="room-bar"><span data-bar></span></span>
+    </button><button type="button" class="room" data-room="1" data-light="0" aria-pressed="false">
+      <svg class="ic room-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <span class="room-name">Küche</span>
+      <span class="room-meta"><span>19,8 °C</span><span class="room-pct" data-pct>Aus</span></span>
+      <span class="room-bar"><span data-bar></span></span>
+    </button><button type="button" class="room" data-room="2" data-light="20" aria-pressed="true">
+      <svg class="ic room-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <span class="room-name">Schlafzimmer</span>
+      <span class="room-meta"><span>18,4 °C</span><span class="room-pct" data-pct>20 %</span></span>
+      <span class="room-bar"><span data-bar></span></span>
+    </button><button type="button" class="room" data-room="3" data-light="40" aria-pressed="true">
+      <svg class="ic room-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <span class="room-name">Flur</span>
+      <span class="room-meta"><span>20,1 °C</span><span class="room-pct" data-pct>40 %</span></span>
+      <span class="room-bar"><span data-bar></span></span>
+    </button>
+  </div>
+</div></div>
+    <img class="hero-geist" src="/assets/geist.svg" alt="" width="150" height="134">
+  </div>
+</section>
+<div class="marquee" aria-label="Was Ayvo steuert">
+  <span class="marquee-label">Steuert:</span>
+  <div class="marquee-track"><div class="marquee-row"><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Licht</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>Szenen</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Raumklima</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Energie</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>Automationen</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/></svg>Lokal</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18z"/></svg>Cloud</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>Home Assistant</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg>Tablet</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg>Telefon</span></div><div class="marquee-row" aria-hidden="true"><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Licht</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>Szenen</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Raumklima</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Energie</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>Automationen</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/></svg>Lokal</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18z"/></svg>Cloud</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>Home Assistant</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg>Tablet</span><span class="chip"><svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg>Telefon</span></div></div>
+</div>
 
-  <footer class="footer footer-grid">
-    <div class="footer-brand">
-      <div class="brand"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></div>
-      <p class="muted small">Die ruhige Oberfläche für Home Assistant.</p>
+<section class="sec" id="ayvo">
+  <div class="sec-head"><span class="sticker "><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg></span><h2 class="title">Alles an einem Ort.</h2><p class="lead">Ayvo ist die ruhige Oberfläche für dein Home Assistant. Klar gestaltet, schnell bedient.</p></div>
+  <div class="cards cards-3">
+    <article class="card reveal"><span class="sticker sticker-sm t0"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg></span><h3>Alles an einem Ort</h3><p>Licht, Szenen, Klima pro Raum, Energie und Automationen in einer Oberfläche.</p></article><article class="card reveal"><span class="sticker sticker-sm t1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18z"/></svg></span><h3>Lokal und Cloud</h3><p>Zuhause direkt an deinem eigenen Server, unterwegs über die Cloud. Eine Online-Verwaltung ist in Arbeit.</p></article><article class="card reveal"><span class="sticker sticker-sm t2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg></span><h3>Für die Wand gebaut</h3><p>Gemacht für das Tablet an der Wand und fürs Telefon. Große Flächen, klare Schrift.</p></article>
+  </div>
+</section>
+
+<section class="sec" id="ausprobieren">
+  <div class="sec-head"><span class="sticker t2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg></span><h2 class="title">Probier es aus.</h2><p class="lead">Wähle eine Szene oder tippe auf einen Raum. Die Oberfläche ist hier im Browser nachgebaut.</p></div>
+  <div class="demo reveal">
+    <div class="demo-list" role="group" aria-label="Szenen">
+      <button type="button" class="demo-item" data-scene="morgen"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 18h16"/><path d="M7.5 18a4.5 4.5 0 0 1 9 0"/><path d="M12 4v5M9.5 6.5 12 4l2.5 2.5M4.9 11.9l1.4 1.4M19.1 11.9l-1.4 1.4"/></svg><span><strong>Guten Morgen.</strong><small>Küche hell, Flur an, Schlafzimmer sanft.</small></span></button>
+      <button type="button" class="demo-item" data-scene="abend"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span><strong>Warm gedimmt.</strong><small>Wohnzimmer gemütlich, alles andere leiser.</small></span></button>
+      <button type="button" class="demo-item" data-scene="kino"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><span><strong>Licht runter.</strong><small>Fast dunkel, nur ein leichter Schein.</small></span></button>
+      <button type="button" class="demo-item" data-scene="aus"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span><strong>Alles aus.</strong><small>Beim Gehen einmal tippen.</small></span></button>
     </div>
-    <nav class="footer-col" aria-labelledby="fc-ayvo">
-      <h2 id="fc-ayvo">Ayvo</h2>
-      <a href="/warteliste">Warteliste</a>
-      <a href="%SHOP%">Shop</a>
-      <a href="/support">Support</a>
-      <a href="#community" data-invite>Discord</a>
-    </nav>
-    <nav class="footer-col" aria-labelledby="fc-team">
-      <h2 id="fc-team">Team</h2>
-      <a href="/bewerben">Bewerben</a>
-      <a href="/befehle">Wer macht was</a>
-      <a href="/panel">Team-Panel</a>
-      <a href="/teamdaten">Teamdaten</a>
-    </nav>
-    <nav class="footer-col" aria-labelledby="fc-recht">
-      <h2 id="fc-recht">Rechtliches</h2>
-      <a href="/impressum">Impressum</a>
-      <a href="/datenschutz">Datenschutz</a>
-      <a href="/agb">AGB</a>
-    </nav>
-    <p class="footer-copy muted small">© <span id="year">2026</span> Ayvo</p>
-  </footer>
+    <div class="demo-screen"><div class="dash dash-big" data-dash>
+  <div class="dash-head">
+    <div><p class="dash-greet" data-greet>Guten Abend</p><p class="dash-sub" data-dash-sub>Im Wohnzimmer ist das Licht abends gedimmt.</p></div>
+    <div class="dash-clock"><span class="dash-time" data-clock>18:42</span><span class="dash-date" data-date>Montag, 7. Dezember</span></div>
+  </div>
+  <div class="dash-scenes" role="group" aria-label="Szenen">
+    <button type="button" class="scene" data-scene="morgen" aria-pressed="false">Morgen</button><button type="button" class="scene" data-scene="abend" aria-pressed="false">Abend</button><button type="button" class="scene" data-scene="kino" aria-pressed="false">Kino</button><button type="button" class="scene" data-scene="aus" aria-pressed="false">Alles aus</button>
+  </div>
+  <div class="dash-rooms">
+    <button type="button" class="room" data-room="0" data-light="72" aria-pressed="true">
+      <svg class="ic room-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <span class="room-name">Wohnzimmer</span>
+      <span class="room-meta"><span>21,5 °C</span><span class="room-pct" data-pct>72 %</span></span>
+      <span class="room-bar"><span data-bar></span></span>
+    </button><button type="button" class="room" data-room="1" data-light="0" aria-pressed="false">
+      <svg class="ic room-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <span class="room-name">Küche</span>
+      <span class="room-meta"><span>19,8 °C</span><span class="room-pct" data-pct>Aus</span></span>
+      <span class="room-bar"><span data-bar></span></span>
+    </button><button type="button" class="room" data-room="2" data-light="20" aria-pressed="true">
+      <svg class="ic room-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <span class="room-name">Schlafzimmer</span>
+      <span class="room-meta"><span>18,4 °C</span><span class="room-pct" data-pct>20 %</span></span>
+      <span class="room-bar"><span data-bar></span></span>
+    </button><button type="button" class="room" data-room="3" data-light="40" aria-pressed="true">
+      <svg class="ic room-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <span class="room-name">Flur</span>
+      <span class="room-meta"><span>20,1 °C</span><span class="room-pct" data-pct>40 %</span></span>
+      <span class="room-bar"><span data-bar></span></span>
+    </button><button type="button" class="room" data-room="4" data-light="0" aria-pressed="false">
+      <svg class="ic room-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <span class="room-name">Bad</span>
+      <span class="room-meta"><span>23,0 °C</span><span class="room-pct" data-pct>Aus</span></span>
+      <span class="room-bar"><span data-bar></span></span>
+    </button><button type="button" class="room" data-room="5" data-light="0" aria-pressed="false">
+      <svg class="ic room-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <span class="room-name">Büro</span>
+      <span class="room-meta"><span>21,0 °C</span><span class="room-pct" data-pct>Aus</span></span>
+      <span class="room-bar"><span data-bar></span></span>
+    </button>
+  </div>
+</div></div>
+  </div>
+</section>
+
+<section class="sec" id="warteliste">
+  <div class="wl-card reveal">
+    <div class="wl-text"><span class="sticker t1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg></span><h2 class="title">Sei von Anfang an dabei.</h2><p class="lead">Ayvo ist eine ruhige Oberfläche für Home Assistant. Trag dich ein und erfahre als Erstes, wann es losgeht.</p><a class="more" href="%SITE%/warteliste">So läuft es ab <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a></div>
+    <form class="form wl-form compact" action="/api/warteliste" method="post" data-form="warteliste" novalidate>
+  <div class="row2">
+    <label class="field"><span>Vorname <em>optional</em></span><input name="name" autocomplete="given-name" maxlength="40"></label>
+    <label class="field"><span>E-Mail-Adresse</span><input name="email" type="email" autocomplete="email" required maxlength="160" inputmode="email"></label>
+  </div>
+  <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+  <label class="check"><input type="checkbox" name="consent" value="1" required><span>Ich möchte Infos zum Start von Ayvo und gelegentlich Neuigkeiten per E-Mail bekommen. Abmelden geht jederzeit mit einem Klick. <a href="%SITE%/datenschutz#warteliste">Datenschutz</a></span></label>
+  <div class="form-foot"><button class="btn btn-primary" type="submit">Eintragen</button><p class="form-msg" role="status" aria-live="polite" data-msg></p></div>
+</form>
+  </div>
+</section>
+
+<section class="sec" id="community">
+  <div class="dc reveal">
+    <div class="dc-head">
+      <div><span class="sticker t2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.8A8 8 0 1 1 21 12z"/></svg></span><h2 class="title">Komm in die Community.</h2><p class="lead">Im Ayvo-Discord bekommst du Hilfe, erfährst Neuigkeiten zuerst und kannst mittesten.</p></div>
+      <div class="dc-stats" data-stats hidden>
+        <div><strong data-stat="members">–</strong><span>Mitglieder</span></div>
+        <div><strong data-stat="online">–</strong><span>gerade online</span></div>
+        <div><strong data-stat="voice">–</strong><span>im Sprachkanal</span></div>
+      </div>
+    </div>
+    <div class="dc-points">
+      <div class="dc-point"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13.5" width="4" height="6" rx="1.5"/><rect x="17" y="13.5" width="4" height="6" rx="1.5"/><path d="M19 19.5a3 3 0 0 1-3 2.5h-3"/></svg><div><h3>Persönlicher Support</h3><p>Tickets und Sprach-Support, wenn du nicht weiterkommst.</p></div></div><div class="dc-point"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><div><h3>Updates zuerst</h3><p>Neuigkeiten und Änderungen erfährst du dort als Erstes.</p></div></div><div class="dc-point"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3h6"/><path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 14h9"/></svg><div><h3>Beta-Programm</h3><p>Teste neue Versionen, bevor sie für alle erscheinen.</p></div></div><div class="dc-point"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg><div><h3>Setups teilen</h3><p>Zeig dein Dashboard und hol dir Ideen von anderen.</p></div></div>
+    </div>
+    <a class="btn btn-primary" href="%TEAM%/community">Discord beitreten</a>
+  </div>
+</section>
+
+<section class="sec" id="team">
+  <div class="sec-head"><span class="sticker t1"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg></span><h2 class="title">Bau Ayvo mit uns.</h2><p class="lead">Wir suchen Leute, die Lust auf Smart Home haben und mit anpacken wollen.</p></div>
+  <h3 class="sub">Wen wir suchen</h3>
+  <div class="roles roles-5"><div class="role reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13.5" width="4" height="6" rx="1.5"/><rect x="17" y="13.5" width="4" height="6" rx="1.5"/><path d="M19 19.5a3 3 0 0 1-3 2.5h-3"/></svg><h4>Support</h4><p>Hilfst Nutzern im Discord weiter.</p></div><div class="role reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg><h4>Moderation</h4><p>Sorgst für eine faire, freundliche Community.</p></div><div class="role reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 4-3 16"/></svg><h4>Developer</h4><p>Baust an App, Website und Bot mit.</p></div><div class="role reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/></svg><h4>Robotik</h4><p>Tüftelst an Hardware und Geräten.</p></div><div class="role reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2"/></svg><h4>Cyber Security</h4><p>Schützt Server, Bot, Website und App.</p></div></div>
+  <h3 class="sub">So bewirbst du dich</h3>
+  <ol class="steps"><li class="reveal"><span class="num">1</span><div><h4>Mit Discord anmelden</h4><p>Die Bewerbung läuft über dein Discord-Konto.</p></div></li><li class="reveal"><span class="num">2</span><div><h4>Formular ausfüllen</h4><p>Ein paar Fragen zu dir und der Rolle, die dich reizt.</p></div></li><li class="reveal"><span class="num">3</span><div><h4>Antwort im Ticket</h4><p>Wir melden uns in einem privaten Ticket bei dir.</p></div></li></ol>
+  <div class="center"><a class="btn btn-primary" href="%TEAM%/bewerben">Jetzt bewerben</a></div>
+</section>
+
+<section class="sec">
+  <div class="shop-card reveal">
+    <div><h2 class="title">Das Ayvo-Display.</h2><p class="lead">Der Bildschirm für deine Wand oder den Tisch. Im Ayvo-Shop kannst du ihn dir ansehen und konfigurieren.</p><a class="btn btn-white" href="%SHOP%">Zum Shop <svg class="ic ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a></div>
+    <img src="/assets/geist.svg" alt="" width="220" height="196" class="shop-geist">
+  </div>
+</section>
+</main>
+%FUSS%
 </body>
 </html>

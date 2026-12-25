@@ -2,8 +2,12 @@ node_modules
 data
 .env
 .git
-desktop
+desktop/*
+!desktop/package-lock.json
 *.pdf
 *.gif
 *.zip
 serverpanel
+sites
+payment/*
+!payment/package-lock.json

@@ -47,6 +47,8 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Lead Developer** | Leitung Entwicklung | wie Developer, vergibt im Team-Panel Developer und Dev Trainee |
 | **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #updates und #beta-infos posten (#ankündigungen über `/ankuendigung`), sieht im Panel nur Fehler- und Technik-Tickets |
 | **Dev Trainee** | neue Entwickler in der Einarbeitung (bestehende Rolle, per ID in `config.js` übernommen) | Mitgliedsrechte, sieht im Panel nur Fehler- und Technik-Tickets, keine Posts in Ankündigungskanälen, keine Bewerbungen. Angenommene Developer-Bewerbungen bekommen diese Rolle |
+| **Security Lead** | Leitung Cyber Security | schreibt in #security-news, entscheidet als einzige Rolle neben dem Inhaber (`OWNER_ID`) über Bewerbungen für Cyber Security (#security-bewerbungen) und vergibt die Rolle. Ernannt wird der Security Lead über Bot und Panel nur vom Inhaber |
+| **Cyber Security** | Sicherheit von Server, Bot, Websites und App | Mitgliedsrechte, bewusst ohne Admin- oder Bann-Rechte. Sieht #team-moderation und #team-app-webhooks, im Panel nur Fehler- und Technik-Tickets, über `/call` im Ticket rufbar. Angelegt wird die Rolle auf Discord mit `/server update` |
 | **Moderations-Leitung** | Leitung Moderation | wie Moderator, vergibt im Team-Panel die Rolle Moderator |
 | **Moderator** | Moderation | Kicken, Bannen, Timeout, Nachrichten, Threads und Nicknames verwalten, Audit-Log, Voice-Moderation |
 | **Support-Leitung** | Leitung Support | wie Support plus Voice verschieben und stummschalten, vergibt im Team-Panel Support und Support Trainee |
@@ -399,13 +401,27 @@ Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, 
 - `mindestlevel` (optional): nur wer mindestens dieses Level hat (XP aus `/level`), darf mitmachen. Die Karte zeigt die Bedingung, wer darunter liegt, bekommt eine Erklärung.
 - **Im Team-Panel** unter *Funktionen → Giveaways* (`/panel/giveaways`): neues Giveaway starten (Preis, Dauer, Gewinner, Mindest-Level, Beschreibung) und alle Giveaways mit Teilnehmerzahl und Gewinnern sehen, dazu *Auslosen*, *Stoppen* und *Reroll*. Gleiche Rechte wie beim Befehl.
 
+## Sicherheits-Check
+
+Der Bot prüft das eigene System nach dem Start und dann alle 6 Stunden und postet Neues und Behobenes in #security-news. Den Kanal sehen nur Cyber Security und die Gründer. Bei Stufe *hoch* oder *kritisch* pingt er Security Lead und Cyber Security. Jeder Fund kommt nur einmal. Code: `src/secscan.js`.
+
+- **Pakete:** alle npm-Pakete von Bot, Desktop-App und Ayvo Payment gegen [OSV.dev](https://osv.dev). Dorthin gehen nur Paketname und Version. Dazu die Node-Version.
+- **Websites:** alle Adressen aus der `.env` und aus `SECURITY_URLS`: Zertifikat, HTTPS, Schutz-Header und ob Dateien wie `.env` oder `.git` versehentlich öffentlich sind.
+- **Einstellungen:** ob Schlüssel in der `.env` lang genug sind. Der Wert steht nie in der Meldung.
+- **Discord:** gefährliche Rechte bei @everyone, fremde Rollen mit Administrator, 2FA für die Moderation, versehentlich öffentliche interne Kanäle.
+- `/sicherheit pruefen` startet sofort, `/sicherheit offen` zeigt alles, was noch offen ist (Cyber Security und die Gründer).
+- Der Check liest nur und ändert nichts. Er findet bekannte Lücken und falsche Einstellungen, keine Denkfehler im eigenen Code. Dafür braucht es weiter Menschen und Code-Reviews.
+
 ## Beta-Tester werden
 
 #beta-bewerbung (Kategorie Beta, sehen alle) zeigt nach `/server update` ein Panel mit *Bewerben*-Button. Das Formular fragt nach Setup (Home Assistant, Geräte, Android oder iOS), warum die Person testen will und wie oft sie Zeit hat.
 
-- Die Bewerbung landet in #team-beta-anfragen (Team-Kategorie) mit *Annehmen* und *Ablehnen*. Entscheiden dürfen Lead Developer und alle mit „Rollen verwalten“ (Founder, Discord Manager, Management, Administratoren).
+- Die Bewerbung landet in #team-beta-anfragen (Team-Kategorie) mit *Annehmen* und *Ablehnen*. Entscheiden dürfen alle Leitungen (Entwicklung, Support, Moderation, Social Media, Robotik, Cyber Security, Bot & Website), alle mit „Rollen verwalten“ (Founder, Discord Manager, Management, Administratoren) und das Teammitglied, dem die Bewerbung zugeteilt ist.
 - Annehmen vergibt die Rolle Beta-Tester (damit sieht die Person #beta-infos und #beta-feedback). Die Person bekommt bei jeder Entscheidung eine Direktnachricht, wie es weitergeht: bei Annahme mit Link zum Beta-Portal, auf der Warteliste mit ihrem Platz, bei Absage ab wann sie sich neu bewerben kann. Ein Grund aus dem Panel steht mit in der Nachricht.
 - **Begrenzte Plätze:** Im Panel stellt man ein, wie viele Beta-Tester es geben darf (0 = unbegrenzt). Belegt ist ein Platz durch die Rolle Beta-Tester. Sind alle belegt, setzt *Annehmen* (auch der Knopf in Discord) die Person auf die **Warteliste**. Wird ein Platz frei (Rolle weg oder mehr Plätze), nimmt das Team die Wartenden in ihrer Reihenfolge an. Automatisches Nachrücken gibt es nicht.
+- **Zuteilen:** Eine Leitung gibt eine Bewerbung an ein Teammitglied: über die Auswahl an der Karte in #team-beta-anfragen, mit `/beta zuteilen` oder im Panel. Beim Auslosen (`/beta auslosen anzahl:5 an:@…` oder im Panel) lassen sich alle Gezogenen gleich einer Person zuteilen. Sie bekommt eine Direktnachricht, sieht mit `/beta meine` und `/beta ansehen` und im Panel nur ihre eigenen Bewerbungen, nimmt an, lehnt ab und erinnert. Plätze, Auslosen und Zuteilen bleiben bei den Leitungen. Wer das Team verlässt, verliert den Zugriff sofort.
+- **Schreiben:** *Schreiben* (Karte, `/beta schreiben` oder Panel) öffnet einen privaten Thread in #support mit dem Bewerber und der zuständigen Person. Wer anfängt, obwohl niemand zuständig ist, wird es. Im Panel steht das Gespräch direkt in der Bewerbung. Es läuft als Ticket der Art `beta` (Verlauf beim Beenden, DM bei neuer Antwort), pingt aber nicht den Support, zählt nicht bei den Tickets und die KI antwortet dort nicht. Bei einem Wechsel der Zuständigen wechselt es mit.
+- Unterschriebene Geheimhaltungsvereinbarungen (PDF) und die Demo-Freigaben sehen weiter nur Lead Developer und alle mit „Rollen verwalten“ (`canBetaAdmin`).
 - Pro Person ist immer nur eine Bewerbung offen. Nach einer Absage geht es erst nach `APPLY_COOLDOWN_DAYS` Tagen wieder, wer schon Beta-Tester ist, kann sich nicht bewerben. Wer nochmal auf *Bewerben* klickt oder sich ohne Rolle im Beta-Portal anmeldet, sieht den Stand seiner Bewerbung (in Prüfung, Platz auf der Warteliste, abgelehnt bis).
 - **Team-Panel, Reiter *Beta*** (`/panel/beta`, Gruppe Funktionen, gleiche Rechte wie oben): Zahlen (offen, Warteliste, angenommen, abgelehnt), belegte und freie Plätze mit Feld für die Zahl der Plätze, alle Bewerbungen mit Filter, Suche und den Angaben aus dem Formular, dazu *Annehmen*, *Warteliste* und *Ablehnen* mit optionalem Grund. Die Karte in #team-beta-anfragen zieht nach. Darunter die Beta-Meldungen aus dem Beta-Portal mit Zahlen je Status, nur zum Lesen (bearbeitet unter Entwicklung, Beta-Feedback). Schnittstelle: `/api/beta/team` (`betaTeamApi` in `src/beta.js`). Bewerbungen von vor diesem Update haben ihre Angaben nur in der Discord-Karte.
 
@@ -426,7 +442,9 @@ Rechte: Ansehen und Verwarnungen entfernen mit „Mitglieder moderieren“, Rege
 ## Adressen der Website
 
 - `https://team.ayvo-home.eu/` ist direkt das **Team-Panel** (Login mit Discord). Alte Links auf `/panel` gehen weiter.
-- Öffentliche Seiten liegen getrennt davon: `/mitmachen` (Infos zum Team und Bewerben), `/bewerben` (Formular), `/befehle` (Wer macht was), `/teamdaten`.
+- `https://ayvo-home.eu/` ist die öffentliche Startseite, dazu `/warteliste`, `/support`, `/impressum`, `/datenschutz` und `/agb`. Aufbau und Gestaltung liegen in `web/site/` (`kopf.html` und `fuss.html` gelten für alle diese Seiten), Bilder in `assets/site/`. Hell und dunkel lässt sich oben umschalten.
+- `https://partner.ayvo-home.eu/` ist das Partnerprogramm für Creator (`web/partner.html`, `PARTNER_URL` in der `.env`, ohne Eintrag unter `/partner`). Provision, Rabatt und Laufzeit stehen dort als Text.
+- Weitere öffentliche Seiten: `/community` (fester Link zum Discord), `/bewerben` (Formular), `/befehle` (Wer macht was), `/teamdaten`. `/mitmachen` zeigt ebenfalls die Startseite.
 
 ## Updates: mehrere Kanäle, KI und Vorlagen
 

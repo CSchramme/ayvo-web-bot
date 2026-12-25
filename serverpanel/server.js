@@ -1,9 +1,11 @@
 // Server-Verwaltung: kleine Website zum Steuern der Docker-Container (Bot, Mail ...). Anmeldung mit Discord, nur ADMIN_IDS.
 // Läuft selbst im Container mit dem Docker-Socket. Ohne Abhängigkeiten, nur Node.
 import { createServer, request } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { createSites, parseName, parsePort } from './sites.js';
 import { ACTIONS, canUse, demux, findService, hookTargets, parseBranch, parseRepo, sign, verify, verifyHook } from './lib.js';
 
 const env = (k, d) => process.env[k]?.trim() || d;
@@ -16,11 +18,24 @@ if (!SECRET || SECRET.length < 24 || !CLIENT_ID || !CLIENT_SECRET || !PUBLIC_URL
   console.error('Fehlt: SESSION_SECRET (mind. 24 Zeichen), DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL, ADMIN_IDS. Siehe .env.example.');
   process.exit(1);
 }
-const services = JSON.parse(await readFile(new URL('./services.json', import.meta.url), 'utf8'));
+const fixed = JSON.parse(await readFile(new URL('./services.json', import.meta.url), 'utf8'));
 // Im Browser geänderte GitHub-Repositories (Reiter GitHub) liegen in data/github.json und gelten vor services.json
 const GH_FILE = new URL('./data/github.json', import.meta.url);
 const ghSaved = await readFile(GH_FILE, 'utf8').then(JSON.parse).catch(() => ({}));
-for (const s of services) if (ghSaved[s.container]) s.github = { ...s.github, ...ghSaved[s.container] };
+for (const s of fixed) if (ghSaved[s.container]) s.github = { ...s.github, ...ghSaved[s.container] };
+// Programme immer ohne Shell starten. Der GitHub-Token (nur für private Repositories) geht über die Umgebung an git, nie in Befehl oder Ausgabe.
+const GIT_ENV = GH_TOKEN ? { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraHeader', GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${GH_TOKEN}`).toString('base64')}` } : {};
+const childEnv = { PATH: process.env.PATH, HOME: process.env.HOME, GIT_TERMINAL_PROMPT: '0', ...GIT_ENV }; // ohne die Geheimnisse der Verwaltung
+const run = (cmd, args, { cwd } = {}) => new Promise((ok) => {
+  let out = '';
+  const p = spawn(cmd, args, { cwd, env: childEnv, timeout: 900_000 });
+  p.stdout.on('data', (d) => { out = (out + d).slice(-20_000); }); p.stderr.on('data', (d) => { out = (out + d).slice(-20_000); });
+  p.on('error', (e) => ok({ code: -1, out: e.message })); p.on('close', (code) => ok({ code, out }));
+});
+// Domains: jede Adresse einzeln, auf Wunsch mit eigenem Repository und Container (sites.js)
+const DOMAIN = env('DOMAIN') ?? new URL(PUBLIC_URL).hostname.replace(/^server\./, '');
+const sites = await createSites({ run, domain: DOMAIN, root: env('SITES_DIR', '/opt/ayvo/sites'), stateFile: fileURLToPath(new URL('./data/domains.json', import.meta.url)), buildDir: fileURLToPath(new URL('./build', import.meta.url)) });
+const allServices = () => [...fixed, ...sites.services()];
 const SECURE = PUBLIC_URL.startsWith('https');
 const SOCK = env('DOCKER_SOCKET', '/var/run/docker.sock');
 const HEAD = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
@@ -40,12 +55,12 @@ const json = async (path) => JSON.parse((await docker('GET', path)).body.toStrin
 const enc = encodeURIComponent;
 const readJson = async (req) => { let raw = ''; for await (const c of req) { raw += c; if (raw.length > 4000) break; } try { return JSON.parse(raw || '{}'); } catch { return {}; } };
 
-const known = (id) => ADMINS.has(id) || services.some((s) => canUse(ADMINS, id, s)); // angemeldet bleiben darf, wer mindestens einen Container hat
+const known = (id) => ADMINS.has(id) || allServices().some((s) => canUse(ADMINS, id, s)); // angemeldet bleiben darf, wer mindestens einen Container hat
 async function overview(who) {
   const list = await json('/containers/json?all=1');
-  return Promise.all(services.filter((s) => canUse(ADMINS, who, s)).map(async (s) => {
+  return Promise.all(allServices().filter((s) => canUse(ADMINS, who, s)).map(async (s) => {
     const c = list.find((x) => x.Names.includes(`/${s.container}`));
-    const out = { container: s.container, label: s.label ?? s.container, canUpdate: !!s.update, admin: ADMINS.has(who), state: c?.State ?? 'fehlt', status: c?.Status ?? 'Container nicht gefunden' };
+    const out = { container: s.container, site: s.site ?? null, label: s.label ?? s.container, canUpdate: !!s.update, admin: ADMINS.has(who), state: c?.State ?? 'fehlt', status: c?.Status ?? 'Container nicht gefunden' };
     if (c?.State === 'running') {
       const st = await json(`/containers/${enc(s.container)}/stats?stream=false`).catch(() => null);
       if (st?.memory_stats?.usage) {
@@ -64,7 +79,7 @@ const running = new Set(); // ein Update je Container gleichzeitig
 function update(s) {
   return new Promise((ok) => {
     let out = '';
-    const p = spawn('sh', ['-c', s.update], { cwd: s.dir, timeout: 600_000 });
+    const p = spawn('sh', ['-c', s.update], { cwd: s.dir, env: childEnv, timeout: 900_000 });
     p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
     p.on('error', (e) => ok({ code: -1, out: e.message }));
     p.on('close', (code) => ok({ code, out: out.slice(-4000) }));
@@ -73,7 +88,14 @@ function update(s) {
 
 async function runUpdate(s, who) {
   running.add(s.container);
-  try { const r = await update(s); audit(who, `update ${s.container} Code ${r.code}`); return r; } finally { running.delete(s.container); }
+  try {
+    if (s.site) { // Domain mit eigenem Repository
+      const own = sites.get(s.site)?.own;
+      const r = await sites.deploy(s.site, own).then((out) => ({ code: 0, out }), (e) => ({ code: 1, out: (e.log ?? [e.message]).join('\n').slice(-4000) }));
+      audit(who, `update ${s.container} Code ${r.code}`);
+      return r;
+    }
+    const r = await update(s); audit(who, `update ${s.container} Code ${r.code}`); return r; } finally { running.delete(s.container); }
 }
 const sh = (cmd, cwd) => new Promise((ok) => { const p = spawn('sh', ['-c', cmd], { cwd, timeout: 15_000 }); let o = ''; p.stdout.on('data', (d) => { o += d; }); p.on('error', () => ok('')); p.on('close', () => ok(o.trim())); });
 
@@ -102,9 +124,51 @@ async function githubHook(req, res) {
   if (req.headers['x-github-event'] === 'ping') return send(res, 200, { ok: true });
   if (req.headers['x-github-event'] !== 'push') return send(res, 202, { ignored: true });
   const p = JSON.parse(body.toString());
-  const targets = hookTargets(services, p.repository?.full_name, p.ref).filter((s) => !running.has(s.container));
-  for (const s of targets) runUpdate(s, `GitHub-Push (${p.pusher?.name ?? '?'})`).catch(console.error);
+  const targets = hookTargets(allServices(), p.repository?.full_name, p.ref).filter((s) => !running.has(s.container));
+  (async () => { for (const s of targets) await runUpdate(s, `GitHub-Push (${p.pusher?.name ?? '?'})`).catch(console.error); })(); // nacheinander, Domains werden einzeln umgestellt
   return send(res, 202, { updating: targets.map((s) => s.container) });
+}
+
+// ---------- Domains ----------
+const probes = new Map(); // Erreichbarkeit von außen, höchstens alle 30 Sekunden neu gemessen
+async function probe(host) {
+  const old = probes.get(host);
+  if (old && Date.now() - old.at < 30_000) return old;
+  const t = Date.now();
+  const out = await fetch(`https://${host}/`, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'ayvo-serverpanel' } })
+    .then(async (r) => { await r.body?.cancel(); return { up: r.status < 500, code: r.status }; }, (e) => ({ up: false, error: e.name === 'TimeoutError' ? 'keine Antwort' : e.cause?.code === 'ENOTFOUND' ? 'kein DNS-Eintrag' : e.cause?.code ?? 'nicht erreichbar' }));
+  probes.set(host, { ...out, ms: Date.now() - t, at: Date.now() });
+  return probes.get(host);
+}
+async function domainView(d) {
+  const list = allServices(), s = findService(list, d.container);
+  return { ...d, github: d.own ? { repo: d.own.repo, branch: d.own.branch } : s?.github ?? null, system: s?.label ?? null, probe: await probe(d.hosts[0]) };
+}
+async function domainApi(req, res, path, who) {
+  if (!ADMINS.has(who)) return send(res, 403, { error: 'Domains verwaltet nur die Leitung.' });
+  if (path === '/api/domains' && req.method === 'GET') return send(res, 200, { domain: DOMAIN, domains: await Promise.all(sites.list().map(domainView)) });
+  if (req.method !== 'POST') return send(res, 405, { error: 'POST erwartet.' });
+  const b = await readJson(req);
+  if (path === '/api/domains') {
+    const name = parseName(b.name), label = String(b.label ?? '').trim().slice(0, 40);
+    if (!name || name === '@' || !label) return send(res, 400, { error: 'Bitte eine Subdomain (a-z, 0-9, Bindestrich) und einen Namen angeben.' });
+    if (sites.get(name) || name === 'www') return send(res, 409, { error: 'Diese Adresse gibt es schon.' });
+    audit(who, `domain neu ${name}`);
+    return send(res, 200, { ok: true, domain: await sites.add(name, label) });
+  }
+  const m = path.match(/^\/api\/domains\/([a-z0-9@-]+)\/(connect|release)$/), d = m && sites.get(m[1]);
+  if (!d) return send(res, 404, { error: 'Diese Domain gibt es nicht.' });
+  if (!d.switchable) return send(res, 400, { error: 'Diese Domain hat schon ein eigenes System. Das Repository änderst du dort.' });
+  if (sites.busy()) return send(res, 409, { error: 'Es wird gerade eine Domain umgestellt. Bitte warte, bis das fertig ist.' });
+  try {
+    if (m[2] === 'release') { audit(who, `domain ${d.name} zurück`); return send(res, 200, { ok: true, output: await sites.release(d.name) }); }
+    const repo = parseRepo(b.repo), branch = parseBranch(b.branch || 'main'), port = parsePort(b.port);
+    if (!repo || !branch || !port) return send(res, 400, { error: 'Bitte „Besitzer/Name“ (oder die GitHub-Adresse), einen gültigen Branch und einen Port angeben.' });
+    audit(who, `domain ${d.name} → ${repo}@${branch}`);
+    const output = await sites.deploy(d.name, { repo, branch, port });
+    probes.delete(d.hosts[0]);
+    return send(res, 200, { ok: true, output: output.slice(-4000) });
+  } catch (e) { audit(who, `domain ${d.name} Fehler: ${e.message}`); return send(res, e.status ?? 200, { ok: false, error: e.message, output: (e.log ?? [e.message]).join('\n').slice(-4000) }); }
 }
 
 // ---------- Web ----------
@@ -112,7 +176,7 @@ const cookies = (req) => Object.fromEntries(String(req.headers.cookie ?? '').spl
 const cookie = (n, v, age) => `${n}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
 const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { ...HEAD, 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }); res.end(type === 'application/json' ? JSON.stringify(body) : body); };
 const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/app.css': ['app.css', 'text/css'],
-  '/mark.png': ['mark.png', 'image/png'], '/favicon.png': ['favicon.png', 'image/png'], '/ayvo.woff2': ['ayvo.woff2', 'font/woff2'] };
+  '/mark.png': ['mark.png', 'image/png'], '/favicon.png': ['favicon.png', 'image/png'], '/ayvo.woff2': ['ayvo.woff2', 'font/woff2'], '/figtree.woff2': ['figtree.woff2', 'font/woff2'] };
 
 createServer(async (req, res) => {
   try {
@@ -148,8 +212,9 @@ createServer(async (req, res) => {
       if (!req.headers['content-type']?.startsWith('application/json') || (req.headers.origin && req.headers.origin !== PUBLIC_URL)) return send(res, 403, { error: 'Nicht erlaubt.' });
     }
     if (req.method === 'GET' && path === '/api/services') return send(res, 200, { services: await overview(who) });
+    if (path === '/api/domains' || path.startsWith('/api/domains/')) return await domainApi(req, res, path, who);
     const m = path.match(/^\/api\/services\/([\w.-]+)\/(logs|git|github|start|stop|restart|update)$/);
-    const s = m && findService(services, m[1]);
+    const s = m && findService(allServices(), m[1]);
     if (!s || !canUse(ADMINS, who, s)) return send(res, 404, { error: 'Container nicht in services.json.' });
     const [, , act] = m;
     if (act === 'logs' && req.method === 'GET') {
@@ -164,12 +229,15 @@ createServer(async (req, res) => {
       if (!repo || !branch) return send(res, 400, { error: 'Bitte „Besitzer/Name“ (oder die GitHub-Adresse) und einen gültigen Branch angeben.' });
       if (running.has(s.container)) return send(res, 409, { error: 'Es läuft gerade ein Update. Bitte warte, bis es fertig ist.' });
       audit(who, `github ${s.container} ${repo}@${branch}`);
+      if (s.site) { // Domain mit eigenem Repository: gleich holen, bauen und umschalten
+        const done = await sites.deploy(s.site, { repo, branch, port: sites.get(s.site).own.port }).then((o) => ({ ok: true, output: o.slice(-4000), github: { repo, branch } }), (e) => ({ ok: false, error: e.message, output: (e.log ?? [e.message]).join('\n').slice(-4000) }));
+        return send(res, 200, done);
+      }
       let output = '';
       if (s.dir) { // im Projektordner auf das neue Repository und den Branch umstellen (ohne Shell, die Werte sind geprüft)
         const url = `https://github.com/${repo}.git`;
-        const run = (args) => new Promise((ok) => { const p = spawn('git', args, { cwd: s.dir, timeout: 120_000 }); let o = ''; p.stdout.on('data', (d) => { o += d; }); p.stderr.on('data', (d) => { o += d; }); p.on('error', (e) => ok({ code: -1, o: e.message })); p.on('close', (code) => ok({ code, o })); });
         for (const args of [['remote', 'set-url', 'origin', url], ['fetch', 'origin', branch], ['checkout', '-f', '-B', branch, `origin/${branch}`]]) {
-          const r = await run(args); output += `$ git ${args.join(' ')}\n${r.o}`;
+          const r = await run('git', args, { cwd: s.dir }); output += `$ git ${args.join(' ')}\n${r.out}`;
           if (r.code !== 0) return send(res, 200, { ok: false, output: output.slice(-3000), error: 'Das Umstellen im Projektordner hat nicht geklappt. Die Einstellung wurde nicht gespeichert.' });
         }
       } else output = 'Kein Projektordner (dir) eingetragen: Es wird nur der GitHub-Vergleich umgestellt.';

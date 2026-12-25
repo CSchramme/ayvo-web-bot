@@ -1,18 +1,22 @@
 // Werkzeuge für Ayvo AI (nur Team): Websuche, Seite lesen, Rechnen, Uhrzeit, Discord-Zahlen.
 // Anbieterunabhängig: Das Modell schreibt <tool>{"name":...,"args":{...}}</tool>, der Server führt es aus und gibt das Ergebnis zurück.
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { lookup } from 'node:dns';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { BlockList, isIP } from 'node:net';
+import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import { ayvoChat } from './aihub.js';
 
-const MAX_STEPS = 5;
+const MAX_STEPS = 5, MAX_AT_ONCE = 4;
 const UA = 'Mozilla/5.0 (compatible; AyvoAI/1.0)';
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n)} …` : s);
 
 export const TOOL_PROMPT = `
 
-Du hast Werkzeuge. Brauchst du eines, antworte NUR mit genau einem Aufruf und sonst nichts:
+Du hast Werkzeuge. Brauchst du eines, antworte NUR mit dem Aufruf und sonst nichts:
 <tool>{"name":"NAME","args":{...}}</tool>
-Du bekommst das Ergebnis als nächste Nachricht und kannst weitere Aufrufe machen (höchstens ${MAX_STEPS}). Antwortest du ohne Aufruf, ist das deine endgültige Antwort an die Person.
+Brauchst du mehrere, die nicht voneinander abhängen, schreib bis zu ${MAX_AT_ONCE} Aufrufe untereinander, sie laufen gleichzeitig.
+Du bekommst die Ergebnisse als nächste Nachricht und kannst weitere Runden machen (höchstens ${MAX_STEPS}). Antwortest du ohne Aufruf, ist das deine endgültige Antwort an die Person.
 Werkzeuge:
 - websuche {"query":"..."}: sucht im Web (Titel, Link, Auszug). Nutze sie für alles Aktuelle oder Unsichere.
 - lies_seite {"url":"https://..."}: lädt eine Webseite als Text.
@@ -22,31 +26,55 @@ Werkzeuge:
 Erfinde keine Suchergebnisse. Nenne bei Antworten aus dem Web am Ende die Quellen als Links.`;
 
 // ---------- Schutz: nur öffentliche Adressen laden ----------
+const INTERN = new BlockList();
+for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3]]) INTERN.addSubnet(net, bits, 'ipv4');
+// IPv6: öffentlich ist nur 2000::/3. Alles andere fällt weg, auch verpackte IPv4-Adressen wie ::ffff:7f00:1 oder 64:ff9b::7f00:1
+const OPEN6 = new BlockList(); OPEN6.addSubnet('2000::', 3, 'ipv6');
+for (const [net, bits] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]]) INTERN.addSubnet(net, bits, 'ipv6');
 const priv = (ip) => {
-  if (isIP(ip) === 6) { const v = ip.toLowerCase(); return v === '::1' || v === '::' || /^(fc|fd|fe[89ab])/.test(v) || (v.startsWith('::ffff:') && priv(v.slice(7))); }
-  const [a, b] = ip.split('.').map(Number);
-  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  const v = isIP(ip);
+  return v === 4 ? INTERN.check(ip, 'ipv4') : v === 6 ? !OPEN6.check(ip, 'ipv6') || INTERN.check(ip, 'ipv6') : true;
 };
-async function publicUrl(u) {
+const blocked = () => new Error('Diese Adresse ist nicht erreichbar.');
+function publicUrl(u) {
   const x = new URL(u);
   if (!/^https?:$/.test(x.protocol)) throw new Error('Nur http- und https-Adressen.');
   if (x.username || x.password) throw new Error('Adressen mit Zugangsdaten sind nicht erlaubt.');
-  const ips = isIP(x.hostname.replace(/^\[|\]$/g, '')) ? [x.hostname.replace(/^\[|\]$/g, '')] : (await lookup(x.hostname, { all: true })).map((r) => r.address);
-  if (!ips.length || ips.some(priv)) throw new Error('Diese Adresse ist nicht erreichbar.');
+  const host = x.hostname.replace(/^\[|\]$/g, '');
+  if (isIP(host) && priv(host)) throw blocked();
   return x;
 }
-/** Lädt eine Seite, folgt höchstens 3 Weiterleitungen (jede wird neu geprüft), liest höchstens 1 MB. */
-async function get(u, extra = {}) {
+/** Namensauflösung der Verbindung selbst: Geprüft wird genau die Adresse, mit der verbunden wird. So kann ein Name nicht nach der Prüfung umspringen. */
+function safeLookup(host, opts, cb) {
+  lookup(host, { ...opts, all: true }, (err, list) => {
+    if (err) return cb(err);
+    if (!list.length || list.some((r) => priv(r.address))) return cb(blocked());
+    return opts.all ? cb(null, list) : cb(null, list[0].address, list[0].family);
+  });
+}
+const UNZIP = { gzip: createGunzip, 'x-gzip': createGunzip, br: createBrotliDecompress, deflate: createInflate };
+/** Ein Abruf ohne Weiterleitungen, höchstens 1 MB Text und 10 Sekunden insgesamt. */
+const load = (x) => new Promise((resolve, reject) => {
+  const signal = AbortSignal.timeout(10_000);
+  const req = (x.protocol === 'https:' ? httpsRequest : httpRequest)(x, { agent: false, lookup: safeLookup, signal, headers: { 'User-Agent': UA, 'Accept-Language': 'de,en;q=0.8', 'Accept-Encoding': 'gzip, br' } }, (res) => {
+    const out = (body) => { resolve({ status: res.statusCode, headers: res.headers, body }); req.destroy(); };
+    if (res.statusCode >= 300) return out('');
+    const unzip = UNZIP[res.headers['content-encoding']]?.(), src = unzip ? res.pipe(unzip) : res;
+    const parts = []; let size = 0;
+    const done = () => out(Buffer.concat(parts).toString('utf8'));
+    src.on('data', (d) => { parts.push(d); size += d.length; if (size >= 1_000_000) { src.pause(); done(); } });
+    src.on('end', done); src.on('error', reject); res.on('error', reject);
+  });
+  req.on('error', (err) => reject(signal.aborted ? new Error('Die Seite hat nicht rechtzeitig geantwortet.') : err)); req.end();
+});
+/** Lädt eine Seite und folgt höchstens 3 Weiterleitungen, jede wird neu geprüft. */
+async function get(u) {
   let url = u;
   for (let i = 0; i < 4; i++) {
-    const x = await publicUrl(url);
-    const r = await fetch(x, { redirect: 'manual', signal: AbortSignal.timeout(10_000), headers: { 'User-Agent': UA, 'Accept-Language': 'de,en;q=0.8', ...extra } });
-    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { url = new URL(r.headers.get('location'), x).href; continue; }
-    if (!r.ok) throw new Error(`Die Seite antwortet mit ${r.status}.`);
-    const reader = r.body.getReader(); const parts = []; let size = 0;
-    while (size < 1_000_000) { const { done, value } = await reader.read(); if (done) break; parts.push(value); size += value.length; }
-    reader.cancel().catch(() => {});
-    return { url, type: r.headers.get('content-type') ?? '', text: Buffer.concat(parts).toString('utf8') };
+    const x = publicUrl(url), r = await load(x);
+    if (r.status >= 300 && r.status < 400 && r.headers.location) { url = new URL(r.headers.location, x).href; continue; }
+    if (r.status < 200 || r.status >= 300) throw new Error(`Die Seite antwortet mit ${r.status}.`);
+    return { url, type: r.headers['content-type'] ?? '', text: r.body };
   }
   throw new Error('Zu viele Weiterleitungen.');
 }
@@ -85,22 +113,32 @@ const TOOLS = {
   discord_zahlen: { label: () => 'Fragt Discord-Zahlen ab', run: async (a, ctx) => JSON.stringify(await ctx.stats()) },
 };
 
-/** Chat mit Werkzeugen. Gibt { text, model, tokens, steps } zurück. Fehler eines Werkzeugs gehen als Text ans Modell zurück. */
-export async function chatWithTools(body, ctx, budget = Infinity) {
+/** Führt einen Aufruf aus. Fehler werden zu Text fürs Modell, damit es anders weitermachen kann. */
+async function runTool(raw, ctx, max) {
+  let call; try { call = JSON.parse(raw); } catch { call = {}; }
+  const tool = Object.hasOwn(TOOLS, call.name) ? TOOLS[call.name] : null, args = call.args && typeof call.args === 'object' ? call.args : {};
+  if (!tool) return { text: `Unbekanntes Werkzeug. Es gibt: ${Object.keys(TOOLS).join(', ')}.` };
+  const step = { label: tool.label(args), ok: true };
+  let text; try { text = clip(await tool.run(args, ctx), max); } catch (err) { text = `Fehler: ${err.message}`; step.ok = false; }
+  return { text: `[Ergebnis von ${call.name}]\n${text}`, step };
+}
+/** Chat mit Werkzeugen. Gibt { text, model, tokens, steps } zurück. lease = reservierter Anteil am Tageslimit (ayvoai.js), wächst mit jeder Runde.
+ *  onTokens meldet den Verbrauch jeder Runde, damit er auch zählt, wenn eine spätere Runde scheitert. */
+export async function chatWithTools(body, ctx, lease, onTokens = () => {}) {
   const msgs = [...body.messages]; let tokens = 0; const steps = [];
   for (let i = 0; i <= MAX_STEPS; i++) {
-    const left = budget - tokens; // Limit der Person: kein weiterer Schritt, wenn nichts mehr übrig ist
-    if (i > 0 && left < 400) return { text: 'Dein Token-Limit reicht für weitere Schritte nicht mehr. Hier ist der bisherige Stand der Recherche.', model: body.model, tokens, steps };
-    const r = await ayvoChat({ ...body, messages: msgs }, TOOL_PROMPT, Number.isFinite(left) ? Math.max(64, Math.min(2000, left)) : 0);
-    tokens += r.tokens;
-    const m = /<tool>\s*(\{[\s\S]*?\})\s*<\/tool>/.exec(r.text);
-    if (!m || i === MAX_STEPS) return { text: r.text.replace(/<tool>[\s\S]*?<\/tool>/g, '').trim() || 'Ich konnte dazu keine Antwort finden.', model: r.model, tokens, steps };
-    let call; try { call = JSON.parse(m[1]); } catch { call = {}; }
-    const tool = TOOLS[call.name], args = call.args && typeof call.args === 'object' ? call.args : {};
-    let result;
-    if (!tool) result = `Unbekanntes Werkzeug. Es gibt: ${Object.keys(TOOLS).join(', ')}.`;
-    else { try { result = clip(await tool.run(args, ctx), 7000); steps.push({ label: tool.label(args), ok: true }); } catch (err) { result = `Fehler: ${err.message}`; steps.push({ label: tool.label(args), ok: false }); } }
-    msgs.push({ role: 'assistant', content: m[0] }, { role: 'user', content: `[Ergebnis von ${call.name}]\n${result}` });
+    const inTok = Math.ceil((msgs.reduce((n, m) => n + m.content.length, 0) + TOOL_PROMPT.length + 500) / 4);
+    const left = lease ? lease.free() - tokens - inTok : Infinity; // Limit der Person: keine weitere Runde, wenn nichts mehr übrig ist
+    if (i > 0 && left < 300) return { text: 'Dein Token-Limit reicht für weitere Schritte nicht mehr. Hier ist der bisherige Stand der Recherche.', model: body.model, tokens, steps };
+    const maxOut = Number.isFinite(left) ? Math.max(64, Math.min(2000, left)) : 0;
+    lease?.set(tokens + inTok + maxOut);
+    const r = await ayvoChat({ ...body, messages: msgs }, TOOL_PROMPT, maxOut);
+    tokens += r.tokens; onTokens(r.tokens);
+    const calls = [...r.text.matchAll(/<tool>\s*(\{[\s\S]*?\})\s*<\/tool>/g)].slice(0, MAX_AT_ONCE);
+    if (!calls.length || i === MAX_STEPS) return { text: r.text.replace(/<tool>[\s\S]*?<\/tool>/g, '').trim() || 'Ich konnte dazu keine Antwort finden.', model: r.model, tokens, steps };
+    const results = await Promise.all(calls.map((m) => runTool(m[1], ctx, Math.floor(7000 / calls.length)))); // eine Nachricht fasst höchstens 8000 Zeichen
+    steps.push(...results.map((x) => x.step).filter(Boolean));
+    msgs.push({ role: 'assistant', content: calls.map((m) => m[0]).join('\n') }, { role: 'user', content: results.map((x) => x.text).join('\n\n') });
   }
 }
-export const _test = { priv, calc, strip, publicUrl };
+export const _test = { priv, calc, strip, publicUrl, get, safeLookup };

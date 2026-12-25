@@ -8,3 +8,6 @@ desktop/dist/
 serverpanel/.env
 serverpanel/services.json
 serverpanel/data/
+
+# Domains mit eigenem Repository (von der Server-Verwaltung geklont)
+sites/

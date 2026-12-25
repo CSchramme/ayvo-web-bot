@@ -18,11 +18,12 @@ export function isStaff(member) {
   const support = member.guild.channels.cache.get(state.channels.support);
   return (support ? member.permissionsIn(support) : member.permissions).has(PermissionFlagsBits.ManageThreads);
 }
-/** Ticket-Kategorien, die jemand sieht: null = alle. Reine Developer sehen nur Fehler- und Technik-Tickets. */
+/** Ticket-Kategorien, die jemand sieht: null = alle. Reine Developer und Cyber Security sehen nur Fehler- und Technik-Tickets. */
 export function ticketScope(member) {
   const has = (k) => member.roles.cache.has(state.roles[k]);
-  const full = member.permissions.has(PermissionFlagsBits.Administrator) || STAFF.some((k) => !DEV_ROLES.includes(k) && has(k));
-  return !full && DEV_ROLES.some(has) ? DEV_TICKET_TYPES : null;
+  const tech = [...DEV_ROLES, 'securityLead', 'security'];
+  const full = member.permissions.has(PermissionFlagsBits.Administrator) || STAFF.some((k) => !tech.includes(k) && has(k));
+  return !full && tech.some(has) ? DEV_TICKET_TYPES : null;
 }
 export const visible = (scope, t) => !scope || scope.includes(t.type);
 
@@ -44,7 +45,7 @@ export async function activeTeam(guild, t) {
   }
   return team;
 }
-const openLoad = (id) => Object.values(state.tickets).filter((t) => t.claimedBy === id && !t.closedAt).length;
+const openLoad = (id) => Object.values(state.tickets).filter((t) => t.claimedBy === id && !t.closedAt && t.type !== 'beta').length;
 
 const log = (guild, payload) => guild.channels.cache.get(state.channels.ticketLog)?.send(payload).catch(console.error);
 const threadOf = (client, id) => client.channels.fetch(id).catch(() => null);
@@ -52,10 +53,14 @@ const threadOf = (client, id) => client.channels.fetch(id).catch(() => null);
 // state.tickets[threadId] bleibt nach dem Schließen als Verlauf für das Team-Panel erhalten (closedAt gesetzt).
 // shortcut: alle Tickets liegen in data/state.json, bei vielen tausend Tickets auf eine Datenbank umstellen.
 
-/** Offenes Ticket eines Users. Gelöschte/archivierte Threads werden als geschlossen markiert. */
+/** Darf dieses Ticket führen: das Support-Team, bei Beta-Gesprächen auch die zuständige Person (sie muss nicht im Support sein). */
+const runs = (m, t) => isStaff(m) || (t.type === 'beta' && t.claimedBy === m.id);
+const BETA_FIXED = 'Beta-Gespräche gehören zur Bewerbung. Wer zuständig ist, ändert die Leitung mit /beta zuteilen oder im Team-Panel unter Beta.';
+
+/** Offenes Ticket eines Users (Beta-Gespräche zählen nicht, sonst könnte die Person kein Support-Ticket öffnen). Gelöschte/archivierte Threads werden als geschlossen markiert. */
 async function openTicketOf(client, userId) {
   for (const [id, t] of Object.entries(state.tickets)) {
-    if (t.user !== userId || t.closedAt) continue;
+    if (t.user !== userId || t.closedAt || t.type === 'beta') continue;
     const thread = await threadOf(client, id);
     if (thread && !thread.archived) return thread;
     Object.assign(t, { closedAt: Date.now(), closedByName: 'System (Thread archiviert)' });
@@ -200,6 +205,53 @@ export async function openWebThread(guild, { name, email, label, subject, messag
   return ticket;
 }
 
+/** Beta-Gespräch: privater Thread zwischen der zuständigen Person und dem Bewerber. Läuft als Ticket mit (Verlauf, /close, DM bei Antwort), ohne Ping an den Support. */
+export async function openBetaThread(guild, member, lead) {
+  const num = String(++state.ticketCount).padStart(4, '0');
+  save();
+  const thread = await guild.channels.cache.get(state.channels.support).threads.create({
+    name: dotName(`${num} · Beta · ${member.user.username}`, 'work'), type: ChannelType.PrivateThread, invitable: false,
+    autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek, reason: `Beta-Gespräch ${num}`,
+  });
+  state.tickets[thread.id] = {
+    num, type: 'beta', subject: 'Deine Beta-Bewerbung', details: '', createdAt: Date.now(),
+    user: member.id, userName: member.displayName, userTag: member.user.username, userAvatar: member.user.displayAvatarURL({ size: 64 }),
+    claimedBy: lead.id, claimedByName: lead.displayName, claimedAt: Date.now(),
+  };
+  save();
+  await thread.members.add(member.id);
+  await thread.members.add(lead.id).catch(() => {});
+  await thread.send(card({
+    sections: [`## ${em('beta')} Deine Beta-Bewerbung\nHallo <@${member.id}>! <@${lead.id}> aus dem Ayvo Team betreut deine Bewerbung und schreibt hier mit dir. Fragen zur Beta kannst du direkt hier stellen.`],
+    rows: [new ActionRowBuilder().addComponents(button('ticket:close', 'Gespräch beenden', 'schloss'))],
+    mentions: { users: [member.id, lead.id] },
+  }));
+  return thread;
+}
+
+/** Offener Thread eines Beta-Gesprächs oder null (geschlossen, gelöscht oder archiviert). */
+export async function betaThread(client, id) {
+  const t = state.tickets[id];
+  if (!t || t.closedAt) return null;
+  const thread = await threadOf(client, id);
+  if (!thread) { Object.assign(t, { closedAt: Date.now(), closedByName: 'System (Thread gelöscht)' }); save(); }
+  if (thread?.archived) await thread.setArchived(false).catch(() => {}); // nach einer Woche Ruhe archiviert Discord von selbst
+  return thread;
+}
+
+/** Beta-Gespräch an eine andere Person geben: neue dazu, bisherige raus, im Thread Bescheid sagen. */
+export async function moveBetaThread(client, id, lead) {
+  const t = state.tickets[id];
+  if (!t || t.closedAt || t.claimedBy === lead.id) return;
+  const before = t.claimedBy;
+  Object.assign(t, { claimedBy: lead.id, claimedByName: lead.displayName, claimedAt: Date.now() });
+  save();
+  const thread = await betaThread(client, id);
+  await thread?.members.add(lead.id).catch(() => {});
+  if (before) await thread?.members.remove(before).catch(() => {});
+  await thread?.send({ content: `${em('beta')} Ab jetzt betreut dich <@${lead.id}>.`, allowedMentions: { users: [lead.id] } }).catch(console.error);
+}
+
 /** Offenes Ticket eines Users (für die Website ohne Interaction). */
 export const openTicketFor = (client, userId) => openTicketOf(client, userId);
 
@@ -219,6 +271,7 @@ export async function createTicket(i, type) {
 export async function claim(client, id, member) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
+  if (t.type === 'beta') return BETA_FIXED;
   if (t.claimedBy) return `Bereits übernommen von ${t.claimedByName}.`;
   Object.assign(t, { claimedBy: member.id, claimedByName: member.displayName, claimedAt: Date.now() });
   save();
@@ -234,6 +287,7 @@ von <@${member.id}> · <#${id}>`] }));
 export async function assign(client, id, actor, targetId) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
+  if (t.type === 'beta') return BETA_FIXED;
   if (t.claimedBy === targetId) return `Das Ticket liegt schon bei ${t.claimedByName}.`;
   if (t.claimedBy && t.claimedBy !== actor.id && !actor.permissions.has(PermissionFlagsBits.ManageGuild)) {
     return `Nur ${t.claimedByName} oder das Management kann das Ticket weitergeben.`;
@@ -258,6 +312,7 @@ export async function assign(client, id, actor, targetId) {
 export async function unclaim(client, id, member) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
+  if (t.type === 'beta') return BETA_FIXED;
   if (!t.claimedBy) return 'Das Ticket hat noch niemand übernommen.';
   if (t.claimedBy !== member.id && !member.permissions.has(PermissionFlagsBits.ManageGuild)) {
     return `Nur ${t.claimedByName} oder das Management kann das Ticket freigeben.`;
@@ -351,8 +406,8 @@ export async function reply(client, id, member, text) {
   });
   // Als Karte wie die übrigen Bot-Nachrichten. Erwähnt wird nur, wer im Text als <@id> steht (nie @everyone oder Rollen).
   const users = [...new Set([...text.matchAll(/<@!?(\d{17,20})>/g)].map((x) => x[1]))].slice(0, 20);
-  await noteTeamReply(thread.guild, id);
-  await thread.send(card({ sections: [`**${member.displayName}** · Ayvo Support
+  if (t.type !== 'beta') await noteTeamReply(thread.guild, id);
+  await thread.send(card({ sections: [`**${member.displayName}** · ${t.type === 'beta' ? 'Ayvo Beta-Team' : 'Ayvo Support'}
 ${withEmojis(text)}`], mentions: { users } }));
   notifyOwner(thread, t, member.displayName, text).catch(console.error);
   return null;
@@ -361,7 +416,7 @@ ${withEmojis(text)}`], mentions: { users } }));
 // ---------- Auslastung beim Öffnen: wie viel los ist und wie lange eine erste Antwort meist dauert ----------
 const mins = (ms) => { const m = Math.max(1, Math.round(ms / 60_000)); return m >= 90 ? `${Math.round(m / 60)} Stunden` : `${m} Minuten`; };
 export function waitText(active) {
-  const all = Object.values(state.tickets).filter((x) => x.type !== 'apply');
+  const all = Object.values(state.tickets).filter((x) => !['apply', 'beta'].includes(x.type));
   const open = all.filter((x) => !x.closedAt).length;
   // Median der letzten 20 ersten Antworten aus dem Team (Discord oder Panel); erst ab drei Werten
   const times = all.filter((x) => x.firstReplyAt).sort((a, b) => b.createdAt - a.createdAt).slice(0, 20).map((x) => x.firstReplyAt - x.createdAt).sort((a, b) => a - b);
@@ -377,11 +432,11 @@ export async function closeCommand(i) {
   if (t.closedAt) return i.reply(ephemeral(`${em('info')} Dieses Ticket ist bereits geschlossen.`));
   const reason = i.options.getString('grund')?.trim() || null;
   if (i.commandName === 'close') {
-    if (i.user.id !== t.user && !isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Nur der Ersteller oder das Support-Team kann das Ticket schließen.`));
+    if (i.user.id !== t.user && !runs(i.member, t)) return i.reply(ephemeral(`${em('schloss')} Nur der Ersteller oder das Support-Team kann das Ticket schließen.`));
     await i.reply(ephemeral(`${em('schloss')} Ticket wird geschlossen.`)); // vorher antworten: danach ist der Thread archiviert
     return close(i.client, i.channelId, i.member, reason);
   }
-  if (!isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Das kann nur das Support-Team.`));
+  if (!runs(i.member, t)) return i.reply(ephemeral(`${em('schloss')} Das kann nur das Support-Team.`));
   return i.reply(closeRequestCard(t, i.member.displayName, reason));
 }
 
@@ -460,7 +515,7 @@ export async function ticketCommand(i) {
 
 export async function closeTicket(i) {
   const t = state.tickets[i.channelId];
-  if (t && i.user.id !== t.user && !isStaff(i.member)) {
+  if (t && i.user.id !== t.user && !runs(i.member, t)) {
     return i.reply(ephemeral(`${em('schloss')} Nur der Ersteller oder das Support-Team kann das Ticket schließen.`));
   }
   await i.deferUpdate();

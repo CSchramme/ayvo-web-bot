@@ -4,13 +4,13 @@
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const SAFE = /^https?:\/\/[^\s"'<>]+$/i;
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
-const C = { bg: '#050507', card: '#0d0e12', edge: '#23242b', text: '#c9ccd2', head: '#f8f9fc', mute: '#7f858d', link: '#e6e8ee' };
+const C = { bg: '#0d0e12', card: '#17181d', text: '#d6d7dc', head: '#ffffff', mute: '#9d9fa9', link: '#ffffff' };
 
 const inline = (s) => esc(s)
   .replace(/\*\*([^*]+)\*\*/g, `<strong style="color:${C.head};font-weight:600">$1</strong>`)
   .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => (SAFE.test(u.replace(/&amp;/g, '&')) ? `<a href="${u}" style="color:${C.link};text-decoration:underline">${t}</a>` : t));
 
-const button = (label, url) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 8px"><tr><td bgcolor="#f2f3f6" style="border-radius:999px;background:linear-gradient(155deg,#ffffff,#dfe3ea)"><a href="${url}" style="display:inline-block;padding:15px 30px;font:600 16px/1 ${FONT};color:#090a0e;text-decoration:none;border-radius:999px">${esc(label)}</a></td></tr></table>`;
+const button = (label, url) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 8px"><tr><td bgcolor="#ffffff" style="border-radius:999px;background:#ffffff"><a href="${url}" style="display:inline-block;padding:15px 30px;font:600 16px/1 ${FONT};color:#0d0e12;text-decoration:none;border-radius:999px">${esc(label)}</a></td></tr></table>`;
 
 /** Markdown-Text -> HTML-Bausteine für den Mailkörper. Zeilen ohne Leerzeile dazwischen bleiben ein Absatz (mit Zeilenumbruch). */
 export function body(text) {
@@ -52,9 +52,8 @@ export function render({ title, text, bodyHtml = '', preheader = '', site, unsub
 <tr><td style="padding:0 6px 22px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td style="padding-right:12px"><img src="${esc(logo)}" width="34" alt="" style="display:block;border:0;height:auto"></td>
 <td style="font:400 16px/1 ${FONT};letter-spacing:0.34em;color:${C.head}">AYVO</td></tr></table></td></tr>
-<tr><td bgcolor="${C.card}" style="background:${C.card};border:1px solid ${C.edge};border-radius:24px;overflow:hidden">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="3" bgcolor="#5b7be0" style="height:3px;font-size:0;line-height:0;background:linear-gradient(90deg,#3c64dc,#8a5ae6)">&nbsp;</td></tr>
-<tr><td style="padding:36px 34px 30px">
+<tr><td bgcolor="${C.card}" style="background:${C.card};border-radius:28px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:36px 34px 30px">
 <h1 style="margin:0 0 22px;font:650 28px/1.2 ${FONT};letter-spacing:-0.02em;color:${C.head}">${esc(title)}</h1>
 ${bodyHtml || body(text)}
 </td></tr></table></td></tr>

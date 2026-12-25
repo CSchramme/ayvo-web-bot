@@ -35,57 +35,46 @@ const r2 = (n) => Math.round(n * 100) / 100;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- Darstellung ohne 3D (gezeichnet): Ersatz, wenn WebGL oder das Modell fehlt ----------
-let uid = 0;
-const mix = (hex, to, t) => { const a = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); const b = [1, 3, 5].map((i) => parseInt(to.slice(i, i + 2), 16)); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`; };
 const TILES = [['bulb', 'Licht', 1], ['thermo', 'Klima', 0], ['blinds', 'Beschattung', 0], ['scene', 'Szenen', 0], ['zap', 'Energie', 0], ['lock', 'Sicherheit', 0]];
-function defs(id, hex) {
-  return `<defs>
-    <linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mix(hex, '#ffffff', 0.38)}"/><stop offset=".48" stop-color="${hex}"/><stop offset="1" stop-color="${mix(hex, '#000000', 0.42)}"/></linearGradient>
-    <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".4" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity=".18"/></linearGradient>
-    <radialGradient id="${id}s" cx=".15" cy="0" r="1.2"><stop offset="0" stop-color="#23272d"/><stop offset=".7" stop-color="#090a0c"/></radialGradient>
-    <filter id="${id}f" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="14"/></filter>
-  </defs>`;
-}
-function displayG(id, mount, extras = []) {
+// Flach gezeichnet wie die App: Gehäuse in der gewählten Farbe, dünne helle Kante, aktive Kachel in Pastell
+const EDGE = 'rgba(255,255,255,.2)';
+function displayG(hex, mount, extras = []) {
   const tiles = TILES.map(([ic, name, on], i) => {
     const x = 58 + (i % 3) * 104, y = 124 + Math.floor(i / 3) * 52;
-    return `<g><rect x="${x}" y="${y}" width="96" height="44" rx="10" fill="rgba(255,255,255,${on ? 0.13 : 0.045})" stroke="rgba(255,255,255,${on ? 0.2 : 0.07})"/>
-      <g transform="translate(${x + 10} ${y + 13}) scale(.75)" fill="none" stroke="${on ? '#fff' : '#8c929a'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[ic]}</g>
-      <text x="${x + 34}" y="${y + 26}" fill="${on ? '#fff' : '#b6bbc2'}" font-size="10.5" font-weight="600">${name}</text></g>`;
+    return `<g><rect x="${x}" y="${y}" width="96" height="44" rx="13" fill="${on ? '#f5c04e' : '#17181d'}"/>
+      <g transform="translate(${x + 10} ${y + 13}) scale(.75)" fill="none" stroke="${on ? '#0d0e12' : '#9d9fa9'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[ic]}</g>
+      <text x="${x + 31}" y="${y + 26}" fill="${on ? '#0d0e12' : '#d6d7dc'}" font-size="9.8" font-weight="600">${name}</text></g>`;
   }).join('');
   let foot = '';
-  if (mount === 'wand') foot = `<rect x="44" y="40" width="332" height="224" rx="26" fill="#000" opacity=".6" filter="url(#${id}f)"/>`;
-  if (mount === 'fuss') foot = `<ellipse cx="210" cy="322" rx="110" ry="9" fill="#000" opacity=".55" filter="url(#${id}f)"/>
-    <rect x="190" y="248" width="40" height="66" rx="8" fill="url(#${id}b)"/><rect x="130" y="306" width="160" height="14" rx="7" fill="url(#${id}b)"/><rect x="130" y="306" width="160" height="14" rx="7" fill="none" stroke="url(#${id}r)"/>`;
-  if (extras.includes('kabel') && mount === 'wand') foot += `<rect x="199" y="250" width="22" height="62" rx="7" fill="url(#${id}b)"/><rect x="199.5" y="250.5" width="21" height="61" rx="6.5" fill="none" stroke="url(#${id}r)"/>`;
-  return `${foot}<rect x="30" y="20" width="360" height="232" rx="26" fill="url(#${id}b)"/><rect x="30.5" y="20.5" width="359" height="231" rx="25.5" fill="none" stroke="url(#${id}r)"/>
-    <rect x="46" y="36" width="328" height="200" rx="14" fill="url(#${id}s)" stroke="rgba(255,255,255,.08)"/>
-    <text class="clk" x="62" y="88" fill="#eceef1" font-size="40" font-weight="300" letter-spacing="-1">21:40</text>
-    <text x="64" y="108" fill="#8c929a" font-size="11">Zuhause</text>
-    <rect x="262" y="58" width="48" height="22" rx="11" fill="#e6e8eb"/><text x="286" y="73" fill="#0b0c0e" font-size="10" font-weight="700" text-anchor="middle">Abend</text>
-    <rect x="316" y="58" width="44" height="22" rx="11" fill="none" stroke="rgba(255,255,255,.14)"/><text x="338" y="73" fill="#8c929a" font-size="10" text-anchor="middle">Nacht</text>${tiles}`;
+  if (mount === 'fuss') foot = `<rect x="190" y="248" width="40" height="66" rx="8" fill="${hex}"/><rect x="130" y="306" width="160" height="14" rx="7" fill="${hex}"/><rect x="130" y="306" width="160" height="14" rx="7" fill="none" stroke="${EDGE}"/>`;
+  if (extras.includes('kabel') && mount === 'wand') foot += `<rect x="199" y="250" width="22" height="62" rx="7" fill="${hex}"/><rect x="199.5" y="250.5" width="21" height="61" rx="6.5" fill="none" stroke="${EDGE}"/>`;
+  return `${foot}<rect x="30" y="20" width="360" height="232" rx="26" fill="${hex}"/><rect x="30.5" y="20.5" width="359" height="231" rx="25.5" fill="none" stroke="${EDGE}"/>
+    <rect x="46" y="36" width="328" height="200" rx="14" fill="#0d0e12" stroke="rgba(255,255,255,.08)"/>
+    <text class="clk" x="62" y="88" fill="#ffffff" font-size="40" font-weight="700" letter-spacing="-1">21:40</text>
+    <text x="64" y="108" fill="#9d9fa9" font-size="11">Zuhause</text>
+    <rect x="262" y="58" width="48" height="22" rx="11" fill="#ffffff"/><text x="286" y="73" fill="#0d0e12" font-size="10" font-weight="700" text-anchor="middle">Abend</text>
+    <rect x="316" y="58" width="44" height="22" rx="11" fill="#22242b"/><text x="338" y="73" fill="#d6d7dc" font-size="10" text-anchor="middle">Nacht</text>${tiles}`;
 }
-function wallG(id) {
-  return `<rect x="84" y="128" width="252" height="86" rx="14" fill="#000" opacity=".5" filter="url(#${id}f)"/>
-    <rect x="80" y="116" width="260" height="86" rx="14" fill="url(#${id}b)"/><rect x="80.5" y="116.5" width="259" height="85" rx="13.5" fill="none" stroke="url(#${id}r)"/>
+function wallG(hex) {
+  return `
+    <rect x="80" y="116" width="260" height="86" rx="14" fill="${hex}"/><rect x="80.5" y="116.5" width="259" height="85" rx="13.5" fill="none" stroke="${EDGE}"/>
     <rect x="104" y="150" width="212" height="8" rx="4" fill="#000" opacity=".28"/><rect x="104" y="150" width="212" height="8" rx="4" fill="none" stroke="rgba(255,255,255,.18)"/>
     <circle cx="106" cy="134" r="5" fill="#000" opacity=".35"/><circle cx="314" cy="134" r="5" fill="#000" opacity=".35"/><circle cx="106" cy="184" r="5" fill="#000" opacity=".35"/><circle cx="314" cy="184" r="5" fill="#000" opacity=".35"/>`;
 }
-function standG(id) { // Seitenansicht: schräge Stütze mit Ablage, flache Grundplatte
-  return `<ellipse cx="210" cy="296" rx="130" ry="10" fill="#000" opacity=".55" filter="url(#${id}f)"/>
-    <path d="M156 268 L206 268 L252 112 L206 112 Z" fill="url(#${id}b)" stroke="url(#${id}b)" stroke-width="16" stroke-linejoin="round"/>
-    <rect x="196" y="96" width="92" height="18" rx="9" fill="url(#${id}b)"/><rect x="196.5" y="96.5" width="91" height="17" rx="8.5" fill="none" stroke="url(#${id}r)"/>
-    <rect x="96" y="268" width="228" height="24" rx="12" fill="url(#${id}b)"/><rect x="96.5" y="268.5" width="227" height="23" rx="11.5" fill="none" stroke="url(#${id}r)"/>`;
+function standG(hex) { // Seitenansicht: schräge Stütze mit Ablage, flache Grundplatte
+  return `<path d="M156 268 L206 268 L252 112 L206 112 Z" fill="${hex}" stroke="${hex}" stroke-width="16" stroke-linejoin="round"/>
+    <rect x="196" y="96" width="92" height="18" rx="9" fill="${hex}"/><rect x="196.5" y="96.5" width="91" height="17" rx="8.5" fill="none" stroke="${EDGE}"/>
+    <rect x="96" y="268" width="228" height="24" rx="12" fill="${hex}"/><rect x="96.5" y="268.5" width="227" height="23" rx="11.5" fill="none" stroke="${EDGE}"/>`;
 }
 function art(kind, fin, mount, label = '', extras = []) {
-  const id = `a${++uid}`, hex = FINISH[fin].hex;
+  const hex = FINISH[fin].hex;
   let g;
-  if (kind === 'display') g = displayG(id, mount, extras);
-  else if (kind === 'wall') g = wallG(id);
-  else if (kind === 'stand') g = standG(id);
-  else g = `<g transform="translate(-15 153) scale(.36)">${wallG(id)}</g><g transform="translate(109 100) scale(.5)">${displayG(id, 'ohne')}</g><g transform="translate(270 108) scale(.4)">${standG(id)}</g>`;
+  if (kind === 'display') g = displayG(hex, mount, extras);
+  else if (kind === 'wall') g = wallG(hex);
+  else if (kind === 'stand') g = standG(hex);
+  else g = `<g transform="translate(-15 153) scale(.36)">${wallG(hex)}</g><g transform="translate(109 100) scale(.5)">${displayG(hex, 'ohne')}</g><g transform="translate(270 108) scale(.4)">${standG(hex)}</g>`;
   const tall = kind !== 'display' || mount === 'fuss' || (extras.includes('kabel') && mount === 'wand');
-  return `<svg class="art" viewBox="0 0 420 ${tall ? 336 : 284}" role="img" aria-label="${esc(label)}" focusable="false">${defs(id, hex)}${g}</svg>`;
+  return `<svg class="art" viewBox="0 0 420 ${tall ? 336 : 284}" role="img" aria-label="${esc(label)}" focusable="false">${g}</svg>`;
 }
 const tick = () => document.querySelectorAll('.clk').forEach((t) => { t.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); });
 

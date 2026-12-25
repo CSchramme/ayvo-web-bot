@@ -581,8 +581,8 @@ function mdBlocks(text) {
 function message(m) {
   let name = m.author.name;
   let text = m.text;
-  // Antworten aus dem Panel postet der Bot als "Name · Ayvo Support"
-  const staff = m.author.bot && text.match(/^(.+) · Ayvo Support\n/);
+  // Antworten aus dem Panel postet der Bot als "Name · Ayvo Support" (Beta-Gespräche: "Ayvo Beta-Team")
+  const staff = m.author.bot && text.match(/^(.+) · Ayvo (?:Support|Beta-Team)\n/);
   if (staff) { name = staff[1]; text = text.slice(staff[0].length); }
   const files = m.attachments.filter((a) => a.url.startsWith('https://'));
   return h('article', { class: `msg${m.author.bot && !staff ? ' msg-system' : ''}` },
@@ -1813,21 +1813,24 @@ async function loadGiveaways() {
 }
 
 // ---------- Beta: Bewerbungen, Plätze, Warteliste, Meldungen ----------
-const BT = { data: null, tab: 'offen', q: '' };
+const BT = { data: null, tab: '', q: '', who: '', drawLead: '', chat: null }; // chat: { id, box, sig } des offenen Gesprächs
 const BT_CLS = { offen: 'status-open', warteliste: 'status-claimed', ausgelost: 'status-claimed', angenommen: 'status-closed', abgelehnt: 'status-closed', new: 'status-open', confirmed: 'status-claimed', doing: 'status-claimed', fixed: 'status-closed', rejected: 'status-closed' };
 function setupBeta() {
   setupDemoAccess();
   $('#bt-draw-btn').addEventListener('click', async (e) => {
     const n = Number($('#bt-draw-n').value || 0), pool = BT.data?.pool ?? 0;
-    if (!n || !confirm(`${Math.min(n, pool || n)} Personen aus ${pool} Bewerbungen auslosen? Sie bekommen sofort eine Direktnachricht.`)) return;
-    e.currentTarget.disabled = true;
+    const lead = BT.data?.team.find((m) => m.id === BT.drawLead), btn = e.currentTarget;
+    if (!n || !confirm(`${Math.min(n, pool || n)} Personen aus ${pool} Bewerbungen auslosen${lead ? ` und ${lead.name} zuteilen` : ''}? Sie bekommen sofort eine Direktnachricht.`)) return;
+    btn.disabled = true;
     try {
-      BT.data = await api('/api/beta/team', { action: 'draw', count: n });
+      BT.data = await api('/api/beta/team', { action: 'draw', count: n, lead: lead?.id ?? null });
       const r = BT.data.result;
-      toast(`${r.drawn.length} ausgelost: ${r.drawn.map((x) => x.name).join(', ')}${r.drawn.some((x) => !x.sent) ? '. Bei manchen kam die Direktnachricht nicht an (DMs geschlossen), erinnere sie später.' : ''}`);
-      BT.tab = 'ausgelost'; renderBeta();
-    } catch (err) { toast(err.message); } finally { e.currentTarget.disabled = false; }
+      toast(`${r.drawn.length} ausgelost${r.leadName ? ` und ${r.leadName} zugeteilt` : ''}: ${r.drawn.map((x) => x.name).join(', ')}${r.drawn.some((x) => !x.sent) ? '. Bei manchen kam die Direktnachricht nicht an (DMs geschlossen), erinnere sie später.' : ''}`);
+      BT.tab = 'ausgelost'; BT.who = ''; renderBeta();
+    } catch (err) { toast(err.message); } finally { btn.disabled = false; }
   });
+  $('#bt-who').addEventListener('change', (e) => { BT.who = e.target.value; renderBeta(); });
+  setInterval(() => { if (BT.chat && !document.hidden && !$('#view-beta').hidden) loadBetaChat(BT.chat.id); }, 5_000);
   $('#bt-search').addEventListener('input', (e) => { BT.q = e.target.value.trim().toLowerCase(); renderBeta(); });
   $('#bt-slots-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1875,10 +1878,10 @@ async function loadDemoAccess() {
 }
 
 async function loadBeta() {
-  loadDemoAccess();
   if (!BT.data) loading('#bt-list');
   try { BT.data = await api('/api/beta/team'); } catch (e) { return toast(e.message); }
-  $('#bt-slots').value = String(BT.data.slots);
+  BT.tab ||= BT.data.full ? 'offen' : 'all';
+  if (BT.data.full) { loadDemoAccess(); $('#bt-slots').value = String(BT.data.slots); }
   renderBeta();
 }
 async function betaDecide(a, action, reason) {
@@ -1893,20 +1896,110 @@ async function betaDecide(a, action, reason) {
     renderBeta();
   } catch (e) { toast(e.message); }
 }
+async function betaAssign(a, lead) {
+  try {
+    BT.data = await api('/api/beta/team', { userId: a.id, action: 'assign', lead: lead || null });
+    const r = BT.data.result;
+    toast(r.lead ? `${a.name} ist jetzt ${r.leadName} zugeteilt.${r.sent ? '' : ' Die Direktnachricht kam nicht an (DMs geschlossen), sag bitte kurz selbst Bescheid.'}` : 'Zuteilung aufgehoben.');
+    renderBeta();
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- Beta-Gespräch: privater Discord-Thread mit der Person, direkt in ihrer Karte ----------
+function betaChatBox(a) {
+  const log = h('div', { class: 'bt-log', role: 'log', 'aria-live': 'polite', 'aria-label': `Gespräch mit ${a.name}`, tabindex: '0' }, h('p', { class: 'muted small' }, 'Lädt …'));
+  const ta = h('textarea', { rows: '1', maxlength: '1800', placeholder: `Nachricht an ${a.name}`, 'aria-label': `Nachricht an ${a.name}` });
+  const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('send'), 'Senden');
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`; };
+  const form = h('form', { class: 'composer', onsubmit: async (e) => {
+    e.preventDefault();
+    const text = withTags(ta.value.trim());
+    if (!text || btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const c = await api('/api/beta/team', { userId: a.id, action: 'say', text });
+      ta.value = ''; grow();
+      showBetaChat(c, true);
+      BT.data = await api('/api/beta/team'); // beim ersten Schreiben wird man zuständig, wenn es noch niemand war
+      renderBeta();
+    } catch (err) { toast(err.message); } finally { btn.disabled = false; ta.focus(); }
+  } }, h('div', { class: 'composer-box' }, ta, btn));
+  ta.addEventListener('input', grow);
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
+  const foot = h('div', { class: 'bt-chat-foot' });
+  return { id: a.id, name: a.name, sig: null, log, foot, ta, box: h('section', { class: 'bt-chat', id: `bt-chat-${a.id}`, 'aria-label': `Gespräch mit ${a.name}` }, log, form, foot) };
+}
+function showBetaChat(c, force) {
+  const chat = BT.chat;
+  if (!chat || chat.id !== c.userId) return;
+  const sig = `${c.open}:${c.messages.length}:${c.messages.at(-1)?.id}`;
+  if (!force && chat.sig === sig) return;
+  const bottom = force || chat.sig === null || chat.log.scrollHeight - chat.log.scrollTop - chat.log.clientHeight < 80;
+  chat.sig = sig;
+  chat.log.replaceChildren(...(c.messages.length ? c.messages.map(message) : [h('p', { class: 'muted small' }, `Noch kein Gespräch. Mit deiner ersten Nachricht entsteht ein privater Discord-Thread mit ${chat.name}.`)]));
+  chat.foot.replaceChildren(...[
+    c.url && h('a', { class: 'btn', href: c.url, target: '_blank', rel: 'noopener' }, icon('external'), 'In Discord öffnen'),
+    c.open && h('button', { class: 'btn', type: 'button', onclick: async () => {
+      if (!confirm(`Gespräch mit ${chat.name} beenden? Die Person bekommt den Verlauf als Direktnachricht.`)) return;
+      try { showBetaChat(await api('/api/beta/team', { userId: chat.id, action: 'endtalk' }), true); toast('Gespräch beendet.'); } catch (e) { toast(e.message); }
+    } }, icon('lock'), 'Gespräch beenden'),
+    !c.open && c.messages.length > 0 && h('span', { class: 'muted small' }, 'Beendet. Eine neue Nachricht startet ein neues Gespräch.')].filter(Boolean));
+  if (bottom) chat.log.scrollTop = chat.log.scrollHeight;
+}
+async function loadBetaChat(id) {
+  try { showBetaChat(await api(`/api/beta/team?chat=${id}`)); } catch (e) { if (BT.chat?.id === id) BT.chat.log.replaceChildren(h('p', { class: 'muted small' }, e.message)); }
+}
+function toggleBetaChat(a) {
+  BT.chat = BT.chat?.id === a.id ? null : betaChatBox(a);
+  renderBeta();
+  if (BT.chat) { loadBetaChat(a.id); BT.chat.ta.focus(); }
+}
+
+const NOBODY = { id: '', name: 'Niemand', icon: 'x' };
+const leadPicker = (d, id, label, onPick) => {
+  const m = d.team.find((x) => x.id === id);
+  return personPicker({ people: d.team.map((p) => ({ ...p, tag: p.load ? `${p.tag} · betreut ${p.load}` : p.tag })), label, cls: 'btn picker-field', extra: NOBODY, onPick,
+    content: m ? [avatar(m, 'xs'), h('span', {}, m.name)] : [icon('users'), h('span', { class: 'muted' }, 'Teammitglied wählen')] });
+};
 function renderBeta() {
   const d = BT.data;
   if (!d) return;
+  for (const id of ['#bt-slots-form', '#bt-draw', '#bt-reports-card', '#bt-who']) $(id).hidden = !d.full;
+  if (!d.full) $('#demo-access').hidden = true;
+  $('#bt-list-hint').textContent = d.full
+    ? 'Annehmen vergibt die Rolle Beta-Tester. Sind alle Plätze belegt, kommt die Person auf die Warteliste. Den Grund bekommt die Person mit der Direktnachricht. Wer zuständig ist, entscheidet über seine Bewerbungen und schreibt mit den Leuten.'
+    : 'Diese Bewerbungen sind dir zugeteilt. Du entscheidest darüber und schreibst mit den Leuten. Annehmen vergibt die Rolle Beta-Tester, sind alle Plätze belegt, kommt die Person auf die Warteliste.';
   for (const k of Object.keys(d.labels)) $(`#bt-${k}`).textContent = String(d.counts[k]);
+  if (d.full) renderBetaLead(d);
+  renderBetaList(d);
+}
+function renderBetaLead(d) {
+  if (!d.team.some((m) => m.id === BT.drawLead)) BT.drawLead = '';
+  $('#bt-draw-lead').replaceChildren(leadPicker(d, BT.drawLead, 'Ausgeloste zuteilen an', (id) => { BT.drawLead = id; renderBetaLead(d); }));
+  const busy = d.team.filter((m) => d.apps.some((a) => a.lead?.id === m.id));
+  $('#bt-who').replaceChildren(...[['', 'Alle Zuständigen'], ['mine', 'Mir zugeteilt'], ['none', 'Noch nicht zugeteilt'], ...busy.map((m) => [m.id, m.name])].map(([v, l]) => h('option', { value: v }, l)));
+  $('#bt-who').value = BT.who;
+  if ($('#bt-who').selectedIndex < 0) $('#bt-who').value = BT.who = '';
   $('#bt-draw-text').textContent = `Im Lostopf: ${d.pool} (offene Bewerbungen und Warteliste). Schon ausgelost und noch ohne Zustimmung: ${d.reserved}.`;
   $('#bt-slots-text').textContent = d.slots
     ? `${d.testers} von ${d.slots} Plätzen belegt, ${d.free} frei.${d.free && d.counts.warteliste ? ` Auf der Warteliste: ${d.counts.warteliste}. Nimm sie in der Reihenfolge an, wie sie dort stehen.` : ''}`
     : `${d.testers} Beta-Tester, Plätze unbegrenzt. Mit einer Zahl kommen weitere Bewerbungen auf die Warteliste, sobald alles belegt ist.`;
+  $('#bt-report-chips').replaceChildren(...Object.entries(d.statuses).map(([k, label]) => h('span', { class: `dev-chip ${{ doing: 'doing', confirmed: 'doing', fixed: 'done', rejected: 'done' }[k] ?? ''}` }, h('strong', {}, String(d.reports.filter((r) => r.status === k).length)), label)));
+  $('#bt-reports').replaceChildren(...(d.reports.length ? d.reports.slice(0, 50).map((r) => h('div', { class: 'bt-report' },
+    h('span', { class: 't-num' }, `#${r.num}`), h('span', { class: 'dev-tag' }, r.kind === 'idea' ? 'Idee' : 'Fehler'), h('strong', {}, r.title),
+    h('span', { class: `status ${BT_CLS[r.status]}` }, d.statuses[r.status]), h('span', { class: 'muted small' }, [r.byName, r.version && `Version ${r.version}`, rel(r.updatedAt)].filter(Boolean).join(' · '))))
+    : [h('p', { class: 'muted small' }, 'Noch keine Meldungen aus dem Beta-Portal.')]));
+}
+function renderBetaList(d) {
+  const whoOk = (a) => !d.full || !BT.who || (BT.who === 'mine' ? a.mine : BT.who === 'none' ? !a.lead && a.status !== 'abgelehnt' : a.lead?.id === BT.who);
+  const apps = d.apps.filter(whoOk);
   $('#bt-tabs').replaceChildren(...[...Object.entries(d.labels), ['all', 'Alle']].map(([k, label]) => h('button', {
     class: 'tab', type: 'button', role: 'tab', 'aria-selected': String(BT.tab === k), onclick: () => { BT.tab = k; renderBeta(); },
-  }, label, h('span', { class: 'tab-count' }, String(k === 'all' ? d.apps.length : d.counts[k])))));
-  const list = d.apps.filter((a) => (BT.tab === 'all' || a.status === BT.tab) && (!BT.q || `${a.name} ${a.setup ?? ''} ${a.why ?? ''}`.toLowerCase().includes(BT.q)));
+  }, label, h('span', { class: 'tab-count' }, String(k === 'all' ? apps.length : apps.filter((a) => a.status === k).length)))));
+  const list = apps.filter((a) => (BT.tab === 'all' || a.status === BT.tab) && (!BT.q || `${a.name} ${a.setup ?? ''} ${a.why ?? ''}`.toLowerCase().includes(BT.q)));
   $('#bt-list').replaceChildren(...(list.length ? list.map((a) => {
     const open = a.status === 'offen' || a.status === 'warteliste';
+    const chatOpen = BT.chat?.id === a.id;
     const reason = h('textarea', { rows: '1', maxlength: '500', placeholder: 'Grund oder Hinweis an die Person (optional)', 'aria-label': `Grund für ${a.name}` });
     return h('article', { class: 'card beta-item' },
       h('div', { class: 'beta-item-head' }, avatar(a), h('strong', {}, a.name),
@@ -1920,20 +2013,20 @@ function renderBeta() {
       a.setup ? h('details', { class: 'bt-answers' }, h('summary', {}, 'Angaben ansehen'),
         h('h4', {}, 'Setup'), h('p', { class: 'beta-text' }, a.setup), h('h4', {}, 'Warum testen'), h('p', { class: 'beta-text' }, a.why), h('h4', {}, 'Zeit'), h('p', { class: 'beta-text' }, a.time))
         : h('p', { class: 'muted small' }, 'Ältere Bewerbung: Die Angaben stehen nur in #team-beta-anfragen.'),
+      a.status === 'abgelehnt' && !a.chat ? null : h('div', { class: 'bt-lead' },
+        d.full && a.status !== 'abgelehnt' ? h('div', { class: 'bt-lead-pick' }, h('span', { class: 'muted small' }, 'Zuständig'), leadPicker(d, a.lead?.id, `Bewerbung von ${a.name} zuteilen`, (id) => betaAssign(a, id)))
+          : a.lead && d.full ? h('span', { class: 'muted small' }, `Zuständig: ${a.lead.name}`) : null,
+        h('button', { class: 'btn', type: 'button', 'aria-expanded': String(chatOpen), 'aria-controls': chatOpen ? `bt-chat-${a.id}` : null, onclick: () => toggleBetaChat(a) }, icon('inbox'), chatOpen ? 'Gespräch schließen' : a.chat ? 'Gespräch ansehen' : 'Schreiben')),
+      chatOpen ? BT.chat.box : null,
       a.status === 'ausgelost' ? h('div', { class: 'bt-actions' },
         h('span', { class: 'muted small' }, a.nda ? `Geheimhaltung bestätigt ${rel(a.nda)}` : 'Geheimhaltung noch nicht bestätigt'),
-        a.nda ? h('a', { class: 'btn', href: `/api/beta/nda?user=${a.id}` }, icon('download'), 'PDF') : h('button', { class: 'btn', type: 'button', onclick: () => betaDecide(a, 'remind', '') }, icon('bell'), 'Erinnern'),
+        a.nda ? d.ndaPdf && h('a', { class: 'btn', href: `/api/beta/nda?user=${a.id}` }, icon('download'), 'PDF') : h('button', { class: 'btn', type: 'button', onclick: () => betaDecide(a, 'remind', '') }, icon('bell'), 'Erinnern'),
         h('button', { class: 'btn btn-danger', type: 'button', onclick: () => betaDecide(a, 'decline', reason.value) }, icon('x'), 'Zurückziehen')) :
       open ? h('div', { class: 'bt-actions' }, reason,
         h('button', { class: 'btn btn-primary', type: 'button', onclick: () => betaDecide(a, 'accept', reason.value) }, icon('check'), 'Annehmen'),
         a.status === 'offen' ? h('button', { class: 'btn', type: 'button', onclick: () => betaDecide(a, 'wait', reason.value) }, icon('clock'), 'Warteliste') : null,
         h('button', { class: 'btn btn-danger', type: 'button', onclick: () => betaDecide(a, 'decline', reason.value) }, icon('x'), 'Ablehnen')) : null);
   }) : [empty('flask', 'Keine Bewerbungen', BT.q || BT.tab !== 'all' ? 'Für diesen Filter gibt es nichts.' : 'Bewerbungen aus #beta-bewerbung erscheinen hier.')]));
-  $('#bt-report-chips').replaceChildren(...Object.entries(d.statuses).map(([k, label]) => h('span', { class: `dev-chip ${{ doing: 'doing', confirmed: 'doing', fixed: 'done', rejected: 'done' }[k] ?? ''}` }, h('strong', {}, String(d.reports.filter((r) => r.status === k).length)), label)));
-  $('#bt-reports').replaceChildren(...(d.reports.length ? d.reports.slice(0, 50).map((r) => h('div', { class: 'bt-report' },
-    h('span', { class: 't-num' }, `#${r.num}`), h('span', { class: 'dev-tag' }, r.kind === 'idea' ? 'Idee' : 'Fehler'), h('strong', {}, r.title),
-    h('span', { class: `status ${BT_CLS[r.status]}` }, d.statuses[r.status]), h('span', { class: 'muted small' }, [r.byName, r.version && `Version ${r.version}`, rel(r.updatedAt)].filter(Boolean).join(' · '))))
-    : [h('p', { class: 'muted small' }, 'Noch keine Meldungen aus dem Beta-Portal.')]));
 }
 
 const APP_STATUS = { offen: 'Offen', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' };
@@ -2024,7 +2117,7 @@ function awayChip(a) {
 const hm = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} Min.` : `${Math.floor(m / 60)} Std. ${m % 60} Min.`; };
 function renderVoiceTime() {
   const list = T.data.voice ?? [];
-  $('#voice-list').replaceChildren(...(list.length ? list.map((v) => {
+  $('#voice-times').replaceChildren(...(list.length ? list.map((v) => {
     const m = T.data.people.find((p) => p.id === v.id) ?? { name: v.name ?? 'Ehemalig', tag: '' };
     return h('div', { class: 'away-row' }, avatar(m, 'xs'),
       h('div', { class: 'away-main' }, h('strong', {}, m.name), h('span', { class: 'muted small' }, `insgesamt ${hm(v.total)}${v.now ? ' · gerade im Sprachchat' : ''}`)),
@@ -2641,10 +2734,13 @@ function renderCalendar(d) {
     ...d.events.filter((e) => dayKey(new Date(e.start)) === key).map((e) => ({ label: e.name, cls: 'event', event: e })),
   ];
   const cells = [...Array(first)].map(() => h('div', { class: 'cal-cell empty' }));
+  const weekOf = (n) => Math.floor((first + n - 1) / 7);
+  const thisWeek = m.getFullYear() === now.getFullYear() && m.getMonth() === now.getMonth() ? weekOf(now.getDate()) : -1;
   for (let n = 1; n <= days; n++) {
     const key = dayKey(new Date(m.getFullYear(), m.getMonth(), n));
     const list = items(key);
-    cells.push(h('button', { class: `cal-cell${key === today() ? ' today' : ''}${key === DV.day ? ' sel' : ''}`, type: 'button', onclick: () => { DV.day = key; renderDev(); } },
+    const week = weekOf(n) === thisWeek ? ` week${n === 1 || (first + n) % 7 === 1 ? ' w-first' : ''}${n === days || (first + n) % 7 === 0 ? ' w-last' : ''}` : ''; // laufende Woche als aktive Zeile
+    cells.push(h('button', { class: `cal-cell${week}${key === today() ? ' today' : ''}${key === DV.day ? ' sel' : ''}`, type: 'button', onclick: () => { DV.day = key; renderDev(); } },
       h('span', { class: 'cal-n' }, String(n)),
       ...list.slice(0, 3).map((x) => h('span', { class: `cal-item ${x.cls}` }, x.label)),
       list.length > 3 && h('span', { class: 'muted small' }, `+${list.length - 3}`)));

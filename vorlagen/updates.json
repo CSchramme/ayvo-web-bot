@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-design-2026-12-25",
+    "title": "Team-Update: Neues Design, Cyber Security, Domains",
+    "version": "Team-Update 25.12.2026",
+    "new": "**Neue Rolle Cyber Security**: kümmert sich um die Sicherheit von Server, Bot, Websites und App, Bewerbung ab sofort über das Formular\n**Domains einzeln steuern**: In der Server-Verwaltung hat jede Adresse einen eigenen Eintrag und kann ein eigenes GitHub-Repository bekommen\n**Neue Startseite** auf ayvo-home.eu mit heller und dunkler Ansicht, dazu Warteliste und Support im selben Stil\n**Partnerprogramm** für Creator auf partner.ayvo-home.eu\n**Ayvo Payment**: Zahlungen, Abos, Rückerstattungen und eine API mit Demo-, Test- und Live-Modus\n**Beta-Bewerbungen zuteilen**: Alle Leitungen geben Bewerbungen mit /beta oder im Panel an ein Teammitglied, auch direkt beim Auslosen. Wer zuständig ist, entscheidet und schreibt mit den Leuten\n**Sicherheits-Check**: Der Bot prüft Pakete, Websites und Rechte alle 6 Stunden selbst und meldet Funde an Cyber Security",
+    "improved": "**Alle Oberflächen im Stil der Ayvo-App**: ruhige Karten, neue Schrift, Farben mit Bedeutung und eine schwebende Leiste auf dem Handy\n**Ayvo AI** ist komplett neu gestaltet und beantwortet mehrere Chats gleichzeitig",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "beta-auslosung-2026-12-15",
     "title": "Beta-Auslosung: Drei von euch sind dabei",
     "version": "Ankündigung 15.12.2026",

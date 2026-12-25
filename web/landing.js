@@ -233,54 +233,6 @@ if (home && !calm) {
   let n = 0;
   const demo = setInterval(() => { if (seen && !document.hidden) setScene(order[n++ % order.length]); }, 4200);
   ['pointerdown', 'keydown'].forEach((ev) => device.addEventListener(ev, () => clearInterval(demo), { once: true }));
-
-  // Nur mit Maus: Licht folgt dem Zeiger, das Display neigt sich, Karten bekommen einen Lichtkegel
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    const aurora = document.querySelector('.aurora');
-    const hero = document.querySelector('.hero');
-    const screen = document.querySelector('.screen');
-    const cur = { x: innerWidth / 2, y: innerHeight / 3, rx: 0, ry: 0 };
-    const goal = { ...cur };
-    let raf = 0;
-    const loop = () => {
-      let moving = false;
-      for (const k of Object.keys(cur)) {
-        const d = goal[k] - cur[k];
-        cur[k] += d * 0.12;
-        if (Math.abs(d) > 0.01) moving = true;
-      }
-      aurora.style.setProperty('--mx', `${cur.x}px`);
-      aurora.style.setProperty('--my', `${cur.y}px`);
-      device.style.setProperty('--rx', `${cur.rx.toFixed(2)}deg`);
-      device.style.setProperty('--ry', `${cur.ry.toFixed(2)}deg`);
-      raf = moving ? requestAnimationFrame(loop) : 0;
-    };
-    const kick = () => { raf ||= requestAnimationFrame(loop); };
-    addEventListener('pointermove', (e) => {
-      aurora.classList.add('follow');
-      Object.assign(goal, { x: e.clientX, y: e.clientY });
-      kick();
-    }, { passive: true });
-    document.addEventListener('pointerleave', () => aurora.classList.remove('follow'));
-    hero.addEventListener('pointermove', (e) => {
-      const r = device.getBoundingClientRect();
-      const dx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / r.width));
-      const dy = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / r.height));
-      Object.assign(goal, { ry: dx * 9, rx: -dy * 7 });
-      screen.style.setProperty('--gx', `${((e.clientX - r.left) / r.width) * 100}%`);
-      screen.style.setProperty('--gy', `${((e.clientY - r.top) / r.height) * 100}%`);
-      kick();
-    });
-    hero.addEventListener('pointerleave', () => { Object.assign(goal, { rx: 0, ry: 0 }); kick(); });
-    document.querySelectorAll('.feature, .perks li, .join').forEach((c) => {
-      c.classList.add('spot');
-      c.addEventListener('pointermove', (e) => {
-        const r = c.getBoundingClientRect();
-        c.style.setProperty('--px', `${e.clientX - r.left}px`);
-        c.style.setProperty('--py', `${e.clientY - r.top}px`);
-      });
-    });
-  }
 }
 
 // ---------- Ayvo Assistent: feste Antworten aus den Infos dieser Seite, nichts geht an einen Server ----------
@@ -288,7 +240,7 @@ const QA = [
   ['Was ist Ayvo?', 'Ayvo ist eine ruhige Oberfläche für Home Assistant: Licht, Klima, Energie und Automationen an einem Ort. Zu Hause direkt im eigenen Netz, unterwegs über die Cloud.'],
   ['Wie komme ich auf den Discord?', 'Über „Discord beitreten“ hier auf der Seite. Dort gibt es Support, Updates als Erstes, das Beta-Programm und viele Setups zum Anschauen.', ['Discord beitreten', 'invite']],
   ['Ich brauche Hilfe', 'Auf unserem Discord öffnest du ein Ticket, dann meldet sich das Team bei dir. Du kannst auch in den Sprach-Support gehen und direkt mit jemandem reden.', ['Zum Discord', 'invite']],
-  ['Kann ich mitmachen?', 'Sehr gern. Wir suchen Leute für Support, Moderation, Developer und Robotik. Mit Discord anmelden, kurzes Formular ausfüllen, die Antwort kommt in einem privaten Ticket.', ['Jetzt bewerben', '/bewerben']],
+  ['Kann ich mitmachen?', 'Sehr gern. Wir suchen Leute für Support, Moderation, Developer, Robotik und Cyber Security. Mit Discord anmelden, kurzes Formular ausfüllen, die Antwort kommt in einem privaten Ticket.', ['Jetzt bewerben', '/bewerben']],
   ['Gibt es eine Beta?', 'Ja. Im Beta-Programm testest du neue Funktionen vorab und gestaltest sie mit deinem Feedback mit. Wie du reinkommst, erfährst du auf dem Discord.', ['Zum Discord', 'invite']],
 ];
 const panel = document.getElementById('assistant-panel');

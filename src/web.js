@@ -39,7 +39,7 @@ import { allMessages, esc, plain, transcriptHtml, transcriptName } from './trans
 import { draftUpdate } from './triage.js';
 import { save, state } from './ui.js';
 import { REPORT_STATUS, betaApi, betaReportsForDev } from './betaportal.js';
-import { betaTeamApi, canDecideBeta, ndaSigned } from './beta.js';
+import { betaAssigned, betaTeamApi, canBetaAdmin, canDecideBeta, hasBetaApps, ndaSigned } from './beta.js';
 import { ndaPdf as betaNdaPdf, ndaView, signNda, signedNda } from './nda.js';
 import { voiceStatus } from './voice.js';
 import { canMail, limited, mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
@@ -53,14 +53,15 @@ const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000); // SER
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 // Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
 // Eigene Subdomains: DEV_URL (Entwickler-Dashboard) und DRIVE_URL (Drive) laufen hier mit, Startseite jeweils der passende Bereich.
-// BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel). MAIL_URL: Webmail (src/mail.js). SHOP_URL: Shop (web/shop.html), VERWALTUNG_URL: Verwaltung von Shop und Bestellungen (web/verwaltung.html, src/shop.js)
-const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['demo', process.env.DEMO_URL], ['meet', process.env.MEET_URL], ['ai', process.env.AI_URL], ['api', process.env.API_URL], ['verwaltung', process.env.VERWALTUNG_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
+// BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel). MAIL_URL: Webmail (src/mail.js). SHOP_URL: Shop (web/shop.html), PARTNER_URL: Partnerprogramm (web/partner.html), VERWALTUNG_URL: Verwaltung von Shop und Bestellungen (web/verwaltung.html, src/shop.js)
+const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['demo', process.env.DEMO_URL], ['meet', process.env.MEET_URL], ['ai', process.env.AI_URL], ['api', process.env.API_URL], ['verwaltung', process.env.VERWALTUNG_URL], ['partner', process.env.PARTNER_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
 const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean), ...Object.values(SUB)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
 // Die Hauptdomain ohne team. (z.B. ayvo-home.eu) zeigt die öffentliche Seite, bis es dort eine eigene Produktseite gibt
 const APEX = /^team\./.test(new URL(PUBLIC_URL).hostname) ? new URL(PUBLIC_URL).hostname.slice(5) : null;
-const APEX_FILES = ['/app.css', '/landing.css', '/landing.js', '/cookie.js', '/cookie.css', '/glass.css', '/support.js', '/logo.png', '/ayvo-standard.woff2', '/favicon.png', '/og.png', '/api/public', '/impressum', '/datenschutz', '/agb'];
+const SITE_FILES = { '/site.css': 'web/site/site.css', '/site.js': 'web/site/site.js', '/theme.js': 'web/site/theme.js', '/partner.css': 'web/site/partner.css', '/assets/logo.svg': 'assets/site/logo.svg', '/assets/logo-hell.svg': 'assets/site/logo-hell.svg', '/assets/geist.svg': 'assets/site/geist.svg', '/assets/favicon.svg': 'assets/site/favicon.svg' };
+const APEX_FILES = [...Object.keys(SITE_FILES), '/logo.png', '/favicon.png', '/og.png', '/api/public', '/api/community/stats', '/impressum', '/datenschutz', '/agb'];
 // Öffentliche Hauptadresse für Suchmaschinen (canonical, Sitemap, Vorschaubild)
 const SITE = APEX ? `https://${APEX}` : PUBLIC_URL;
 // Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.
@@ -112,27 +113,34 @@ function redirect(res, location) {
   res.end();
 }
 const FILES = {
+  ...SITE_FILES, // öffentliche Seiten der Hauptdomain (web/site/)
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
   '/': 'web/index.html', '/erste-schritte': 'web/erste-schritte.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js', '/warteliste': 'web/warteliste.html', '/cookie.js': 'web/cookie.js', '/glass.css': 'web/glass.css', '/cookie.css': 'web/cookie.css',
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', '/panel/ai': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
-  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/support': 'web/support.html', '/support.js': 'web/support.js', '/nda': 'web/nda.html', '/nda.js': 'web/nda.js', '/ai.js': 'web/ai.js', '/ai.css': 'web/ai.css', '/meet.js': 'web/meet.js', '/meet.css': 'web/meet.css', '/meet-worklet.js': 'web/meet-worklet.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
-  '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
+  '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/support': 'web/support.html', '/nda': 'web/nda.html', '/nda.js': 'web/nda.js', '/ai.js': 'web/ai.js', '/ai.css': 'web/ai.css', '/meet.js': 'web/meet.js', '/meet.css': 'web/meet.css', '/meet-worklet.js': 'web/meet-worklet.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/partner': 'web/partner.html', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
+  '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/figtree.woff2': 'assets/fonts/figtree.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
 };
 const HUB_FILES = new Map([
   ['/docs', 'web/api-docs.html'], ['/docs/', 'web/api-docs.html'],
   ['/api-docs.css', 'web/api-docs.css'], ['/api-docs.js', 'web/api-docs.js'],
   ['/openapi.json', 'web/api-openapi.json'],
-  ...['/app.css', '/logo.png', '/favicon.png', '/ayvo-standard.woff2'].map((path) => [path, FILES[path]]),
+  ...['/app.css', '/logo.png', '/favicon.png', '/ayvo-standard.woff2', '/figtree.woff2'].map((path) => [path, FILES[path]]),
 ]);
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+// Öffentliche Seiten der Hauptdomain: gemeinsamer Kopf und Fuß aus web/site/, absolute Adressen (die Seiten gibt es auch auf team. und shop.)
+export const SITE_PAGES = ['web/landing.html', 'web/warteliste.html', 'web/support.html', 'web/impressum.html', 'web/datenschutz.html', 'web/agb.html', 'web/partner.html'];
+export async function sitePage(html) {
+  const part = (name) => readFile(fileURLToPath(new URL(`../web/site/${name}.html`, import.meta.url)), 'utf8');
+  const values = { KOPF: await part('kopf'), FUSS: await part('fuss'), SITE, HOME: APEX ? `${SITE}/` : '/mitmachen', TEAM: PUBLIC_URL, PARTNER: SUB.partner ? `${SUB.partner}/` : '/partner', SHOP: SUB.shop ?? `${PUBLIC_URL}/shop`, EMAIL: contactEmail() };
+  return Object.entries(values).reduce((out, [k, v]) => out.replaceAll(`%${k}%`, () => v), html); // Kopf und Fuß zuerst: sie enthalten selbst Adressen
+}
 async function file(res, path) {
   let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
-  if (path === 'web/landing.html' || path === 'web/warteliste.html') data = String(data).replaceAll('%SITE%', SITE).replaceAll('%SHOP%', SUB.shop ?? `${PUBLIC_URL}/shop`); // absolute Adressen für canonical und Vorschau
-  if (['web/impressum.html', 'web/datenschutz.html', 'web/agb.html'].includes(path)) data = String(data).replaceAll('%EMAIL%', contactEmail()).replaceAll('%SHOP%', SUB.shop ?? `${PUBLIC_URL}/shop`);
+  if (SITE_PAGES.includes(path)) data = await sitePage(String(data));
   if (path === 'web/shop.html' && demoOn()) data = String(data).replace('content="index, follow"', 'content="noindex, nofollow"'); // Entwurf: nicht in Suchmaschinen
   res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
   res.end(data);
@@ -211,7 +219,8 @@ const canSupport = (m) => isStaff(m) || granted(m, 'support');
 const canUpdates = (m) => canTeamData(m) || granted(m, 'updates');
 const canPanel = (m) => isStaff(m) || isTeam(m) || canApps(m) || canDev(m) || anyGrant(m); // jeder im Team hat mindestens den Drive
 // Bewerbungs-Tickets gehören in den Bereich Bewerbungen, alle anderen in Tickets
-const ticketOk = (m, t) => (t.type === 'apply' && canApps(m)) || (canSupport(m) && visible(ticketScope(m), t));
+// Beta-Gespräche sehen nur die zuständige Person und die Beta-Leitung, sie stehen im Bereich Beta statt bei den Tickets
+const ticketOk = (m, t) => t.type === 'beta' ? (t.claimedBy === m.id && isTeam(m)) || canDecideBeta(m) : (t.type === 'apply' && canApps(m)) || (canSupport(m) && visible(ticketScope(m), t));
 const canApplyTickets = (m) => ticketOk(m, { type: 'apply' });
 
 /** Benachrichtigungen (Desktop-App und Glocke im Web) seit since (ms): neue Tickets, Antworten in eigenen Tickets, Bewerbungen,
@@ -219,8 +228,13 @@ const canApplyTickets = (m) => ticketOk(m, { type: 'apply' });
 export function desktopFeed(m, since) {
   const out = [];
   const add = (key, at, title, body, area, path) => { if (at > since) out.push({ key, at, title, body: String(body ?? '').slice(0, 140), area, path }); };
+  if (isTeam(m) || canDecideBeta(m)) for (const [id, name, at] of betaAssigned(m)) add(`z${id}:${at}`, at, 'Beta-Bewerbung ist dir zugeteilt', name, 'team', '/panel/beta');
   for (const [id, t] of Object.entries(state.tickets)) {
     if (t.type === 'apply' || !ticketOk(m, t)) continue;
+    if (t.type === 'beta') {
+      if (t.claimedBy === m.id && !t.closedAt) add(`r${id}:${ownerLastAt(id)}`, ownerLastAt(id), `${t.userName} hat geschrieben`, 'Beta-Gespräch', 'team', '/panel/beta');
+      continue;
+    }
     add(`t${id}`, t.createdAt ?? 0, `Neues Ticket #${t.num}`, t.subject ?? TICKET_TYPES[t.type]?.label, 'team', `/ticket/${t.num}`);
     if (t.claimedBy === m.id && !t.closedAt) add(`r${id}:${ownerLastAt(id)}`, ownerLastAt(id), `Neue Antwort in Ticket #${t.num}`, t.subject, 'team', `/ticket/${t.num}`);
   }
@@ -276,7 +290,7 @@ async function ticketDetail(client, id, me) {
 }
 
 function overview(guild, me) {
-  const all = Object.entries(state.tickets).filter(([, t]) => ticketOk(me, t)).map(([id, t]) => ticketView(id, t)).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+  const all = Object.entries(state.tickets).filter(([, t]) => t.type !== 'beta' && ticketOk(me, t)).map(([id, t]) => ticketView(id, t)).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
   const tickets = all.filter((t) => t.kind === 'ticket'); // Zahlen oben nur für Tickets, Bewerbungen zählen nicht mit
   const today = new Date().setHours(0, 0, 0, 0);
   return {
@@ -475,10 +489,10 @@ export function commandsHtml(guild) {
 <title>Ayvo · Wer macht was und Bot-Befehle</title><meta name="description" content="Wer im Ayvo-Team wofür zuständig ist und alle Befehle des Ayvo-Bots.">
 <link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/landing.css"><link rel="stylesheet" href="/glass.css"><script src="/landing.js" defer></script><script src="/cookie.js" defer></script></head>
 <body class="landing"><header class="topbar"><a class="brand" href="/mitmachen" aria-label="Ayvo Mitmachen"><img src="/logo.png" alt=""><span class="wordmark chrome">AYVO</span></a>
-<nav class="nav" aria-label="Bereiche"><a href="#zustaendig">Zuständig</a>${HELP.map(([t]) => `<a href="#${esc(t.toLowerCase())}">${esc(t)}</a>`).join('')}</nav>
 <a class="btn" href="/"><span data-icon="login"></span>Team-Login</a></header>
 <main class="cmd-page"><p class="eyebrow">Team und FAQ</p><h1>Wer macht was</h1>
 <p class="section-lead">Wer im Ayvo-Team wofür zuständig ist, an wen du dich mit deinem Anliegen wendest und welche Bot-Befehle es gibt.</p>
+<nav class="legal-toc" aria-label="Bereiche"><a href="#zustaendig">Zuständig</a><a href="#kontakt">Kontakt</a>${HELP.map(([t]) => `<a href="#${esc(t.toLowerCase())}">${esc(t)}</a>`).join('')}<a href="#fragen">Fragen</a></nav>
 ${duties}
 <h2 class="cmd-title" id="befehle">Bot-Befehle</h2>
 <p class="section-lead">Tippe im Discord <code>/</code> und den Namen. Discord zeigt dir nur die Befehle, die du nutzen darfst. Mitglieder brauchen nur /level und /rangliste: Regeln, Rollen, Support und Teambeschwerde laufen über Buttons in den Kanälen.</p>
@@ -506,7 +520,7 @@ export async function handle(req, res, client, guild) {
   if (SECURE && APEX && (host === APEX || host === `www.${APEX}`)) {
     if (req.method === 'GET' && path === '/') return file(res, 'web/landing.html');
     if (req.method === 'GET' && path === '/robots.txt') return text(res, `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
-    if (req.method === 'GET' && path === '/sitemap.xml') return text(res, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url><url><loc>${SITE}/warteliste</loc></url><url><loc>${SITE}/impressum</loc></url><url><loc>${SITE}/datenschutz</loc></url><url><loc>${SITE}/agb</loc></url></urlset>\n`, 'application/xml');
+    if (req.method === 'GET' && path === '/sitemap.xml') return text(res, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url><url><loc>${SITE}/warteliste</loc></url><url><loc>${SITE}/support</loc></url><url><loc>${SITE}/impressum</loc></url><url><loc>${SITE}/datenschutz</loc></url><url><loc>${SITE}/agb</loc></url></urlset>\n`, 'application/xml');
     if (!(req.method === 'GET' && APEX_FILES.includes(path)) && path !== '/api/warteliste' && path !== '/warteliste' && path !== '/support' && path !== '/api/support' && !path.startsWith('/warteliste/')) return redirect(res, `${PUBLIC_URL}${path}${url.search}`);
   } else if (SECURE && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) && !HOSTS.has(host)) {
     // 302 statt 301: Browser merken sich die Weiterleitung nicht, falls die Domain später eine eigene Seite bekommt
@@ -529,6 +543,10 @@ export async function handle(req, res, client, guild) {
   // Shop auf eigener Subdomain: Startseite ist der Shop (kein Login, Warenkorb nur im Browser)
   const shopHost = SUB.shop && host === new URL(SUB.shop).hostname;
   if (shopHost && req.method === 'GET' && path === '/') return file(res, 'web/shop.html');
+  // Partnerprogramm auf eigener Subdomain: öffentliche Seite ohne Login
+  const partnerHost = SUB.partner && host === new URL(SUB.partner).hostname;
+  if (partnerHost && req.method === 'GET' && path === '/') return file(res, 'web/partner.html');
+  if (partnerHost && req.method === 'GET' && path === '/robots.txt') return text(res, 'User-agent: *\nAllow: /\n');
   // Verwaltung auf eigener Subdomain: Startseite ist die Verwaltung, Login wie im Team-Panel (Rechte prüft src/shop.js bei jeder Anfrage)
   const verwaltungHost = SUB.verwaltung && host === new URL(SUB.verwaltung).hostname;
   if (verwaltungHost && req.method === 'GET' && path === '/') return file(res, 'web/verwaltung.html');
@@ -539,7 +557,7 @@ export async function handle(req, res, client, guild) {
     // Die Demo startet ihren Code aus Textblöcken und eigenen Skripten: eigene, lockerere Regeln, nur für diese Adresse (ohne Anmeldung, ohne Cookies)
     res.writeHead(html ? 200 : 404, { ...HEADERS, 'Content-Security-Policy': "default-src * data: blob:; script-src * 'unsafe-inline' 'unsafe-eval' blob: data:; style-src * 'unsafe-inline'; img-src * data: blob:; connect-src *; worker-src blob:; frame-ancestors 'none'",
       'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' });
-    return res.end(html ?? '<!doctype html><meta charset="utf-8"><title>Ayvo Demo</title><body style="background:#050507;color:#f8f9fc;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0"><p>Die Demo ist noch nicht verfügbar.</p>');
+    return res.end(html ?? '<!doctype html><meta charset="utf-8"><title>Ayvo Demo</title><body style="background:#0d0e12;color:#ffffff;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0"><p>Die Demo ist noch nicht verfügbar.</p>');
   }
   if (demoHost && path !== '/manifest.webmanifest' && path !== '/favicon.png') return redirect(res, path === '/zugang' ? `${PUBLIC_URL}/zugang` : '/');
   // KI-Hub auf eigener Subdomain: OpenAI-kompatible Schnittstelle für Anwendungen, Anmeldung mit Hub-Schlüssel (src/aihub.js)
@@ -592,7 +610,7 @@ export async function handle(req, res, client, guild) {
     const [name, short] = { dev: ['Ayvo Entwicklung', 'Ayvo Dev'], drive: ['Ayvo Drive', 'Ayvo Drive'], beta: ['Ayvo Beta', 'Ayvo Beta'], mail: ['Ayvo Mail', 'Ayvo Mail'], shop: ['Ayvo Shop', 'Ayvo Shop'], verwaltung: ['Ayvo Verwaltung', 'Ayvo Verwaltung'] }[area] ?? ['Ayvo Team', 'Ayvo Team'];
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(JSON.stringify({
-      id: '/', name, short_name: short, start_url: '/', scope: '/', display: 'standalone', lang: 'de', background_color: '#050506', theme_color: '#050506',
+      id: '/', name, short_name: short, start_url: '/', scope: '/', display: 'standalone', lang: 'de', background_color: '#0d0e12', theme_color: '#0d0e12',
       icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
         { src: '/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
     }));
@@ -833,6 +851,9 @@ export async function handle(req, res, client, guild) {
     res.writeHead(302, { ...HEADERS, Location: `${SITE}/warteliste?warteliste=${ok ? (path.endsWith('bestaetigen') ? 'ok' : 'weg') : 'fehler'}` });
     return res.end();
   }
+  // Zahlen und Einladung für die Startseite. /community ist der feste Link zum Discord, die Einladung dahinter darf wechseln.
+  if (req.method === 'GET' && path === '/api/community/stats') return send(res, 200, publicStats(await discordStats(client, guild)));
+  if (req.method === 'GET' && path === '/community') { const invite = await inviteUrl(guild); return invite ? redirect(res, invite) : send(res, 503, { error: 'Die Einladung ist gerade nicht verfügbar.' }); }
   if (req.method === 'GET' && path === '/api/public') return send(res, 200, { invite: await inviteUrl(guild), members: guild.memberCount });
   // Dauerhaft freigegebene Drive-Datei: lädt ohne Anmeldung
   const dm = path.match(/^\/d\/([\w-]{20,30})$/);
@@ -912,7 +933,7 @@ export async function handle(req, res, client, guild) {
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
     return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canBotWrite(me), msgLimited: !canMessages(me), canApp: canDev(me) || canServer(me), canDrive: driveOk, canStorage: canDriveAdmin(me),
       // Eigene Subdomains: Entwicklung und Drive im Panel leiten dorthin weiter
-      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canMail: canMail(me), mailUrl: SUB.mail ?? `${PUBLIC_URL}/mail`, canLegal: canLegal(me), canVault: canVault(me), canBeta: canDecideBeta(me),
+      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canMail: canMail(me), mailUrl: SUB.mail ?? `${PUBLIC_URL}/mail`, canLegal: canLegal(me), canVault: canVault(me), canBeta: canDecideBeta(me) || hasBetaApps(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
       emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }
@@ -1043,18 +1064,18 @@ export async function handle(req, res, client, guild) {
     return res.end('\ufeff' + waitlist.csv());
   }
 
-  if (path === '/api/beta/nda' && req.method === 'GET') { // unterschriebene Vereinbarung einer Person als PDF (Beta-Leitung)
-    if (!canDecideBeta(me)) return send(res, 403, { error: 'Keine Berechtigung' });
+  if (path === '/api/beta/nda' && req.method === 'GET') { // unterschriebene Vereinbarung einer Person als PDF (Lead Developer, Management)
+    if (!canBetaAdmin(me)) return send(res, 403, { error: 'Keine Berechtigung' });
     const pdf = await betaNdaPdf(String(url.searchParams.get('user') ?? ''));
     if (!pdf) return send(res, 404, { error: 'Keine bestätigte Vereinbarung.' });
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="Ayvo-Beta-Geheimhaltung.pdf"', 'Cache-Control': 'private, no-store' });
     return res.end(Buffer.from(pdf));
   }
-  // Beta: Bewerbungen, Plätze, Warteliste und Meldungen (Lead Developer und die Leitung, Rechte prüft beta.js)
+  // Beta: Bewerbungen, Plätze, Warteliste und Meldungen (alle Leitungen und Zuständige, Rechte prüft beta.js)
   if (path === '/api/beta/team') {
-    const [code, out] = await betaTeamApi(req.method, req.method === 'POST' ? await jsonBody(req) : {}, guild, me);
+    const [code, out] = await betaTeamApi(req.method, req.method === 'POST' ? await jsonBody(req) : {}, guild, me, url.searchParams.get('chat'));
     // Meldungen nur zum Lesen, bearbeitet werden sie unter Entwicklung > Beta-Feedback
-    if (code === 200) Object.assign(out, { statuses: REPORT_STATUS, reports: betaReportsForDev().map(({ num, kind, title, status, byName, version, at, updatedAt }) => ({ num, kind, title, status, byName, version, at, updatedAt })) });
+    if (code === 200 && out.full) Object.assign(out, { statuses: REPORT_STATUS, reports: betaReportsForDev().map(({ num, kind, title, status, byName, version, at, updatedAt }) => ({ num, kind, title, status, byName, version, at, updatedAt })) });
     return send(res, code, out);
   }
 

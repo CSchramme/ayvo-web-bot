@@ -2,14 +2,14 @@
 // Aufruf: npm run check
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
-import { CALLS, CATEGORIES, DUTIES, ROLES, STAFF, TICKET_TYPES } from '../src/config.js';
+import { CALLS, CATEGORIES, DUTIES, OWNER_ID, ROLES, STAFF, TICKET_TYPES } from '../src/config.js';
 import { COMMANDS, HELP } from '../src/commands.js';
 import { faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from '../src/content.js';
 import { asset, card, em, state } from '../src/ui.js';
-import { commandsHtml, newSession, readSession } from '../src/web.js';
+import { commandsHtml, newSession, readSession, SITE_PAGES, sitePage } from '../src/web.js';
 import { ticketScope } from '../src/tickets.js';
-import { grantable } from '../src/team.js';
-import { validateApplication } from '../src/apply.js';
+import { grantable, mayGrant } from '../src/team.js';
+import { canDecide, validateApplication } from '../src/apply.js';
 import { validateTeamData } from '../src/teamdata.js';
 import { PermissionFlagsBits as P } from 'discord.js';
 import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
@@ -17,7 +17,8 @@ import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
 import { codeFor } from '../src/demoapp.js';
 import { publicStats } from '../src/discordstats.js';
-import { asStream, chatTier, fromAnthropic, fromGemini, modelList, toAnthropic, toGemini } from '../src/aihub.js';
+import { asStream, chatTier, fromAnthropic, fromGemini, modelList, pureJson, toAnthropic, toGemini } from '../src/aihub.js';
+import { _test as aiTools } from '../src/aitools.js';
 import { Mixer, down as meetDown, up as meetUp } from '../src/meet.js';
 import { NDA_SECTIONS, ndaPdf as betaNdaPdf, signNda, signedNda } from '../src/nda.js';
 import { clean as cleanReply, submit as submitSupport, supportMailEnabled } from '../src/websupport.js';
@@ -74,6 +75,8 @@ assert.equal(ticketScope(fake(['developer', 'support'])), null);
 assert.equal(ticketScope(fake(['moderator'])), null);
 assert.equal(ticketScope(fake(['developer'], true)), null);
 assert.deepEqual(ticketScope(fake(['devLead'])), ['bug', 'tech']);
+assert.deepEqual(ticketScope(fake(['security'])), ['bug', 'tech'], 'Cyber Security sieht nur Fehler- und Technik-Tickets');
+assert.equal(ticketScope(fake(['security', 'support'])), null);
 
 // Rollenvergabe: Rollen verwalten = alles unter der eigenen Rolle, Leitung = nur das eigene Team, sonst nichts
 const pos = Object.fromEntries(ROLES.map((r, i) => [r.key, ROLES.length - i]));
@@ -98,6 +101,20 @@ assert.equal(validateApplication(appl).experience, '');
 assert.equal(typeof validateApplication({ ...appl, age: 12 }), 'string');
 assert.equal(typeof validateApplication({ ...appl, age: '19abc' }), 'string');
 assert.equal(typeof validateApplication({ ...appl, position: 'Chef' }), 'string');
+// Cyber Security: annehmen und die Rolle vergeben können nur der Inhaber und der Security Lead, auch Administratoren nicht
+assert.equal(validateApplication({ ...appl, position: 'Cyber Security' }).position, 'Cyber Security');
+const person = (id, keys, admin) => ({ ...fake(keys, admin), id });
+for (const [who, m, sec, normal] of [
+  ['Inhaber', person(OWNER_ID, ['founder'], true), true, true], ['Security Lead', person('1', ['securityLead']), true, true],
+  ['anderer Founder', person('2', ['founder'], true), false, true], ['Co-Founder', person('3', ['coFounder'], true), false, true],
+  ['Discord Manager', person('4', ['manager'], true), false, true], ['Management', person('5', ['management'], true), false, true],
+  ['Moderations-Leitung', person('6', ['modLead']), false, true], ['Cyber Security', person('7', ['security']), false, false],
+]) {
+  assert.equal(canDecide(m, 'Cyber Security'), sec, `${who}: Bewerbung Cyber Security`);
+  assert.equal(canDecide(m, 'Support'), normal, `${who}: Bewerbung Support`);
+  assert.equal(mayGrant(m, 'security'), sec, `${who}: Rolle Cyber Security vergeben`);
+  assert.equal(mayGrant(m, 'securityLead'), who === 'Inhaber', `${who}: Security Lead ernennen`);
+}
 assert.equal(typeof validateApplication({ ...appl, about: 'kurz' }), 'string');
 assert.equal(typeof validateApplication({ ...appl, consent: 'true' }), 'string');
 assert.equal(typeof validateApplication(null), 'string');
@@ -210,13 +227,42 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   delete state.tickets.feedT;
 }
 
+// Sicherheits-Check: Pakete, Header, Schlüssel, Discord-Rechte, Behoben-Meldung
+{
+  const { discordFindings, envFindings, grouped, headerFindings, lockPackages, mergeFindings, osvFinding, ownHosts } = await import('../src/secscan.js');
+  assert.deepEqual(lockPackages({ packages: { '': { version: '1.0.0' }, 'node_modules/a': { version: '1.2.0' }, 'node_modules/b/node_modules/@x/c': { version: '2.0.0' }, 'node_modules/d': { version: '1.0.0', dev: true }, 'node_modules/electron': { version: '30.0.0', dev: true } } })
+    .map((p) => `${p.name}@${p.version}`), ['a@1.2.0', '@x/c@2.0.0', 'electron@30.0.0']);
+  const [key, f] = osvFinding('Bot', { name: 'a', version: '1.2.0' }, { id: 'GHSA-1', summary: 'Lücke', aliases: ['CVE-2026-1'], database_specific: { severity: 'HIGH' },
+    affected: [{ package: { name: 'a' }, ranges: [{ events: [{ introduced: '0' }, { fixed: '1.1.0' }] }, { events: [{ fixed: '2.0.0' }] }, { events: [{ fixed: '1.10.0' }] }] }] });
+  assert.equal(key, 'pkg:Bot:a:GHSA-1');
+  assert.equal(f.sev, 'hoch');
+  assert.match(f.fix, /1\.10\.0/, 'kleinste Version mit Fix über der eigenen');
+  const many = grouped([{ sev: 'mittel', group: 'g', title: 'm', at: 1 }, { sev: 'hoch', group: 'g', title: 'h', at: 1 }, { sev: 'niedrig', title: 'x', at: 1 }]);
+  assert.deepEqual(many.map((x) => x.title), ['h, dazu 1 weitere Lücke in diesem Paket', 'x']);
+  assert.deepEqual(ownHosts({ PUBLIC_URL: 'https://team.x.eu', DEV_URL: 'http://dev.x.eu', SECURITY_URLS: 'https://pay.x.eu, quatsch' }), ['team.x.eu', 'x.eu', 'pay.x.eu']);
+  assert.deepEqual(headerFindings('x.eu', new Headers({ 'strict-transport-security': 'max-age=1', 'content-security-policy': "frame-ancestors 'none'", 'x-content-type-options': 'nosniff', server: 'Caddy' })), []);
+  assert.equal(headerFindings('x.eu', new Headers()).length, 4);
+  const weak = envFindings({ SESSION_SECRET: 'geheim123', VAULT_SECRET: 'a8f3c1d9e7b24f60a8f3c1d9e7b24f60' });
+  assert.deepEqual(weak.map(([k]) => k), ['env:SESSION_SECRET']);
+  assert.ok(!JSON.stringify(weak).includes('geheim123'), 'der Wert eines Schlüssels darf nie im Fund stehen');
+  const has = (...bits) => ({ has: (b) => bits.includes(b) });
+  const everyone = { id: 'e', permissions: has(P.MentionEveryone) };
+  const dc = discordFindings({ mfaLevel: 1, members: { me: { roles: { cache: new Map([['bot', 1]]) } } }, channels: { cache: new Map() },
+    roles: { everyone, cache: new Map([['e', everyone], ['bot', { id: 'bot', managed: true, name: 'Ayvo', permissions: has(P.Administrator) }], ['z', { id: 'z', name: 'Fremd', permissions: has(P.Administrator) }]]) } });
+  assert.deepEqual(dc.map(([k]) => k), ['dc:everyone', 'dc:admin:z']);
+  const sc = { at: 0, open: { 'web:a:hsts': { sev: 'niedrig', title: 'alt', at: 1, posted: true }, 'web:b:csp': { sev: 'mittel', title: 'bleibt', at: 1, posted: true } } };
+  const gone = mergeFindings(sc, [{ prefix: 'web:a:', name: 'a', items: [['web:a:csp', { sev: 'mittel', title: 'neu' }]] }, { prefix: 'web:b:', name: 'b', items: null }], 5);
+  assert.deepEqual(gone.map((x) => x.title), ['alt']);
+  assert.deepEqual([Object.keys(sc.open).sort(), sc.open['web:a:csp'].posted, sc.skipped], [['web:a:csp', 'web:b:csp'], false, ['b']], 'nicht prüfbar heißt nicht behoben');
+}
+
 // Beta: Plätze, Warteliste, Nachrücken, Grund in der DM, Zahlen im Panel, Rechte
 {
   const { betaStatusText, betaTeamApi, decideBeta, waitPos } = await import('../src/beta.js');
   state.roles.beta = '300000000000000001';
   const testers = new Set();
   const dms = [];
-  const mk = (id) => ({ id, displayName: `P${id.slice(-1)}`, displayAvatarURL: () => null, roles: { cache: new Map(), add: async () => { testers.add(id); } }, send: async (t) => { dms.push([id, t]); } });
+  const mk = (id) => ({ id, permissions: { has: () => false }, displayName: `P${id.slice(-1)}`, displayAvatarURL: () => null, roles: { cache: new Map(), add: async () => { testers.add(id); } }, send: async (t) => { dms.push([id, t]); } });
   const ids = ['100000000000000001', '100000000000000002', '100000000000000003'];
   const people = Object.fromEntries(ids.map((id) => [id, mk(id)]));
   const bg = { id: '1', members: { fetch: async (id) => people[id] ?? null, list: async () => null, cache: new Map(Object.entries(people)) },
@@ -243,6 +289,100 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.equal((await betaTeamApi('POST', { slots: -1 }, bg, lead))[0], 400);
   assert.equal((await decideBeta(bg, b, 'accept', '', lead.user)).status, 'angenommen', 'Nachrücken von der Warteliste');
   assert.equal((await betaTeamApi('GET', {}, bg, { ...lead, permissions: { has: () => false } }))[0], 403, 'ohne Rechte kein Beta-Bereich');
+
+  // Zuteilen und Auslosen: wer darf was, Gespräch geht mit, Zuständige sehen nur ihre eigenen
+  const { assignBeta, betaAssigned, betaButton, betaCommand, canBetaAdmin, canDecideBeta, drawBeta, hasBetaApps, talkBeta } = await import('../src/beta.js');
+  const { openTicketFor, unclaim: unclaimT, waitText } = await import('../src/tickets.js');
+  const envs = [process.env.PUBLIC_URL, process.env.DISCORD_CLIENT_SECRET];
+  Object.assign(process.env, { PUBLIC_URL: 'https://x.test', DISCORD_CLIENT_SECRET: 'x' });
+  const rolesBefore = { ...state.roles };
+  Object.assign(state.roles, { support: 'r-sup', supportLead: 'r-suplead', devLead: 'r-devlead', securityLead: 'r-seclead' });
+  const sent = [];
+  const thread = { id: '700000000000000001', name: 'x', archived: false, members: { ids: new Set(), add: async (x) => { thread.members.ids.add(x); }, remove: async (x) => { thread.members.ids.delete(x); }, cache: new Map() },
+    send: async (p) => { sent.push(p); return { id: 'm' }; }, edit: async () => {}, setName: async () => {}, guild: bg, toString: () => '<#thread>' };
+  thread.client = bg.client = { channels: { fetch: async (id) => (id === thread.id ? thread : null) }, users: { send: async () => {}, fetch: async () => null } };
+  thread.messages = { fetch: async () => new Map() };
+  let made = 0;
+  bg.channels.cache.set('support', { threads: { create: async () => { made++; return thread; } }, permissionsFor: () => ({ has: () => false }) });
+  state.channels.support = 'support';
+  const team = (id, ...roles) => { const m = mk(id); Object.assign(m, { user: { id, username: `u${id.slice(-1)}`, bot: false, displayAvatarURL: () => null }, guild: bg, permissions: { has: () => false }, permissionsIn: () => ({ has: () => false }) }); for (const r of roles) m.roles.cache.set(r, 1); people[id] = m; bg.members.cache.set(id, m); return m; };
+  const helper = team('200000000000000004', 'r-sup'), helper2 = team('200000000000000005', 'r-sup'), supLead = team('200000000000000006', 'r-suplead'), secLead = team('200000000000000007', 'r-seclead'), guest = team('200000000000000008');
+  for (const id of ids) people[id].user = { id, username: 'bewerber', displayAvatarURL: () => null };
+  testers.clear();
+  state.betaSlots = 0;
+  const fresh = () => { for (const id of ids) state.betaApps[id] = { at: Date.now(), status: 'offen', name: `P${id.slice(-1)}`, setup: 's', why: 'w', time: 't' }; };
+  fresh();
+  assert.ok(canDecideBeta(supLead) && canDecideBeta(secLead) && !canDecideBeta(helper), 'alle Leitungen, nicht jedes Teammitglied');
+  assert.ok(!canBetaAdmin(supLead), 'Vereinbarungen und Demo-Freigaben bleiben enger');
+  assert.equal((await betaTeamApi('GET', {}, bg, helper))[0], 403, 'ohne Zuteilung kein Zugriff');
+  assert.match(await assignBeta(bg, [a], guest.id, supLead.user), /aus dem Team/);
+  assert.match(await assignBeta(bg, [a], a, supLead.user), /Team|eigene/);
+  dms.length = 0;
+  const [ac, ao] = await betaTeamApi('POST', { userId: a, action: 'assign', lead: helper.id }, bg, supLead);
+  assert.equal(ac, 200, ao.error);
+  assert.equal(state.betaApps[a].lead, helper.id);
+  assert.ok(dms.some(([id, t]) => id === helper.id && t.content.includes(a)), 'Zuständige Person bekommt Bescheid');
+  assert.equal(betaAssigned(helper).length, 1);
+  assert.ok(hasBetaApps(helper) && !hasBetaApps(helper2));
+  const [, own] = await betaTeamApi('GET', {}, bg, helper);
+  assert.deepEqual([own.full, own.apps.map((x) => x.id), own.team], [false, [a], undefined], 'nur die eigenen, ohne Teamliste');
+  for (const body of [{ slots: 5 }, { action: 'draw', count: 1 }, { userId: a, action: 'assign', lead: helper2.id }, { userId: b, action: 'accept' }, { userId: b, action: 'say', text: 'x' }]) {
+    assert.equal((await betaTeamApi('POST', body, bg, helper))[0], 403, `Zuständige dürfen das nicht: ${JSON.stringify(body)}`);
+  }
+  assert.equal((await betaTeamApi('GET', {}, bg, helper, b))[0], 403, 'fremdes Gespräch bleibt zu');
+  // Gespräch: Doppelklick legt nur einen Thread an, ein Support-Ticket bleibt möglich
+  await Promise.all([talkBeta(bg, a, helper), talkBeta(bg, a, helper)]);
+  assert.equal(made, 1, 'zwei Threads angelegt');
+  assert.ok(thread.members.ids.has(a) && thread.members.ids.has(helper.id));
+  assert.equal(await openTicketFor(bg.client, a), null, 'Beta-Gespräch blockiert kein Support-Ticket');
+  assert.match(await unclaimT(bg.client, thread.id, helper), /Beta/);
+  assert.match(waitText(1), /\*\*Auslastung:\*\*/);
+  assert.equal((await betaTeamApi('POST', { userId: a, action: 'say', text: 'Hallo!' }, bg, helper))[0], 200);
+  assert.match(JSON.stringify(sent.at(-1).components[0].toJSON()), /Ayvo Beta-Team\\nHallo!/);
+  assert.equal((await betaTeamApi('POST', { userId: a, action: 'say', text: ' ' }, bg, helper))[0], 400);
+  await assignBeta(bg, [a], helper2.id, supLead.user);
+  assert.ok(thread.members.ids.has(helper2.id) && !thread.members.ids.has(helper.id), 'Gespräch wechselt mit');
+  assert.equal(state.tickets[thread.id].claimedBy, helper2.id);
+  assert.equal((await betaTeamApi('GET', {}, bg, helper))[0], 403, 'nach dem Wechsel kein Zugriff mehr');
+  assert.equal((await betaTeamApi('POST', { userId: a, action: 'decline' }, bg, helper2))[0], 200, 'Zuständige entscheiden selbst');
+  helper2.roles.cache.clear();
+  assert.equal((await betaTeamApi('GET', {}, bg, helper2))[0], 403, 'wer das Team verlässt, verliert den Zugriff');
+  delete state.tickets[thread.id];
+  // Auslosen mit Zuteilung: alle Gezogenen gehen an dieselbe Person, sie selbst wird nie gezogen
+  fresh();
+  state.betaApps[helper.id] = { at: 1, status: 'offen', name: 'Helfer' };
+  const dr = await drawBeta(bg, 5, supLead.user, helper.id);
+  assert.equal(dr.drawn.length, 3);
+  assert.ok(ids.every((id) => state.betaApps[id].status === 'ausgelost' && state.betaApps[id].lead === helper.id));
+  assert.equal(state.betaApps[helper.id].status, 'offen', 'niemand betreut sich selbst');
+  fresh();
+  assert.match(await drawBeta(bg, 2, supLead.user, guest.id), /aus dem Team/);
+  assert.ok(ids.every((id) => state.betaApps[id].status === 'offen'), 'bei falscher Person darf niemand gezogen werden');
+  // Discord: Auswahl an der Karte und Befehl
+  const replies = [];
+  const act = (member, extra) => ({ member, user: member.user, guild: bg, values: [], message: { id: 'x' }, deferReply: async () => {}, reply: async (p) => { replies.push(p); }, editReply: async (p) => { replies.push(p); }, ...extra });
+  await betaButton(act(helper, { values: [helper.id] }), 'lead', a);
+  assert.ok(!state.betaApps[a].lead, 'ohne Leitung kein Zuteilen');
+  await betaButton(act(supLead, { values: [helper.id] }), 'lead', a);
+  assert.equal(state.betaApps[a].lead, helper.id);
+  const cmd = (sub, o) => ({ options: { getSubcommand: () => sub, getString: () => o.id ?? null, getUser: () => (o.an ? { id: o.an } : null), getInteger: () => o.n ?? null } });
+  await betaCommand(act(helper, cmd('auslosen', { n: 1 })));
+  assert.match(replies.at(-1).content, /alle Leitungen/);
+  await betaCommand(act(helper, cmd('ansehen', { id: a })));
+  const shown = JSON.stringify(replies.at(-1).components[0].toJSON());
+  assert.ok(shown.includes(`beta:accept:${a}`) && !shown.includes('beta:lead'), 'Zuständige sehen Annehmen, aber kein Zuteilen');
+  await betaCommand(act(helper, cmd('ansehen', { id: b })));
+  assert.match(replies.at(-1).content, /nicht deine/);
+  await betaCommand(act(secLead, cmd('auslosen', { n: 5, an: helper.id })));
+  assert.match(replies.at(-1).content, /3 aus 3 ausgelost und P4 zugeteilt/);
+  await betaCommand(act(helper, cmd('meine', {})));
+  assert.match(replies.at(-1).content, /Dir zugeteilt \(3\)/);
+  await betaCommand(act(supLead, cmd('zuteilen', { id: a })));
+  assert.ok(!state.betaApps[a].lead, 'ohne an: wird die Zuteilung aufgehoben');
+  delete state.betaApps[helper.id];
+  delete state.channels.support;
+  for (const k of ['support', 'supportLead', 'devLead', 'securityLead']) { if (k in rolesBefore) state.roles[k] = rolesBefore[k]; else delete state.roles[k]; }
+  ['PUBLIC_URL', 'DISCORD_CLIENT_SECRET'].forEach((k, n) => { if (envs[n] === undefined) delete process.env[k]; else process.env[k] = envs[n]; });
   for (const id of ids) delete state.betaApps[id];
   state.betaSlots = 0;
 }
@@ -450,6 +590,33 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
 {
   const pub = publicStats({ server: 'x', members: 5, online: 2, voice: { users: 1, channels: 1 }, tickets: { open: 9 }, betaTesters: 3, updatedAt: 't' });
   assert.deepEqual(Object.keys(pub).sort(), ['members', 'online', 'updatedAt', 'voice'], 'öffentlich nur Mitglieder, Online, Sprachkanal');
+}
+
+// Öffentliche Seiten (web/site/): alle Platzhalter gefüllt, Formularfelder passen zu dem, was der Server annimmt
+{
+  const { readFile } = await import('node:fs/promises');
+  const { WEB_CATEGORIES } = await import('../src/websupport.js');
+  const html = {};
+  for (const p of SITE_PAGES) {
+    html[p] = await sitePage(await readFile(new URL(`../${p}`, import.meta.url), 'utf8'));
+    assert.equal(html[p].match(/%[A-Z]+%/), null, `${p}: Platzhalter bleibt stehen`);
+    assert.ok(html[p].includes('class="hd"') && html[p].includes('class="ft"'), `${p}: Kopf oder Fuß fehlt`);
+  }
+  const names = (s) => [...s.matchAll(/<(?:input|select|textarea)[^>]* name="(\w+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(names(html['web/warteliste.html']), ['consent', 'email', 'name', 'website'], 'Felder der Warteliste');
+  assert.deepEqual(names(html['web/support.html']), ['category', 'consent', 'email', 'message', 'name', 'subject', 'website'], 'Felder vom Support');
+  assert.deepEqual([...html['web/support.html'].matchAll(/<option value="(\w+)"/g)].map((m) => m[1]), Object.keys(WEB_CATEGORIES), 'Themen im Support-Formular');
+  assert.ok(html['web/landing.html'].includes('<h4>Cyber Security</h4>'), 'Cyber Security steht bei den gesuchten Rollen');
+  for (const id of ['cookies', 'warteliste', 'support', 'moderation']) assert.ok(html['web/datenschutz.html'].includes(`id="${id}"`), `Datenschutz: Anker #${id} fehlt`);
+}
+
+// KI-Hub: JSON aus Antworten holen, Werkzeuge von Ayvo AI laden nur öffentliche Adressen
+{
+  for (const s of ['{"a":1}', '```json\n{"a":1}\n```', 'Hier ist es:\n{"a":1}\nViel Erfolg!']) assert.deepEqual(JSON.parse(pureJson(s)), { a: 1 }, s);
+  for (const s of ['kein JSON', '{"a":', '', '42']) assert.equal(pureJson(s), null, s);
+  for (const ip of ['127.0.0.1', '10.1.2.3', '172.17.0.1', '169.254.169.254', '::1', '::ffff:7f00:1', '::ffff:127.0.0.1', '64:ff9b::7f00:1', '2002:7f00:1::', 'fd00::1', 'fe80::1', 'quatsch']) assert.equal(aiTools.priv(ip), true, `${ip} ist intern`);
+  for (const ip of ['1.1.1.1', '140.82.121.4', '2606:4700:4700::1111']) assert.equal(aiTools.priv(ip), false, `${ip} ist öffentlich`);
+  assert.throws(() => aiTools.publicUrl('http://[::ffff:7f00:1]/'), /nicht erreichbar/);
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

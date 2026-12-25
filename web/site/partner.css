@@ -1,0 +1,42 @@
+/* Partnerprogramm (partner.ayvo-home.eu), 1 zu 1 nach der Vorlage ayvo-partner.vercel.app. Ergänzt site.css. */
+.brand{gap:10px}
+.brand-tag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+.term strong{font-weight:900;font-size:clamp(19px,2vw,24px);letter-spacing:-.02em}
+.sec-terms{padding-top:clamp(56px,7vw,90px)}
+.terms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.term{display:flex;flex-direction:column;gap:8px;padding:28px 26px;border-radius:var(--r);background:var(--surface)}
+.term strong{font-size:clamp(40px,5vw,64px);letter-spacing:-.05em;line-height:.95}
+.term span{font-weight:600;font-size:15px}
+.term.t0{background:var(--blue);color:var(--ink-dark)}
+.term.t0 span{color:#10213f}
+@media (max-width:900px){.terms{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:340px){.terms{grid-template-columns:1fr}
+}
+#ayvo .demo{margin-top:18px}
+.demo-hint{text-align:center;color:var(--mute);font-size:14px;margin-top:14px}
+.apply-contact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:22px;font-weight:600;color:var(--ink2)}
+.apply-contact .ic{color:var(--accent)}
+.term span{color:var(--mute)}
+.cond-row:last-child{border-bottom:0}
+.specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0}
+.specs>div{padding:22px 24px;border-radius:var(--r);background:var(--surface)}
+.specs dt{color:var(--mute);font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.specs dd{margin:8px 0 0;font-weight:800;font-size:18px;letter-spacing:-.01em}
+@media (max-width:900px){.specs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:560px){.specs{grid-template-columns:1fr}
+}
+.cond{background:var(--surface);border-radius:var(--rbig);padding:clamp(10px,2vw,20px) clamp(18px,3vw,36px)}
+.cond-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.6fr);gap:6px 24px;align-items:baseline;padding:18px 0;border-bottom:1px solid var(--line)}
+.cond-label{font-weight:800}
+.cond-value{font-size:clamp(20px,2.2vw,26px);font-weight:900;letter-spacing:-.03em;color:var(--accent)}
+.cond-text{color:var(--mute);font-size:15px}
+@media (max-width:760px){.cond-row{grid-template-columns:1fr auto}
+.cond-text{grid-column:1/-1}
+}
+.contact-actions{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.contact-actions .btn{min-width:240px;justify-content:center}
+.contact-mail{color:var(--mute);font-weight:600;margin-top:-4px;word-break:break-all}
+.contact-card .apply-contact{flex-wrap:nowrap;align-items:flex-start}
+.contact-card .apply-contact .ic{flex:none;margin-top:3px}

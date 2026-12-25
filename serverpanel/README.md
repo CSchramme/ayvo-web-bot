@@ -54,6 +54,24 @@ cd /opt/ayvo && docker compose --profile shop up -d --build shop
 
 In `serverpanel/services.json` steht dann der Eintrag `ayvo-shop` (Vorlage in `services.example.json`): Mit `"users": ["<Discord-ID>"]` dürfen genau diese Personen den Shop-Container in der Verwaltung sehen, starten, stoppen, Logs lesen und per GitHub aktualisieren, aber **keine anderen Container**. Die Leitung (`ADMIN_IDS`) sieht alles. Die Person meldet sich mit Discord an, auch ohne in `ADMIN_IDS` zu stehen. Für automatische Updates bei jedem Push im Shop-Repository dort denselben Webhook eintragen wie beim Bot (`/hook/github`, gleiches Geheimnis).
 
+## Jede Domain einzeln, mit eigenem GitHub
+
+Der Bereich **Domains** (nur für die Leitung) zeigt jede Adresse für sich: ob sie von außen antwortet, welcher Container sie ausliefert und aus welchem Repository. Ohne eigenes
+Repository liefert der gemeinsame Bot die Adresse aus. Trägst du bei einer Domain ein Repository ein, passiert Folgendes:
+
+1. Klonen nach `/opt/ayvo/sites/<name>`. Der gemeinsame Ordner `/opt/ayvo` bleibt unberührt.
+2. Bauen: mit dem `Dockerfile` im Repository. Ohne Dockerfile gehen auch ein Node-Projekt mit `npm start` oder fertige Seiten mit `index.html`.
+3. Starten als `ayvo-site-<name>`. Erst wenn die neue Version auf dem Port antwortet, leitet Caddy diese eine Adresse dorthin. Klappt etwas nicht, bleibt alles beim Alten.
+
+Danach steht die Domain auch unter **Systeme** mit Konsole, Neustart, GitHub-Stand und Update. Ein Push aktualisiert nur sie (gleicher Webhook, im neuen Repository eintragen).
+**Zurück zum Bot** macht die Umstellung rückgängig. Geheimnisse einer Domain gehören in `/opt/ayvo/sites/<name>.env` (danach dort neu bauen), nie ins Repository.
+`shop`, `payment` und `server` haben schon ein eigenes System und werden dort verwaltet. Über **Subdomain** legst du neue Adressen an, dafür ist ein DNS-Eintrag auf den Server nötig.
+
+Die Repositories legst du bei GitHub selbst an. Für private Repositories braucht `GITHUB_TOKEN` Lesezugriff auf alle, die du verbindest. Wer in ein verbundenes Repository pushen darf,
+bestimmt den Code in diesem Container, und der läuft im selben Docker-Netz wie die anderen Systeme. Also nur Repositories verbinden, deren Mitwirkenden du vertraust.
+
+**Einmalig nach dem Update auf diese Version:** `cd /opt/ayvo && git pull && docker compose up -d --build serverpanel && docker compose up -d --force-recreate caddy`.
+
 ## Repository im Browser ändern
 
 Im Reiter **GitHub** gibt es die Karte **Repository ändern** (nur für die Leitung, nicht für freigegebene Einzelpersonen). Dort trägst du Besitzer/Name (oder die GitHub-Adresse) und den Branch ein. Beim Speichern stellt die Verwaltung auch den Projektordner (`dir`) um: `git remote set-url`, `git fetch` und `git checkout -f -B <Branch> origin/<Branch>`. Änderungen an versionierten Dateien in diesem Ordner gehen dabei verloren, nicht versionierte Dateien wie `.env` bleiben. Klappt das nicht, wird nichts gespeichert. Die Einstellung steht in `serverpanel/data/github.json` und gilt vor `services.json`, auch nach einem Neustart. Private Repositories brauchen `GITHUB_TOKEN`.

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#050506">
+  <meta name="theme-color" content="#0d0e12">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Ayvo">
   <meta name="mobile-web-app-capable" content="yes">
@@ -181,7 +181,7 @@
           <div class="card form-card">
             <h2><span data-icon="mic"></span>Sprachchat</h2>
             <p class="muted small">Wer wie lange in Sprachkanälen war, die letzten 7 Tage (AFK zählt nicht). Daneben die Zeit insgesamt.</p>
-            <div id="voice-list" class="away-list"></div>
+            <div id="voice-times" class="away-list"></div>
           </div>
           <div id="server-card" class="card form-card" hidden>
             <h2><span data-icon="refresh"></span>Server</h2>
@@ -513,7 +513,7 @@
         </div>
       </section>
 
-      <!-- Beta: Bewerbungen annehmen, Warteliste, ablehnen; Plätze; Beta-Meldungen nur zum Lesen (Lead Developer und die Leitung) -->
+      <!-- Beta: Bewerbungen annehmen, Warteliste, ablehnen; Plätze; Beta-Meldungen nur zum Lesen (alle Leitungen). Zuständige sehen nur ihre eigenen Bewerbungen -->
       <section id="view-ai" class="ai" hidden>
         <div id="ai-log" class="ai-log" aria-live="polite"></div>
         <form id="ai-form" class="ai-form">
@@ -533,7 +533,7 @@
           <div class="stat card"><span class="stat-label"><span data-icon="check"></span>Angenommen</span><strong id="bt-angenommen" class="stat-value chrome">–</strong></div>
           <div class="stat card"><span class="stat-label"><span data-icon="x"></span>Abgelehnt</span><strong id="bt-abgelehnt" class="stat-value chrome">–</strong></div>
         </div>
-        <form id="bt-slots-form" class="card form-card" novalidate>
+        <form id="bt-slots-form" class="card form-card" novalidate hidden>
           <h2><span data-icon="users"></span>Plätze</h2>
           <p id="bt-slots-text" class="hint"></p>
           <div class="bt-slots">
@@ -541,14 +541,15 @@
             <button class="btn" type="submit"><span data-icon="check"></span>Speichern</button>
           </div>
         </form>
-        <div id="bt-draw" class="card form-card">
+        <div id="bt-draw" class="card form-card" hidden>
           <h2><span data-icon="gift"></span>Beta-Tester auslosen</h2>
           <p id="bt-draw-text" class="hint"></p>
           <div class="bt-slots">
             <label class="field"><span>Wie viele Personen?</span><input id="bt-draw-n" type="number" min="1" max="500" step="1" value="5"></label>
+            <div class="field"><span>Zuteilen an <em>optional</em></span><div id="bt-draw-lead"></div></div>
             <button id="bt-draw-btn" class="btn btn-primary" type="button"><span data-icon="gift"></span>Auslosen</button>
           </div>
-          <p class="hint">Gelost wird zufällig aus den offenen Bewerbungen und der Warteliste. Wer gewinnt, bekommt eine Direktnachricht mit dem Link zur Geheimhaltungsvereinbarung. Freigeschaltet (Rolle Beta-Tester, Demo-Zugang) wird erst, wenn sie bestätigt ist.</p>
+          <p class="hint">Gelost wird zufällig aus den offenen Bewerbungen und der Warteliste. Wer gewinnt, bekommt eine Direktnachricht mit dem Link zur Geheimhaltungsvereinbarung. Freigeschaltet (Rolle Beta-Tester, Demo-Zugang) wird erst, wenn sie bestätigt ist. Wählst du ein Teammitglied, betreut es alle Gezogenen und bekommt Bescheid.</p>
         </div>
         <div id="demo-access" class="card form-card" hidden>
           <h2><span data-icon="key"></span>Demo-Zugang</h2>
@@ -561,14 +562,15 @@
         </div>
         <div class="card form-card">
           <h2><span data-icon="flask"></span>Bewerbungen</h2>
-          <p class="hint">Annehmen vergibt die Rolle Beta-Tester. Sind alle Plätze belegt, kommt die Person auf die Warteliste. Den Grund bekommt die Person mit der Direktnachricht.</p>
+          <p id="bt-list-hint" class="hint"></p>
           <div class="dev-toolbar">
             <label class="search"><span data-icon="search"></span><input id="bt-search" type="search" placeholder="Name oder Angaben" aria-label="Beta-Bewerbungen durchsuchen" autocomplete="off"></label>
+            <select id="bt-who" aria-label="Nach Zuständigen filtern" hidden></select>
             <div id="bt-tabs" class="tabs" role="tablist" aria-label="Status"></div>
           </div>
           <div id="bt-list" class="beta-list"></div>
         </div>
-        <div class="card form-card">
+        <div id="bt-reports-card" class="card form-card" hidden>
           <h2><span data-icon="bug"></span>Beta-Meldungen</h2>
           <p class="hint">Fehler und Ideen aus dem Beta-Portal. Bearbeitet werden sie unter Entwicklung, Beta-Feedback.</p>
           <div id="bt-report-chips" class="dev-chips"></div>

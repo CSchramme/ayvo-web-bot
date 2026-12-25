@@ -64,6 +64,45 @@ export const fromGemini = (alias, j) => {
   return reply(alias, (c?.content?.parts ?? []).map((p) => p.text ?? '').join(''), c?.finishReason === 'MAX_TOKENS' ? 'length' : 'stop', j.usageMetadata?.promptTokenCount ?? 0, j.usageMetadata?.candidatesTokenCount ?? 0);
 };
 
+// ---------- JSON auf Wunsch ----------
+const wantsJson = (body) => ['json_object', 'json_schema'].includes(body.response_format?.type);
+const parses = (s) => { try { const v = JSON.parse(s); return v !== null && typeof v === 'object'; } catch { return false; } };
+/** Holt das JSON aus einer Antwort: pur, im Codeblock oder mit Text drumherum. null = kein gültiges JSON. */
+export function pureJson(s) {
+  const t = String(s ?? '').trim(), block = /```(?:json)?\s*([\s\S]*?)```/i.exec(t)?.[1].trim();
+  const cut = (a, b) => (t.includes(a) ? t.slice(t.indexOf(a), t.lastIndexOf(b) + 1) : '');
+  return [t, block, cut('{', '}'), cut('[', ']')].find((x) => x && parses(x)) ?? null;
+}
+/** Hinweis für Anbieter ohne eigenen JSON-Modus. */
+function withJsonHint(body) {
+  const { response_format: f, ...rest } = body, schema = f.json_schema?.schema;
+  return { ...rest, messages: [{ role: 'system', content: `Antworte ausschließlich mit gültigem JSON, ohne Einleitung und ohne Codeblock.${schema ? ` Halte dieses JSON-Schema ein: ${JSON.stringify(schema)}` : ''}` }, ...rest.messages] };
+}
+/** Fragt ein Ziel und stellt sicher, dass bei response_format wirklich JSON zurückkommt. Einmal wird nachgefragt, danach ist es ein klarer Fehler. */
+async function askJson(body, ask) {
+  let msgs = body.messages, used = null;
+  for (let i = 0; i < 2; i++) {
+    const r = await ask({ ...body, messages: msgs }), c = r.choices[0], raw = text(c.message.content), json = pureJson(raw);
+    used = Object.fromEntries(['prompt_tokens', 'completion_tokens', 'total_tokens'].map((k) => [k, (used?.[k] ?? 0) + (r.usage?.[k] ?? 0)]));
+    if (json) return { ...r, usage: used, choices: [{ ...c, message: { ...c.message, content: json } }] };
+    if (c.finish_reason === 'length') throw fail(502, 'Die Antwort wurde abgeschnitten, das JSON ist unvollständig. Bitte max_tokens erhöhen.', 'json_truncated');
+    msgs = [...body.messages, { role: 'assistant', content: raw || '(leer)' }, { role: 'user', content: 'Das war kein gültiges JSON. Antworte noch einmal, nur mit dem JSON.' }];
+  }
+  throw Object.assign(fail(502, 'Das Modell hat kein gültiges JSON geliefert.', 'invalid_json'), { retryable: true });
+}
+
+// ---------- Wartezeiten der Anbieter ----------
+const lastCall = new Map(); // Anbieter -> Zeit der letzten Antwort
+/** Schreibt langsame Antworten ins Protokoll, mit der Pause davor. So sieht man, ob ein Anbieter nach Ruhe erst anlaufen muss. */
+async function timed(id, m, fn) {
+  const t0 = Date.now(), pause = lastCall.has(id) ? `${Math.round((t0 - lastCall.get(id)) / 60_000)} min Pause davor` : 'erste Anfrage seit dem Start';
+  let ok = false;
+  try { const r = await fn(); ok = true; return r; } finally {
+    const ms = Date.now() - t0; lastCall.set(id, Date.now());
+    if (ms > 5000) console.log(`[ki-hub] ${id} (${m.up}): ${(ms / 1000).toFixed(1)} s, ${ok ? 'ok' : 'Fehler'}, ${pause}`);
+  }
+}
+
 async function call(url, headers, payload, signal = AbortSignal.timeout(120_000)) {
   let res, raw;
   try {
@@ -77,7 +116,7 @@ async function call(url, headers, payload, signal = AbortSignal.timeout(120_000)
   if (!res.ok) {
     const status = res.status === 401 || res.status === 403 ? 502 : res.status;
     throw Object.assign(fail(status, `Anbieter meldet Fehler ${res.status}${j?.error?.message ? `: ${String(j.error.message).slice(0, 200)}` : ''}`, 'upstream_error'), {
-      retryable: res.status === 429 || res.status >= 500,
+      retryable: res.status === 429 || res.status >= 500, retryAfter: Number(res.headers.get('retry-after')) * 1000 || 0,
     });
   }
   if (!j) throw fail(502, 'Der Anbieter hat keine lesbare Antwort geschickt.', 'upstream_bad');
@@ -131,13 +170,27 @@ export async function complete(body) {
   const chosen = routes.find(({ profile }) => profile.id === model);
   // Ein gewähltes Ayvo-Modell gilt nur für sich: ist es ausgeschaltet oder hat kein Ziel, ist es nicht verfügbar (kein Ausweichen auf eine andere Stufe)
   if (chosen && !chosen.target) throw fail(503, `${chosen.profile.name} ist gerade nicht verfügbar.`, 'model_unavailable');
-  for (const { profile, target } of chosen ? [chosen] : routes.slice(chatTier(body.messages))) {
-    if (!target || attempts.has(`${target.id}:${target.m.up}`)) continue;
-    attempts.add(`${target.id}:${target.m.up}`);
-    try { return await completeWithProvider(body, target.p, target.m, profile.id, signal); } catch (err) {
+  const list = (chosen ? [chosen] : routes.slice(chatTier(body.messages))).filter(({ target }) => target && !attempts.has(`${target.id}:${target.m.up}`) && attempts.add(`${target.id}:${target.m.up}`));
+  for (const [i, { profile, target }] of list.entries()) {
+    const last = i === list.length - 1;
+    // Gibt es noch ein anderes Ziel, blockiert ein hängender Anbieter höchstens 60 Sekunden
+    const ask = (b) => timed(target.id, target.m, () => completeWithProvider(b, target.p, target.m, profile.id, last ? signal : AbortSignal.any([signal, AbortSignal.timeout(60_000)])));
+    const once = async () => {
+      if (wantsJson(body)) {
+        if (target.p.type !== 'openai') return askJson(withJsonHint(body), ask);
+        try { return await askJson(body, ask); } catch (err) { if (err.status !== 400) throw err; return askJson(withJsonHint(body), ask); } // Anbieter kennt response_format nicht
+      }
+      const r = await ask(body), c = r.choices[0], raw = text(c.message.content).trim();
+      // Nur im Systemprompt verlangt: Besteht die Antwort aus genau einem JSON-Codeblock, fällt die Verpackung weg
+      if (/^```(?:json)?\s[\s\S]*```$/i.test(raw) && raw.split('```').length === 3 && body.messages.some((m) => m.role === 'system' && /json/i.test(text(m.content))) && pureJson(raw)) return { ...r, choices: [{ ...c, message: { ...c.message, content: pureJson(raw) } }] };
+      return r;
+    };
+    try { return await once(); } catch (err) {
       if (!err.retryable || signal.aborted) throw err;
       lastError = err;
     }
+    // Überlastet und kein anderes Ziel: bei vielen gleichzeitigen Anfragen einmal kurz warten, statt sofort abzubrechen
+    if (last && lastError.status === 429) { await new Promise((r) => { setTimeout(r, Math.min(8000, lastError.retryAfter || 1500 + Math.random() * 1500)); }); return once(); }
   }
   throw lastError ?? fail(503, 'Für diese Textstufe ist kein Anbieter verfügbar.', 'no_provider');
 }

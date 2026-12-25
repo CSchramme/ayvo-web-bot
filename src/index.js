@@ -26,7 +26,8 @@ import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
 import { awayCommand } from './away.js';
 import { backfillApplications, onTicketMessage } from './triage.js';
-import { betaButton, submitBeta } from './beta.js';
+import { securityCommand, startSecurityScan } from './secscan.js';
+import { betaAutocomplete, betaButton, betaCommand, submitBeta } from './beta.js';
 import { finishDue, giveawayAutocomplete, giveawayCommand, giveawayJoin } from './giveaway.js';
 import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
@@ -83,6 +84,7 @@ client.once(Events.ClientReady, async () => {
   finishDue(client).catch(console.error); // Giveaways, die während eines Neustarts abgelaufen sind
   setInterval(() => finishDue(client).catch(console.error), 30_000);
   startWeb(client);
+  startSecurityScan(guild); // eigene Pakete, Websites und Rechte prüfen, Neues in #security-news
 });
 
 client.on(Events.AutoModerationActionExecution, (x) => { if (x.guild.id === GUILD_ID) onAutoMod(x).catch(console.error); });
@@ -261,6 +263,7 @@ client.on(Events.InteractionCreate, async (i) => {
         const q = String(i.options.getFocused()).toLowerCase();
         return await i.respond(quickLinks().filter((l) => l.label.toLowerCase().includes(q)).map((l) => ({ name: l.label, value: l.label })).slice(0, 25));
       }
+      if (i.commandName === 'beta') return await betaAutocomplete(i);
       return i.commandName === 'giveaway' ? await giveawayAutocomplete(i) : await i.respond([]);
     }
     if (i.isChatInputCommand()) {
@@ -274,6 +277,8 @@ client.on(Events.InteractionCreate, async (i) => {
       if (['abwesend', 'wieder-da'].includes(i.commandName)) return await awayCommand(i);
       if (i.commandName === 'testaufgabe') return await devTaskCommand(i);
       if (i.commandName === 'giveaway') return await giveawayCommand(i);
+      if (i.commandName === 'beta') return await betaCommand(i);
+      if (i.commandName === 'sicherheit') return await securityCommand(i);
       if (i.commandName === 'tb') return await tbCommand(i);
       if (i.commandName === 'protokoll') return await protokollCommand(i);
       if (i.commandName === 'demozugang') return await demoCommand(i);
@@ -307,6 +312,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'giveaway') return await giveawayJoin(i, arg);
       if (scope === 'beta') return await betaButton(i, action, arg);
     }
+    if (i.isUserSelectMenu() && scope === 'beta') return await betaButton(i, action, arg);
     if (i.isStringSelectMenu() && scope === 'office') return await officePick(i);
     if (i.isButton() && scope === 'office') return await officeDecide(i, action === 'accept', arg);
     if (i.isModalSubmit()) {

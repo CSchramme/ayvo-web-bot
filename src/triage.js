@@ -39,7 +39,7 @@ export function serverKnowledge() {
     'Ayvo ist eine Oberfläche für Home Assistant mit Cloud, eine Online-Verwaltung ist geplant.',
     'Kanäle für alle:', ...ch,
     'Beta-Kanäle (#beta-infos, #beta-feedback) sieht nur, wer die Rolle Beta-Tester hat. Bewerben dafür geht in #beta-bewerbung.',
-    `Ticket-Kategorien in #support: ${Object.values(TICKET_TYPES).map((t) => t.label).join(', ')}. Antworten kommen im privaten Ticket-Thread.`,
+    `Ticket-Kategorien in #support: ${Object.values(TICKET_TYPES).filter((t) => !t.web).map((t) => t.label).join(', ')}. Antworten kommen im privaten Ticket-Thread.`,
     `Benachrichtigungen in #rollen per Button: ${ROLES.filter((r) => r.ping).map((r) => r.ping.label).join(', ')}.`,
     'Befehle für alle:', ...cmds,
     apply ? `Bewerben fürs Team: ${apply} (oder Ticket-Kategorie Bewerbung).` : 'Bewerben fürs Team: über die Ticket-Kategorie Bewerbung.',
@@ -180,7 +180,7 @@ const CHAT_PROMPT = 'Du bist der KI-Assistent im Support-Ticket von Ayvo, einer 
 
 export async function onTicketMessage(msg) {
   const t = state.tickets[msg.channelId];
-  if (!t || t.closedAt || msg.author.bot || msg.system || t.type === 'apply') return;
+  if (!t || t.closedAt || msg.author.bot || msg.system || ['apply', 'beta'].includes(t.type)) return;
   if (msg.author.id !== t.user) return isStaff(msg.member) ? noteTeamReply(msg.guild, msg.channelId) : undefined;
   const text = msg.content.trim();
   if (t.firstReplyAt || !key() || !text || (t.aiReplies ?? 0) >= MAX_AI_REPLIES) return;

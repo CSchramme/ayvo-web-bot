@@ -6,7 +6,7 @@ Diese Anleitung zeigt, wie ein neues Projekt oder eine neue Funktion bei Ayvo au
 
 - **Sprache:** Oberflächen, Texte, Commits und Antworten auf Deutsch. Code und Variablennamen dürfen Englisch sein, Kommentare erklären das Warum auf Deutsch.
 - **Keine Emojis in Oberflächen.** Nur Linien-Icons als Inline-SVG. Ausnahme: Discord-Kanalnamen und die Ticket-Statuspunkte.
-- **Design:** Gemeinsames Ayvo-Designsystem (dunkel, Chrom nur für Wordmark und Hauptaktion). Öffentliche Seiten im Liquid-Glass-Look (`web/glass.css`), Team-Panel und Verwaltung im ruhigen Leitstand-Look (`web/app.css`). Alles voll responsiv bis 375 px, Touch-Ziele mindestens 44 px, Eingaben 16 px, `prefers-reduced-motion` beachten.
+- **Design:** Gemeinsames Ayvo-Designsystem in der Sprache der Ayvo-App (Tokens in `web/app.css`): flaches Fast-Schwarz, Karten ohne Rahmen, weiße Pille als Hauptaktion, Pastellfarben mit dunkler Schrift, Figtree. Keine Verläufe, kein Glas. Alles voll responsiv bis 375 px, Touch-Ziele mindestens 44 px, Eingaben 16 px, `prefers-reduced-motion` beachten.
 - **Geheimnisse:** nie ins Repo, nie in den Chat. Sie stehen in der `.env` auf dem Server. Neue Variablen kommen mit Erklärung in `.env.example`.
 - **Nie selbst in Discord posten.** Ankündigungen und Changelogs sind Vorlagen in `vorlagen/updates.json`. Das Team veröffentlicht sie.
 - **Produktaussage:** Ayvo ist eine Oberfläche für Home Assistant mit Cloud. Nichts behaupten, was nicht stimmt.
@@ -98,6 +98,8 @@ const res = await fetch('https://api.ayvo-home.eu/v1/chat/completions', {
 });
 const antwort = (await res.json()).choices[0].message.content;
 ```
+
+Braucht deine Anwendung JSON (zum Beispiel für Timer), sende `"response_format": {"type": "json_object"}` mit und beschreibe das Objekt im Systemprompt. Der Hub sorgt dann bei jedem Modell dafür, dass in `content` nur gültiges JSON steht, sonst kommt Status 502 mit `invalid_json` oder `json_truncated`. Wartezeit in der Anwendung: mindestens 30 Sekunden.
 
 ```python
 # Python: die normale OpenAI-Bibliothek, nur andere Adresse

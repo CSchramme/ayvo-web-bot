@@ -1,7 +1,7 @@
 // Bewerbungen über die Website: prüfen, als PDF im Ayvo-Design in #team-bewerbungen posten, Ticket mit dem Bewerber öffnen.
 // Annehmen/Ablehnen per Button: Annehmen vergibt die Rolle, verkündet sie und legt die Teamdaten an.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
-import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS, APPLY_ROLES, APPLY_ROUTES, APPLY_VIBE, TEAMS } from './config.js';
+import { APPLY_COOLDOWN_DAYS, APPLY_POSITIONS, APPLY_ROLES, APPLY_ROUTES, APPLY_VIBE, OWNER_ID, TEAMS } from './config.js';
 import { postDevTask } from './devtask.js';
 import { triageTicket } from './triage.js';
 import { applicationPdf } from './pdf.js';
@@ -133,13 +133,17 @@ async function applicationTicket(guild, member, a) {
   return open;
 }
 
-/** Darf über Bewerbungen entscheiden: Rollen verwalten oder eine Team-Leitung. */
-const canDecide = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles) || TEAMS.some((t) => m.roles.cache.has(state.roles[t.lead]));
+/** Darf über diese Bewerbung entscheiden. Mit deciders in APPLY_ROUTES: nur der Inhaber und diese Rollen. Sonst: Rollen verwalten oder eine Team-Leitung. */
+export const canDecide = (m, position) => {
+  const only = APPLY_ROUTES[position]?.deciders;
+  return only ? m.id === OWNER_ID || only.some((k) => m.roles.cache.has(state.roles[k])) : general(m);
+};
+const general = (m) => m.permissions.has(PermissionFlagsBits.ManageRoles) || TEAMS.some((t) => m.roles.cache.has(state.roles[t.lead]));
 
 /** Button "Annehmen"/"Ablehnen" an der Bewerbung in #team-bewerbungen. */
 export async function decideApplication(i, accept, userId) {
-  if (!canDecide(i.member)) return i.reply({ content: `${em('schloss')} Über Bewerbungen entscheiden Management und Team-Leitungen.`, flags: MessageFlags.Ephemeral });
   const a = state.applications[userId];
+  if (!canDecide(i.member, a?.position)) return i.reply({ content: `${em('schloss')} ${APPLY_ROUTES[a?.position]?.deciders ? 'Über diese Bewerbung entscheiden nur der Inhaber und der Security Lead.' : 'Über Bewerbungen entscheiden Management und Team-Leitungen.'}`, flags: MessageFlags.Ephemeral });
   if (!a || a.status !== 'offen') {
     return i.reply({ content: `${em('info')} Über diese Bewerbung wurde schon entschieden${a?.decidedByName ? ` (von ${a.decidedByName})` : ''}.`, flags: MessageFlags.Ephemeral });
   }

@@ -6,7 +6,7 @@ import { createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { limited, seal, unseal } from './mail.js';
-import { canDecideBeta } from './beta.js';
+import { canBetaAdmin } from './beta.js';
 import { signedNda } from './nda.js';
 import { canVault } from './vault.js';
 import { card, ephemeral, save, state, webUrl } from './ui.js';
@@ -55,8 +55,8 @@ export function demoHtml() {
   });
 }
 
-/** Darf das Team die Freigaben verwalten? Beta-Leitung und Management. */
-export const canManage = (m) => canVault(m) || canDecideBeta(m);
+/** Darf das Team die Freigaben verwalten? Lead Developer und Management. */
+export const canManage = (m) => canVault(m) || canBetaAdmin(m);
 
 /** true = darf einen Code holen, false = noch nicht freigeschaltet, 'blocked' = gesperrt. Frei sind Beta-Tester, von Hand Freigeschaltete und alle, wenn der Zugang offen ist. */
 export function eligible(member) {
@@ -85,7 +85,7 @@ const peopleOf = (guild) => {
 
 /** Freigaben für das Team-Panel: Liste, Suche nach Mitgliedern und Aktionen. Gibt [Status, Antwort] zurück. */
 export function accessApi(method, body, guild, me) {
-  if (!canManage(me)) return [403, { error: 'Die Demo-Freigaben verwalten Beta-Leitung und Management.' }];
+  if (!canManage(me)) return [403, { error: 'Die Demo-Freigaben verwalten Lead Developer und Management.' }];
   const view = () => ({ open: D.open, rows: peopleOf(guild), codes: Object.keys(D.issued).length, max: MAX_CODES });
   if (method !== 'POST') return [200, view()];
   const id = String(body?.userId ?? ''), act = body?.action;

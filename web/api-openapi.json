@@ -437,6 +437,15 @@
             "type": "integer",
             "minimum": 1,
             "description": "Obergrenze für Antwort-Tokens, sofern der Anbieter sie unterstützt."
+          },
+          "response_format": {
+            "type": "object",
+            "required": ["type"],
+            "description": "Mit json_object oder json_schema enthält choices[0].message.content bei jedem Modell nur gültiges JSON. Sonst Status 502 mit invalid_json oder json_truncated.",
+            "properties": {
+              "type": { "type": "string", "enum": ["text", "json_object", "json_schema"] },
+              "json_schema": { "type": "object", "description": "Nur bei json_schema: name und schema wie bei OpenAI." }
+            }
           }
         }
       },
