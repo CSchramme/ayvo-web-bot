@@ -2,7 +2,7 @@
 // Melden darf jedes Server-Mitglied, jede Person sieht aber nur ihre eigenen Meldungen. Alles sehen und bearbeiten nur Cyber Security und die Gründer
 // (canSecurity), dazu die offenen Funde des automatischen Sicherheits-Checks. Neues steht in #security-news.
 import { escapeMarkdown } from 'discord.js';
-import { OWNER_ID } from './config.js';
+import { MANAGER_ID, OWNER_ID } from './config.js';
 import { limited } from './mail.js';
 import { canSecurity } from './secscan.js';
 import { card, em, save, state, teamPing } from './ui.js';
@@ -20,7 +20,7 @@ const clean = (v, max) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').rep
 const row = (d) => { const label = clean(d?.label, 60).replaceAll('\n', ' '), value = clean(d?.value, 1000); return label && value ? { label, value } : null; };
 const link = (v) => { try { const u = new URL(clean(v, 500)); return ['https:', 'http:'].includes(u.protocol) && !u.username && !u.password ? u.href : null; } catch { return null; } };
 const dueAt = (i) => i.at + SEVERITY[i.sev].days * DAY;
-const mayRemove = (m) => m.id === OWNER_ID || ['founder', 'coFounder', 'securityLead'].some((k) => m.roles.cache.has(state.roles[k]));
+const mayRemove = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || ['founder', 'coFounder', 'securityLead'].some((k) => m.roles.cache.has(state.roles[k]));
 
 function view(i, m, sec) {
   const own = i.by === m.id, closed = CLOSED.has(i.status);

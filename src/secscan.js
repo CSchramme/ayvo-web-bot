@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { connect } from 'node:tls';
 import { MessageFlags, PermissionFlagsBits as P, escapeMarkdown } from 'discord.js';
-import { OWNER_ID, SECURITY_SEE } from './config.js';
+import { MANAGER_ID, OWNER_ID, SECURITY_SEE } from './config.js';
 import { card, em, save, state, teamPing } from './ui.js';
 
 // Schlüssel -> { sev, title, fix, url, at, posted }: was gerade offen ist. at: Zeitpunkt des letzten Laufs, skipped: was nicht prüfbar war
@@ -21,7 +21,7 @@ async function pool(list, n, fn) {
   return out;
 }
 
-export const canSecurity = (m) => m.id === OWNER_ID || SECURITY_SEE.some((k) => m.roles.cache.has(state.roles[k]));
+export const canSecurity = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || SECURITY_SEE.some((k) => m.roles.cache.has(state.roles[k]));
 
 // ---------- Pakete ----------
 const LOCKS = [['Bot und Websites', '../package-lock.json'], ['Desktop-App', '../desktop/package-lock.json'], ['Ayvo Payment', '../payment/package-lock.json']];

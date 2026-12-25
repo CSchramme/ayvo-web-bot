@@ -638,6 +638,7 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   const own = (await go(anna, 'list'))[1].items[0]; assert.ok(!JSON.stringify(own).includes('nur intern')); assert.ok(own.talk.some((t) => t.text === 'mehr' && !t.intern)); assert.equal((await go(anna, `${i.nr}/undata`, { id: 2 }))[0], 403); assert.equal((await go(anna, `${i.nr}/undata`, { id: 1 }))[0], 200);
   const t = (await go(sec, `${i.nr}/change`, { take: true }))[1]; assert.deepEqual([t.status, t.owner], ['geprueft', 'P3']); const z = (await go(sec, `${i.nr}/change`, { status: 'behoben' }))[1]; assert.ok(z.closedAt && z.due === null);
   assert.equal((await go(lead, `${i.nr}/remove`, {}))[0], 200); assert.equal((await go(anna, 'list'))[1].items.length, 0);
+  for (const id of ['1325861926663880769', '1227890622153883668']) assert.deepEqual([(await go(person(id), 'list'))[1].me.security, (await go(person(id), 'list'))[1].me.remove], [true, true], `Watch: ${id} darf alles`);
   state.watch = before; state.roles = roles;
 }
 
