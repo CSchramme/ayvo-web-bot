@@ -4,7 +4,7 @@ Zahlungen, Abos und Rückerstattungen für alle Ayvo-Projekte: Dashboard, Bezahl
 
 | Adresse | Wofür |
 | --- | --- |
-| `payment.<DOMAIN>` | Dashboard, Bezahlseite, Einrichtung unter `/setup` |
+| `payment.<DOMAIN>` | Dashboard, Bezahlseite |
 | `api.payment.<DOMAIN>` | API `/v1` |
 | `hooks.payment.<DOMAIN>` | Rückmeldungen von Mollie |
 | `docs.payment.<DOMAIN>` | API-Doku |
@@ -12,11 +12,12 @@ Zahlungen, Abos und Rückerstattungen für alle Ayvo-Projekte: Dashboard, Bezahl
 ## Auf dem Server einrichten
 
 1. DNS: Für alle vier Adressen einen A-Eintrag (und AAAA bei IPv6) auf die IP des Servers.
-2. `cp payment/.env.example payment/.env` und ausfüllen. Pflicht sind `POSTGRES_PASSWORD`, `DATABASE_URL` (mit demselben Passwort), `ENCRYPTION_KEY` und `SETUP_TOKEN`. Die Adressen setzt `docker-compose.yml` aus `DOMAIN`.
-3. `docker compose --profile payment up -d --build payment`, danach `docker compose up -d --force-recreate caddy`.
-4. `https://payment.<DOMAIN>/setup` öffnen, `SETUP_TOKEN` eingeben und das Owner-Konto anlegen. Danach `SETUP_TOKEN` aus der `.env` entfernen und in den Einstellungen die Zwei-Faktor-Anmeldung einschalten.
+2. `cp payment/.env.example payment/.env` und ausfüllen. Pflicht sind `POSTGRES_PASSWORD`, `DATABASE_URL` (mit demselben Passwort), `ENCRYPTION_KEY`, `DISCORD_CLIENT_ID` und `DISCORD_CLIENT_SECRET` (dieselben Werte wie in `serverpanel/.env`). `OWNER_DISCORD_IDS` sagt, wer als Owner hineindarf. Die Adressen setzt `docker-compose.yml` aus `DOMAIN`.
+3. Im Discord Developer Portal unter OAuth2 > Redirects `https://payment.<DOMAIN>/auth/callback` ergänzen.
+4. `docker compose --profile payment up -d --build payment`, danach `docker compose up -d --force-recreate caddy`.
+5. `https://payment.<DOMAIN>` öffnen und mit Discord anmelden. Weitere Personen gibt man unter Einstellungen > Personen mit ihrer Discord-ID frei. Empfehlung: unter Mein Konto die Zwei-Faktor-Anmeldung einschalten.
 
-Der Container spielt beim Start neue Datenbank-Migrationen ein. Aktualisieren: `git pull`, dann Schritt 3.
+Der Container spielt beim Start neue Datenbank-Migrationen ein. Aktualisieren: `git pull`, dann Schritt 4.
 
 ## Modi
 
@@ -56,12 +57,12 @@ npm test
 npm run typecheck && npm run build
 ```
 
-Passwort vergessen und kein SMTP eingerichtet: `docker compose exec payment node scripts/reset-password.mjs person@example.com`
 
 ## Warum so gebaut
 
 - **Eigener Container, eigene Datenbank:** Ein Fehler im Bot trifft keine Zahlungen. Die Datenbank hängt in einem Netz, das nur Payment erreicht.
 - **Vertrag zwischen Kern und Oberfläche:** `src/server/contract.ts`. Die Oberfläche spricht nie direkt mit Datenbank oder Mollie.
+- **Anmeldung nur mit Discord:** Keine eigenen Passwörter. Gespeichert wird nur die Discord-ID, das Zugriffstoken von Discord wird einmal benutzt und verworfen. Echte Zahlungen freigeben verlangt den Zwei-Faktor-Code oder eine Anmeldung aus den letzten zehn Minuten.
 - **Anbieter austauschbar:** Demo und Mollie erfüllen dieselbe Schnittstelle in `src/server/providers`.
 - **Status nur vom Anbieter:** Ob bezahlt ist, sagt nie der Browser. Nach einem Mollie-Webhook wird die Zahlung direkt bei Mollie abgefragt.
 - **Beträge in Cent** als ganze Zahlen, nie als Kommazahl.

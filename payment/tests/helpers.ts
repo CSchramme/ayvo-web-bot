@@ -6,17 +6,25 @@ import { apiKeys, auth, projects, users } from '@/server';
 import { API_SCOPES } from '@/server/permissions';
 import { request } from './request';
 
-export const PASSWORD = 'Korrekt-Pferd-Batterie-9';
-export async function setupOwner(demoData = false): Promise<Actor> {
-  await auth.setup({ setupToken: process.env.SETUP_TOKEN!, name: 'Olga Owner', email: 'owner@example.com', password: PASSWORD, demoData });
-  return (await auth.current())!;
+export const OWNER = '100000000000000002';
+export const newDiscordId = () => `2${String(Math.random()).slice(2, 12).padEnd(10, '0')}${String(Date.now()).slice(-7)}`;
+/** Anmeldung wie im Browser: zu Discord und zurück */
+export async function viaDiscord(id: string, target?: string) {
+  const state = new URL(await auth.startDiscord(target)).searchParams.get('state');
+  return auth.finishDiscord({ code: id, state });
 }
-/** Legt eine Person an und meldet sie an */
+export async function setupOwner(demoData = false): Promise<Actor> {
+  await viaDiscord(OWNER);
+  const a = (await auth.current())!;
+  if (demoData) await (await import('@/server/services/demo')).seedDemo(a.id);
+  return a;
+}
+/** Gibt eine Person frei und meldet sie an */
 export async function person(owner: Actor, role: RoleKey, projectIds: string[] = []): Promise<Actor> {
-  const mail = `${role}-${Math.random().toString(36).slice(2, 8)}@example.com`;
-  await users.create(owner, { name: `Test ${role}`, email: mail, role, password: PASSWORD, projectIds });
+  const discordId = newDiscordId();
+  await users.create(owner, { name: `Test ${role}`, discordId, role, projectIds });
   request.cookies.clear();
-  expect(await auth.login({ email: mail, password: PASSWORD })).toEqual({ ok: true });
+  expect((await viaDiscord(discordId)).needsTotp).toBe(false);
   return (await auth.current())!;
 }
 export const project = (a: Actor, name = 'Testprojekt') => projects.create(a, { name });

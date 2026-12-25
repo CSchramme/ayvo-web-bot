@@ -19,7 +19,7 @@ const config: NextConfig = {
   outputFileTracingRoot: import.meta.dirname,
   poweredByHeader: false,
   reactStrictMode: true,
-  serverExternalPackages: ['pg', 'nodemailer'],
+  serverExternalPackages: ['pg'],
   turbopack: { root: import.meta.dirname },
   async headers() {
     return [

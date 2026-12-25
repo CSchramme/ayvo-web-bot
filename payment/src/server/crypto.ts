@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { decodeEncryptionKey, env } from './env';
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -13,26 +13,8 @@ export function randomId(len = 20) {
   return s;
 }
 
-// Passwörter: scrypt mit eigenem Salz, Parameter stehen im Hash.
-const N = 32768, R = 8, P = 1;
-const derive = (pw: string, salt: Buffer, n: number, r: number, p: number, len: number) => new Promise<Buffer>((ok, no) => scrypt(pw.normalize('NFKC'), salt, len, { N: n, r, p, maxmem: 256 * n * r }, (e, k) => (e ? no(e) : ok(k))));
-export async function hashPassword(pw: string) {
-  const salt = randomBytes(16);
-  return `scrypt$${N}$${R}$${P}$${salt.toString('base64')}$${(await derive(pw, salt, N, R, P, 32)).toString('base64')}`;
-}
-let dummy: Promise<string> | undefined;
-/** Rechnet auch ohne Konto gleich lang, damit die Dauer nichts verrät. */
-export async function verifyPassword(pw: string, stored: string | null | undefined): Promise<boolean> {
-  const hash = stored ?? (await (dummy ??= hashPassword(randomToken())));
-  const [kind, n, r, p, salt, key] = hash.split('$');
-  if (kind !== 'scrypt' || !salt || !key) return false;
-  const want = Buffer.from(key, 'base64');
-  const got = await derive(pw, Buffer.from(salt, 'base64'), Number(n), Number(r), Number(p), want.length);
-  return timingSafeEqual(got, want) && stored != null;
-}
-
 // Geheimnisse in der Datenbank: AES-256-GCM. Der Zweck ist mitgesichert, ein Wert lässt sich nicht an andere Stelle kopieren.
-export type Purpose = 'mollie' | 'webhook' | 'totp';
+export type Purpose = 'mollie' | 'webhook' | 'totp' | 'login';
 export function encrypt(plain: string, purpose: Purpose): string {
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', decodeEncryptionKey(env().ENCRYPTION_KEY)!, iv);

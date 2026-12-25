@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
 import { Info, TriangleAlert } from 'lucide-react';
 import { auth, notifications } from '@/server';
 import { CsrfProvider } from '@/components/form';
@@ -11,7 +10,6 @@ import { providerState, viewEnv } from '@/lib/env';
 import { NAV } from '@/lib/nav';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  if (!(await auth.isSetUp())) redirect('/setup');
   const actor = await auth.require();
   const [provider, view, notes, jar] = await Promise.all([providerState(), viewEnv(), notifications.list(actor), cookies()]);
   const items = NAV.filter((i) => !i.permission || actor.permissions.includes(i.permission));

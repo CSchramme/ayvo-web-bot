@@ -9,7 +9,7 @@ export type SubscriptionStatus = 'PENDING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED' 
 export type RoleKey = 'owner' | 'admin' | 'developer' | 'support';
 
 /** Angemeldete Person. projectIds null = alle Projekte (Owner, Admin). */
-export type Actor = { id: string; name: string; email: string; role: RoleKey; permissions: AppPermission[]; projectIds: string[] | null; totpEnabled: boolean; csrfToken: string };
+export type Actor = { id: string; name: string; discordId: string; role: RoleKey; permissions: AppPermission[]; projectIds: string[] | null; totpEnabled: boolean; csrfToken: string };
 /** Fehler für die Oberfläche. message ist deutsch und darf angezeigt werden. */
 export type AppErrorShape = { code: string; message: string; status: number; fields?: Record<string, string> };
 export type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
@@ -28,7 +28,7 @@ export type WebhookRow = { id: string; project: Ref; environment: Env; url: stri
 export type DeliveryRow = { id: string; endpointId: string; url: string; project: Ref; eventId: string; eventType: string; status: 'PENDING' | 'DELIVERED' | 'RETRYING' | 'FAILED'; attempts: number; responseStatus: number | null; responseMs: number | null; error: string | null; nextAttemptAt: string | null; createdAt: string; payload: unknown };
 export type RequestLogRow = { id: string; project: Ref | null; keyDisplay: string | null; environment: Env | null; method: string; path: string; status: number; durationMs: number; errorCode: string | null; createdAt: string };
 export type AuditRow = { id: string; user: string | null; action: string; target: string | null; details: unknown; createdAt: string };
-export type UserRow = { id: string; name: string; email: string; role: RoleKey; active: boolean; totpEnabled: boolean; projectIds: string[]; lastLoginAt: string | null; createdAt: string };
+export type UserRow = { id: string; name: string; discordId: string | null; role: RoleKey; active: boolean; totpEnabled: boolean; projectIds: string[]; lastLoginAt: string | null; createdAt: string };
 export type NotificationRow = { id: string; kind: 'info' | 'success' | 'warning' | 'error'; title: string; body: string; href: string | null; read: boolean; createdAt: string };
 
 /** Zustand des Anbieters. Schlüssel nur als letzte vier Zeichen. */
@@ -41,12 +41,15 @@ export type CheckoutSession = { token: string; paymentId: string; environment: E
 export type DemoOutcome = 'paid' | 'failed' | 'canceled' | 'pending' | 'paid_later' | 'expired';
 
 export interface AuthService {
-  /** false, solange es noch keinen Benutzer gibt (dann /setup zeigen) */
-  isSetUp(): Promise<boolean>;
-  /** legt den ersten Owner an; nur solange isSetUp() false ist; setupToken aus SETUP_TOKEN */
-  setup(input: { setupToken: string; name: string; email: string; password: string; demoData: boolean }): Promise<void>;
-  /** setzt das Sitzungs-Cookie. needsTotp: noch einmal mit totp aufrufen */
-  login(input: { email: string; password: string; totp?: string }): Promise<{ ok: true } | { ok: false; needsTotp: true }>;
+  /** false, solange die Discord-Zugangsdaten in der Umgebung fehlen */
+  ready(): boolean;
+  /** merkt sich den Vorgang im Cookie und gibt die Adresse bei Discord zurück; target = Seite danach */
+  startDiscord(target?: string): Promise<string>;
+  /** Rückkehr von Discord: meldet an oder verlangt noch den Code aus der App */
+  finishDiscord(input: { code: unknown; state: unknown }): Promise<{ needsTotp: boolean; to: string }>;
+  /** true, wenn nach Discord nur noch der Code fehlt */
+  pending(): Promise<boolean>;
+  finishTotp(code: string): Promise<{ to: string }>;
   logout(): Promise<void>;
   /** aktuelle Person oder null (liest das Cookie) */
   current(): Promise<Actor | null>;
@@ -54,16 +57,13 @@ export interface AuthService {
   require(permission?: AppPermission): Promise<Actor>;
   /** in jeder Server Action: Sitzung, Origin, CSRF-Token (Feld "csrf") und Recht */
   requireAction(csrf: string, permission?: AppPermission): Promise<Actor>;
-  requestPasswordReset(email: string): Promise<void>; // verrät nie, ob es das Konto gibt
-  resetPassword(input: { token: string; password: string }): Promise<void>;
-  changePassword(a: Actor, input: { current: string; next: string }): Promise<void>;
   startTotp(a: Actor): Promise<{ secret: string; uri: string }>;
   enableTotp(a: Actor, code: string): Promise<void>;
-  disableTotp(a: Actor, password: string): Promise<void>;
+  disableTotp(a: Actor, code?: string): Promise<void>;
 }
 export interface Services {
   auth: AuthService;
-  users: { list(a: Actor): Promise<UserRow[]>; create(a: Actor, i: { name: string; email: string; role: RoleKey; password: string; projectIds: string[] }): Promise<UserRow>; update(a: Actor, id: string, i: { name?: string; role?: RoleKey; active?: boolean; projectIds?: string[] }): Promise<UserRow>; remove(a: Actor, id: string): Promise<void> };
+  users: { list(a: Actor): Promise<UserRow[]>; create(a: Actor, i: { name: string; discordId: string; role: RoleKey; projectIds: string[] }): Promise<UserRow>; update(a: Actor, id: string, i: { name?: string; role?: RoleKey; active?: boolean; projectIds?: string[] }): Promise<UserRow>; remove(a: Actor, id: string): Promise<void> };
   /** env der Ansicht: ohne Angabe der aktive Modus. Daten verschiedener Umgebungen werden nie gemischt. */
   overview: { get(a: Actor, i: { env: Env; from: string; to: string; projectId?: string }): Promise<Overview> };
   payments: {
@@ -81,7 +81,7 @@ export interface Services {
   projects: { list(a: Actor, env: Env): Promise<ProjectRow[]>; get(a: Actor, id: string, env: Env): Promise<ProjectRow>; create(a: Actor, i: ProjectInput): Promise<ProjectRow>; update(a: Actor, id: string, i: Partial<ProjectInput> & { active?: boolean }): Promise<ProjectRow>; remove(a: Actor, id: string): Promise<void> };
   apiKeys: { list(a: Actor, projectId?: string): Promise<ApiKeyRow[]>; /** secret wird genau einmal zurückgegeben */ create(a: Actor, i: { projectId: string; name: string; environment: Env; permissions: string[]; expiresAt?: string }): Promise<{ key: ApiKeyRow; secret: string }>; rotate(a: Actor, id: string): Promise<{ key: ApiKeyRow; secret: string }>; setActive(a: Actor, id: string, active: boolean): Promise<ApiKeyRow>; remove(a: Actor, id: string): Promise<void> };
   webhooks: { list(a: Actor, env: Env): Promise<WebhookRow[]>; create(a: Actor, i: { projectId: string; environment: Env; url: string; events: string[] }): Promise<{ webhook: WebhookRow; secret: string }>; update(a: Actor, id: string, i: { url?: string; events?: string[]; active?: boolean }): Promise<WebhookRow>; rotateSecret(a: Actor, id: string): Promise<{ secret: string }>; remove(a: Actor, id: string): Promise<void>; sendTest(a: Actor, id: string): Promise<DeliveryRow>; deliveries(a: Actor, env: Env, q: ListQuery & { status?: string; endpointId?: string }): Promise<Page<DeliveryRow>>; retry(a: Actor, deliveryId: string): Promise<DeliveryRow> };
-  provider: { state(): Promise<ProviderState>; saveKey(a: Actor, key: string): Promise<ProviderState> /* erkennt test_/live_, prüft Verbindung */; removeKey(a: Actor, which: 'TEST' | 'LIVE'): Promise<ProviderState>; check(a: Actor): Promise<ProviderState>; /** LIVE braucht Owner, Passwort und confirm "LIVE" */ setMode(a: Actor, i: { mode: Env; password?: string; confirm?: string }): Promise<ProviderState> };
+  provider: { state(): Promise<ProviderState>; saveKey(a: Actor, key: string): Promise<ProviderState> /* erkennt test_/live_, prüft Verbindung */; removeKey(a: Actor, which: 'TEST' | 'LIVE'): Promise<ProviderState>; check(a: Actor): Promise<ProviderState>; /** LIVE braucht Owner, Code aus der App (oder frische Anmeldung) und confirm "LIVE" */ setMode(a: Actor, i: { mode: Env; code?: string; confirm?: string }): Promise<ProviderState> };
   logs: { requests(a: Actor, q: ListQuery & { env?: Env; status?: 'ok' | 'error' }): Promise<Page<RequestLogRow>>; audit(a: Actor, q: ListQuery): Promise<Page<AuditRow>> };
   monitoring: { state(): Promise<HealthState> };
   notifications: { list(a: Actor): Promise<{ unread: number; items: NotificationRow[] }>; markRead(a: Actor, id?: string): Promise<void> };

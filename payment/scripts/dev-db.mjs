@@ -15,11 +15,12 @@ if (!existsSync(envFile)) {
     `DATABASE_URL=${url}`,
     'APP_URL=http://localhost:3200',
     `ENCRYPTION_KEY=${randomBytes(32).toString('base64')}`,
-    `SETUP_TOKEN=${randomBytes(18).toString('base64url')}`,
+    '# Aus dem Discord Developer Portal, Redirect: http://localhost:3200/auth/callback',
+    'DISCORD_CLIENT_ID=', 'DISCORD_CLIENT_SECRET=', 'OWNER_DISCORD_IDS=',
     'ALLOW_INSECURE_WEBHOOKS=1',
     '',
   ].join('\n'), { mode: 0o600 });
-  console.log('.env angelegt. Das SETUP_TOKEN für /setup steht darin.');
+  console.log('.env angelegt. Für die Anmeldung fehlen darin noch die Discord-Werte.');
 }
 if (await portOpen(port)) {
   console.log(`Auf Port ${port} läuft schon eine Datenbank.`);

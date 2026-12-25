@@ -65,7 +65,7 @@ export function TopBar({ actor, items, view, mode, light, notes }: { actor: Acto
         <GlobalSearch />
         <Notifications {...notes} />
         <Menu label={`Profil von ${actor.name}`} triggerClass="grid size-11 flex-none place-items-center rounded-full bg-violet text-[14.5px] font-bold text-ink" trigger={initials}>
-          <div className="px-3 pt-2 pb-3"><p className="truncate font-semibold">{actor.name}</p><p className="truncate text-[13.5px] text-muted">{actor.email}</p><p className="text-[13.5px] text-muted">{ROLE_LABELS[actor.role]}</p></div>
+          <div className="px-3 pt-2 pb-3"><p className="truncate font-semibold">{actor.name}</p><p className="text-[13.5px] text-muted">{ROLE_LABELS[actor.role]}</p></div>
           <Link href="/settings/account" className="pop-item"><KeyRound className="ic" aria-hidden />Konto und Sicherheit</Link>
           <ActionButton action={setTheme} fields={{ theme: light ? 'dark' : 'light' }} className="pop-item">{light ? <Moon className="ic" aria-hidden /> : <Sun className="ic" aria-hidden />}{light ? 'Dunkel anzeigen' : 'Hell anzeigen'}</ActionButton>
           <ActionButton action={logout} className="pop-item"><LogOut className="ic" aria-hidden />Abmelden</ActionButton>

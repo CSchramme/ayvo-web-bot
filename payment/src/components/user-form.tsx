@@ -10,11 +10,10 @@ export function UserForm({ projects, user, self, mayOwner }: { projects: Option[
   return (
     <ActionForm action={user ? updateUser : createUser} fields={user ? { id: user.id } : undefined}>
       <TextField label="Name" name="name" autoComplete="off" defaultValue={user?.name} />
-      {!user && <TextField label="E-Mail" name="email" type="email" autoComplete="off" />}
+      {!user && <TextField label="Discord-ID" name="discordId" inputMode="numeric" autoComplete="off" maxLength={20} hint="In Discord: Einstellungen, Erweitert, Entwicklermodus einschalten. Dann Rechtsklick auf die Person, ID kopieren." />}
       {self ? <p className="text-[14px] text-muted">Deine eigene Rolle kannst du nicht ändern.</p> : <Choices label="Rolle" name="role" single value={[role]} options={mayOwner ? ROLES : ROLES.slice(1)} hint={ROLE_TEXT[role]} onChange={setRole} />}
       {limited && (projects.length ? <Choices label="Projekte" name="projectIds[]" options={projects} value={user?.projectIds} hint="Nur diese Projekte sind sichtbar." /> : <p className="text-[14px] text-muted">Es gibt noch kein Projekt, das du zuweisen kannst.</p>)}
-      {!user && <TextField label="Startpasswort" name="password" type="password" autoComplete="new-password" hint="Mindestens 12 Zeichen. Gib es persönlich weiter, danach ändert die Person es im Konto." />}
-      <FormEnd submit={user ? 'Speichern' : 'Person anlegen'} />
+      <FormEnd submit={user ? 'Speichern' : 'Person freigeben'} />
     </ActionForm>
   );
 }

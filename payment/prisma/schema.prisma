@@ -72,23 +72,19 @@ model RolePermission {
 }
 model User {
   id             String          @id @default(cuid())
-  email          String          @unique
+  discordId      String?         @unique // Anmeldung nur mit Discord; leer = entfernt
   name           String
-  passwordHash   String
   roleId         String
   role           Role            @relation(fields: [roleId], references: [id])
   active         Boolean         @default(true)
   totpSecret     String?         // verschlüsselt
   totpEnabled    Boolean         @default(false)
   totpLastStep   Int?            // zuletzt benutzter Zeitschritt, ein Code gilt nur einmal
-  failedLogins   Int             @default(0)
-  lockedUntil    DateTime?
   lastLoginAt    DateTime?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   deletedAt      DateTime?
   sessions       Session[]
-  passwordResets PasswordReset[]
   memberships    ProjectMember[]
   auditLogs      AuditLog[]
   notifications  Notification[]
@@ -105,14 +101,6 @@ model Session {
   lastSeenAt DateTime @default(now())
   expiresAt  DateTime
   @@index([userId])
-}
-model PasswordReset {
-  id        String    @id @default(cuid())
-  tokenHash String    @unique
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  usedAt    DateTime?
 }
 
 model Project {

@@ -33,7 +33,7 @@ export default async function ProviderPage() {
               <li key={m} className={`flex flex-wrap items-center gap-4 rounded-[20px] p-4 ${active ? 'bg-raise' : ''}`}>
                 <Tile icon={Icon} tone={active ? ENV_INFO[m].tone : 'none'} className={active ? '' : '!bg-raise'} />
                 <div className="min-w-0 flex-1 basis-52"><h3 className="flex flex-wrap items-center gap-2">{MODE[m].title}{active && <Pill tone="green">Aktiv</Pill>}</h3><p className="text-[14px] text-muted">{MODE[m].text}</p></div>
-                {!active && <div className="max-sm:ml-15 empty:hidden"><ModeSwitch mode={m} state={s} ready={ready} owner={owner} /></div>}
+                {!active && <div className="max-sm:ml-15 empty:hidden"><ModeSwitch totp={actor.totpEnabled} mode={m} state={s} ready={ready} owner={owner} /></div>}
               </li>
             );
           })}
@@ -74,7 +74,7 @@ function KeyRow({ which, title, k, locked }: { which: 'TEST' | 'LIVE'; title: st
   );
 }
 
-function ModeSwitch({ mode, state, ready, owner }: { mode: Env; state: ProviderState; ready: boolean; owner: boolean }) {
+function ModeSwitch({ mode, state, ready, owner, totp }: { totp: boolean; mode: Env; state: ProviderState; ready: boolean; owner: boolean }) {
   if (!ready) return <span className="text-[14px] text-muted">{mode === 'LIVE' ? 'Live-Schlüssel fehlt' : 'Testschlüssel fehlt'}</span>;
   if (mode === 'LIVE') {
     if (!owner) return <span className="text-[14px] text-muted">Gibt ein Owner frei</span>;
@@ -83,7 +83,7 @@ function ModeSwitch({ mode, state, ready, owner }: { mode: Env; state: ProviderS
       <Modal trigger="Live freigeben" triggerClass="btn btn-main" title="Echte Zahlungen freigeben?">
         <ActionForm action={setMode} fields={{ mode }}>
           <p className="note bad"><CircleAlert aria-hidden /><span><b>Ab dann fließt echtes Geld.</b> Jede neue Zahlung über die Bezahlseite oder die API wird bei Mollie wirklich abgerechnet. Demo- und Testschlüssel deiner Projekte legen danach keine Live-Zahlungen an, dafür brauchst du Live-Schlüssel.</span></p>
-          <TextField label="Dein Passwort" name="password" type="password" autoComplete="current-password" />
+          {totp ? <TextField label="Code aus deiner Authenticator-App" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} className="num" /> : <p className="text-[14.5px] text-muted">Dafür darf deine Anmeldung höchstens zehn Minuten alt sein. <a href="/auth/discord?ziel=/settings" className="textlink">Neu mit Discord anmelden</a></p>}
           <TextField label="Tippe LIVE zur Bestätigung" name="confirm" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
           <FormEnd submit="Echte Zahlungen freigeben" danger cancel="Noch nicht" />
         </ActionForm>

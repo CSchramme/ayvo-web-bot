@@ -21,15 +21,13 @@ const schema = z.object({
   HOOKS_URL: opt(url('HOOKS_URL')),
   DOCS_URL: opt(url('DOCS_URL')),
   ENCRYPTION_KEY: z.string('fehlt').trim().refine((v) => decodeEncryptionKey(v) !== null, 'muss genau 32 Byte sein, als Base64 oder 64 Hexzeichen (openssl rand -base64 32)'),
-  SETUP_TOKEN: opt(z.string().trim().min(16, 'braucht mindestens 16 Zeichen')),
+  DISCORD_CLIENT_ID: opt(z.string().trim().regex(/^\d{17,20}$/, 'ist keine Discord-ID')),
+  DISCORD_CLIENT_SECRET: opt(z.string().trim().min(16, 'ist zu kurz')),
+  DISCORD_URL: url('DISCORD_URL').default('https://discord.com'),
+  OWNER_DISCORD_IDS: z.string().default('').transform((v) => v.split(/[\s,]+/).filter(Boolean)).refine((l) => l.every((x) => /^\d{17,20}$/.test(x)), 'braucht Discord-IDs, mit Komma getrennt'),
   MOLLIE_TEST_KEY: opt(z.string().trim().regex(/^test_[A-Za-z0-9]{20,}$/, 'muss mit test_ beginnen')),
   MOLLIE_LIVE_KEY: opt(z.string().trim().regex(/^live_[A-Za-z0-9]{20,}$/, 'muss mit live_ beginnen')),
   MOLLIE_API_URL: opt(url('MOLLIE_API_URL')),
-  SMTP_HOST: opt(z.string().trim()),
-  SMTP_PORT: int(587, 1, 65535),
-  SMTP_USER: opt(z.string()),
-  SMTP_PASSWORD: opt(z.string()),
-  SMTP_FROM: opt(z.string().trim()),
   ALLOW_INSECURE_WEBHOOKS: flag,
   TRUSTED_PROXIES: int(1, 0, 5),
   API_RATE_LIMIT: int(120, 1, 100000),
@@ -41,7 +39,7 @@ const schema = z.object({
   for (const k of ['APP_URL', 'API_URL', 'HOOKS_URL', 'DOCS_URL'] as const) if (prod && v[k]?.startsWith('http:') && !local.test(v[k])) ctx.addIssue({ code: 'custom', path: [k], message: 'braucht im Produktivbetrieb https' });
   if (prod && v.ALLOW_INSECURE_WEBHOOKS) ctx.addIssue({ code: 'custom', path: ['ALLOW_INSECURE_WEBHOOKS'], message: 'ist nur in der Entwicklung erlaubt' });
   if (prod && v.MOLLIE_API_URL) ctx.addIssue({ code: 'custom', path: ['MOLLIE_API_URL'], message: 'ist nur für Tests erlaubt' });
-  if (v.SMTP_HOST && !v.SMTP_FROM) ctx.addIssue({ code: 'custom', path: ['SMTP_FROM'], message: 'fehlt, wird mit SMTP_HOST zusammen gebraucht' });
+  if (prod && v.DISCORD_URL !== 'https://discord.com') ctx.addIssue({ code: 'custom', path: ['DISCORD_URL'], message: 'ist nur für Tests erlaubt' });
 });
 export type AppEnv = Omit<z.infer<typeof schema>, 'API_URL' | 'HOOKS_URL' | 'DOCS_URL'> & { API_URL: string; HOOKS_URL: string; DOCS_URL: string };
 

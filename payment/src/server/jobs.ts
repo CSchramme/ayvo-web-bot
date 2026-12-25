@@ -22,7 +22,6 @@ export async function cleanup() {
   const old = (days: number) => ({ lt: new Date(Date.now() - days * DAY) }), now = new Date();
   await db.idempotencyKey.deleteMany({ where: { createdAt: old(1) } });
   await db.session.deleteMany({ where: { OR: [{ expiresAt: { lt: now } }, { lastSeenAt: old(1) }] } });
-  await db.passwordReset.deleteMany({ where: { expiresAt: old(1) } });
   await db.rateLimit.deleteMany({ where: { resetAt: { lt: now } } });
   await db.apiRequestLog.deleteMany({ where: { createdAt: old(90) } });
   await db.webhookDelivery.deleteMany({ where: { createdAt: old(90), status: { in: ['DELIVERED', 'FAILED'] } } });

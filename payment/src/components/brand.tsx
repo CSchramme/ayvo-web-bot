@@ -8,7 +8,7 @@ export function Wordmark() {
     </span>
   );
 }
-/** Rahmen für Anmeldung, Einrichtung und Passwortseiten */
+/** Rahmen für die Anmeldung */
 export function AuthFrame({ title, text, children, foot, wide }: { title: string; text?: React.ReactNode; children: React.ReactNode; foot?: React.ReactNode; wide?: boolean }) {
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-[1120px] content-center gap-10 px-4 py-10 sm:px-8">

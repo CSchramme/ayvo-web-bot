@@ -27,5 +27,5 @@ export function TotpSetup() {
   );
 }
 export function TotpOff() {
-  return <Modal trigger="Ausschalten" triggerClass="btn btn-danger" title="Zwei-Faktor-Anmeldung ausschalten?" text="Danach reicht dein Passwort allein für die Anmeldung."><ActionForm action={disableTotp}><TextField label="Dein Passwort" name="password" type="password" autoComplete="current-password" /><FormEnd submit="Ausschalten" danger /></ActionForm></Modal>;
+  return <Modal trigger="Ausschalten" triggerClass="btn btn-danger" title="Zwei-Faktor-Anmeldung ausschalten?" text="Danach reicht dein Discord-Konto allein für die Anmeldung."><ActionForm action={disableTotp}><TextField label="Code aus der App" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} className="num" /><FormEnd submit="Ausschalten" danger /></ActionForm></Modal>;
 }

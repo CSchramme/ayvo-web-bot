@@ -24,7 +24,8 @@ export async function boot() {
     await db.$transaction((tx) => syncRoles(tx));
     const s = await provider.state();
     await systemEvent('info', `Ayvo Payment gestartet, Modus ${s.mode}`);
-    if (!(await db.user.count()) && !e.SETUP_TOKEN) log.warn('Noch nicht eingerichtet: Bitte SETUP_TOKEN setzen und /setup öffnen');
+    if (!e.DISCORD_CLIENT_ID || !e.DISCORD_CLIENT_SECRET) log.warn('Anmeldung aus: DISCORD_CLIENT_ID und DISCORD_CLIENT_SECRET fehlen');
+    else if (!e.OWNER_DISCORD_IDS.length && !(await db.user.count({ where: { discordId: { not: null } } }))) log.warn('Niemand kann sich anmelden: OWNER_DISCORD_IDS fehlt');
   } catch (x) { log.error('Start unvollständig, die Datenbank fehlt oder ist nicht migriert', { error: x }); }
   startJobs();
 }

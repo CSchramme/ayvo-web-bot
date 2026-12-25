@@ -1,32 +1,34 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { email as asEmail, need, text } from '../access';
+import { need, text } from '../access';
 import type { Actor, RoleKey, Services } from '../contract';
-import { decrypt, encrypt, hashPassword, newTotpSecret, randomToken, safeEqual, sha256, verifyPassword, verifyTotp } from '../crypto';
+import { decrypt, encrypt, newTotpSecret, randomToken, safeEqual, sha256, verifyTotp } from '../crypto';
 import { db, lock } from '../db';
 import { env, isHttps } from '../env';
 import { AppError, conflict, forbidden } from '../errors';
 import { log } from '../log';
-import { mailReady, sendMail } from '../mail';
 import { APP_PERMISSIONS, type AppPermission } from '../permissions';
-import { hit, limit } from '../ratelimit';
+import { limit } from '../ratelimit';
 import { clientIp, requestHeaders, sameOrigin, shortIp } from '../request';
 import { syncRoles } from '../roles';
 import { audit } from '../support';
 import { DAY, HOUR, MIN } from '../time';
+import { authorizeUrl, discordId, discordReady, fetchDiscordUser } from './discord';
 
-const IDLE = 12 * HOUR, MAX_AGE = 7 * DAY, LOCK_AFTER = 5, LOCK_FOR = 15 * MIN;
+const IDLE = 12 * HOUR, MAX_AGE = 7 * DAY, FRESH = 10 * MIN, STEP = 5 * MIN;
 export const cookieName = () => (isHttps() ? '__Host-ayvo_session' : 'ayvo_session');
-const WRONG = () => new AppError('invalid_credentials', 'E-Mail-Adresse oder Passwort stimmt nicht.', 401);
-
-export function assertPassword(pw: unknown, field = 'password'): string {
-  const s = typeof pw === 'string' ? pw : '';
-  if (s.length < 12) throw new AppError('weak_password', 'Das Passwort braucht mindestens 12 Zeichen.', 400, { [field]: 'Mindestens 12 Zeichen' });
-  if (s.length > 200) throw new AppError('weak_password', 'Das Passwort ist zu lang.', 400, { [field]: 'Höchstens 200 Zeichen' });
-  if (new Set(s).size < 5 || /^(passwor[td]|123456|qwertz?u?|ayvo)+[\d!]*$/i.test(s)) throw new AppError('weak_password', 'Das Passwort ist zu leicht zu erraten.', 400, { [field]: 'Zu einfach' });
-  return s;
+/** Kurzlebige Cookies der Anmeldung. Lax, weil Discord über einen normalen Seitenaufruf zurückleitet. */
+const helper = (name: string) => (isHttps() ? `__Host-${name}` : name);
+const STATE = 'ayvo_discord', PENDING = 'ayvo_login_step';
+async function putCookie(name: string, value: string, maxAge: number) { (await cookies()).set(helper(name), value, { httpOnly: true, sameSite: 'lax', secure: isHttps(), path: '/', maxAge }); }
+const readCookie = async (name: string) => (await cookies()).get(helper(name))?.value ?? '';
+/** Nur Seiten der eigenen Anwendung als Ziel nach der Anmeldung */
+export function safeTarget(raw: unknown): string {
+  const s = typeof raw === 'string' ? raw : '';
+  if (!/^\/(?![\/\\])[\w\-/?=&.%]{0,200}$/.test(s)) return '/';
+  try { return new URL(s, env().APP_URL).origin === env().APP_URL ? s : '/'; } catch { return '/'; }
 }
-/** Aktionen nur von der eigenen Seite, auch ohne Sitzung (Anmeldung, Einrichtung, Zurücksetzen) */
+/** Aktionen nur von der eigenen Seite, auch ohne Sitzung (Anmeldung) */
 async function assertOrigin() {
   const h = await requestHeaders();
   if (!h || !sameOrigin(h)) throw new AppError('bad_origin', 'Die Anfrage kam nicht von dieser Seite.', 403);
@@ -43,7 +45,7 @@ async function readSession() {
 type FullSession = NonNullable<Awaited<ReturnType<typeof readSession>>>;
 function toActor({ user: u, csrfToken }: FullSession): Actor {
   const role = u.role.key as RoleKey, all = new Set<string>(APP_PERMISSIONS);
-  return { id: u.id, name: u.name, email: u.email, role, permissions: u.role.permissions.map((p) => p.permission.key).filter((k) => all.has(k)) as AppPermission[], projectIds: role === 'owner' || role === 'admin' ? null : u.memberships.map((m) => m.projectId), totpEnabled: u.totpEnabled, csrfToken };
+  return { id: u.id, name: u.name, discordId: u.discordId ?? '', role, permissions: u.role.permissions.map((p) => p.permission.key).filter((k) => all.has(k)) as AppPermission[], projectIds: role === 'owner' || role === 'admin' ? null : u.memberships.map((m) => m.projectId), totpEnabled: u.totpEnabled, csrfToken };
 }
 async function openSession(userId: string) {
   const h = await requestHeaders(), ip = await clientIp(), token = randomToken(32), expiresAt = new Date(Date.now() + MAX_AGE);
@@ -55,71 +57,87 @@ async function endOtherSessions(userId: string) {
   const token = (await cookies()).get(cookieName())?.value;
   await db.session.deleteMany({ where: { userId, ...(token ? { tokenHash: { not: sha256(token) } } : {}) } });
 }
-async function passwordOk(a: Actor, pw: string, field: string) {
-  await limit(`reauth:${a.id}`, 10, 15 * MIN);
-  const u = await db.user.findUniqueOrThrow({ where: { id: a.id } });
-  if (!(await verifyPassword(String(pw ?? ''), u.passwordHash))) throw new AppError('wrong_password', 'Das Passwort ist falsch.', 403, { [field]: 'Falsch' });
-  return u;
+/** Prüft einen Code aus der App und verbraucht ihn, jeder gilt nur einmal. */
+async function useTotp(u: { id: string; totpSecret: string | null; totpLastStep: number | null }, code: unknown): Promise<boolean> {
+  if (!u.totpSecret) return false;
+  const step = verifyTotp(decrypt(u.totpSecret, 'totp'), String(code ?? ''), u.totpLastStep);
+  return step !== null && (await db.user.updateMany({ where: { id: u.id, OR: [{ totpLastStep: null }, { totpLastStep: { lt: step } }] }, data: { totpLastStep: step } })).count === 1;
 }
-/** Link zum Zurücksetzen. Der Token steht nur im Link, gespeichert wird sein Hash. */
-export async function createResetLink(userId: string): Promise<string> {
-  const token = randomToken(32);
-  await db.$transaction([db.passwordReset.deleteMany({ where: { userId } }), db.passwordReset.create({ data: { tokenHash: sha256(token), userId, expiresAt: new Date(Date.now() + HOUR) } })]);
-  return `${env().APP_URL}/passwort-neu?token=${token}`;
+/** Vor besonders wichtigen Schritten: Code aus der App, ohne Zwei-Faktor-Anmeldung eine Anmeldung aus den letzten zehn Minuten. */
+export async function confirmIdentity(a: Actor, code: unknown, field = 'code') {
+  await limit(`reauth:${a.id}`, 10, 15 * MIN);
+  const s = await readSession();
+  if (!s || s.userId !== a.id) throw new AppError('unauthenticated', 'Deine Sitzung ist abgelaufen. Bitte melde dich neu an.', 401);
+  if (s.user.totpEnabled) {
+    if (!(await useTotp(s.user, code))) throw new AppError('invalid_totp', 'Der Code stimmt nicht oder wurde schon benutzt.', 403, { [field]: 'Stimmt nicht' });
+  } else if (s.createdAt.getTime() < Date.now() - FRESH) throw new AppError('reauth_required', 'Bitte melde dich dafür noch einmal mit Discord an. Danach hast du zehn Minuten Zeit.', 403);
+}
+type LoginUser = { id: string; totpEnabled: boolean };
+/** Wer darf hinein: eingetragene Personen. Discord-IDs aus OWNER_DISCORD_IDS bekommen beim ersten Mal ein Owner-Konto. */
+async function findOrBootstrap(d: { id: string; name: string }): Promise<LoginUser | null> {
+  const known = await db.user.findUnique({ where: { discordId: d.id } });
+  if (known) return known.active && !known.deletedAt ? known : null;
+  if (!env().OWNER_DISCORD_IDS.includes(d.id)) return null;
+  return db.$transaction(async (tx) => {
+    await lock(tx, 'setup'); // zwei gleichzeitige erste Anmeldungen: nur eine legt an
+    const again = await tx.user.findUnique({ where: { discordId: d.id } });
+    if (again) return again.active && !again.deletedAt ? again : null;
+    await syncRoles(tx);
+    const old = await tx.user.findFirst({ where: { discordId: null, active: true, deletedAt: null, role: { key: 'owner' } }, orderBy: { createdAt: 'asc' } }); // Owner aus der Zeit vor der Discord-Anmeldung
+    const u = old ? await tx.user.update({ where: { id: old.id }, data: { discordId: d.id, totpEnabled: false, totpSecret: null, totpLastStep: null } }) : await tx.user.create({ data: { name: d.name, discordId: d.id, role: { connect: { key: 'owner' } } } });
+    await audit(tx, u.id, 'setup.completed');
+    return u;
+  });
+}
+async function finishLogin(userId: string) {
+  const old = (await cookies()).get(cookieName())?.value;
+  if (old) await db.session.deleteMany({ where: { tokenHash: sha256(old) } });
+  await db.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
+  await openSession(userId);
+  await audit(db, userId, 'login.ok');
+}
+/** Zwischenschritt: Discord hat gestimmt, der Code fehlt noch. Verschlüsselt im Cookie, gilt fünf Minuten. */
+async function readPending(): Promise<{ userId: string; to: string } | null> {
+  const v = await readCookie(PENDING);
+  if (!v || v.length > 1000) return null;
+  try { const p = JSON.parse(decrypt(v, 'login')) as { userId: string; to: string; until: number }; return p.until > Date.now() ? p : null; } catch { return null; }
 }
 
 export const auth: Services['auth'] = {
-  async isSetUp() { return (await db.user.count({ where: { deletedAt: null } })) > 0; },
+  ready: () => discordReady(),
 
-  async setup(i) {
-    await assertOrigin();
-    await limit(`setup:${(await clientIp()) ?? '-'}`, 10, 15 * MIN);
-    if (await this.isSetUp()) throw conflict('already_set_up', 'Ayvo Payment ist bereits eingerichtet.');
-    const want = env().SETUP_TOKEN;
-    if (!want) throw new AppError('setup_disabled', 'SETUP_TOKEN ist nicht gesetzt. Trage es in der .env ein und starte neu.', 503);
-    if (!safeEqual(String(i.setupToken ?? '').trim(), want)) throw new AppError('invalid_setup_token', 'Der Einrichtungscode stimmt nicht.', 403, { setupToken: 'Stimmt nicht' });
-    const name = text(i.name, 'name', { max: 100, label: 'Der Name' }), mail = asEmail(i.email), passwordHash = await hashPassword(assertPassword(i.password));
-    const id = await db.$transaction(async (tx) => {
-      await lock(tx, 'setup'); // zwei gleichzeitige Einrichtungen: nur eine gewinnt
-      if (await tx.user.count()) throw conflict('already_set_up', 'Ayvo Payment ist bereits eingerichtet.');
-      await syncRoles(tx);
-      const u = await tx.user.create({ data: { name, email: mail, passwordHash, role: { connect: { key: 'owner' } } } });
-      await audit(tx, u.id, 'setup.completed');
-      return u.id;
-    });
-    if (i.demoData) { const { seedDemo } = await import('./demo'); await seedDemo(id); }
-    await openSession(id);
+  async startDiscord(target) {
+    await limit(`login-ip:${(await clientIp()) ?? '-'}`, 40, 15 * MIN);
+    const state = randomToken(24);
+    await putCookie(STATE, `${state} ${safeTarget(target)}`, 600);
+    return authorizeUrl(state);
   },
 
-  async login(i) {
+  async finishDiscord(i) {
+    await limit(`login-ip:${(await clientIp()) ?? '-'}`, 40, 15 * MIN);
+    const [state = '', to = '/'] = (await readCookie(STATE)).split(' ');
+    await putCookie(STATE, '', 0);
+    if (!state || typeof i.state !== 'string' || !safeEqual(i.state, state)) throw new AppError('login_expired', 'Die Anmeldung ist abgelaufen.', 400);
+    if (typeof i.code !== 'string' || !i.code || i.code.length > 200) throw new AppError('login_canceled', 'Die Anmeldung wurde abgebrochen.', 400);
+    const d = await fetchDiscordUser(i.code), u = await findOrBootstrap(d);
+    if (!u) { log.warn('Anmeldung abgelehnt: Discord-Konto ist nicht freigegeben'); throw new AppError('no_access', 'Dieses Discord-Konto ist nicht freigegeben.', 403); }
+    if (u.totpEnabled) { await putCookie(PENDING, encrypt(JSON.stringify({ userId: u.id, to: safeTarget(to), until: Date.now() + STEP }), 'login'), STEP / 1000); return { needsTotp: true, to: '/login' }; }
+    await finishLogin(u.id);
+    return { needsTotp: false, to: safeTarget(to) };
+  },
+
+  async pending() { return (await readPending()) !== null; },
+
+  async finishTotp(code) {
     await assertOrigin();
-    const ip = (await clientIp()) ?? '-', mail = String(i.email ?? '').trim().toLowerCase().slice(0, 254), pw = String(i.password ?? '').slice(0, 500);
-    await limit(`login-ip:${ip}`, 30, 15 * MIN);
-    const u = await db.user.findFirst({ where: { email: mail, active: true, deletedAt: null } });
-    // Zählt vor der Prüfung und auch für unbekannte Adressen, damit parallele Versuche nichts gewinnen und nichts verraten wird
-    const tries = await hit(`login:${mail}`, LOCK_AFTER, LOCK_FOR);
-    const locked = !tries.ok || (u?.lockedUntil && u.lockedUntil > new Date());
-    const good = await verifyPassword(pw, u?.passwordHash);
-    if (locked) {
-      if (u && !(u.lockedUntil && u.lockedUntil > new Date())) { await db.user.update({ where: { id: u.id }, data: { lockedUntil: tries.resetAt } }); await audit(db, u.id, 'login.locked'); }
-      throw new AppError('locked', 'Zu viele Versuche. Bitte warte 15 Minuten.', 429);
-    }
-    if (!u || !good) {
-      if (u) { await db.user.update({ where: { id: u.id }, data: { failedLogins: { increment: 1 } } }); await audit(db, u.id, 'login.failed'); }
-      throw WRONG();
-    }
-    if (u.totpEnabled && u.totpSecret) {
-      // Nur das Passwort war richtig: der Zähler bleibt stehen, bis auch der Code stimmt. Der Zwischenschritt selbst zählt nicht.
-      if (!i.totp) { await db.rateLimit.updateMany({ where: { key: `login:${mail}`, count: { gt: 0 } }, data: { count: { decrement: 1 } } }); return { ok: false, needsTotp: true }; }
-      const step = verifyTotp(decrypt(u.totpSecret, 'totp'), String(i.totp), u.totpLastStep);
-      const used = step !== null && (await db.user.updateMany({ where: { id: u.id, OR: [{ totpLastStep: null }, { totpLastStep: { lt: step } }] }, data: { totpLastStep: step } })).count === 1;
-      if (!used) { await db.user.update({ where: { id: u.id }, data: { failedLogins: { increment: 1 } } }); await audit(db, u.id, 'login.failed', null, { grund: 'code' }); throw new AppError('invalid_totp', 'Der Code stimmt nicht oder wurde schon benutzt.', 401, { totp: 'Stimmt nicht' }); }
-    }
-    await db.user.update({ where: { id: u.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
-    await db.rateLimit.deleteMany({ where: { key: `login:${mail}` } });
-    await openSession(u.id);
-    await audit(db, u.id, 'login.ok');
-    return { ok: true };
+    const p = await readPending();
+    if (!p) throw new AppError('login_expired', 'Die Anmeldung ist abgelaufen. Bitte melde dich noch einmal mit Discord an.', 401);
+    await limit(`totp-login:${p.userId}`, 6, 15 * MIN);
+    const u = await db.user.findFirst({ where: { id: p.userId, active: true, deletedAt: null } });
+    if (!u || (u.totpEnabled && !(await useTotp(u, code)))) { if (u) await audit(db, u.id, 'login.failed', null, { grund: 'code' }); throw new AppError('invalid_totp', 'Der Code stimmt nicht oder wurde schon benutzt.', 401, { totp: 'Stimmt nicht' }); }
+    await putCookie(PENDING, '', 0);
+    await finishLogin(u.id);
+    return { to: safeTarget(p.to) };
   },
 
   async logout() {
@@ -133,7 +151,7 @@ export const auth: Services['auth'] = {
 
   async require(permission) {
     const a = await this.current();
-    if (!a) redirect((await this.isSetUp()) ? '/login' : '/setup');
+    if (!a) redirect('/login');
     if (permission) need(a, permission);
     return a;
   },
@@ -148,49 +166,11 @@ export const auth: Services['auth'] = {
     return a;
   },
 
-  async requestPasswordReset(raw) {
-    await assertOrigin();
-    const ip = (await clientIp()) ?? '-', mail = String(raw ?? '').trim().toLowerCase().slice(0, 254);
-    await limit(`reset-ip:${ip}`, 10, HOUR);
-    if (!(await hit(`reset:${mail}`, 3, HOUR)).ok) return; // nichts verraten
-    const u = await db.user.findFirst({ where: { email: mail, active: true, deletedAt: null } });
-    if (!u) return;
-    await audit(db, u.id, 'password.reset_requested');
-    if (!mailReady()) { log.warn('Passwort-Reset angefragt, aber SMTP ist nicht eingerichtet. Link erzeugen mit: node scripts/reset-password.mjs <E-Mail>'); return; }
-    // Nicht abwarten: die Dauer des Versands würde verraten, ob es das Konto gibt
-    void createResetLink(u.id).then((link) => sendMail(u.email, 'Ayvo Payment: Passwort zurücksetzen', `Hallo ${u.name},\n\nüber diesen Link legst du ein neues Passwort fest. Er gilt eine Stunde und nur einmal:\n\n${link}\n\nWarst du das nicht, brauchst du nichts zu tun.\n`)).catch((e) => log.error('Reset-Mail ging nicht raus', { error: e }));
-  },
-
-  async resetPassword(i) {
-    await assertOrigin();
-    await limit(`reset-use:${(await clientIp()) ?? '-'}`, 20, HOUR);
-    const invalid = () => new AppError('invalid_token', 'Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.', 400);
-    const tokenHash = sha256(String(i.token ?? ''));
-    if (!(await db.passwordReset.findFirst({ where: { tokenHash, usedAt: null, expiresAt: { gt: new Date() } } }))) throw invalid();
-    const passwordHash = await hashPassword(assertPassword(i.password));
-    await db.$transaction(async (tx) => {
-      const n = await tx.passwordReset.updateMany({ where: { tokenHash, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
-      if (n.count !== 1) throw invalid();
-      const { userId } = await tx.passwordReset.findUniqueOrThrow({ where: { tokenHash } });
-      const u = await tx.user.update({ where: { id: userId }, data: { passwordHash, failedLogins: 0, lockedUntil: null } });
-      await tx.session.deleteMany({ where: { userId } });
-      await tx.rateLimit.deleteMany({ where: { key: `login:${u.email}` } });
-      await audit(tx, userId, 'password.reset');
-    });
-  },
-
-  async changePassword(a, i) {
-    await passwordOk(a, i.current, 'current');
-    const passwordHash = await hashPassword(assertPassword(i.next, 'next'));
-    await db.user.update({ where: { id: a.id }, data: { passwordHash } });
-    await endOtherSessions(a.id);
-    await audit(db, a.id, 'password.changed');
-  },
   async startTotp(a) {
     if ((await db.user.findUniqueOrThrow({ where: { id: a.id } })).totpEnabled) throw conflict('totp_active', 'Die Zwei-Faktor-Anmeldung ist schon aktiv.');
     const secret = newTotpSecret();
     await db.user.update({ where: { id: a.id }, data: { totpSecret: encrypt(secret, 'totp'), totpLastStep: null } });
-    return { secret, uri: `otpauth://totp/${encodeURIComponent('Ayvo Payment')}:${encodeURIComponent(a.email)}?secret=${secret}&issuer=${encodeURIComponent('Ayvo Payment')}&algorithm=SHA1&digits=6&period=30` };
+    return { secret, uri: `otpauth://totp/${encodeURIComponent('Ayvo Payment')}:${encodeURIComponent(a.name)}?secret=${secret}&issuer=${encodeURIComponent('Ayvo Payment')}&algorithm=SHA1&digits=6&period=30` };
   },
   async enableTotp(a, code) {
     await limit(`totp:${a.id}`, 10, 15 * MIN);
@@ -202,8 +182,8 @@ export const auth: Services['auth'] = {
     await endOtherSessions(a.id);
     await audit(db, a.id, 'totp.enabled');
   },
-  async disableTotp(a, password) {
-    await passwordOk(a, password, 'password');
+  async disableTotp(a, code) {
+    await confirmIdentity(a, code);
     await db.user.update({ where: { id: a.id }, data: { totpEnabled: false, totpSecret: null, totpLastStep: null } });
     await audit(db, a.id, 'totp.disabled');
   },
@@ -211,7 +191,7 @@ export const auth: Services['auth'] = {
 
 const ROLES: RoleKey[] = ['owner', 'admin', 'developer', 'support'];
 const userInclude = { role: true, memberships: { select: { projectId: true } } } as const;
-const toUser = (u: { id: string; name: string; email: string; active: boolean; totpEnabled: boolean; lastLoginAt: Date | null; createdAt: Date; role: { key: string }; memberships: { projectId: string }[] }) => ({ id: u.id, name: u.name, email: u.email, role: u.role.key as RoleKey, active: u.active, totpEnabled: u.totpEnabled, projectIds: u.memberships.map((m) => m.projectId), lastLoginAt: u.lastLoginAt?.toISOString() ?? null, createdAt: u.createdAt.toISOString() });
+const toUser = (u: { id: string; name: string; discordId: string | null; active: boolean; totpEnabled: boolean; lastLoginAt: Date | null; createdAt: Date; role: { key: string }; memberships: { projectId: string }[] }) => ({ id: u.id, name: u.name, discordId: u.discordId, role: u.role.key as RoleKey, active: u.active, totpEnabled: u.totpEnabled, projectIds: u.memberships.map((m) => m.projectId), lastLoginAt: u.lastLoginAt?.toISOString() ?? null, createdAt: u.createdAt.toISOString() });
 async function assertProjects(ids: string[]) {
   const list = [...new Set(ids.map(String))];
   if (list.length && (await db.project.count({ where: { id: { in: list }, deletedAt: null } })) !== list.length) throw new AppError('validation_error', 'Eines der Projekte gibt es nicht.', 400, { projectIds: 'Unbekannt' });
@@ -228,9 +208,9 @@ export const users: Services['users'] = {
     need(a, 'users.manage');
     if (!ROLES.includes(i.role)) throw new AppError('validation_error', 'Unbekannte Rolle.', 400, { role: 'Unbekannt' });
     await guardOwner(a, null, i.role);
-    const name = text(i.name, 'name', { max: 100, label: 'Der Name' }), mail = asEmail(i.email), pids = await assertProjects(i.projectIds ?? []);
-    if (await db.user.count({ where: { email: mail } })) throw new AppError('email_taken', 'Diese E-Mail-Adresse ist schon vergeben.', 409, { email: 'Schon vergeben' });
-    const u = await db.user.create({ data: { name, email: mail, passwordHash: await hashPassword(assertPassword(i.password)), role: { connect: { key: i.role } }, memberships: { create: pids.map((projectId) => ({ projectId })) } }, include: userInclude });
+    const name = text(i.name, 'name', { max: 100, label: 'Der Name' }), did = discordId(i.discordId), pids = await assertProjects(i.projectIds ?? []);
+    if (await db.user.count({ where: { discordId: did } })) throw new AppError('discord_taken', 'Dieses Discord-Konto ist schon eingetragen.', 409, { discordId: 'Schon eingetragen' });
+    const u = await db.user.create({ data: { name, discordId: did, role: { connect: { key: i.role } }, memberships: { create: pids.map((projectId) => ({ projectId })) } }, include: userInclude });
     await audit(db, a.id, 'user.created', u.id, { role: i.role });
     return toUser(u);
   },
@@ -260,8 +240,8 @@ export const users: Services['users'] = {
     await guardOwner(a, u, undefined, true);
     await db.$transaction(async (tx) => {
       // Name bleibt fürs Audit-Log, alles andere geht
-      await tx.user.update({ where: { id }, data: { active: false, deletedAt: new Date(), email: `geloescht-${id}@invalid`, passwordHash: 'gelöscht', totpSecret: null, totpEnabled: false } });
-      await tx.session.deleteMany({ where: { userId: id } }); await tx.projectMember.deleteMany({ where: { userId: id } }); await tx.passwordReset.deleteMany({ where: { userId: id } }); await tx.notification.deleteMany({ where: { userId: id } });
+      await tx.user.update({ where: { id }, data: { active: false, deletedAt: new Date(), discordId: null, totpSecret: null, totpEnabled: false } });
+      await tx.session.deleteMany({ where: { userId: id } }); await tx.projectMember.deleteMany({ where: { userId: id } }); await tx.notification.deleteMany({ where: { userId: id } });
       await audit(tx, a.id, 'user.removed', id);
     });
   },

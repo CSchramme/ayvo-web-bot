@@ -9,7 +9,7 @@ import { mollieHook } from '@/server/mollie-webhook';
 import { clearMethodCache, reconcileMollie } from '@/server/services/core';
 import { checkConnections } from '@/server/services/provider';
 import { POST as apiCreate } from '@/app/api/v1/payments/route';
-import { call, codeOf, keyFor, PASSWORD, person, project, setupOwner } from './helpers';
+import { call, codeOf, keyFor, OWNER, person, project, setupOwner, viaDiscord } from './helpers';
 import { LIVE_KEY, LIVE_KEY_2, MollieMock, TEST_KEY, TEST_KEY_2 } from './mollie-mock';
 import { request } from './request';
 
@@ -139,11 +139,12 @@ describe('LIVE', () => {
     await provider.setMode(a, { mode: 'TEST' });
   });
   it('verlangt Owner, Passwort und die Eingabe LIVE', async () => {
-    expect(await codeOf(provider.setMode(admin, { mode: 'LIVE', password: PASSWORD, confirm: 'LIVE' }))).toBe('forbidden');
-    expect(await codeOf(provider.setMode({ ...admin, permissions: a.permissions, role: 'owner' }, { mode: 'LIVE', password: PASSWORD, confirm: 'LIVE' }))).toBe('wrong_password'); // Rolle zählt aus der Datenbank
-    expect(await codeOf(provider.setMode(a, { mode: 'LIVE', password: PASSWORD }))).toBe('confirm_required'); expect(await codeOf(provider.setMode(a, { mode: 'LIVE', password: 'falsch', confirm: 'LIVE' }))).toBe('wrong_password');
-    mollie.fail = () => 503; expect(await codeOf(provider.setMode(a, { mode: 'LIVE', password: PASSWORD, confirm: 'LIVE' }))).toBe('provider_check_failed'); mollie.fail = null;
-    expect(await provider.setMode(a, { mode: 'LIVE', password: PASSWORD, confirm: 'LIVE' })).toMatchObject({ mode: 'LIVE', healthy: true });
+    expect(await codeOf(provider.setMode(admin, { mode: 'LIVE', confirm: 'LIVE' }))).toBe('forbidden');
+    expect(await codeOf(provider.setMode({ ...admin, permissions: a.permissions, role: 'owner' }, { mode: 'LIVE', confirm: 'LIVE' }))).toBe('forbidden'); // Rolle zählt aus der Datenbank
+    expect(await codeOf(provider.setMode(a, { mode: 'LIVE' }))).toBe('confirm_required'); expect(await codeOf(provider.setMode(a, { mode: 'LIVE', confirm: 'LIVE' }))).toBe('unauthenticated'); // die Sitzung gehört gerade jemand anderem
+    await viaDiscord(OWNER); await db.session.updateMany({ where: { userId: a.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } }); expect(await codeOf(provider.setMode(a, { mode: 'LIVE', confirm: 'LIVE' }))).toBe('reauth_required'); await viaDiscord(OWNER); await db.rateLimit.deleteMany();
+    mollie.fail = () => 503; expect(await codeOf(provider.setMode(a, { mode: 'LIVE', confirm: 'LIVE' }))).toBe('provider_check_failed'); mollie.fail = null;
+    expect(await provider.setMode(a, { mode: 'LIVE', confirm: 'LIVE' })).toMatchObject({ mode: 'LIVE', healthy: true });
   });
   it('trennt Live, Test und Demo auch bei aktivem LIVE', async () => {
     const make = async (e: 'DEMO' | 'TEST' | 'LIVE') => (await call(apiCreate, { key: await keyFor(a, p.id, e), body: { amount: { currency: 'EUR', value: '2.00' } } })).json;
@@ -176,7 +177,7 @@ describe('LIVE', () => {
     expect((await provider.state()).mode).toBe('DEMO'); await checkConnections();
     expect(await provider.state()).toMatchObject({ mode: 'TEST', source: 'env', live: { configured: true, approvedAt: null } });
     await provider.setMode(a, { mode: 'DEMO' }); await checkConnections(); expect((await provider.state()).mode).toBe('DEMO'); // bewusste Wahl bleibt
-    await provider.setMode(a, { mode: 'LIVE', password: PASSWORD, confirm: 'LIVE' }); expect((await provider.state()).mode).toBe('LIVE');
+    await provider.setMode(a, { mode: 'LIVE', confirm: 'LIVE' }); expect((await provider.state()).mode).toBe('LIVE');
     process.env.MOLLIE_LIVE_KEY = LIVE_KEY_2; resetEnv(); expect((await provider.state()).mode).toBe('DEMO'); // anderer Key ist nicht mitfreigegeben
     expect(await codeOf(provider.removeKey(a, 'TEST'))).toBe('key_from_env'); expect((await projects.list(a, 'LIVE')).length).toBe(1);
   });

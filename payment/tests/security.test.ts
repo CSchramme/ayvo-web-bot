@@ -1,58 +1,60 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { apiKeys, auth, customers, demo, logs, overview, payments, products, projects, provider, refunds, search, users, webhooks } from '@/server';
 import type { Actor, ProjectRow } from '@/server/contract';
-import { totpAt, totpStep, verifyPassword } from '@/server/crypto';
+import { totpAt, totpStep } from '@/server/crypto';
 import { db } from '@/server/db';
 import { redact, redactText } from '@/server/log';
 import { checkUrl, isPublicIp } from '@/server/net/safe-request';
-import { createResetLink } from '@/server/services/auth';
 import { env, resetEnv } from '@/server/env';
 import { formatValue, parseValue } from '@/server/money';
 import { addInterval, berlinStart, parseInterval } from '@/server/time';
 import { canMove } from '@/server/states';
 import { proxy } from '@/proxy';
 import { NextRequest } from 'next/server';
-import { codeOf, PASSWORD, person, project, setupOwner } from './helpers';
+import { discord } from './discord-mock';
+import { codeOf, newDiscordId, OWNER, person, project, viaDiscord } from './helpers';
 import { request } from './request';
 
 let a: Actor, p: ProjectRow, q: ProjectRow;
-const loginAs = async (email: string, password = PASSWORD, totp?: string) => { request.cookies.clear(); return auth.login({ email, password, totp }); };
 
-describe('Einrichtung und Anmeldung', () => {
-  it('braucht das SETUP_TOKEN und lässt nur eine Einrichtung zu', async () => {
-    expect(await auth.isSetUp()).toBe(false); expect(await codeOf(auth.require())).toContain('NEXT_REDIRECT');
-    const i = { name: 'Olga', email: 'owner@example.com', password: PASSWORD, demoData: false };
-    expect(await codeOf(auth.setup({ ...i, setupToken: 'falsch' }))).toBe('invalid_setup_token'); expect(await codeOf(auth.setup({ ...i, password: 'kurz', setupToken: process.env.SETUP_TOKEN! }))).toBe('weak_password');
-    const r = await Promise.all([1, 2, 3].map((n) => codeOf(auth.setup({ ...i, email: `owner${n}@example.com`, setupToken: process.env.SETUP_TOKEN! })))); expect(r.filter((x) => x === 'ok').length).toBe(1); expect(await db.user.count()).toBe(1);
-    await db.user.updateMany({ data: { email: 'owner@example.com' } }); await loginAs('owner@example.com'); a = (await auth.current())!;
-    expect(a).toMatchObject({ role: 'owner', projectIds: null }); expect(a.permissions).toContain('provider.live'); expect(request.lastCookie!.options).toMatchObject({ httpOnly: true, sameSite: 'lax' });
-    const row = await db.user.findFirstOrThrow(); expect(row.passwordHash).toMatch(/^scrypt\$/); expect(await verifyPassword(PASSWORD, row.passwordHash)).toBe(true); expect(await verifyPassword('x', row.passwordHash)).toBe(false);
+describe('Anmeldung mit Discord', () => {
+  it('gibt nur dem eingetragenen Owner ein Konto, auch bei gleichzeitigen Anmeldungen', async () => {
+    expect(await codeOf(auth.require())).toContain('NEXT_REDIRECT'); expect(await codeOf(viaDiscord(newDiscordId()))).toBe('no_access'); expect(await db.user.count()).toBe(0);
+    const url = new URL(await auth.startDiscord()); expect(Object.fromEntries(url.searchParams)).toMatchObject({ scope: 'identify', response_type: 'code', redirect_uri: 'http://localhost:3200/auth/callback' });
+    const state = url.searchParams.get('state'), jar = new Map(request.cookies);
+    const r = await Promise.all([1, 2, 3].map(() => { request.cookies.clear(); for (const [k, v] of jar) request.cookies.set(k, v); return codeOf(auth.finishDiscord({ code: OWNER, state })); })); expect(r).toContain('ok'); expect(await db.user.count()).toBe(1);
+    await viaDiscord(OWNER); a = (await auth.current())!;
+    expect(a).toMatchObject({ name: 'Olga Owner', role: 'owner', projectIds: null, discordId: OWNER }); expect(a.permissions).toContain('provider.live'); expect(request.lastCookie!.options).toMatchObject({ httpOnly: true, sameSite: 'lax' });
     expect(JSON.stringify(await db.session.findMany())).not.toContain(request.cookies.get('ayvo_session')!);
     p = await project(a, 'Eins'); q = await project(a, 'Zwei');
+  });
+  it('nimmt nur die eigene, frische Rückkehr von Discord an', async () => {
+    const good = new URL(await auth.startDiscord()).searchParams.get('state')!;
+    expect(await codeOf(auth.finishDiscord({ code: OWNER, state: 'fremd' }))).toBe('login_expired'); expect(await codeOf(auth.finishDiscord({ code: OWNER, state: good }))).toBe('login_expired'); // nach einem Fehlversuch verbraucht
+    const s = new URL(await auth.startDiscord()).searchParams.get('state')!; expect(await codeOf(auth.finishDiscord({ code: null, state: s }))).toBe('login_canceled'); expect(await codeOf(auth.finishDiscord({ code: OWNER, state: '' }))).toBe('login_expired');
+    discord.fail = () => 503; expect(await codeOf(viaDiscord(OWNER))).toBe('discord_unavailable'); discord.fail = () => 400; expect(await codeOf(viaDiscord(OWNER))).toBe('discord_rejected'); discord.fail = null;
+    expect((await viaDiscord(OWNER, '/settings')).to).toBe('/settings'); for (const x of ['//boese.example', 'https://boese.example', '/\\boese.example', 'javascript:alert(1)', '/a b']) expect((await viaDiscord(OWNER, x)).to).toBe('/');
+    a = (await auth.current())!; await db.rateLimit.deleteMany();
   });
   it('prüft CSRF-Token und Herkunft', async () => {
     expect((await auth.requireAction(a.csrfToken, 'payments.write')).id).toBe(a.id); expect(await codeOf(auth.requireAction('falsch'))).toBe('bad_csrf'); expect(await codeOf(auth.requireAction(undefined as never))).toBe('bad_csrf');
     const good = request.headers;
-    for (const origin of ['https://boese.example', 'null', null]) { request.headers = new Headers({ host: 'localhost:3200', ...(origin ? { origin } : {}) }); expect(await codeOf(auth.requireAction(a.csrfToken))).toBe('bad_origin'); expect(await codeOf(auth.login({ email: 'x@example.com', password: 'x' }))).toBe('bad_origin'); }
+    for (const origin of ['https://boese.example', 'null', null]) { request.headers = new Headers({ host: 'localhost:3200', ...(origin ? { origin } : {}) }); expect(await codeOf(auth.requireAction(a.csrfToken))).toBe('bad_origin'); expect(await codeOf(auth.finishTotp('123456'))).toBe('bad_origin'); }
     request.headers = good; request.cookies.clear(); expect(await codeOf(auth.requireAction(a.csrfToken))).toBe('unauthenticated');
   });
-  it('sperrt nach falschen Passwörtern, auch parallel', async () => {
-    const u = await person(a, 'support', [p.id]);
-    const r = await Promise.all(Array.from({ length: 12 }, () => codeOf(loginAs(u.email, 'falsch falsch')))); expect(r.filter((x) => x === 'invalid_credentials').length).toBe(5); expect(r.filter((x) => x === 'locked').length).toBe(7);
-    expect(await codeOf(loginAs(u.email))).toBe('locked'); expect(await codeOf(loginAs('gibtsnicht@example.com'))).toBe('invalid_credentials');
-    await db.rateLimit.deleteMany();
-  });
-  it('nimmt jeden Zwei-Faktor-Code nur einmal', async () => {
+  it('nimmt jeden Zwei-Faktor-Code nur einmal und bremst das Raten', async () => {
     const u = await person(a, 'developer', [p.id]), { secret, uri } = await auth.startTotp(u); expect(uri).toContain('otpauth://totp/'); expect(await codeOf(auth.enableTotp(u, '000000'))).toBe('invalid_totp');
     await auth.enableTotp(u, totpAt(secret, totpStep() - 1)); expect(JSON.stringify(await db.user.findUnique({ where: { id: u.id } }))).not.toContain(secret);
-    expect(await loginAs(u.email)).toEqual({ ok: false, needsTotp: true }); expect(await auth.current()).toBeNull(); const code = totpAt(secret, totpStep());
-    expect(await loginAs(u.email, PASSWORD, code)).toEqual({ ok: true }); expect(await codeOf(loginAs(u.email, PASSWORD, code))).toBe('invalid_totp');
+    request.cookies.clear(); expect(await viaDiscord(u.discordId, '/payments')).toEqual({ needsTotp: true, to: '/login' }); expect(await auth.current()).toBeNull(); expect(await auth.pending()).toBe(true); const code = totpAt(secret, totpStep()), wrong = code === '000000' ? '000001' : '000000';
+    expect(await codeOf(auth.finishTotp(wrong))).toBe('invalid_totp'); expect(await auth.finishTotp(code)).toEqual({ to: '/payments' }); expect((await auth.current())!.id).toBe(u.id); expect(await auth.pending()).toBe(false);
+    expect(await codeOf(auth.finishTotp(code))).toBe('login_expired'); expect(await codeOf(auth.disableTotp(u, code))).toBe('invalid_totp'); // schon benutzt
+    await viaDiscord(u.discordId); expect(await codeOf(auth.finishTotp(code))).toBe('invalid_totp'); const r = []; for (let n = 0; n < 6; n++) r.push(await codeOf(auth.finishTotp(wrong))); expect(r).toContain('rate_limited');
+    await db.rateLimit.deleteMany();
   });
-  it('setzt Passwörter nur mit frischem Link zurück und beendet Sitzungen', async () => {
-    const u = await person(a, 'support'); await auth.requestPasswordReset('niemand@example.com'); await auth.requestPasswordReset(u.email); expect(await db.passwordReset.count()).toBe(0); // ohne SMTP kein Link
-    const token = new URL(await createResetLink(u.id)).searchParams.get('token')!; expect(JSON.stringify(await db.passwordReset.findMany())).not.toContain(token);
-    const next = 'Ganz-Neues-Passwort-7', r = await Promise.all([1, 2].map(() => codeOf(auth.resetPassword({ token, password: next })))); expect(r.sort()).toEqual(['invalid_token', 'ok']);
-    expect(await auth.current()).toBeNull(); expect(await codeOf(loginAs(u.email))).toBe('invalid_credentials'); expect(await loginAs(u.email, next)).toEqual({ ok: true });
+  it('übernimmt einen Owner aus der Zeit vor der Discord-Anmeldung', async () => {
+    const extra = newDiscordId(), old = await db.user.create({ data: { name: 'Früher', role: { connect: { key: 'owner' } } } }), before = process.env.OWNER_DISCORD_IDS;
+    process.env.OWNER_DISCORD_IDS = `${before}, ${extra}`; resetEnv(); await viaDiscord(extra); expect((await auth.current())!.id).toBe(old.id); process.env.OWNER_DISCORD_IDS = before; resetEnv();
+    await viaDiscord(OWNER); a = (await auth.current())!; await users.remove(a, old.id); expect(await codeOf(viaDiscord(extra))).toBe('no_access');
   });
 });
 
@@ -68,9 +70,9 @@ describe('Rollen und Projekte', () => {
     const none = await person(a, 'support'); expect((await payments.list(none, 'DEMO', {})).total).toBe(0);
   });
   it('schützt Owner vor Admins und den letzten Owner', async () => {
-    const adm = await person(a, 'admin'); expect(adm.permissions).not.toContain('provider.live'); expect(await codeOf(users.create(adm, { name: 'X', email: 'x@example.com', role: 'owner', password: PASSWORD, projectIds: [] }))).toBe('forbidden');
+    const adm = await person(a, 'admin'); expect(adm.permissions).not.toContain('provider.live'); expect(await codeOf(users.create(adm, { name: 'X', discordId: newDiscordId(), role: 'owner', projectIds: [] }))).toBe('forbidden');
     expect(await codeOf(users.update(adm, a.id, { active: false }))).toBe('forbidden'); expect(await codeOf(users.remove(adm, a.id))).toBe('forbidden'); expect(await codeOf(users.update(a, a.id, { role: 'admin' }))).toBe('self');
-    await users.update(a, adm.id, { active: false }); expect(await auth.current()).toBeNull(); expect(await codeOf(loginAs(adm.email))).toBe('invalid_credentials');
+    await users.update(a, adm.id, { active: false }); expect(await auth.current()).toBeNull(); expect(await codeOf(viaDiscord(adm.discordId))).toBe('no_access'); expect(await codeOf(users.create(a, { name: 'Y', discordId: adm.discordId, role: 'support', projectIds: [] }))).toBe('discord_taken'); expect(await codeOf(users.create(a, { name: 'Y', discordId: 'abc', role: 'support', projectIds: [] }))).toBe('validation_error');
   });
 });
 

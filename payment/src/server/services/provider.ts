@@ -1,7 +1,8 @@
 import type { ProviderConfiguration } from '@/generated/prisma/client';
 import { need } from '../access';
 import type { Actor, Env, ProviderState, Services } from '../contract';
-import { decrypt, encrypt, fingerprint, verifyPassword } from '../crypto';
+import { decrypt, encrypt, fingerprint } from '../crypto';
+import { confirmIdentity } from './auth';
 import { db, lock, type Tx } from '../db';
 import { env } from '../env';
 import { AppError, forbidden } from '../errors';
@@ -169,7 +170,8 @@ export const provider: Services['provider'] = {
       if (i.confirm !== 'LIVE') throw new AppError('confirm_required', 'Bitte gib zur Bestätigung LIVE ein.', 400, { confirm: 'LIVE eingeben' });
       await limit(`live:${a.id}`, 5, 15 * 60_000);
       const u = await db.user.findFirst({ where: { id: a.id, active: true, deletedAt: null, role: { key: 'owner' } } });
-      if (!u || !(await verifyPassword(String(i.password ?? ''), u.passwordHash))) { await audit(db, a.id, 'provider.live_denied'); throw new AppError('wrong_password', 'Das Passwort ist falsch.', 403, { password: 'Falsch' }); }
+      if (!u) { await audit(db, a.id, 'provider.live_denied'); throw forbidden('Nur ein Owner kann den Live-Betrieb freigeben.'); } // die Rolle zählt aus der Datenbank
+      try { await confirmIdentity(a, i.code); } catch (e) { await audit(db, a.id, 'provider.live_denied'); throw e; }
     }
     const k = keyOf(await config(), mode);
     if (!k) throw new AppError('no_key', `Für ${mode} ist kein Mollie-Key hinterlegt.`, 409);

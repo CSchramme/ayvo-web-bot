@@ -1,6 +1,6 @@
 const LABEL: Record<string, string> = {
   'setup.completed': 'Ayvo Payment eingerichtet', 'login.ok': 'Angemeldet', 'login.failed': 'Anmeldung fehlgeschlagen', 'login.locked': 'Anmeldung gesperrt',
-  'password.changed': 'Passwort geändert', 'password.reset': 'Passwort zurückgesetzt', 'password.reset_requested': 'Neues Passwort angefordert', 'totp.enabled': 'Zwei-Faktor-Anmeldung eingeschaltet', 'totp.disabled': 'Zwei-Faktor-Anmeldung ausgeschaltet',
+  'totp.enabled': 'Zwei-Faktor-Anmeldung eingeschaltet', 'totp.disabled': 'Zwei-Faktor-Anmeldung ausgeschaltet',
   'user.created': 'Person angelegt', 'user.updated': 'Person geändert', 'user.removed': 'Person entfernt',
   'payment.created': 'Zahlung angelegt', 'payment.canceled': 'Zahlung abgebrochen', 'payments.exported': 'Zahlungen als CSV geladen', 'refund.created': 'Geld erstattet',
   'customer.created': 'Kunde angelegt', 'customer.updated': 'Kunde geändert', 'customer.erased': 'Personendaten gelöscht',

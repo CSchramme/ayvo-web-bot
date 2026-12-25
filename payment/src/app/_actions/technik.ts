@@ -47,19 +47,19 @@ export const saveProviderKey = async (_: ActionState, form: FormData) => run(for
 });
 export const removeProviderKey = async (_: ActionState, form: FormData) => run(form, 'provider.manage', z.object({ which: z.enum(['TEST', 'LIVE']) }), async (a, d) => { const s = await provider.removeKey(a, d.which); return { message: `Schlüssel entfernt. Aktiv ist jetzt ${s.mode}.` }; });
 export const checkProvider = async (_: ActionState, form: FormData) => run(form, 'provider.manage', z.object({}), async (a) => { const s = await provider.check(a); if (!s.healthy) throw new AppError('provider_error', s.error ?? 'Mollie antwortet nicht.', 502); return { message: s.mode === 'DEMO' && !s.test.configured && !s.live.configured ? 'Demo läuft, kein Schlüssel hinterlegt' : 'Verbindung zu Mollie steht' }; });
-export const setMode = async (_: ActionState, form: FormData) => run(form, 'provider.manage', z.object({ mode: envs, password: z.string().optional(), confirm: z.string().optional() }), async (a, d) => {
+export const setMode = async (_: ActionState, form: FormData) => run(form, 'provider.manage', z.object({ mode: envs, code: z.string().optional(), confirm: z.string().optional() }), async (a, d) => {
   if (d.mode === 'LIVE') {
     if (!a.permissions.includes('provider.live')) throw new AppError('forbidden', 'Echte Zahlungen kann nur ein Owner freigeben.', 403);
     if (d.confirm !== 'LIVE') throw new AppError('invalid_input', 'Prüf die markierten Felder.', 422, { confirm: 'Tippe LIVE in Großbuchstaben.' });
-    if (!d.password) throw new AppError('invalid_input', 'Prüf die markierten Felder.', 422, { password: 'Gib dein Passwort ein.' });
+    if (a.totpEnabled && !d.code) throw new AppError('invalid_input', 'Prüf die markierten Felder.', 422, { code: 'Gib den Code aus deiner App ein.' });
   }
-  const s = await provider.setMode(a, { mode: d.mode, ...(d.mode === 'LIVE' ? { password: String(form.get('password')), confirm: d.confirm } : {}) });
+  const s = await provider.setMode(a, { mode: d.mode, ...(d.mode === 'LIVE' ? { code: d.code?.replace(/\s/g, ''), confirm: d.confirm } : {}) });
   return { message: s.mode === 'LIVE' ? 'Live ist an. Ab jetzt fließt echtes Geld.' : s.mode === 'TEST' ? 'Testmodus ist an' : 'Demo-Modus ist an' };
 });
 
 // Personen
 const role = z.enum(['owner', 'admin', 'developer', 'support']);
-export const createUser = async (_: ActionState, form: FormData) => run(form, 'users.manage', z.object({ name: must(80, 'Wie heißt die Person?'), email, role, password: z.string().min(12, 'Mindestens 12 Zeichen.'), projectIds: z.array(z.string()).default([]) }), async (a, d) => { await users.create(a, { ...d, password: String(form.get('password')) }); return { message: 'Person angelegt' }; });
+export const createUser = async (_: ActionState, form: FormData) => run(form, 'users.manage', z.object({ name: must(80, 'Wie heißt die Person?'), discordId: z.string().trim().regex(/^\d{17,20}$/, 'Eine Discord-ID hat 17 bis 20 Ziffern.'), role, projectIds: z.array(z.string()).default([]) }), async (a, d) => { await users.create(a, d); return { message: 'Person freigegeben' }; });
 export const updateUser = async (_: ActionState, form: FormData) => run(form, 'users.manage', z.object({ id, name: must(80, 'Wie heißt die Person?'), role: role.optional(), projectIds: z.array(z.string()).default([]) }), async (a, { id: key, ...d }) => { await users.update(a, key, d); return { message: 'Person gespeichert' }; });
 export const toggleUser = async (_: ActionState, form: FormData) => run(form, 'users.manage', onOff, async (a, d) => { await users.update(a, d.id, { active: d.active === 'true' }); return { message: d.active === 'true' ? 'Zugang freigegeben' : 'Zugang gesperrt' }; });
 export const removeUser = async (_: ActionState, form: FormData) => run(form, 'users.manage', z.object({ id }), async (a, d) => { await users.remove(a, d.id); return { message: 'Person entfernt' }; });
