@@ -384,7 +384,7 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
 
 // Sicherheits-Check: Pakete, Header, Schlüssel, Discord-Rechte, Behoben-Meldung
 {
-  const { discordFindings, envFindings, grouped, headerFindings, lockPackages, mergeFindings, osvFinding, ownHosts } = await import('../src/secscan.js');
+  const { backupFindings, discordFindings, envFindings, grouped, headerFindings, lockPackages, mergeFindings, osvFinding, ownHosts } = await import('../src/secscan.js');
   assert.deepEqual(lockPackages({ packages: { '': { version: '1.0.0' }, 'node_modules/a': { version: '1.2.0' }, 'node_modules/b/node_modules/@x/c': { version: '2.0.0' }, 'node_modules/d': { version: '1.0.0', dev: true }, 'node_modules/electron': { version: '30.0.0', dev: true } } })
     .map((p) => `${p.name}@${p.version}`), ['a@1.2.0', '@x/c@2.0.0', 'electron@30.0.0']);
   const [key, f] = osvFinding('Bot', { name: 'a', version: '1.2.0' }, { id: 'GHSA-1', summary: 'Lücke', aliases: ['CVE-2026-1'], database_specific: { severity: 'HIGH' },
@@ -400,6 +400,14 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   const weak = envFindings({ SESSION_SECRET: 'geheim123', VAULT_SECRET: 'a8f3c1d9e7b24f60a8f3c1d9e7b24f60' });
   assert.deepEqual(weak.map(([k]) => k), ['env:SESSION_SECRET']);
   assert.ok(!JSON.stringify(weak).includes('geheim123'), 'der Wert eines Schlüssels darf nie im Fund stehen');
+  { // Sicherung: fehlt die Datei, ist nichts eingerichtet. Zu alt ist ein Fund
+    const fs = await import('node:fs'), os = await import('node:os'), pa = await import('node:path');
+    const dir = fs.mkdtempSync(pa.join(os.tmpdir(), 'ayvo-stand-')), file = pa.join(dir, 's.json');
+    assert.deepEqual(backupFindings(file), []);
+    fs.writeFileSync(file, JSON.stringify({ at: 1000 }));
+    assert.deepEqual([backupFindings(file, 2000).length, backupFindings(file, 1000 + 37 * 3_600_000)[0][0]], [0, 'backup:alt']);
+    fs.rmSync(dir, { recursive: true });
+  }
   const has = (...bits) => ({ has: (b) => bits.includes(b) });
   const everyone = { id: 'e', permissions: has(P.MentionEveryone) };
   const dc = discordFindings({ mfaLevel: 1, members: { me: { roles: { cache: new Map([['bot', 1]]) } } }, channels: { cache: new Map() },

@@ -106,3 +106,14 @@ Klappt etwas nicht: auf dem neuen Server `cd /opt/ayvo && docker compose down` (
 - [ ] Neue tägliche Sicherung eingerichtet, die letzte Sicherung liegt zusätzlich außerhalb des Servers
 
 Danach alten Server noch eine Woche ausgeschaltet behalten. Beim Kündigen die Daten dort löschen lassen.
+
+## Tägliche Sicherung
+
+Einmal einrichten, sichert danach jede Nacht um 03:30 Uhr und jetzt gleich das erste Mal. Es wird nichts angehalten:
+
+```bash
+cd /opt/ayvo && git pull --ff-only && bash umzug/taeglich.sh --einrichten
+```
+
+Die Sicherungen liegen in `/var/backups/ayvo`: die letzten 7 und dahinter je eine pro Woche für 4 Wochen. Ist die letzte älter als 36 Stunden, warnt der Bot in #security-news.
+Zurückspielen auf einem leeren Server: `bash einspielen.sh <Ordner>`, wie beim Umzug. Zusätzlich gehört regelmäßig eine Kopie **außerhalb** des Servers abgelegt: Fällt er aus, sind sonst auch die Sicherungen weg.

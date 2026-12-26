@@ -50,4 +50,14 @@ nicht bash "$HIER/starten.sh" <<< ja; ok "ohne Tunnel-Token startet nichts"
 sed -i 's/^TUNNEL_TOKEN=.*/TUNNEL_TOKEN=test/' "$E"
 nicht bash "$HIER/starten.sh" <<< nein; muss bash "$HIER/starten.sh" <<< ja; ok "Start nur nach Bestätigung"
 CODE=502 nicht bash "$HIER/starten.sh" <<< ja; ok "tote Adresse fällt auf"
+
+# Tägliche Sicherung: einrichten, aufräumen, Fehler
+export WURZEL="$T/alt"; B="$T/alt/var/backups/ayvo"; mkdir -p "$B/wichtig" "$T/alt/etc/systemd/system"
+printf '#!/usr/bin/env bash\necho "systemctl $*" >> "$LOG"\n' > "$T/bin/systemctl"; chmod +x "$T/bin/systemctl"
+for i in $(seq 1 45); do mkdir "$B/$(date -d "-$i day" +%Y%m%d)-033000"; done
+: > "$LOG"; muss bash "$HIER/taeglich.sh" --einrichten
+grep -q 'enable --now ayvo-sicherung.timer' "$LOG"; ! grep -q 'docker stop' "$LOG"; ok "Zeitplan eingerichtet, nichts angehalten"
+[ "$(ls "$B" | grep -cE '^[0-9]{8}-')" = 11 ] && [ -d "$B/wichtig" ] && [ -s "$B/$(ls "$B" | grep -E '^[0-9]{8}-' | tail -1)/SHA256SUMS" ]; ok "7 Tage und 4 Wochen bleiben, Fremdes unberührt"
+grep -qE '^\{"at":[0-9]{13},' "$A/data/sicherung.json"; ok "Stand für den Bot geschrieben"
+VORHER="$(ls "$B")"; mv "$A/.env" "$T/weg"; nicht bash "$HIER/taeglich.sh"; mv "$T/weg" "$A/.env"; [ "$(ls "$B")" = "$VORHER" ]; ok "Fehler löscht keine alte Sicherung"
 echo "umzug ok"

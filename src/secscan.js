@@ -147,6 +147,12 @@ export function envFindings(env = process.env) {
   if (env.PUBLIC_URL?.startsWith('http://') && !/^http:\/\/(localhost|127\.)/.test(env.PUBLIC_URL)) out.push(['env:http', { sev: 'hoch', title: 'PUBLIC_URL ist unverschlüsselt (http)', fix: 'In der .env auf https umstellen.' }]);
   return out;
 }
+/** Tägliche Sicherung (umzug/taeglich.sh schreibt den Stand). Gibt es die Datei nicht, ist sie auf diesem Server nicht eingerichtet. */
+export function backupFindings(file = new URL('../data/sicherung.json', import.meta.url), now = Date.now()) {
+  if (!existsSync(file)) return [];
+  const at = Number(JSON.parse(readFileSync(file, 'utf8')).at) || 0;
+  return now - at < 36 * 3_600_000 ? [] : [['backup:alt', { sev: 'hoch', title: 'Die tägliche Sicherung des Servers ist ausgefallen', fix: 'Auf dem Server nachsehen: `systemctl status ayvo-sicherung` und /var/backups/ayvo/letzter-lauf.log' }]];
+}
 const DANGER = [['Administrator', P.Administrator], ['Server verwalten', P.ManageGuild], ['Rollen verwalten', P.ManageRoles], ['Kanäle verwalten', P.ManageChannels], ['Webhooks verwalten', P.ManageWebhooks], ['Mitglieder bannen', P.BanMembers], ['Mitglieder kicken', P.KickMembers], ['@everyone erwähnen', P.MentionEveryone]];
 const INTERNAL = ['teamChat', 'ticketLog', 'leadChat', 'managementChat', 'applications', 'complaints', 'betaRequests', 'securityNews', 'securityChat', 'securityApps'];
 export function discordFindings(guild) {
@@ -227,6 +233,7 @@ async function scan(guild) {
   const locks = LOCKS.filter(([, f]) => existsSync(new URL(f, import.meta.url)));
   const groups = [
     await group('env:', 'Einstellungen', () => envFindings()),
+    await group('backup:', 'Sicherung', () => backupFindings()),
     await group('dc:', 'Discord-Rechte', () => discordFindings(guild)),
     await group('node', 'Node-Version', nodeVersion),
     ...await pool(locks, 2, ([name, f]) => group(`pkg:${name}:`, `Pakete ${name}`, () => packages(name, f))),
