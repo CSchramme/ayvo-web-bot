@@ -1,32 +1,49 @@
+# Zwei Betriebsarten, eingestellt in der .env (Vorlage: umzug/README.md):
+# - direkt: Caddy steht im Internet und holt sich die Zertifikate selbst. CADDY_SCHEME und CADDY_TRUST bleiben leer.
+# - Cloudflare Tunnel: CADDY_SCHEME=http:// (HTTPS macht Cloudflare) und CADDY_TRUST=Docker-Netze, damit die echte Besucher-Adresse ankommt.
+{
+	servers {
+		trusted_proxies static {$CADDY_TRUST:127.0.0.1/32}
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
 # Browser merken sich HTTPS (HSTS). Gesetzt nur, wenn die Seite dahinter den Header nicht selbst schickt.
 (schutz) {
 	header ?Strict-Transport-Security "max-age=15552000"
 	header ?X-Content-Type-Options "nosniff"
 }
-# HTTPS für alle Adressen: Caddy holt sich die Zertifikate selbst. Alle Ayvo-Adressen gehen an den Bot, der erkennt sie am Host.
-# DOMAIN steht in der .env (z.B. ayvo-home.eu). Die DNS-Einträge aller Adressen zeigen auf diesen Server.
-{$DOMAIN}, www.{$DOMAIN}, team.{$DOMAIN}, developers.{$DOMAIN}, drive.{$DOMAIN}, beta.{$DOMAIN}, email.{$DOMAIN}, verwaltung.{$DOMAIN}, partner.{$DOMAIN}, demo.{$DOMAIN}, meet.{$DOMAIN}, ai.{$DOMAIN}, api.{$DOMAIN} {
+# Weiterleiten mit der echten Besucher-Adresse. Von außen ist es immer HTTPS, auch wenn der Tunnel intern http spricht.
+(weiter) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Forwarded-Proto https
+	}
+}
+# Alle Ayvo-Adressen gehen an den Bot, der erkennt sie am Host.
+# DOMAIN steht in der .env (z.B. ayvo-home.eu). Die DNS-Einträge aller Adressen zeigen auf diesen Server oder auf den Tunnel.
+{$CADDY_SCHEME}{$DOMAIN}, {$CADDY_SCHEME}www.{$DOMAIN}, {$CADDY_SCHEME}team.{$DOMAIN}, {$CADDY_SCHEME}developers.{$DOMAIN}, {$CADDY_SCHEME}drive.{$DOMAIN}, {$CADDY_SCHEME}beta.{$DOMAIN}, {$CADDY_SCHEME}email.{$DOMAIN}, {$CADDY_SCHEME}verwaltung.{$DOMAIN}, {$CADDY_SCHEME}partner.{$DOMAIN}, {$CADDY_SCHEME}demo.{$DOMAIN}, {$CADDY_SCHEME}meet.{$DOMAIN}, {$CADDY_SCHEME}ai.{$DOMAIN}, {$CADDY_SCHEME}api.{$DOMAIN} {
 	encode zstd gzip
 	import schutz
 	# Domains mit eigenem GitHub-Repository (Server-Verwaltung, Bereich Domains) gehen an ihren eigenen Container
 	import /etc/caddy/routes/route-*.caddy
 	handle {
-		reverse_proxy bot:3000
+		import weiter bot:3000
 	}
 }
 import /etc/caddy/routes/site-*.caddy
-shop.{$DOMAIN} {
+{$CADDY_SCHEME}shop.{$DOMAIN} {
 	encode zstd gzip
 	import schutz
-	reverse_proxy shop:3000
+	import weiter shop:3000
 }
-# Ayvo Payment: Dashboard, API, Webhooks und Doku sind ein Container
-payment.{$DOMAIN}, api.payment.{$DOMAIN}, hooks.payment.{$DOMAIN}, docs.payment.{$DOMAIN} {
+# Ayvo Payment: Dashboard, API, Webhooks und Doku sind ein Container.
+# payment-api usw.: Das kostenlose Zertifikat von Cloudflare gilt nur für eine Ebene (*.DOMAIN), nicht für api.payment.DOMAIN.
+{$CADDY_SCHEME}payment.{$DOMAIN}, {$CADDY_SCHEME}payment-api.{$DOMAIN}, {$CADDY_SCHEME}payment-hooks.{$DOMAIN}, {$CADDY_SCHEME}payment-docs.{$DOMAIN}, {$CADDY_SCHEME}api.payment.{$DOMAIN}, {$CADDY_SCHEME}hooks.payment.{$DOMAIN}, {$CADDY_SCHEME}docs.payment.{$DOMAIN} {
 	encode zstd gzip
 	import schutz
-	reverse_proxy payment:3000
+	import weiter payment:3000
 }
-server.{$DOMAIN} {
+{$CADDY_SCHEME}server.{$DOMAIN} {
 	import schutz
-	reverse_proxy serverpanel:3100
+	import weiter serverpanel:3100
 }

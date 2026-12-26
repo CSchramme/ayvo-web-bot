@@ -60,9 +60,9 @@ services:
         required: false
     environment:
       APP_URL: https://payment.${DOMAIN}
-      API_URL: https://api.payment.${DOMAIN}
-      HOOKS_URL: https://hooks.payment.${DOMAIN}
-      DOCS_URL: https://docs.payment.${DOMAIN}
+      API_URL: ${PAYMENT_API_URL:-https://api.payment.${DOMAIN}}   # hinter dem Cloudflare Tunnel: https://payment-api.<domain>, siehe umzug/README.md
+      HOOKS_URL: ${PAYMENT_HOOKS_URL:-https://hooks.payment.${DOMAIN}}
+      DOCS_URL: ${PAYMENT_DOCS_URL:-https://docs.payment.${DOMAIN}}
     depends_on:
       payment-db:
         condition: service_healthy
@@ -93,12 +93,25 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN}
-    ports: ["80:80", "443:443"]
+      CADDY_SCHEME: ${CADDY_SCHEME:-}
+      CADDY_TRUST: ${CADDY_TRUST:-127.0.0.1/32}
+    ports: ["${CADDY_BIND:-}80:80", "${CADDY_BIND:-}443:443"]   # Tunnel: CADDY_BIND=127.0.0.1: (von außen zu)
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./sites/_routes:/etc/caddy/routes:ro   # Domains mit eigenem Repository, schreibt die Server-Verwaltung
       - caddy_data:/data
       - caddy_config:/config
+
+  # Cloudflare Tunnel: baut die Verbindung von innen auf, der Server braucht keine offenen Web-Ports. Token in der .env (TUNNEL_TOKEN), Anleitung: umzug/README.md
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: ayvo-tunnel
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [caddy]
 
   # TURN-Server für Meet (coturn): leitet Ton und Video weiter, wenn eine direkte Verbindung an Firewalls scheitert.
   # Läuft im Host-Netz, weil er viele UDP-Ports braucht. Ports freigeben: 3478 (UDP und TCP) und 49160-49200 (UDP). Start nur mit MEET_TURN_SECRET in der .env.

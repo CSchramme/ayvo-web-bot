@@ -103,7 +103,7 @@ async function timed(id, m, fn) {
   }
 }
 
-async function call(url, headers, payload, signal = AbortSignal.timeout(120_000)) {
+async function call(url, headers, payload, signal = AbortSignal.timeout(95_000)) {
   let res, raw;
   try {
     res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload), signal });
@@ -164,7 +164,7 @@ export async function complete(body) {
   const legacy = Object.values(H.providers).some((p) => p.models.some((m) => m.id === model));
   if (model === IMAGE_PROFILE.id || (model !== 'ayvo-auto' && !CHAT_PROFILES.some((profile) => profile.id === model) && !legacy)) throw fail(404, 'Unbekanntes Chatmodell.', 'model_not_found');
   const attempts = new Set();
-  const signal = AbortSignal.timeout(120_000);
+  const signal = AbortSignal.timeout(95_000);
   let lastError;
   const routes = chatRoutes();
   const chosen = routes.find(({ profile }) => profile.id === model);
