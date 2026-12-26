@@ -7,10 +7,11 @@
 
 :root {
   color-scheme: dark;
-  --bg: #0d0e12; --surface: #17181d; --raise: #22242b; --raise-2: #2c2f38; --nav: #1d1f26; --nav-on: #41444f;
-  --line: rgba(255, 255, 255, 0.07); --edge: #4a4d58;
-  --text: #ffffff; --text-2: #d6d7dc; --muted: #9d9fa9;
-  --ink: #0d0e12; --main: #ffffff; --main-hover: #e6e7ec; --on-main: #0d0e12;
+  --bg: #000000; --surface: #161617; --raise: #222225; --raise-2: #2d2d31; --nav: #1d1d1f; --nav-on: #3a3a3e;
+  --line: rgba(255, 255, 255, 0.07); --edge: #4c4c52;
+  --text: #f5f5f7; --text-2: #d2d2d7; --muted: #a1a1a6;
+  --accent: #5b9bff; --bar-on: #1d1d1f; --bar-hover: #131314; --dot-green: #34c759; --dot-orange: #ff9f0a;
+  --ink: #0d0e12; --main: #f5f5f7; --main-hover: #ffffff; --on-main: #0b0b0d;
   --green: #5dd68a; --yellow: #f5c04e; --violet: #a58ef5; --blue: #a7cbfa; --pink: #f08cc0; --orange: #f59a78; --danger: #ff8a73;
   --green-soft: #14251b; --yellow-soft: #2c2413; --violet-soft: #211d33; --blue-soft: #1a2430; --danger-soft: #2f1c18;
   --green-text: #5dd68a; --yellow-text: #f5c04e; --violet-text: #b9a7fa; --blue-text: #a7cbfa; --danger-text: #ff8a73;
@@ -19,10 +20,11 @@
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f1f2f5; --surface: #ffffff; --raise: #eceef2; --raise-2: #dfe1e8; --nav: #ffffff; --nav-on: #dfe1e8;
+  --bg: #ffffff; --surface: #f5f5f7; --raise: #e9e9ed; --raise-2: #dedee3; --nav: #ffffff; --nav-on: #e2e2e7;
   --line: rgba(13, 14, 18, 0.09); --edge: #b5b8c2;
-  --text: #0d0e12; --text-2: #33353d; --muted: #5b5e69;
-  --main: #0d0e12; --main-hover: #2c2f38; --on-main: #ffffff;
+  --text: #1d1d1f; --text-2: #424245; --muted: #5f5f65;
+  --accent: #0a5fd6; --bar-on: #e9e9ed; --bar-hover: #f5f5f7; --dot-green: #28a745; --dot-orange: #e8850c;
+  --main: #1d1d1f; --main-hover: #3a3a3e; --on-main: #ffffff;
   --green-soft: #dcf5e5; --yellow-soft: #fbeccb; --violet-soft: #e9e3fd; --blue-soft: #e0edfd; --danger-soft: #fde3dd;
   --green-text: #12683a; --yellow-text: #7a5200; --violet-text: #5a3fc0; --blue-text: #1f5a9e; --danger-text: #a92f17;
   --plot: #1f9a56; --plot-dim: #a9dcbf; --backdrop: rgba(13, 14, 18, 0.45);
@@ -31,6 +33,7 @@
 @theme inline {
   --color-bg: var(--bg); --color-surface: var(--surface); --color-raise: var(--raise); --color-raise-2: var(--raise-2);
   --color-line: var(--line); --color-text: var(--text); --color-text-2: var(--text-2); --color-muted: var(--muted); --color-ink: var(--ink);
+  --color-dot-green: var(--dot-green); --color-dot-orange: var(--dot-orange);
   --color-green: var(--green); --color-yellow: var(--yellow); --color-violet: var(--violet); --color-blue: var(--blue); --color-pink: var(--pink); --color-orange: var(--orange); --color-danger: var(--danger);
   --color-green-soft: var(--green-soft); --color-danger-soft: var(--danger-soft); --color-yellow-soft: var(--yellow-soft); --color-violet-soft: var(--violet-soft); --color-blue-soft: var(--blue-soft);
   --color-green-text: var(--green-text); --color-danger-text: var(--danger-text); --color-yellow-text: var(--yellow-text); --color-violet-text: var(--violet-text); --color-blue-text: var(--blue-text);
@@ -57,6 +60,9 @@
   .wordmark { font-family: "AYVO Standard", var(--font-sans); font-weight: 400; letter-spacing: 0.26em; }
   .mark { object-fit: contain; }
   :root[data-theme="light"] .mark { filter: brightness(0); }
+  /* Geist-Logo mit Schild, Hell und Dunkel je eine Datei */
+  :root[data-theme="light"] .for-dark, :root[data-theme="dark"] .for-light { display: none; }
+  .shield { padding: 4px 10px; border-radius: 999px; background: var(--main); color: var(--on-main); font-size: 11px; font-weight: 800; line-height: 1.35; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
   .num { font-variant-numeric: tabular-nums; }
   .ic { width: 18px; height: 18px; flex: none; }
 
@@ -177,9 +183,11 @@
   @media (max-width: 639px) { .pop { position: fixed; inset: auto 10px calc(10px + env(safe-area-inset-bottom)); top: auto; width: auto; max-height: 76dvh; overflow-y: auto; border-radius: 28px; z-index: 60; } }
 
   /* Navigation */
-  .side-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 14px; color: var(--text-2); font-size: 14.5px; font-weight: 500; }
-  .side-link:hover { background: var(--surface); }
-  .side-link[aria-current] { background: var(--raise-2); color: var(--text); font-weight: 650; }
+  .side-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--text); font-size: 14.5px; font-weight: 600; transition: background 0.16s; }
+  .side-link .ic { color: var(--text-2); }
+  .side-link:hover { background: var(--bar-hover); }
+  .side-link[aria-current] { background: var(--bar-on); }
+  .side-link[aria-current] .ic { color: var(--accent); }
   .tabbar { position: fixed; z-index: 30; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; padding: 5px; border-radius: 999px; background: var(--nav); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42); }
   .tabbar > * { flex: 1 1 auto; padding: 0 5px; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 54px; border-radius: 999px; font-size: 11.5px; font-weight: 500; color: var(--text-2); }
   .tabbar > [aria-current] { background: var(--nav-on); color: var(--text); font-weight: 700; }

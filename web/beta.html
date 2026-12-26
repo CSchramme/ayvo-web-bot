@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0d0e12">
+  <meta name="theme-color" content="#000000">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Ayvo">
   <meta name="mobile-web-app-capable" content="yes">
@@ -12,7 +12,9 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Ayvo Beta</title>
   <link rel="icon" href="/favicon.png">
+  <script src="/leiste.js"></script>
   <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/leiste.css">
   <script src="/beta.js" defer></script>
 </head>
 <body>
@@ -50,7 +52,7 @@
     <!-- Seitenleiste: nur das Beta-Portal -->
     <aside id="sidebar" class="sidebar">
       <nav class="side-nav beta-nav" aria-label="Beta-Portal">
-        <div class="nav-group">
+        <div class="nav-group" data-dot="green">
           <p class="nav-label">Beta</p>
           <button class="tab" type="button" data-pane="report" aria-current="page"><span data-icon="send"></span>Melden</button>
           <button class="tab" type="button" data-pane="mine"><span data-icon="list"></span>Meine Meldungen<span id="mine-count" class="tab-count"></span></button>

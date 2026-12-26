@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0d0e12">
+  <meta name="theme-color" content="#000000">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Ayvo Verwaltung">
   <meta name="mobile-web-app-capable" content="yes">
@@ -12,8 +12,10 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Ayvo Verwaltung</title>
   <link rel="icon" href="/favicon.png">
+  <script src="/leiste.js"></script>
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/verwaltung.css">
+  <link rel="stylesheet" href="/leiste.css">
   <script src="/verwaltung.js" defer></script>
 </head>
 <body>
@@ -51,19 +53,18 @@
       <aside id="sidebar" class="sidebar">
         <nav class="side-nav vw-nav" aria-label="Verwaltung">
           <div class="nav-group">
-            <p class="nav-label">Shop</p>
             <button class="tab" type="button" data-pane="overview" aria-current="page"><span data-icon="gauge"></span>Übersicht</button>
-            <button class="tab" type="button" data-pane="orders"><span data-icon="inbox"></span>Bestellungen<span id="orders-count" class="tab-count"></span></button>
           </div>
-          <div class="nav-group">
+          <div class="nav-group" data-dot="green">
+            <p class="nav-label">Shop</p>
+            <button class="tab" type="button" data-pane="orders"><span data-icon="inbox"></span>Bestellungen<span id="orders-count" class="tab-count"></span></button>
+            <button class="tab" type="button" data-pane="products"><span data-icon="box"></span>Produkte und Preise</button>
+            <button class="tab" type="button" data-pane="settings"><span data-icon="truck"></span>Versand und Zahlung</button>
+          </div>
+          <div class="nav-group" data-dot="orange">
             <p class="nav-label">Ayvo</p>
             <button class="tab" type="button" data-pane="waitlist"><span data-icon="users"></span>Warteliste</button>
             <button class="tab" type="button" data-pane="hub"><span data-icon="gauge"></span>KI-Hub</button>
-          </div>
-          <div class="nav-group">
-            <p class="nav-label">Einstellungen</p>
-            <button class="tab" type="button" data-pane="products"><span data-icon="box"></span>Produkte und Preise</button>
-            <button class="tab" type="button" data-pane="settings"><span data-icon="truck"></span>Versand und Zahlung</button>
           </div>
         </nav>
       </aside>

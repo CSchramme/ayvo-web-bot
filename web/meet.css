@@ -9,7 +9,7 @@
 .mt-card .muted { margin: 0; }
 .mt-row { display: flex; gap: 10px; width: 100%; }
 .mt-row input { flex: 1; min-width: 0; height: 54px; padding: 0 18px; border-radius: 18px; background: var(--raise); border: 0; color: var(--text); font: 400 16px var(--font); }
-.mt-row input:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.mt-row input:focus-visible { outline: 2px solid var(--chrome); outline-offset: 2px; }
 .mt-form { display: grid; gap: 14px; width: 100%; justify-items: start; }
 .mt-form .sp-f { width: 100%; }
 .mt-form .sp-f input { width: 100%; }
@@ -25,15 +25,15 @@
 /* Knöpfe mit Symbol */
 .mt-btn { display: inline-grid; place-items: center; min-width: 52px; height: 52px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--raise-2); color: var(--text); cursor: pointer; font: 700 14px var(--font); transition: transform 0.1s; }
 .mt-btn svg { width: 22px; height: 22px; }
-.mt-btn:hover { background: #3a3e49; }
+.mt-btn:hover { background: var(--edge); }
 .mt-btn:active { transform: scale(0.96); }
 /* Mikrofon oder Kamera aus: gelb. Teilen und Chat: aus ist der Normalfall, an ist weiß */
 .mt-btn[aria-pressed="false"] { background: var(--yellow); color: var(--ink); }
-#b-screen[aria-pressed="true"], #b-chat[aria-pressed="true"] { background: #fff; color: var(--ink); }
+#b-screen[aria-pressed="true"], #b-chat[aria-pressed="true"] { background: var(--chrome); color: var(--on-chrome); }
 #b-screen[aria-pressed="false"], #b-chat[aria-pressed="false"] { background: var(--raise-2); color: var(--text); }
 .mt-btn.mt-leave { background: var(--orange); color: var(--ink); }
-.mt-end { color: var(--orange); }
-.mt-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.mt-end { color: var(--orange-text); }
+.mt-btn:focus-visible { outline: 2px solid var(--chrome); outline-offset: 2px; }
 
 /* Raum */
 main.mt-room { width: 100%; }

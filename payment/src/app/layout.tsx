@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: { default: 'Ayvo Payment', template: '%s | Ayvo Payment' },
   description: 'Zahlungen, Abos und Rückerstattungen für alle Ayvo-Projekte.',
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0d0e12' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#000000' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const theme = (await cookies()).get('ayvo_theme')?.value === 'light' ? 'light' : 'dark';

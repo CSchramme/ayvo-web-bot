@@ -55,6 +55,8 @@ function Notifications({ unread, items }: { unread: number; items: NotificationR
   );
 }
 
+export const ThemeButton = ({ light }: { light: boolean }) => <ActionButton action={setTheme} fields={{ theme: light ? 'dark' : 'light' }} className="side-link w-full">{light ? <Moon className="ic" aria-hidden /> : <Sun className="ic" aria-hidden />}Hell / Dunkel</ActionButton>;
+
 export function TopBar({ actor, items, view, mode, light, notes }: { actor: Actor; items: NavItem[]; view: Env; mode: Env; light: boolean; notes: { unread: number; items: NotificationRow[] } }) {
   const initials = actor.name.split(/\s+/).map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
   return (

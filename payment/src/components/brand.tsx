@@ -1,10 +1,12 @@
 import Link from 'next/link';
 export const Mark = ({ size = 30 }: { size?: number }) => <img src="/mark.png" alt="" width={size} height={Math.round((size * 8) / 9)} className="mark" />;
+/** Geist-Logo mit Schild, wie in allen Ayvo-Panels */
 export function Wordmark() {
   return (
-    <span className="inline-flex items-center gap-3">
-      <Mark size={32} />
-      <span className="grid leading-none"><span className="wordmark text-[18px]">AYVO</span><span className="mt-1 text-[13.5px] font-medium text-muted">Payment</span></span>
+    <span className="inline-flex items-center gap-2.5">
+      <img src="/logo-hell.svg" alt="Ayvo" width={75} height={28} className="for-dark" />
+      <img src="/logo.svg" alt="Ayvo" width={75} height={28} className="for-light" />
+      <span className="shield">Payment</span>
     </span>
   );
 }

@@ -8,6 +8,8 @@ import { ModalPanel } from './modal';
 
 const ICONS: Record<string, LucideIcon> = { overview: LayoutGrid, transactions: ArrowLeftRight, payments: CreditCard, subscriptions: Repeat, refunds: Undo2, customers: Users, products: Package, projects: Boxes, apikeys: KeyRound, webhooks: Webhook, developers: CodeXml, logs: ScrollText, monitoring: Activity, settings: Settings };
 
+const DOT: Record<string, string> = { Geld: 'bg-dot-green', Verkauf: 'bg-dot-orange', Technik: 'bg-violet' };
+
 export function NavList({ items, onGo }: { items: NavItem[]; onGo?: () => void }) {
   const path = usePathname();
   const groups = [...new Set(items.map((i) => i.group))];
@@ -15,7 +17,7 @@ export function NavList({ items, onGo }: { items: NavItem[]; onGo?: () => void }
     <div className="grid gap-5">
       {groups.map((g) => (
         <div key={g} className="grid gap-0.5">
-          {g && <p className="mb-1 px-3.5 text-[13px] font-medium text-muted">{g}</p>}
+          {g && <p className="mb-1 flex items-center gap-2 px-3 text-[13px] font-semibold text-muted"><span className={`size-2 rounded-full ${DOT[g] ?? ''}`} aria-hidden />{g}</p>}
           {items.filter((i) => i.group === g).map((i) => {
             const Icon = ICONS[i.icon];
             return <Link key={i.href} href={i.href} onClick={onGo} className="side-link max-lg:min-h-12" aria-current={isActive(path, i.href) ? 'page' : undefined}><Icon className="ic" aria-hidden />{i.label}</Link>;

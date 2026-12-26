@@ -117,7 +117,7 @@ const FILES = {
   ...SITE_FILES, // öffentliche Seiten der Hauptdomain (web/site/)
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
   '/': 'web/index.html', '/erste-schritte': 'web/erste-schritte.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js', '/warteliste': 'web/warteliste.html', '/cookie.js': 'web/cookie.js', '/glass.css': 'web/glass.css', '/cookie.css': 'web/cookie.css',
-  '/panel': 'web/index.html', '/app.css': 'web/app.css', '/app.js': 'web/app.js',
+  '/panel': 'web/index.html', '/app.css': 'web/app.css', '/leiste.css': 'web/leiste.css', '/leiste.js': 'web/leiste.js', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', '/panel/ai': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
@@ -129,7 +129,7 @@ const HUB_FILES = new Map([
   ['/docs', 'web/api-docs.html'], ['/docs/', 'web/api-docs.html'],
   ['/api-docs.css', 'web/api-docs.css'], ['/api-docs.js', 'web/api-docs.js'],
   ['/openapi.json', 'web/api-openapi.json'],
-  ...['/app.css', '/logo.png', '/favicon.png', '/ayvo-standard.woff2', '/figtree.woff2'].map((path) => [path, FILES[path]]),
+  ...['/app.css', '/leiste.css', '/leiste.js', '/assets/logo.svg', '/assets/logo-hell.svg', '/logo.png', '/favicon.png', '/ayvo-standard.woff2', '/figtree.woff2'].map((path) => [path, FILES[path]]),
 ]);
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 // Öffentliche Seiten der Hauptdomain: gemeinsamer Kopf und Fuß aus web/site/, absolute Adressen (die Seiten gibt es auch auf team. und shop.)
@@ -611,7 +611,7 @@ export async function handle(req, res, client, guild) {
     const [name, short] = { dev: ['Ayvo Entwicklung', 'Ayvo Dev'], drive: ['Ayvo Drive', 'Ayvo Drive'], beta: ['Ayvo Beta', 'Ayvo Beta'], mail: ['Ayvo Mail', 'Ayvo Mail'], shop: ['Ayvo Shop', 'Ayvo Shop'], verwaltung: ['Ayvo Verwaltung', 'Ayvo Verwaltung'], watch: ['Ayvo Watch', 'Ayvo Watch'] }[area] ?? ['Ayvo Team', 'Ayvo Team'];
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(JSON.stringify({
-      id: '/', name, short_name: short, start_url: '/', scope: '/', display: 'standalone', lang: 'de', background_color: '#0d0e12', theme_color: '#0d0e12',
+      id: '/', name, short_name: short, start_url: '/', scope: '/', display: 'standalone', lang: 'de', background_color: '#000000', theme_color: '#000000',
       icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
         { src: '/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
     }));
