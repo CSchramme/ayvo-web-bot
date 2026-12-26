@@ -26,6 +26,7 @@ import { submit as submitSupport } from './websupport.js';
 import { aiReady, ayvoChat, ayvoImage } from './aihub.js';
 import { aiApi } from './ayvoai.js';
 import { discordStats, publicStats } from './discordstats.js';
+import { askSetup, forgot, kontoApi, login, loginCode, reset, revOf, revOk, tidyLogins } from './konten.js';
 import { asStream, authorize, completeFor, generateImage, hubAdmin, modelList, record } from './aihub.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
 export { ticketScope };
@@ -75,15 +76,16 @@ const DAY = 86_400_000;
 // ---------- Sitzung: signiertes Cookie, kein Speicher nötig ----------
 const sign = (v) => createHmac('sha256', KEY).update(v).digest('base64url');
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-export function newSession(userId, now = Date.now(), days = 7) {
-  const data = Buffer.from(JSON.stringify({ id: userId, exp: now + days * DAY })).toString('base64url');
+/** k: Stand der E-Mail-Anmeldung (konten.js). Ändert sich dort das Passwort, gilt die Sitzung nicht mehr. */
+export function newSession(userId, now = Date.now(), days = 7, k = undefined) {
+  const data = Buffer.from(JSON.stringify({ id: userId, exp: now + days * DAY, k })).toString('base64url');
   return `${data}.${sign(data)}`;
 }
 export function readSession(raw, now = Date.now()) {
   const [data, mac] = String(raw ?? '').split('.');
   if (!data || !mac || !same(sign(data), mac)) return null;
   const s = JSON.parse(Buffer.from(data, 'base64url'));
-  return s.exp > now ? s : null;
+  return s.exp > now && (!s.k || revOk(s.id.replace(/^\w+:/, ''), s.k)) ? s : null;
 }
 const cookies = (req) => Object.fromEntries((req.headers.cookie ?? '').split(';').map((c) => {
   const i = c.indexOf('=');
@@ -93,9 +95,16 @@ const cookies = (req) => Object.fromEntries((req.headers.cookie ?? '').split(';'
 // __Host-: Cookie gilt nur für genau diese Adresse. So kann eine andere Seite der Domain (z.B. ein Discord-Login
 // auf ayvo-home.eu für team.ayvo-home.eu) es weder setzen noch überschreiben. Geht nur mit https.
 const PRE = SECURE ? '__Host-' : '';
-const C = { session: `${PRE}ayvo_session`, apply: `${PRE}ayvo_apply`, oauth: `${PRE}ayvo_oauth`, beta: `${PRE}ayvo_beta` };
+const C = { session: `${PRE}ayvo_session`, apply: `${PRE}ayvo_apply`, oauth: `${PRE}ayvo_oauth`, beta: `${PRE}ayvo_beta`, code: `${PRE}ayvo_code` };
 const cookie = (name, value, maxAgeSec) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${SECURE ? '; Secure' : ''}`;
+
+// Ziele der Anmeldung: erstes Zeichen im state, gilt für Discord und E-Mail
+const GOALS = { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i', watch: 'w', websites: 's', konto: 'c' };
+/** Cookies nach der Anmeldung. Formulare und eigene Seiten bekommen eine Sitzung, die das Panel nicht öffnet. */
+const grant = (goal, id, k) => goal === 'e' ? cookie(C.beta, newSession(`beta:${id}`, Date.now(), 7, k), 30 * 86_400)
+  : 'advnqiws'.includes(goal) ? cookie(C.apply, newSession(`apply:${id}`, Date.now(), 7, k), 86_400)
+  : cookie(C.session, newSession(id, Date.now(), 7, k), 7 * 86_400);
 
 // ---------- Antworten ----------
 const HEADERS = {
@@ -120,7 +129,7 @@ const FILES = {
   ...SITE_FILES, // öffentliche Seiten der Hauptdomain (web/site/)
   // Die Adresse selbst ist das Team-Panel. Öffentliches (Mitmachen, Bewerben, Wer macht was) liegt auf eigenen Seiten.
   '/': 'web/index.html', '/erste-schritte': 'web/erste-schritte.html', '/mitmachen': 'web/landing.html', '/landing.css': 'web/landing.css', '/landing.js': 'web/landing.js', '/warteliste': 'web/warteliste.html', '/cookie.js': 'web/cookie.js', '/glass.css': 'web/glass.css', '/cookie.css': 'web/cookie.css',
-  '/panel': 'web/index.html', '/app.css': 'web/app.css', '/leiste.css': 'web/leiste.css', '/leiste.js': 'web/leiste.js', '/app.js': 'web/app.js',
+  '/panel': 'web/index.html', '/app.css': 'web/app.css', '/leiste.css': 'web/leiste.css', '/leiste.js': 'web/leiste.js', '/anmelden.js': 'web/anmelden.js', '/anmelden.css': 'web/anmelden.css', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', '/panel/ai': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
   '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
@@ -638,6 +647,46 @@ export async function handle(req, res, client, guild) {
     return res.end(commandsHtml(guild));
   }
 
+  const homes = { a: '/bewerben', d: '/teamdaten', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', c: '/konto', s: websitesHost ? '/' : '/websites', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' };
+  // Anmeldung mit E-Mail, Passwort und Code (src/konten.js), auf jeder Adresse. Nur fürs Team: Das Konto gehört zu einer Discord-ID mit Team-Rolle.
+  if (req.method === 'GET' && path === '/auth/email') return file(res, 'web/anmelden.html');
+  if (req.method === 'GET' && path === '/konto') return file(res, 'web/anmelden.html');
+  const em = path.match(/^\/auth\/email\/(login|code|vergessen|neu)$/);
+  if (em && req.method === 'POST') {
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const b = await jsonBody(req, 4000), ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').pop().trim();
+    if (em[1] === 'login' || em[1] === 'vergessen') {
+      const [status, out, token] = await (em[1] === 'login' ? login : forgot)(b, ip);
+      if (token) res.setHeader('Set-Cookie', cookie(C.code, token, 600));
+      return send(res, status, out);
+    }
+    const token = cookies(req)[C.code];
+    const { err, uid, rev } = await (em[1] === 'code' ? loginCode(token, b?.code) : reset(token, b, ip));
+    if (err) return send(res, ...err);
+    const member = await guild.members.fetch(uid).catch(() => null);
+    if (!member || !canPanel(member)) return send(res, 403, { error: 'Dieses Konto gehört nicht mehr zum Ayvo-Team.' });
+    const goal = GOALS[b.ziel] ?? 'p';
+    res.setHeader('Set-Cookie', [grant(goal, member.id, rev), cookie(C.code, '', 0)]);
+    return send(res, 200, { ok: true, to: homes[goal] ?? '/' });
+  }
+
+  // Eigene Anmeldung mit E-Mail einrichten: mit jeder Sitzung dieser Adresse (Panel, Formulare, Beta), aber nur fürs Team
+  const km = path.match(/^\/api\/konto(?:\/(start|code|entfernen))?$/);
+  if (km) {
+    const jar = cookies(req);
+    for (const name of [C.session, C.apply, C.beta]) {
+      const s = readSession(jar[name]), id = String(s?.id ?? '').replace(/^(apply|beta):/, '');
+      const m = /^\d+$/.test(id) && (await guild.members.fetch(id).catch(() => null));
+      if (!m || !canPanel(m)) continue;
+      if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+      const [status, out, token] = await kontoApi(req.method, km[1], req.method === 'POST' ? await jsonBody(req, 4000) : null, m, jar[C.code]);
+      if (token) res.setHeader('Set-Cookie', cookie(C.code, token, 600));
+      else if (status === 200 && km[1] === 'code' && s.k) res.setHeader('Set-Cookie', cookie(name, newSession(s.id, Date.now(), 7, revOf(id)), 7 * 86_400)); // dieses Gerät bleibt angemeldet
+      return send(res, status, out);
+    }
+    return send(res, 401, { error: 'Nicht angemeldet' });
+  }
+
   if (req.method === 'GET' && path === '/auth/login') {
     // Erstes Zeichen merkt sich das Ziel: a = Bewerbungsformular, d = Teamdaten, p = Team-Panel
     // t<ticket-id>x: Transkript, nach dem Login direkt dorthin
@@ -649,7 +698,7 @@ export async function handle(req, res, client, guild) {
     const goal = url.searchParams.get('ziel') === 'desktop' && /^\d{4,5}$/.test(port ?? '') && port < 65536 ? `k${port}x`
       : url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
       : url.searchParams.get('ziel') === 'bewerbungen' ? `b${/^\d{1,6}$/.test(nr ?? '') ? nr : ''}x`
-      : { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i', watch: 'w', websites: 's' }[url.searchParams.get('ziel')] ?? 'p';
+      : GOALS[url.searchParams.get('ziel')] ?? 'p';
     const nonce = goal + randomBytes(16).toString('hex');
     res.setHeader('Set-Cookie', cookie(C.oauth, nonce, 600));
     return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
@@ -661,7 +710,7 @@ export async function handle(req, res, client, guild) {
     const nonce = cookies(req)[C.oauth];
     const home = nonce?.[0] === 'k' ? `http://127.0.0.1:${nonce.slice(1, nonce.indexOf('x'))}/`
       : nonce?.[0] === 't' ? `/transkript/${nonce.slice(1, nonce.indexOf('x'))}`
-      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : { a: '/bewerben', d: '/teamdaten', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', s: websitesHost ? '/' : '/websites', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' }[nonce?.[0]] ?? '/';
+      : nonce?.[0] === 'b' ? (nonce[1] === 'x' ? '/bewerbungen' : `/bewerbung/${nonce.slice(1, nonce.indexOf('x'))}`) : homes[nonce?.[0]] ?? '/';
     if (!code || !nonce || url.searchParams.get('state') !== nonce) {
       // Grund in die Konsole (ohne Code/Token): Abbruch bei Discord, fehlendes Cookie (anderer Browser/In-App-Browser) oder abgelaufen
       console.warn(`Login fehlgeschlagen: ${url.searchParams.get('error') ?? (!code ? 'kein Code' : !nonce ? 'Cookie fehlt (anderer Browser oder älter als 10 Minuten)' : 'state passt nicht')}`);
@@ -681,19 +730,21 @@ export async function handle(req, res, client, guild) {
       res.setHeader('Set-Cookie', cookie(C.oauth, '', 0));
       return redirect(res, member && canPanel(member) ? `${home}?code=${desktopCode(member.id)}` : `${home}?fehler=team`);
     }
+    // Team ohne E-Mail-Anmeldung: erst fragen, dann weiter zum Ziel. „Später“ überspringt es bis zur nächsten Anmeldung.
+    const next = member && canPanel(member) && !'anvc'.includes(nonce[0]) && askSetup(member.id) ? `/konto?weiter=${encodeURIComponent(home)}` : home;
     if (nonce[0] === 'e') { // Beta-Portal: eigene Sitzung, öffnet nie das Team-Panel
       if (!member) return redirect(res, `${home}?fehler=server`);
       res.setHeader('Set-Cookie', [cookie(C.beta, newSession(`beta:${member.id}`), 30 * 86_400), cookie(C.oauth, '', 0)]);
-      return redirect(res, home);
+      return redirect(res, next);
     }
-    if ((home !== '/' && nonce[0] !== 'm') || nonce[0] === 's') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
+    if ((home !== '/' && !'mc'.includes(nonce[0])) || nonce[0] === 's') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
       if (!member) return redirect(res, `${home}?fehler=server`);
       res.setHeader('Set-Cookie', [cookie(C.apply, newSession(`apply:${member.id}`), 86_400), cookie(C.oauth, '', 0)]);
-      return redirect(res, home);
+      return redirect(res, next);
     }
     if (!member || !canPanel(member)) return redirect(res, `${home}?fehler=team`); // Team-Panel und Webmail (m)
     res.setHeader('Set-Cookie', [cookie(C.session, newSession(member.id), 7 * 86_400), cookie(C.oauth, '', 0)]);
-    return redirect(res, home);
+    return redirect(res, next);
   }
   if (req.method === 'POST' && path === '/auth/logout') {
     res.setHeader('Set-Cookie', [cookie(C.session, '', 0), cookie(C.apply, '', 0), cookie(C.beta, '', 0)]);
@@ -1248,6 +1299,7 @@ export function startWeb(client) {
   const guild = client.guilds.cache.get(GUILD_ID);
   watchMail();
   setTeamCheck(canPanel);
+  setInterval(() => tidyLogins(guild, canPanel).catch((e) => console.error('[konten]', e.message)), DAY).unref();
   const server = createServer((req, res) => handle(req, res, client, guild).catch((err) => {
     if (!err.status) console.error(err);
     if (!res.headersSent) send(res, err.status ?? 500, { error: err.status ? err.message : 'Interner Fehler' });

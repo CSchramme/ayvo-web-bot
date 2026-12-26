@@ -604,6 +604,15 @@ Bereich Verwaltung > Rechtliches im Team-Panel: pro Person Verträge, Verschwieg
 
 Gemessen wird bei GitHub (Repository `ayvohome/ayvo-status`), den Takt gibt der Bot: alle 5 Minuten, `src/statusmessung.js`. Dafür in `.env` `STATUS_GITHUB_TOKEN` setzen (Fine-grained Token, nur dieses Repository, Recht „Actions: Read and write“) und den Bot neu starten. Ob es klappt, steht im Protokoll des Bots unter „Status-Messung“. Bleibt der Anstoß aus, misst GitHub nach 7 Minuten allein weiter.
 
+## Anmeldung mit E-Mail, Passwort und Code
+
+Das Team kann sich zusätzlich zu Discord mit E-Mail und Passwort anmelden (`/auth/email`), danach kommt ein Code per Mail. Wer sich mit Discord anmeldet und noch nichts hinterlegt hat, wird direkt danach gefragt (`/konto`, mit „Später“ überspringbar). Ändern und Entfernen geht im Panel unten links unter „E-Mail-Anmeldung“.
+
+- Braucht den Mail-Versand (`NOREPLY_PASS`). Fehlt er, fragt niemand danach, und es bleibt bei Discord.
+- Das Konto gehört zu einer Discord-ID. Rechte kommen weiter aus den Rollen, wer das Team verlässt, verliert den Zugang sofort und das Konto wird innerhalb eines Tages gelöscht.
+- Passwörter liegen nur als scrypt-Hash in `state.logins`, Codes gelten 10 Minuten und fünf Versuche. Ein neues Passwort beendet alle Sitzungen aus dieser Anmeldung.
+- Gilt nicht für Server-Verwaltung und Ayvo Payment, beide haben eine eigene Anmeldung. Code: `src/konten.js`, Oberfläche `web/anmelden.*`.
+
 ## Panel für Shop, Website und Marketplace (websites.<domain>)
 
 Dazu kommen unter „Weitere Websites“ (`src/weitere.js`): die Texte der Partner-Seite, Meldungen für die Status-Seite (die Messung bei GitHub holt sie unter `/api/site/meldungen` ab) und Hinweise für einzelne Panels (`/api/site/hinweis`, Anzeige in `web/leiste.js`).

@@ -944,6 +944,62 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   srv.close(); srv.closeAllConnections(); state.roles = roles;
 }
 
+// Anmeldung mit E-Mail, Passwort und Code: ganzer Weg über den Webserver, dazu Durchprobieren, Rauswurf und alte Sitzungen
+{
+  const { createServer } = await import('node:http'), { handle } = await import('../src/web.js'), K = await import('../src/konten.js'), { state: st } = await import('../src/ui.js');
+  const kept = st.logins['777'], mails = []; delete st.logins['777']; K._setDeliver(async (m) => { mails.push(m); });
+  let team = true;
+  const person = { id: '777', displayName: 'Test', displayAvatarURL: () => '', roles: { cache: new Map() }, permissions: { has: () => team }, guild: { channels: { cache: new Map() } } };
+  const srv = createServer((q, r) => handle(q, r, {}, { members: { fetch: async (id) => (id === '777' ? person : null), cache: new Map() } }).catch((e) => { r.writeHead(500); r.end(e.stack); }));
+  await new Promise((r) => { srv.listen(0, '127.0.0.1', r); });
+  let ip = 1;
+  const client = () => { const jar = {}; return { jar, go: async (path, body) => {
+    const r = await fetch(`http://127.0.0.1:${srv.address().port}${path}`, { method: body ? 'POST' : 'GET', headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), 'X-Forwarded-For': `10.0.0.${ip}`, Cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ') }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    for (const c of r.headers.getSetCookie()) { const [, k, v] = /^([^=]+)=([^;]*)/.exec(c); assert.match(c, /HttpOnly; SameSite=Lax/); if (v) jar[k] = v; else delete jar[k]; }
+    return [r.status, await r.json().catch(() => null)];
+  } }; };
+  const PW = 'korrekt pferd batterie', codeOf = () => /(\d{6})/.exec(mails.at(-1).subject)[1], wrong = (c) => (c === '000000' ? '111111' : '000000');
+  const a = client(), name = (await import('../src/web.js')).newSession('777');
+  assert.equal((await a.go('/api/konto'))[0], 401);
+  const sessionName = 'ayvo_session'; for (const n of [sessionName, `__Host-${sessionName}`]) a.jar[n] = name;
+  assert.equal((await a.go('/api/konto'))[1].email, null); assert.equal(K.askSetup('777'), true);
+  assert.equal((await a.go('/api/konto/start', { email: 'max@example.org', password: 'kurz' }))[0], 400);
+  assert.equal((await a.go('/api/konto/start', { email: ' Max@Example.org ', password: PW }))[0], 200); assert.equal(mails.at(-1).to, 'max@example.org');
+  assert.equal(st.logins['777'], undefined, 'ohne Code nichts gespeichert');
+  assert.equal((await a.go('/api/konto/code', { code: wrong(codeOf()) }))[0], 400);
+  assert.equal((await a.go('/api/konto/code', { code: codeOf() }))[1].email, 'max@example.org'); assert.equal(K.askSetup('777'), false);
+  assert.ok(!JSON.stringify(st.logins['777']).includes('pferd'));
+  // Anmelden
+  const b = client();
+  const no = await b.go('/auth/email/login', { email: 'max@example.org', password: 'falsch falsch falsch' }), unknown = await b.go('/auth/email/login', { email: 'wer@example.org', password: 'falsch falsch falsch' });
+  assert.deepEqual(no, unknown, 'verrät keine Adressen'); assert.equal(no[0], 401);
+  assert.equal((await b.go('/auth/email/login', { email: 'max@example.org', password: PW }))[0], 200);
+  assert.equal((await b.go('/api/konto'))[0], 401, 'Passwort allein meldet nicht an');
+  const c1 = codeOf(); assert.equal((await client().go('/auth/email/code', { code: c1 }))[0], 410, 'Code gilt nur in diesem Browser');
+  const stolen = { ...b.jar }; assert.deepEqual(await b.go('/auth/email/code', { code: c1 }), [200, { ok: true, to: '/' }]);
+  assert.equal((await b.go('/api/konto'))[0], 200); const again = client(); Object.assign(again.jar, stolen); assert.equal((await again.go('/auth/email/code', { code: c1 }))[0], 410, 'Code nur einmal');
+  // Durchprobieren
+  const g = client(); await g.go('/auth/email/login', { email: 'max@example.org', password: PW }); const real = codeOf();
+  for (let i = 0; i < 5; i++) await g.go('/auth/email/code', { code: wrong(real) });
+  assert.equal((await g.go('/auth/email/code', { code: real }))[0], 410, 'nach fünf falschen Codes ist Schluss');
+  // Eigene Seiten bekommen keine Panel-Sitzung
+  const w = client(); await w.go('/auth/email/login', { email: 'max@example.org', password: PW }); assert.equal((await w.go('/auth/email/code', { code: codeOf(), ziel: 'websites' }))[0], 200);
+  assert.ok(Object.keys(w.jar).some((k) => k.endsWith('ayvo_apply'))); assert.ok(!Object.keys(w.jar).some((k) => k.endsWith('ayvo_session'))); assert.equal((await w.go('/api/konto'))[0], 200);
+  // Ändern nur mit bisherigem Passwort
+  assert.equal((await a.go('/api/konto/start', { email: 'neu@example.org', password: `${PW} neu` }))[0], 403);
+  // Passwort vergessen: gleiche Antwort für fremde Adressen, danach sind alte Sitzungen weg
+  const f = client(), n0 = mails.length; assert.deepEqual(await f.go('/auth/email/vergessen', { email: 'wer@example.org' }), [200, { ok: true }]); assert.equal(mails.length, n0); assert.equal((await f.go('/auth/email/neu', { code: '', password: 'ganz neues geheimnis' }))[0], 400);
+  assert.deepEqual(await f.go('/auth/email/vergessen', { email: 'max@example.org' }), [200, { ok: true }]);
+  assert.equal((await f.go('/auth/email/neu', { code: codeOf(), password: 'kurz' }))[0], 400); assert.equal((await f.go('/auth/email/neu', { code: codeOf(), password: 'ganz neues geheimnis' }))[0], 200);
+  assert.equal((await b.go('/api/konto'))[0], 401, 'alte E-Mail-Sitzung ungültig'); assert.equal((await a.go('/api/konto'))[0], 200, 'Discord-Sitzung bleibt'); assert.equal((await f.go('/api/konto'))[0], 200);
+  // Nicht mehr im Team: kein Zugang, Konto wird gelöscht. Discord gestört: bleibt
+  team = false; assert.equal((await f.go('/api/konto'))[0], 401);
+  await K.tidyLogins({ members: { fetch: async () => { throw new Error('gestört'); } } }, () => false); assert.ok(st.logins['777']);
+  await K.tidyLogins({ members: { fetch: async () => person } }, () => false); assert.equal(st.logins['777'], undefined); assert.equal((await f.go('/api/konto'))[0], 401); team = true;
+  ip = 2; const x = client(); let last; for (let i = 0; i < 12; i++) last = await x.go('/auth/email/login', { email: 'opfer@example.org', password: 'x' }); assert.equal(last[0], 429, 'Bremse je Adresse');
+  K._setDeliver(null); if (kept) st.logins['777'] = kept; srv.close();
+}
+
 // Antwortspeicher des KI-Hubs: gleiche Frage nur einmal zur KI, je Zugang getrennt, nichts im Klartext auf der Platte
 {
   const { mkdtempSync, readFileSync: read, readdirSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path'), { pathToFileURL } = await import('node:url'), { randomBytes } = await import('node:crypto');

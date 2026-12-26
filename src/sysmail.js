@@ -56,6 +56,11 @@ export async function mailProblem() {
     return err.code === 'EAUTH' ? 'Der Mail-Server lehnt die Anmeldung ab. Bitte das Passwort des Noreply-Postfachs prüfen.' : 'Der Mail-Server ist gerade nicht erreichbar. Es wurde nichts gesendet, versuch es später noch einmal.';
   }
 }
+/** Schickt sofort und wirft bei Fehlern. Für Codes: Sie gelten nur kurz, ein späterer Versuch aus der Warteschlange nützt nichts. */
+export async function sendNow({ to, subject, text, html }) {
+  if (!mailEnabled()) throw new Error('Mail-Versand nicht eingerichtet');
+  await smtp().sendMail({ from: `Ayvo <${USER}>`, to, subject, text, ...(html ? { html } : {}), headers: { 'Auto-Submitted': 'auto-generated' } });
+}
 /** Schickt eine Textmail. Gibt nichts zurück und wirft nie: Fehler landen nur in der Konsole, bei Störungen wird es später erneut versucht. */
 export function sendSystemMail({ to, subject, text, html, headers = {} }) {
   if (!mailEnabled()) return;
