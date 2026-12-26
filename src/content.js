@@ -88,20 +88,28 @@ export const supportPanel = () => card({
 // Oben in #team-info: wer wofür zuständig ist (gleiche Texte wie auf der Website unter /befehle).
 /** guild: zeigt zu jeder Rolle, wer sie hat (Mitglieder-Cache). Ohne guild nur die Rollen. */
 export function dutiesPanel(guild) {
-  const holders = (k) => {
-    const ids = [...(guild?.roles.cache.get(state.roles[k])?.members.keys() ?? [])];
-    return guild ? `: ${ids.length ? ids.map((id) => `<@${id}>`).join(', ') : 'noch niemand'}` : '';
-  };
   const page = webUrl('/befehle');
-  return card({
-    sections: [
+  const footer = page ? `Alles auch auf der Website, mit allen Bot-Befehlen: ${page}` : undefined;
+  // max: so viele Namen je Rolle, der Rest als Anzahl
+  const build = (max) => {
+    const holders = (k) => {
+      if (!guild) return '';
+      const ids = [...(guild.roles.cache.get(state.roles[k])?.members.keys() ?? [])], rest = ids.length - max;
+      if (!ids.length) return ': noch niemand';
+      if (!max) return `: ${ids.length} ${ids.length === 1 ? 'Person' : 'Personen'}`;
+      return `: ${ids.slice(0, max).map((id) => `<@${id}>`).join(', ')}${rest > 0 ? ` und ${rest} weitere` : ''}`;
+    };
+    return [
       `## ${em('community')} Wer ist wofür zuständig?\n` +
       'Weißt du nicht weiter, frag die zuständige Rolle. Im Ticket holst du sie mit `/call` dazu.',
       ...DUTIES.map(([area, list]) => `### ${area}\n${list.map(([k, text]) => `<@&${state.roles[k]}>${holders(k)}\n-# ${text}`).join('\n')}`),
       `### ${em('info')} Mitglieder fragen dich, an wen sie sich wenden?\n${CONTACTS.map(([q, a]) => `- **${q}:** ${a}`).join('\n')}`,
-    ],
-    footer: page ? `Alles auch auf der Website, mit allen Bot-Befehlen: ${page}` : undefined,
-  });
+    ];
+  };
+  // Discord erlaubt 4000 Zeichen je Nachricht: bei vielen Leuten im Team weniger Namen je Rolle zeigen
+  const fits = (sections) => sections.join('').length + (footer?.length ?? 0) + 3 <= 4000;
+  const sections = [25, 10, 5, 3, 2, 1, 0].map(build).find(fits) ?? build(0);
+  return card({ sections, footer });
 }
 
 export function teamInfoPanel() {

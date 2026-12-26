@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { CALLS, CATEGORIES, DUTIES, OWNER_ID, ROLES, STAFF, TICKET_TYPES } from '../src/config.js';
 import { COMMANDS, HELP } from '../src/commands.js';
-import { faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from '../src/content.js';
+import { dutiesPanel, faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from '../src/content.js';
 import { asset, card, em, state } from '../src/ui.js';
 import { commandsHtml, newSession, readSession, SITE_PAGES, sitePage } from '../src/web.js';
 import { ticketScope } from '../src/tickets.js';
@@ -640,6 +640,14 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.equal((await go(lead, `${i.nr}/remove`, {}))[0], 200); assert.equal((await go(anna, 'list'))[1].items.length, 0);
   for (const id of ['1325861926663880769', '1227890622153883668']) assert.deepEqual([(await go(person(id), 'list'))[1].me.security, (await go(person(id), 'list'))[1].me.remove], [true, true], `Watch: ${id} darf alles`);
   state.watch = before; state.roles = roles;
+}
+
+// Zuständigkeiten: passt auch mit sehr vielen Leuten je Rolle in eine Discord-Nachricht (4000 Zeichen)
+for (const n of [0, 1, 3, 8, 40, 500]) {
+  const members = new Map(Array.from({ length: n }, (_, x) => [String(10n ** 18n + BigInt(x)), {}]));
+  const guild = { roles: { cache: new Map(ROLES.map((r) => [state.roles[r.key], { members }])) } };
+  const text = dutiesPanel(guild).components[0].toJSON().components.map((c) => c.content ?? '').join('');
+  assert.ok(text.length <= 4000, `Zuständigkeiten mit ${n} Leuten je Rolle: ${text.length} Zeichen`);
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');
