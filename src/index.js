@@ -5,6 +5,7 @@ import {
 } from 'discord.js';
 import { COMMANDS } from './commands.js';
 import { GUILD_ID, MANAGER_ID, OWNER_ID, ROLES } from './config.js';
+import { trackInteraction, trackMessage, trackRoleChange, trackVoice } from './beobachtung.js';
 import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
 import { manageSuggestion, onSuggestion, setSuggestionStatus, suggestionToTask, voteSuggestion } from './suggestions.js';
@@ -129,6 +130,12 @@ client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onSpam(
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onHoneypot(msg).catch(console.error); });
 // Wer im Team schreibt, gilt 30 Minuten als aktiv und bekommt Tickets zugewiesen
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && msg.member) noteActivity(msg.member); });
+
+// Beobachtungs-Status: Aktivität von Mitgliedern mit der Rolle „Beobachtung“ festhalten, nur für den Discord Manager sichtbar
+client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) { try { trackMessage(msg); } catch (e) { console.error(e); } } });
+client.on(Events.VoiceStateUpdate, (o, n) => { if (n.guild.id === GUILD_ID) { try { trackVoice(o, n); } catch (e) { console.error(e); } } });
+client.on(Events.GuildMemberUpdate, (o, m) => { if (m.guild.id === GUILD_ID) { try { trackRoleChange(o, m); } catch (e) { console.error(e); } } });
+client.on(Events.InteractionCreate, (i) => { try { trackInteraction(i); } catch (e) { console.error(e); } });
 
 // ---------- Ankündigung / Changelog ----------
 const field = (id, label, style, required, max, description) => (l) => {

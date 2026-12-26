@@ -1031,4 +1031,26 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   assert.equal(await triggerCheck('geheim', async () => { throw new Error('geheim'); }), 'GitHub ist nicht erreichbar.');
 }
 
+// Beobachtung: nur mit der Rolle wird protokolliert, nur der Discord Manager sieht es
+{
+  const O = await import('../src/beobachtung.js');
+  const { MANAGER_ID } = await import('../src/config.js');
+  state.roles ??= {}; state.roles.observe = 'ROLE_OBS'; state.observe = {};
+  const role = new Map([['ROLE_OBS', 1]]);
+  const withRole = { id: '555', displayName: 'Testi', roles: { cache: role } };
+  const without = { id: '556', displayName: 'Andere', roles: { cache: new Map() } };
+  assert.equal(O.canObserve({ id: MANAGER_ID }), true); assert.equal(O.canObserve({ id: '999' }), false);
+  assert.equal(O.observed(withRole), true); assert.equal(O.observed(without), false);
+  O.track(without, 'web', 'GET /x'); assert.equal(O.observeList().length, 0, 'ohne Rolle kein Protokoll');
+  O.track(withRole, 'web', 'GET /panel'); O.track(withRole, 'discord', '#allgemein: hi');
+  const list = O.observeList(); assert.equal(list.length, 1); assert.equal(list[0].count, 2); assert.equal(list[0].id, '555');
+  assert.equal(O.observeDetail('555').events[0].area, 'discord', 'neuestes zuerst');
+  O.trackRoleChange({ roles: { cache: role } }, { id: '555', displayName: 'Testi', guild: { roles: { cache: new Map() } }, roles: { cache: new Map() } });
+  assert.equal(O.observeDetail('555').active, false, 'Rolle entzogen: beendet');
+  O.track({ id: '555', displayName: 'Testi', roles: { cache: new Map() } }, 'web', 'GET /y');
+  assert.equal(O.observeDetail('555').events.length, 3, 'Status-Ende dazu, aber nichts Neues ohne Rolle');
+  assert.equal(O.canObserve, O.canObserve); assert.equal(O.clearObserve('555'), true); assert.equal(O.observeDetail('555'), null);
+  delete state.roles.observe; state.observe = {};
+}
+
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

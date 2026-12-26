@@ -45,6 +45,7 @@ import { ndaPdf as betaNdaPdf, ndaView, signNda, signedNda } from './nda.js';
 import { voiceStatus } from './voice.js';
 import { canMail, limited, mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
 import { canVault, vaultApi } from './vault.js';
+import { canObserve, clearObserve, observeDetail, observeList, observed, track as trackObserve } from './beobachtung.js';
 import { adminApi, mollieWebhook, orderStatus, placeOrder, publicCatalog, retryAllowed, startMollie } from './shop.js';
 import * as waitlist from './warteliste.js';
 import { watchApi } from './watch.js';
@@ -952,6 +953,8 @@ export async function handle(req, res, client, guild) {
   const session = readSession(cookies(req)[C.session]);
   const me = session && (await guild.members.fetch(session.id).catch(() => null));
   if (!me || !canPanel(me)) return send(res, 401, { error: 'Nicht angemeldet' });
+  // Beobachtung: sichtbare Nutzung der Panels festhalten (nur solange die Person die Rolle trägt); häufige Abfragen ausgenommen
+  if (observed(me) && !['/api/me', '/api/overview', '/api/feed', '/api/ai/status'].includes(path) && !path.startsWith('/api/observe')) trackObserve(me, 'web', `${req.method} ${path}`, { throttleMs: 8000 });
   // Drive (jeder im Team): Upload kommt roh, nicht als JSON. Der eigene Header X-File-Name erzwingt wie JSON einen Preflight (CSRF-Schutz).
   const driveOk = canDrive(me);
   const base = SUB.drive ?? HOSTS.get(host) ?? PUBLIC_URL;
@@ -959,6 +962,25 @@ export async function handle(req, res, client, guild) {
     if (!driveOk) return send(res, 403, { error: 'Den Drive hat nur das Team.' });
     const [code, out] = await driveUpload(req, me, base);
     return send(res, code, out);
+  }
+  // Beobachtung: Aktivitätsprotokoll der Rolle „Beobachtung“. Sieht und steuert nur der Discord Manager (MANAGER_ID).
+  if (path === '/api/observe' || path.startsWith('/api/observe/')) {
+    if (!canObserve(me)) return send(res, 403, { error: 'Das Beobachtungs-Protokoll sieht nur der Discord Manager.' });
+    if (path === '/api/observe' && req.method === 'GET') return send(res, 200, { people: observeList(), roleReady: !!state.roles.observe });
+    const dm = path.match(/^\/api\/observe\/(\d{17,20})(?:\/(clear|add|remove))?$/);
+    if (dm && !dm[2] && req.method === 'GET') { const d = observeDetail(dm[1]); return d ? send(res, 200, d) : send(res, 404, { error: 'Zu dieser ID gibt es kein Protokoll.' }); }
+    if (dm && req.method === 'POST') {
+      if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+      if (dm[2] === 'clear') return send(res, 200, { ok: clearObserve(dm[1]) });
+      const roleId = state.roles.observe;
+      if (!roleId) return send(res, 400, { error: 'Die Rolle „Beobachtung“ gibt es noch nicht. Bitte /setup im Discord ausführen.' });
+      const target = await guild.members.fetch(dm[1]).catch(() => null);
+      if (!target) return send(res, 404, { error: 'Diese Person ist nicht auf dem Server.' });
+      try { await target.roles[dm[2] === 'add' ? 'add' : 'remove'](roleId, `Beobachtung über das Panel (${me.user.tag})`); }
+      catch { return send(res, 502, { error: 'Discord hat die Rollenänderung abgelehnt. Steht die Bot-Rolle über „Beobachtung“?' }); }
+      return send(res, 200, { ok: true });
+    }
+    return send(res, 404, { error: 'Nicht gefunden.' });
   }
   // Rechtliches: nur LEGAL_IDS. Upload roh wie im Drive (eigene Header erzwingen den Preflight)
   if (path.startsWith('/api/legal')) {
@@ -1021,7 +1043,7 @@ export async function handle(req, res, client, guild) {
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
     return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canBotWrite(me), msgLimited: !canMessages(me), canApp: canDev(me) || canServer(me), canDrive: driveOk, canStorage: canDriveAdmin(me),
       // Eigene Subdomains: Entwicklung und Drive im Panel leiten dorthin weiter
-      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canMail: canMail(me), mailUrl: SUB.mail ?? `${PUBLIC_URL}/mail`, canLegal: canLegal(me), canVault: canVault(me), canBeta: canDecideBeta(me) || hasBetaApps(me),
+      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canMail: canMail(me), mailUrl: SUB.mail ?? `${PUBLIC_URL}/mail`, canLegal: canLegal(me), canVault: canVault(me), canObserve: canObserve(me), canBeta: canDecideBeta(me) || hasBetaApps(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
       emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }

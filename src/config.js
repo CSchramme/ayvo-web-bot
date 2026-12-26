@@ -54,6 +54,8 @@ export const ROLES = [
   // Sicherheit von Server, Bot, Websites und App. Sieht Moderationsprotokoll und App-Meldungen, hat aber bewusst keine Admin- oder Bann-Rechte
   { key: 'securityLead', name: 'Security Lead',      color: 0x22D3EE, color2: 0x0E7490, hoist: true, icon: 'schloss', perms: DEV },
   { key: 'security',     name: 'Cyber Security',     color: 0x67E8F9, color2: 0x0891B2, hoist: true, icon: 'schloss', perms: BASE },
+  // Beobachtung: offen sichtbare Rolle. Wer sie trägt, dessen Aktivität protokolliert der Bot für den Discord Manager (siehe src/beobachtung.js). Vergabe nur über dessen Dashboard, nie über die Team-Rollenvergabe (manual).
+  { key: 'observe',      name: 'Beobachtung',        color: 0x9CA3AF, color2: 0x6B7280, icon: 'schloss', manual: true, perms: [] },
   { key: 'modLead',      name: 'Moderations-Leitung', color: 0xFB7185, color2: 0xE11D48, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'moderator',    name: 'Moderator',          color: 0xF43F5E, color2: 0xBE123C, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'supportLead',  name: 'Support-Leitung',    color: 0x86EFAC, color2: 0x16A34A, hoist: true, icon: 'support', perms: [...BASE, P.MoveMembers, P.MuteMembers] },
@@ -88,7 +90,7 @@ export const TEAMS = [
   { lead: 'supportLead', roles: ['support', 'supportTrial'] },
 ];
 // Rollen, die über Bot und Panel vergeben werden können (Mitglied kommt über die Regeln, Pings über #rollen).
-export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && r.key !== 'member').map((r) => r.key);
+export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && !r.manual && r.key !== 'member').map((r) => r.key);
 export const STAFF = ['manager', 'botWeb', 'management', 'social', 'socialTeam', 'devLead', 'developer', 'devTrial', 'robotLead', 'robotTeam', 'securityLead', 'security', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];
 // Diese Rollen vergibt über Bot und Panel nur der Inhaber (OWNER_ID) oder wer eine der genannten Rollen hat, sonst niemand, auch nicht mit Administrator.
 export const RESTRICTED_GRANTS = { securityLead: [], security: ['securityLead'] };
