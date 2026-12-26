@@ -931,4 +931,14 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   srv.close(); srv.closeAllConnections(); state.roles = roles;
 }
 
+// Status-Messung: Anstoß geht an den richtigen Ablauf, Fehler verraten nie den Schlüssel
+{
+  const { triggerCheck } = await import('../src/statusmessung.js');
+  let sent; const as = (status) => async (url, o) => { sent = [url, o]; return { ok: status < 300, status }; };
+  assert.equal(await triggerCheck('geheim', as(204)), null);
+  assert.ok(sent[0].endsWith('/ayvohome/ayvo-status/actions/workflows/messen.yml/dispatches')); assert.equal(sent[1].method, 'POST'); assert.equal(sent[1].headers.Authorization, 'Bearer geheim'); assert.deepEqual(JSON.parse(sent[1].body), { ref: 'main' });
+  for (const s of [401, 403, 404, 500]) { const e = await triggerCheck('geheim', as(s)); assert.ok(e.includes(String(s)) && !e.includes('geheim')); }
+  assert.equal(await triggerCheck('geheim', async () => { throw new Error('geheim'); }), 'GitHub ist nicht erreichbar.');
+}
+
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

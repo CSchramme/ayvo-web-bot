@@ -28,6 +28,7 @@ import { woranCommand } from './devboard.js';
 import { awayCommand } from './away.js';
 import { backfillApplications, onTicketMessage, resumeBotTickets } from './triage.js';
 import { securityCommand, startSecurityScan } from './secscan.js';
+import { startStatusTrigger } from './statusmessung.js';
 import { betaAutocomplete, betaButton, betaCommand, submitBeta } from './beta.js';
 import { finishDue, giveawayAutocomplete, giveawayCommand, giveawayJoin } from './giveaway.js';
 import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
@@ -87,6 +88,7 @@ client.once(Events.ClientReady, async () => {
   setInterval(() => finishDue(client).catch(console.error), 30_000);
   startWeb(client);
   startSecurityScan(guild); // eigene Pakete, Websites und Rechte prüfen, Neues in #security-news
+  startStatusTrigger(); // Messung für status.<domain> alle 5 Minuten bei GitHub anstoßen
 });
 
 client.on(Events.AutoModerationActionExecution, (x) => { if (x.guild.id === GUILD_ID) onAutoMod(x).catch(console.error); });

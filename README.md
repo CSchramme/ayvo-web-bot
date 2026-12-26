@@ -600,6 +600,10 @@ Ein Eintrag hat Name, Benutzername oder E-Mail, Passwort, Adresse (URL), Notiz u
 
 Bereich Verwaltung > Rechtliches im Team-Panel: pro Person Verträge, Verschwiegenheitserklärungen, Einverständnis der Eltern und Sonstiges hochladen (PDF, Bild, Word, bis 25 MB). Sehen darf das nur, wer in `LEGAL_IDS` in `src/config.js` steht (Standard: nur der Discord Manager). Die Dateien liegen auf dem Bot-Server unter `data/legal/` und zählen nicht zum Drive-Speicher. Der Filter „Ohne Verschwiegenheit“ zeigt, wem die Erklärung noch fehlt.
 
+## Status-Seite: Messung anstoßen
+
+Gemessen wird bei GitHub (Repository `ayvohome/ayvo-status`), den Takt gibt der Bot: alle 5 Minuten, `src/statusmessung.js`. Dafür in `.env` `STATUS_GITHUB_TOKEN` setzen (Fine-grained Token, nur dieses Repository, Recht „Actions: Read and write“) und den Bot neu starten. Ob es klappt, steht im Protokoll des Bots unter „Status-Messung“. Bleibt der Anstoß aus, misst GitHub nach 7 Minuten allein weiter.
+
 ## Panel für Shop, Website und Marketplace (websites.<domain>)
 
 Anmeldung mit Discord. Founder, Co-Founder, Discord Manager und Management dürfen alles und geben unter „Zugriff“ andere Personen frei: je Bereich „Ansehen“ oder „Bearbeiten“. Die Person muss auf dem Discord-Server sein, braucht aber keine Rolle im Team. Jede Änderung steht im Protokoll. Code: `src/websites.js`, Oberfläche `web/websites.*`.
