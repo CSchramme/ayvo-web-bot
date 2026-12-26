@@ -1,9 +1,11 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Ban, CircleCheck, CircleX, Clock, FlaskConical, Hourglass, Undo2 } from 'lucide-react';
 import { checkout } from '@/server';
+import { env } from '@/server/env';
 import type { CheckoutSession, PaymentStatus } from '@/server/contract';
 import { Mark } from '@/components/brand';
 import { CheckoutPay } from '@/components/checkout-form';
@@ -12,13 +14,24 @@ import { StatusWatch } from '@/components/status-watch';
 import { brand } from '@/lib/colors';
 import { dateTime, safeUrl } from '@/lib/format';
 import { money } from '@/lib/money';
+import { checkoutPreview } from '@/lib/preview';
 import { readSearch, type Search } from '@/lib/query';
 
-export const metadata: Metadata = { title: 'Bezahlen', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+type Params = Promise<{ token: string }>;
+/** Einmal je Aufruf laden, die Vorschau und die Seite brauchen dieselben Daten */
+const load = cache(async (token: string) => (/^[A-Za-z0-9_-]{16,100}$/.test(token) ? checkout.get(token) : null));
 
-export default async function CheckoutPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Search }) {
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const base: Metadata = { title: 'Bezahlen', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+  const s = await load((await params).token);
+  if (!s) return base;
+  const { image, ...text } = checkoutPreview(s);
+  return { ...base, description: text.description, metadataBase: new URL(env().APP_URL), openGraph: { ...text, type: 'website', locale: 'de_DE', images: [{ url: image }] }, twitter: { card: 'summary' } };
+}
+
+export default async function CheckoutPage({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { token } = await params;
-  const s = /^[A-Za-z0-9_-]{16,100}$/.test(token) ? await checkout.get(token) : null;
+  const s = await load(token);
   if (!s) notFound();
   const back = (await readSearch(searchParams)).zurueck === '1';
   const light = (await cookies()).get('ayvo_theme')?.value === 'light';
