@@ -13,7 +13,9 @@ const DIR = new URL('../data/', import.meta.url);
 state.waitlist ??= {};
 const W = state.waitlist;
 W.entries ??= {};
-export const GOAL = Number(process.env.WAITLIST_GOAL) || 2000;
+const GOAL = Number(process.env.WAITLIST_GOAL) || 2000;
+export const goal = () => W.goal || GOAL; // im Panel auf websites.<domain> änderbar
+export function setGoal(n) { W.goal = n; save(); }
 
 const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
 const KEY = secret ? createHash('sha256').update(secret).digest() : null;
@@ -90,14 +92,14 @@ export function leave(token, now = Date.now()) {
 
 const confirmed = () => Object.values(W.entries).filter((e) => e.ok);
 /** Öffentlich: Zahl bestätigter Einträge und Ziel. */
-export const publicCount = () => ({ count: confirmed().length, goal: GOAL });
+export const publicCount = () => ({ count: confirmed().length, goal: goal() });
 
 /** Team: Zahlen, letzte 14 Tage je Tag. */
 export function adminStats(now = Date.now()) {
   const list = confirmed();
   const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(now - (13 - i) * 864e5); return { day: d.toISOString().slice(0, 10), n: 0 }; });
   for (const e of list) { const d = days.find((x) => x.day === new Date(e.ok).toISOString().slice(0, 10)); if (d) d.n++; }
-  return { count: list.length, pending: Object.keys(W.entries).length - list.length, resend: due(now).length, goal: GOAL, days, mail: mailEnabled(), sent: (W.sent ?? []).slice(-10).reverse() };
+  return { count: list.length, pending: Object.keys(W.entries).length - list.length, resend: due(now).length, goal: goal(), days, mail: mailEnabled(), sent: (W.sent ?? []).slice(-10).reverse() };
 }
 
 /** Export für die Verwaltung: nur bestätigte Adressen, neueste zuletzt. */

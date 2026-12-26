@@ -21,7 +21,7 @@
 }
 # Alle Ayvo-Adressen gehen an den Bot, der erkennt sie am Host.
 # DOMAIN steht in der .env (z.B. ayvo-home.eu). Die DNS-Einträge aller Adressen zeigen auf diesen Server oder auf den Tunnel.
-{$CADDY_SCHEME}{$DOMAIN}, {$CADDY_SCHEME}www.{$DOMAIN}, {$CADDY_SCHEME}team.{$DOMAIN}, {$CADDY_SCHEME}developers.{$DOMAIN}, {$CADDY_SCHEME}drive.{$DOMAIN}, {$CADDY_SCHEME}beta.{$DOMAIN}, {$CADDY_SCHEME}email.{$DOMAIN}, {$CADDY_SCHEME}verwaltung.{$DOMAIN}, {$CADDY_SCHEME}partner.{$DOMAIN}, {$CADDY_SCHEME}demo.{$DOMAIN}, {$CADDY_SCHEME}meet.{$DOMAIN}, {$CADDY_SCHEME}ai.{$DOMAIN}, {$CADDY_SCHEME}api.{$DOMAIN} {
+{$CADDY_SCHEME}{$DOMAIN}, {$CADDY_SCHEME}www.{$DOMAIN}, {$CADDY_SCHEME}team.{$DOMAIN}, {$CADDY_SCHEME}developers.{$DOMAIN}, {$CADDY_SCHEME}drive.{$DOMAIN}, {$CADDY_SCHEME}beta.{$DOMAIN}, {$CADDY_SCHEME}email.{$DOMAIN}, {$CADDY_SCHEME}verwaltung.{$DOMAIN}, {$CADDY_SCHEME}websites.{$DOMAIN}, {$CADDY_SCHEME}partner.{$DOMAIN}, {$CADDY_SCHEME}demo.{$DOMAIN}, {$CADDY_SCHEME}meet.{$DOMAIN}, {$CADDY_SCHEME}ai.{$DOMAIN}, {$CADDY_SCHEME}api.{$DOMAIN} {
 	encode zstd gzip
 	import schutz
 	# Domains mit eigenem GitHub-Repository (Server-Verwaltung, Bereich Domains) gehen an ihren eigenen Container

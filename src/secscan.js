@@ -81,7 +81,7 @@ async function nodeVersion() {
 }
 
 // ---------- Websites ----------
-const URL_KEYS = ['PUBLIC_URL', 'DEV_URL', 'DRIVE_URL', 'BETA_URL', 'MAIL_URL', 'SHOP_URL', 'VERWALTUNG_URL', 'PARTNER_URL', 'DEMO_URL', 'MEET_URL', 'API_URL', 'AI_URL', 'WATCH_URL'];
+const URL_KEYS = ['PUBLIC_URL', 'DEV_URL', 'DRIVE_URL', 'BETA_URL', 'MAIL_URL', 'SHOP_URL', 'VERWALTUNG_URL', 'PARTNER_URL', 'DEMO_URL', 'MEET_URL', 'API_URL', 'AI_URL', 'WATCH_URL', 'WEBSITES_URL'];
 /** Eigene Hostnamen aus der .env. SECURITY_URLS ergänzt weitere, z.B. Ayvo Payment. */
 export function ownHosts(env = process.env) {
   const urls = [...URL_KEYS.map((k) => env[k]), ...String(env.WEB_URLS ?? '').split(','), ...String(env.SECURITY_URLS ?? '').split(',')].map((u) => u?.trim()).filter(Boolean);

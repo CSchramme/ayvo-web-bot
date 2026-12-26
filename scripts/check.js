@@ -875,4 +875,60 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   assert.ok(text.length <= 4000, `Zuständigkeiten mit ${n} Leuten je Rolle: ${text.length} Zeichen`);
 }
 
+// Panel auf websites.<domain>: Rechte je Bereich, Shop nur über die feste Liste und mit gültiger Unterschrift, Texte ohne fremdes HTML
+{
+  const { createServer } = await import('node:http');
+  const { createHash, createPublicKey, verify } = await import('node:crypto');
+  const seen = [], nonces = new Set();
+  const srv = createServer((req, res) => {
+    let body = ''; req.on('data', (d) => { body += d; }); req.on('end', () => {
+      const h = req.headers, text = ['ayvo-panel-v1', req.url.startsWith('/api/panel/') ? 'marketplace' : 'shop', req.method, req.url, h['x-ayvo-zeit'], h['x-ayvo-nonce'], h['x-ayvo-nutzer'], createHash('sha256').update(body).digest('hex')].join('\n');
+      const ok = verify(null, Buffer.from(text), createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: link.publicKey() }, format: 'jwk' }), Buffer.from(h['x-ayvo-signatur'], 'base64url')) && !nonces.has(h['x-ayvo-nonce']) && /^[A-Za-z0-9_-]{16,64}$/.test(h['x-ayvo-nonce']) && /^[a-z0-9._-]{3,30}$/.test(h['x-ayvo-nutzer']) && /^\d{13}$/.test(h['x-ayvo-zeit']);
+      nonces.add(h['x-ayvo-nonce']); seen.push([req.method, req.url, body.startsWith('{') ? JSON.parse(body) : body]);
+      res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(!ok ? { error: 'x' } : req.url === '/api/team/shop' ? { ordersOpen: true, closedText: 'zu', preorderBonus: { a: 1 }, maintenance: { enabled: false, label: 'L' }, announce: {} } : req.url.startsWith('/api/team/products/') ? { id: 'p1', name: 'Alt', images: ['b'], price: 5 } : req.url === '/api/panel/addons' ? { ok: true, addon: { name: 'Uhr' }, addons: [{ id: 'abcdef12', name: 'Uhr', icon: 'bild/x', versionen: [{ version: '1.0', datei: 'paket/geheim' }] }], kategorien: {} } : req.url.startsWith('/api/panel/') ? { ok: true, einstellungen: { titel: 'T', neu: 1 }, live: 1 } : []));
+    });
+  });
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+  process.env.SHOP_INTERNAL_URL = process.env.MARKETPLACE_INTERNAL_URL = `http://127.0.0.1:${srv.address().port}`;
+  const link = await import('../src/panellink.js'), web = await import('../src/websites.js'), st = await import('../src/seitentexte.js');
+  const roles = { ...state.roles }; state.roles.founder = '800000000000000001';
+  const M = (id, r = []) => ({ id, displayName: `N${id.slice(-1)}`, user: { bot: false, username: 'Ä.x' }, roles: { cache: new Map(r.map((x) => [x, {}])) }, permissions: { has: () => false } });
+  const boss = M('700000000000000001', ['800000000000000001']), guest = M('700000000000000002'), other = M('700000000000000003');
+  const ctx = { client: { channels: { fetch: async () => null } }, guild: { members: { fetch: async (id) => [boss, guest, other].find((m) => m.id === id) ?? Promise.reject(new Error('x')) } }, members: async () => [boss, guest, other], urls: {} };
+  const go = (m, path, b) => web.websitesApi(b ? 'POST' : 'GET', path, b ?? {}, m, ctx);
+  assert.equal(web.isAdmin(boss), true); assert.equal((await go(guest, 'me'))[0], 403, 'ohne Freigabe kein Zugang');
+  assert.equal((await go(guest, 'access', { id: guest.id, areas: { orders: 'write' } }))[0], 403, 'niemand gibt sich selbst frei');
+  assert.equal((await go(boss, 'access', { id: guest.id, areas: { orders: 'read', products: 'write', shop: 'write', texts: 'write', quatsch: 'write' } }))[0], 200);
+  assert.deepEqual((await go(guest, 'me'))[1].areas, { orders: 'read', products: 'write', shop: 'write', texts: 'write' });
+  for (const a of ['access', 'log', 'messages', 'discounts', 'waitlist', 'support', 'legal', 'site', 'addons', 'market', 'waitlist/preview']) assert.equal((await go(guest, a))[0], 403, `${a} ist nicht freigegeben`);
+  assert.equal((await go(guest, 'orders'))[0], 200); assert.equal((await go(guest, 'orders/o1', { status: 'versendet' }))[0], 403, 'nur ansehen');
+  assert.equal((await go(guest, 'orders/..%2Fsettings'))[0], 404); assert.equal((await go(guest, '__proto__'))[0], 404); assert.equal((await go(guest, 'texts/impressum'))[0], 404, 'Rechtstexte brauchen ihr eigenes Recht');
+  assert.equal((await go(guest, 'products/p1', { name: 'Neu', images: [], evil: 1 }))[0], 200);
+  assert.deepEqual(seen.findLast((x) => x[0] === 'PUT')[2], { id: 'p1', name: 'Neu', images: ['b'], price: 5 }, 'nur erlaubte Felder, Rest bleibt');
+  assert.equal((await go(guest, 'shop', { ordersOpen: false, closedText: 'Pause', maintenance: { enabled: true } }))[0], 200);
+  assert.deepEqual(seen.findLast((x) => x[0] === 'PUT')[2].preorderBonus, { a: 1 }); assert.equal(seen.findLast((x) => x[0] === 'PUT')[2].maintenance.label, 'L');
+  // Texte: Vorlage unverändert ohne Eintrag, danach nur die eine Stelle; alles Fremde wird maskiert
+  assert.equal(st.toHtml('<script>x</script> **a** [b](javascript:alert) [c](https://x.de/?a=1&b=2)\nz'), '&lt;script&gt;x&lt;/script&gt; <strong>a</strong> [b](javascript:alert) <a href="https://x.de/?a=1&amp;b=2">c</a><br>\nz');
+  const { readFile } = await import('node:fs/promises');
+  for (const p of Object.keys(st.PAGES)) {
+    const html = (await readFile(new URL(`../web/${p}.html`, import.meta.url), 'utf8')).replaceAll('\r\n', '\n'), list = await st.pageView(p);
+    assert.ok(list.length > 1, `${p}: keine Texte gefunden`); assert.equal(new Set(list.map((b) => b.key)).size, list.length, `${p}: Schlüssel doppelt`); assert.equal(st.apply(html, p), html);
+    for (const [i, b] of list.entries()) {
+      assert.equal(await st.setText(p, b.key, b.text), null); assert.ok(!state.siteTexts[p]?.[b.key], `${p}: „${b.text.slice(0, 40)}“ übersteht den Editor nicht unverändert`);
+      await st.setText(p, b.key, `QQ${i}QQ`);
+    }
+    const out = st.apply(html, p); for (const [i] of list.entries()) assert.equal(out.split(`>QQ${i}QQ<`).length, 2, `${p}: Text ${i} fehlt oder doppelt`);
+    assert.equal((await st.publicTexts())[`${p}.html`].length, list.length); delete state.siteTexts[p];
+  }
+  assert.ok(st.setNotice({ on: true, text: 'x', link: 'javascript:1' })); assert.ok(!st.setNotice({ on: true, text: '<b>', link: '/warteliste' })); assert.equal(st.noticeHtml(), '<a class="hinweis" href="/warteliste">&lt;b&gt;</a>'); st.setNotice({});
+  // Marketplace: über dieselbe unterschriebene Schnittstelle, interne Dateinamen bleiben dort
+  const shown = (await go(boss, 'addons'))[1]; assert.equal(shown.list[0].name, 'Uhr'); assert.ok(!JSON.stringify(shown).includes('geheim'));
+  assert.equal((await go(boss, 'addons/abcdef12/paket', { version: '1.1', data: Buffer.from('PK').toString('base64') }))[0], 200); assert.deepEqual(seen.findLast((x) => x[0] === 'POST'), ['POST', '/api/panel/addons/abcdef12/datei?version=1.1&neu=', 'PK']);
+  assert.equal((await go(boss, 'addons/abcdef12/icon', { data: '' }))[0], 400); assert.equal((await go(boss, 'market', { titel: 'Neu', wartung: true, evil: 1 }))[0], 200); assert.deepEqual(seen.findLast((x) => x[0] === 'PUT')[2], { titel: 'Neu', neu: 1, wartung: true });
+  assert.equal((await go(boss, 'access', { id: guest.id, areas: {} }))[0], 200); assert.equal((await go(guest, 'orders'))[0], 403, 'entzogen gilt sofort');
+  assert.equal(JSON.stringify([(await go(boss, 'overview'))[1], (await go(boss, 'log'))[1]]).includes('PRIVATE'), false);
+  srv.close(); srv.closeAllConnections(); state.roles = roles;
+}
+
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

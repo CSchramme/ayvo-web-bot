@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#000000">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Ayvo Panel">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Ayvo Panel</title>
+  <link rel="icon" href="/favicon.png">
+  <script src="/leiste.js"></script>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/verwaltung.css">
+  <link rel="stylesheet" href="/websites.css">
+  <link rel="stylesheet" href="/leiste.css">
+  <script src="/websites.js" defer></script>
+</head>
+<body>
+  <main id="login" class="login" hidden>
+    <div class="login-card">
+      <img class="login-mark" src="/logo.png" alt="">
+      <h1 class="wordmark chrome">AYVO</h1>
+      <p class="eyebrow">Alle Websites</p>
+      <p class="lead">Shop, Website und Marketplace an einem Ort.</p>
+      <p id="login-error" class="alert" role="alert" hidden></p>
+      <a id="login-btn" class="btn btn-primary btn-lg" href="/auth/login?ziel=websites"><span data-icon="login"></span>Mit Discord anmelden</a>
+      <button id="login-out" class="btn btn-lg" type="button" hidden><span data-icon="logout"></span>Mit anderem Konto anmelden</button>
+    </div>
+  </main>
+
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <button id="nav-toggle" class="icon-btn nav-toggle" type="button" aria-label="Menü öffnen" aria-expanded="false" aria-controls="sidebar"><span data-icon="menu"></span></button>
+        <span class="brand-label">Websites</span>
+      </div>
+      <div class="me">
+        <div class="me-text"><strong id="me-name"></strong><span id="me-role"></span></div>
+        <button id="logout" class="icon-btn" type="button" aria-label="Abmelden" title="Abmelden"><span data-icon="logout"></span></button>
+      </div>
+    </header>
+    <div class="shell">
+      <aside id="sidebar" class="sidebar"><nav id="nav" class="side-nav" aria-label="Bereiche"></nav></aside>
+      <main class="content vw ws">
+        <div class="page-head"><div><h1 id="page-title" tabindex="-1"></h1><p id="page-sub" class="muted"></p></div><div id="page-act" class="ws-act"></div></div>
+        <p id="ws-ro" class="ws-ro" hidden>Du kannst diesen Bereich ansehen, aber nichts ändern.</p>
+        <section id="pane" aria-live="off"></section>
+      </main>
+    </div>
+  </div>
+  <dialog id="dlg" class="ws-dlg" aria-labelledby="dlg-title"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

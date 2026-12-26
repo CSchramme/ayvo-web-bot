@@ -43,6 +43,9 @@ button{font:inherit;color:inherit}
 .icon-btn:hover{background:var(--surface2)}
 [data-theme=dark] .only-light,[data-theme=light] .only-dark{display:none}
 .hd{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px)}
+.hinweis{display:block;margin:0;padding:12px 20px;background:var(--ink);color:var(--bg);font-weight:600;font-size:15px;line-height:1.4;text-align:center;overflow-wrap:anywhere}
+a.hinweis{text-decoration:underline;text-underline-offset:3px}
+a.hinweis:focus-visible{outline:2px solid var(--bg);outline-offset:-5px}
 .hd-in{max-width:1400px;margin:0 auto;height:64px;padding:0 20px;display:flex;align-items:center;gap:16px}
 .brand{display:flex;align-items:center;min-height:44px;margin-right:auto}
 .logo{height:30px;width:auto}

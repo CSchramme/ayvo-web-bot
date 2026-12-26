@@ -600,6 +600,14 @@ Ein Eintrag hat Name, Benutzername oder E-Mail, Passwort, Adresse (URL), Notiz u
 
 Bereich Verwaltung > Rechtliches im Team-Panel: pro Person Verträge, Verschwiegenheitserklärungen, Einverständnis der Eltern und Sonstiges hochladen (PDF, Bild, Word, bis 25 MB). Sehen darf das nur, wer in `LEGAL_IDS` in `src/config.js` steht (Standard: nur der Discord Manager). Die Dateien liegen auf dem Bot-Server unter `data/legal/` und zählen nicht zum Drive-Speicher. Der Filter „Ohne Verschwiegenheit“ zeigt, wem die Erklärung noch fehlt.
 
+## Panel für Shop, Website und Marketplace (websites.<domain>)
+
+Anmeldung mit Discord. Founder, Co-Founder, Discord Manager und Management dürfen alles und geben unter „Zugriff“ andere Personen frei: je Bereich „Ansehen“ oder „Bearbeiten“. Die Person muss auf dem Discord-Server sein, braucht aber keine Rolle im Team. Jede Änderung steht im Protokoll. Code: `src/websites.js`, Oberfläche `web/websites.*`.
+
+- **Shop und Marketplace** laufen in eigenen Containern. Das Panel unterschreibt jede Anfrage (`src/panellink.js`), der geheime Schlüssel liegt nur in `data/websites-schluessel.pem`. Beide brauchen einmal die Zeile `AYVO_PANEL_KEY=…`, die das Panel in der Übersicht zeigt: der Shop in `/opt/ayvo-shop/.env`, der Marketplace in `/opt/ayvo/sites/marketplace.env`. Danach neu starten. Es gilt immer nur ein Schlüssel, ein anderes Panel verliert damit den Zugang.
+- **Texte und Rechtstexte** von ayvo-home.eu: `src/seitentexte.js` speichert nur, welcher Textblock ersetzt wird, die Vorlage bleibt in `web/`. Der Container der Startseite holt Änderungen jede Minute über `/api/site/inhalte`.
+- Einmalig im Discord Developer Portal unter OAuth2 > Redirects eintragen: `https://websites.<domain>/auth/callback`
+
 ## KI-Prüfung vor Verwarnungen
 
 Bevor der Bot automatisch verwarnt (AutoMod-Regel, Anti-Spam, Team ohne Grund markiert), schaut SandAI auf die Nachricht und bis zu 6 Nachrichten davor. An SandAI gehen nur die Regel und die Texte, keine Namen oder IDs (Absender nur als „Verfasser“, „Team“ oder „Mitglied“). Hält die KI es für einen Fehlalarm, gibt es keine Verwarnung und keinen Timeout, nur eine Meldung in #team-moderation; das Team kann dann selbst mit `/verwarnung geben` entscheiden. Bei Anti-Spam bleiben die Nachrichten dann stehen. Ohne `SANDAI_API_KEY` oder wenn SandAI nicht antwortet, verwarnt der Bot wie bisher. `/verwarnung geben` durch das Team wird nicht geprüft.
