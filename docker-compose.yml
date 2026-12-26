@@ -111,6 +111,7 @@ services:
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+      TUNNEL_TRANSPORT_PROTOCOL: ${TUNNEL_PROTOCOL:-http2}   # TCP statt QUIC: viele Hoster filtern ausgehendes UDP auf 7844
     depends_on: [caddy]
 
   # TURN-Server für Meet (coturn): leitet Ton und Video weiter, wenn eine direkte Verbindung an Firewalls scheitert.
