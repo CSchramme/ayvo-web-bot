@@ -1066,6 +1066,11 @@ export async function handle(req, res, client, guild) {
     const [code, out] = waitlist.sendNewsletter(await jsonBody(req, 20_000), me.displayName ?? me.user?.username ?? '');
     return send(res, code, out);
   }
+  if (path === '/api/waitlist/resend' && req.method === 'POST') { // Bestätigungsmail an alle, die noch nicht bestätigt haben
+    if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
+    const [code, out] = await waitlist.resendConfirm();
+    return send(res, code, out);
+  }
   if (path === '/api/waitlist.csv' && req.method === 'GET') {
     if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="warteliste.csv"' });

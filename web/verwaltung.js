@@ -273,7 +273,10 @@ async function waitlist() {
     el.innerHTML = `<div class="vw-panel card"><p class="muted small">Bestätigte Einträge</p>
       <p class="wl-big"><strong>${w.count.toLocaleString('de-DE')}</strong><span> von ${w.goal.toLocaleString('de-DE')}</span></p>
       <div class="wl-bar" role="img" aria-label="${pct} Prozent des Ziels"><i data-w="${pct}"></i></div>
-      <p class="muted small">${w.pending ? `${w.pending} warten noch auf die Bestätigung per Mail. ` : ''}${w.mail ? '' : 'Es ist kein Mail-Versand eingerichtet (NOREPLY_PASS): Einträge zählen sofort, ohne Bestätigung.'}</p></div>
+      <p class="muted small">${w.mail ? '' : 'Es ist kein Mail-Versand eingerichtet (NOREPLY_PASS): Einträge zählen sofort, ohne Bestätigung.'}</p></div>
+      ${w.pending ? `<div class="vw-panel card wl-gap wl-pend"><div><p><strong>${w.pending.toLocaleString('de-DE')}</strong> ${w.pending === 1 ? 'Person hat' : 'Personen haben'} noch nicht bestätigt</p>
+        <p class="muted small">${w.resend ? `Mail nicht angekommen? ${w.resend === 1 ? 'Eine Person kann' : `${w.resend.toLocaleString('de-DE')} Personen können`} den Link jetzt noch einmal bekommen.` : 'Gerade ist niemand fällig.'} Höchstens zweimal pro Person, mit etwas Abstand.</p></div>
+        <button class="btn" type="button" data-resend ${w.mail && w.resend ? '' : 'disabled'}>Mail erneut senden</button><p class="vw-err" id="e-resend" role="alert"></p></div>` : ''}
       <div class="vw-panel card wl-gap"><p class="muted small">Neue Einträge, letzte 14 Tage</p>
       <div class="wl-days">${w.days.map((d) => `<span title="${d.day}: ${d.n}"><i data-h="${Math.max(3, Math.round((d.n / max) * 100))}"></i></span>`).join('')}</div></div>
       <p class="wl-gap"><a class="btn" href="/api/waitlist.csv">${ico('save')}Liste als CSV herunterladen</a></p>
@@ -324,6 +327,19 @@ document.addEventListener('click', async (e) => {
       if (t.dataset.demo === 'off' && t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Wirklich freigeben?'; return setTimeout(() => demoCard(), 4000); }
       await fetch('/api/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: t.dataset.demo === 'on' }) });
       await demoCard(); return toast(t.dataset.demo === 'on' ? 'Demo-Modus ist an.' : 'Der Shop nimmt jetzt Bestellungen an.');
+    }
+    if (t.dataset.resend !== undefined) {
+      const err = $('#e-resend'); err.textContent = '';
+      if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Wirklich senden?'; return setTimeout(() => { if (t.disabled) return; t.dataset.armed = ''; t.textContent = 'Mail erneut senden'; }, 4000); }
+      t.disabled = true; t.textContent = 'Wird geprüft …';
+      try {
+        const r = await fetch('/api/waitlist/resend', { method: 'POST' });
+        const out = await r.json().catch(() => ({}));
+        if (r.ok) { toast(out.sent === 1 ? 'Wird an eine Person gesendet.' : `Wird an ${out.sent} Personen gesendet.`); t.textContent = 'Wird gesendet'; setTimeout(waitlist, Math.min(20_000, 1000 + out.sent * 350)); return; }
+        err.textContent = out.error || 'Das hat nicht geklappt.';
+      } catch { err.textContent = 'Keine Verbindung. Bitte versuche es noch einmal.'; }
+      t.disabled = false; t.dataset.armed = ''; t.textContent = 'Mail erneut senden';
+      return;
     }
     if (t.dataset.news) {
       const err = $('#e-news'); err.textContent = '';

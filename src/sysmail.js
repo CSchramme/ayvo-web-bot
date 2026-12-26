@@ -46,7 +46,16 @@ export function mailQueue(send, { max = 1000, ttl = 48 * 3_600_000, later = (fn,
 }
 
 let transport;
-const queue = mailQueue((mail) => (transport ??= nodemailer.createTransport({ host: HOST, port: PORT, secure: PORT === 465, auth: { user: USER, pass: PASS } })).sendMail(mail));
+const smtp = () => (transport ??= nodemailer.createTransport({ host: HOST, port: PORT, secure: PORT === 465, auth: { user: USER, pass: PASS }, connectionTimeout: 15_000 }));
+const queue = mailQueue((mail) => smtp().sendMail(mail));
+/** Meldet sich beim Mail-Server an, ohne etwas zu senden. Gibt '' zurück, wenn der Versand geht, sonst den Grund für die Oberfläche. */
+export async function mailProblem() {
+  if (!mailEnabled()) return 'Der Mail-Versand ist nicht eingerichtet (NOREPLY_PASS).';
+  try { await smtp().verify(); return ''; } catch (err) {
+    console.error('[sysmail] Prüfung:', err.message);
+    return err.code === 'EAUTH' ? 'Der Mail-Server lehnt die Anmeldung ab. Bitte das Passwort des Noreply-Postfachs prüfen.' : 'Der Mail-Server ist gerade nicht erreichbar. Es wurde nichts gesendet, versuch es später noch einmal.';
+  }
+}
 /** Schickt eine Textmail. Gibt nichts zurück und wirft nie: Fehler landen nur in der Konsole, bei Störungen wird es später erneut versucht. */
 export function sendSystemMail({ to, subject, text, html, headers = {} }) {
   if (!mailEnabled()) return;

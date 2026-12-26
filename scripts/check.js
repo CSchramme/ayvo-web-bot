@@ -672,6 +672,22 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   { const h = wl.previewHtml('Betreff', 'Hallo {vorname},\n\n**fett** und [Link](https://ayvo-home.eu)\n\n[Knopf](https://ayvo-home.eu/x)\n\n<script>x</script>');
     assert.ok(h.includes('Hallo Max,') && h.includes('href="https://ayvo-home.eu/x"') && !h.includes('<script>'), 'HTML-Mail: Vorname, Knopf, kein eingeschleustes HTML'); }
   assert.equal(wl.sendNewsletter({ subject: 'Hallo Welt', text: 'x'.repeat(30) })[0], 400, 'ohne Mail-Versand kein Newsletter');
+  { // Bestätigungsmail erneut: nur Unbestätigte, mit Abstand, höchstens zweimal, bei gestörtem Mail-Server gar nicht
+    const E = state.waitlist.entries, saved = { ...E }, H = 3_600_000, T = 1_000 * H;
+    for (const k of Object.keys(E)) delete E[k];
+    const mk = (tok, x) => ({ e: 'x', n: '', at: 0, tok, ok: null, mail: T - 2 * H, ...x });
+    Object.assign(E, { offen: mk('a'), frisch: mk('b', { mail: T - H / 2 }), fertig: mk('c', { ok: 1 }), oft: mk('d', { re: 2, mail: 0 }) });
+    const go = async (now, problem = async () => '') => { const r = await wl.resendConfirm({ now: () => now, send: () => {}, problem, gap: 0 }); await new Promise((f) => setTimeout(f, 30)); return r; };
+    assert.equal(wl.adminStats(T).resend, 1, 'Zahl der Fälligen');
+    assert.deepEqual([(await go(T, async () => 'zu'))[0], E.offen.re], [503, undefined], 'bei Störung trotzdem gezählt');
+    const both = await Promise.all([go(T), go(T)]);
+    assert.deepEqual(both.map((r) => r[0]).sort(), [200, 409], 'zwei Klicks senden doppelt');
+    assert.deepEqual([E.offen.re, E.offen.mail, E.frisch.re, E.fertig.re, E.oft.re], [1, T, undefined, undefined, 2], 'falsche Personen angeschrieben');
+    assert.equal((await go(T + H / 4))[0], 400, 'zu früh erneut gesendet');
+    assert.deepEqual([(await go(T + 25 * H))[1].sent, E.offen.re, E.frisch.re], [2, 2, 1], 'zweite Runde nach einem Tag');
+    for (const k of Object.keys(E)) delete E[k];
+    Object.assign(E, saved);
+  }
 }
 
 // Sprach-Protokoll: Discord-Audio (48 kHz Stereo) wird zu 16 kHz Mono WAV, Stille wird erkannt

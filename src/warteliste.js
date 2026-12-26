@@ -4,7 +4,7 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { limited, seal, unseal } from './mail.js';
-import { mailEnabled, sendSystemMail } from './sysmail.js';
+import { mailEnabled, mailProblem, sendSystemMail } from './sysmail.js';
 import { render } from './mailhtml.js';
 import { save, state } from './ui.js';
 
@@ -28,6 +28,20 @@ function log(line) { // Anhänge-Protokoll: nie überschrieben, nur ergänzt
 const open = (e) => { try { return unseal(e.e, KEY); } catch { return ''; } };
 const nameOf = (e) => { try { return e.n ? unseal(e.n, KEY) : ''; } catch { return ''; } };
 
+/** Bestätigungsmail (Double-Opt-In). again: zweiter Versand über die Verwaltung, mit einem Satz zum Grund. */
+function confirmMail(to, name, tok, again = false) {
+  const hi = `Hallo${name ? ` ${name}` : ''},\n\n${again ? 'unsere erste Mail ist vielleicht nicht bei dir angekommen, deshalb schicken wir dir den Link noch einmal. ' : ''}`;
+  const who = `${again ? 'Jemand' : 'jemand'} hat diese Adresse auf die Warteliste von Ayvo gesetzt. Wenn du das warst, bestätige es mit`;
+  const yes = `${base()}/warteliste/bestaetigen?t=${tok}`, no = `${base()}/warteliste/abmelden?t=${tok}`;
+  return {
+    to, subject: 'Bitte bestätige deinen Eintrag auf der Ayvo-Warteliste',
+    text: `${hi}${who} diesem Link:\n\n${yes}\n\nDanach melden wir uns, wenn Ayvo startet, und gelegentlich mit Neuigkeiten (Newsletter). Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts. Austragen kannst du dich jederzeit hier:\n\n${no}\n\nAyvo`,
+    html: render({ title: 'Fast geschafft.', site: base(), preheader: 'Bestätige deinen Eintrag mit einem Klick.',
+      text: `${hi}${who} einem Klick.\n\n[Eintrag bestätigen](${yes})\n\nDanach melden wir uns, wenn Ayvo startet, und gelegentlich mit **Neuigkeiten** (Newsletter). Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts.`,
+      reason: 'Du bekommst diese Mail, weil jemand diese Adresse auf die Ayvo-Warteliste gesetzt hat.', unsubscribe: no }),
+  };
+}
+
 /** Trägt eine Adresse ein. Gibt [Status, Antwort] zurück. Dieselbe Adresse zweimal ist kein Fehler. */
 export function join(body, ip, now = Date.now()) {
   if (body?.website) return [200, { status: 'pending' }]; // Köderfeld: Bots füllen es, Menschen sehen es nicht
@@ -46,13 +60,7 @@ export function join(body, ip, now = Date.now()) {
   if (old && name && !old.ok) entry.n = seal(name, KEY); // erneuter Versuch mit Vornamen ergänzt den Eintrag
   if (mail && now - entry.mail > 10 * 60_000) { // Bestätigungsmail, höchstens alle 10 Minuten je Adresse
     entry.mail = now;
-    sendSystemMail({
-      to: email, subject: 'Bitte bestätige deinen Eintrag auf der Ayvo-Warteliste',
-      text: `Hallo${name ? ` ${name}` : ''},\n\njemand hat diese Adresse auf die Warteliste von Ayvo gesetzt. Wenn du das warst, bestätige es mit diesem Link:\n\n${base()}/warteliste/bestaetigen?t=${entry.tok}\n\nDanach melden wir uns, wenn Ayvo startet, und gelegentlich mit Neuigkeiten (Newsletter). Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts. Austragen kannst du dich jederzeit hier:\n\n${base()}/warteliste/abmelden?t=${entry.tok}\n\nAyvo`,
-      html: render({ title: 'Fast geschafft.', site: base(), preheader: 'Bestätige deinen Eintrag mit einem Klick.',
-        text: `Hallo${name ? ` ${name}` : ''},\n\njemand hat diese Adresse auf die Warteliste von Ayvo gesetzt. Wenn du das warst, bestätige es mit einem Klick.\n\n[Eintrag bestätigen](${base()}/warteliste/bestaetigen?t=${entry.tok})\n\nDanach melden wir uns, wenn Ayvo startet, und gelegentlich mit **Neuigkeiten** (Newsletter). Wenn du es nicht warst, ignoriere diese Mail, dann passiert nichts.`,
-        reason: 'Du bekommst diese Mail, weil jemand diese Adresse auf die Ayvo-Warteliste gesetzt hat.', unsubscribe: `${base()}/warteliste/abmelden?t=${entry.tok}` }),
-    });
+    sendSystemMail(confirmMail(email, name, entry.tok));
   }
   W.entries[key] = entry;
   save();
@@ -89,7 +97,7 @@ export function adminStats(now = Date.now()) {
   const list = confirmed();
   const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(now - (13 - i) * 864e5); return { day: d.toISOString().slice(0, 10), n: 0 }; });
   for (const e of list) { const d = days.find((x) => x.day === new Date(e.ok).toISOString().slice(0, 10)); if (d) d.n++; }
-  return { count: list.length, pending: Object.keys(W.entries).length - list.length, goal: GOAL, days, mail: mailEnabled(), sent: (W.sent ?? []).slice(-10).reverse() };
+  return { count: list.length, pending: Object.keys(W.entries).length - list.length, resend: due(now).length, goal: GOAL, days, mail: mailEnabled(), sent: (W.sent ?? []).slice(-10).reverse() };
 }
 
 /** Export für die Verwaltung: nur bestätigte Adressen, neueste zuletzt. */
@@ -145,6 +153,34 @@ export function sendNewsletter(body, by = '') {
     } finally { sending = false; }
   })();
   return [200, { sent: list.length }];
+}
+
+// Bestätigungsmail erneut: frühestens eine Stunde nach der letzten Mail, höchstens zweimal je Adresse und dann mit einem Tag Abstand.
+// Wer sich nicht eingetragen hat, soll nicht ständig Post bekommen.
+const due = (now) => Object.entries(W.entries).filter(([, e]) => !e.ok && (e.re ?? 0) < 2 && now - e.mail > (e.re ? 24 : 1) * 3_600_000);
+/** Schickt allen fälligen Unbestätigten die Bestätigungsmail noch einmal. Prüft vorher, ob der Mail-Server erreichbar ist. Gibt [Status, Antwort] zurück. */
+export async function resendConfirm({ now = Date.now, send = sendSystemMail, problem = mailProblem, gap = 330 } = {}) {
+  if (sending) return [409, { error: 'Es läuft schon ein Versand. Bitte warte, bis er fertig ist.' }];
+  sending = true;
+  let list = [];
+  try {
+    const why = await problem();
+    if (why) return [503, { error: why }];
+    list = due(now());
+    if (!list.length) return [400, { error: 'Gerade ist niemand fällig.' }];
+    (async () => {
+      try {
+        for (const [key, e] of list) {
+          if (W.entries[key] !== e || e.ok) continue; // inzwischen bestätigt oder ausgetragen
+          e.mail = now(); e.re = (e.re ?? 0) + 1; save();
+          const to = open(e);
+          if (to) send(confirmMail(to, nameOf(e), e.tok, true));
+          await new Promise((r) => setTimeout(r, gap));
+        }
+      } catch (err) { console.error('[warteliste]', err.message); } finally { sending = false; }
+    })();
+    return [200, { sent: list.length }];
+  } finally { if (!list.length) sending = false; }
 }
 
 /** Letzte Newsletter für die Verwaltung. */

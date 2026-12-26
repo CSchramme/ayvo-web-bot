@@ -104,6 +104,13 @@
 .wl-days span { height: 100%; display: flex; align-items: flex-end; }
 .wl-days i { display: block; width: 100%; background: var(--violet); border-radius: 6px; }
 .wl-gap { margin-top: 14px; }
+.wl-pend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+.wl-pend > div { flex: 1 1 320px; min-width: 0; }
+.wl-pend p { margin: 0; }
+.wl-pend p + p { margin-top: 4px; max-width: 62ch; }
+.wl-pend .vw-err { flex-basis: 100%; }
+.wl-pend .vw-err:empty { display: none; }
+@media (max-width: 600px) { .wl-pend .btn { width: 100%; min-height: 44px; } }
 
 .wl-f { display: grid; gap: 6px; margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .wl-f input, .wl-f textarea { width: 100%; padding: 12px 16px; border-radius: 14px; background: var(--raise); border: 1px solid transparent; color: var(--text); font: 16px/1.5 var(--font); resize: vertical; }
