@@ -606,6 +606,8 @@ Gemessen wird bei GitHub (Repository `ayvohome/ayvo-status`), den Takt gibt der 
 
 ## Panel für Shop, Website und Marketplace (websites.<domain>)
 
+Dazu kommen unter „Weitere Websites“ (`src/weitere.js`): die Texte der Partner-Seite, Meldungen für die Status-Seite (die Messung bei GitHub holt sie unter `/api/site/meldungen` ab) und Hinweise für einzelne Panels (`/api/site/hinweis`, Anzeige in `web/leiste.js`).
+
 Anmeldung mit Discord. Founder, Co-Founder, Discord Manager und Management dürfen alles und geben unter „Zugriff“ andere Personen frei: je Bereich „Ansehen“ oder „Bearbeiten“. Die Person muss auf dem Discord-Server sein, braucht aber keine Rolle im Team. Jede Änderung steht im Protokoll. Code: `src/websites.js`, Oberfläche `web/websites.*`.
 
 - **Shop und Marketplace** laufen in eigenen Containern. Das Panel unterschreibt jede Anfrage (`src/panellink.js`), der geheime Schlüssel liegt nur in `data/websites-schluessel.pem`. Beide brauchen einmal die Zeile `AYVO_PANEL_KEY=…`, die das Panel in der Übersicht zeigt: der Shop in `/opt/ayvo-shop/.env`, der Marketplace in `/opt/ayvo/sites/marketplace.env`. Danach neu starten. Es gilt immer nur ein Schlüssel, ein anderes Panel verliert damit den Zugang.

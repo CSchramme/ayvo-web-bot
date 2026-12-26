@@ -901,7 +901,7 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   assert.equal((await go(guest, 'access', { id: guest.id, areas: { orders: 'write' } }))[0], 403, 'niemand gibt sich selbst frei');
   assert.equal((await go(boss, 'access', { id: guest.id, areas: { orders: 'read', products: 'write', shop: 'write', texts: 'write', quatsch: 'write' } }))[0], 200);
   assert.deepEqual((await go(guest, 'me'))[1].areas, { orders: 'read', products: 'write', shop: 'write', texts: 'write' });
-  for (const a of ['access', 'log', 'messages', 'discounts', 'waitlist', 'support', 'legal', 'site', 'addons', 'market', 'waitlist/preview']) assert.equal((await go(guest, a))[0], 403, `${a} ist nicht freigegeben`);
+  for (const a of ['access', 'log', 'messages', 'discounts', 'waitlist', 'support', 'legal', 'site', 'addons', 'market', 'waitlist/preview', 'partner', 'status', 'hints']) assert.equal((await go(guest, a))[0], 403, `${a} ist nicht freigegeben`);
   assert.equal((await go(guest, 'orders'))[0], 200); assert.equal((await go(guest, 'orders/o1', { status: 'versendet' }))[0], 403, 'nur ansehen');
   assert.equal((await go(guest, 'orders/..%2Fsettings'))[0], 404); assert.equal((await go(guest, '__proto__'))[0], 404); assert.equal((await go(guest, 'texts/impressum'))[0], 404, 'Rechtstexte brauchen ihr eigenes Recht');
   assert.equal((await go(guest, 'products/p1', { name: 'Neu', images: [], evil: 1 }))[0], 200);
@@ -919,9 +919,22 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
       await st.setText(p, b.key, `QQ${i}QQ`);
     }
     const out = st.apply(html, p); for (const [i] of list.entries()) assert.equal(out.split(`>QQ${i}QQ<`).length, 2, `${p}: Text ${i} fehlt oder doppelt`);
-    assert.equal((await st.publicTexts())[`${p}.html`].length, list.length); delete state.siteTexts[p];
+    assert.equal((await st.publicTexts(p === 'partner'))[`${p}.html`].length, list.length); assert.ok(!(await st.publicTexts(p !== 'partner'))[`${p}.html`]); delete state.siteTexts[p];
   }
   assert.ok(st.setNotice({ on: true, text: 'x', link: 'javascript:1' })); assert.ok(!st.setNotice({ on: true, text: '<b>', link: '/warteliste' })); assert.equal(st.noticeHtml(), '<a class="hinweis" href="/warteliste">&lt;b&gt;</a>'); st.setNotice({});
+  // Weitere Websites: Partner-Texte, Hinweise und Status-Meldungen
+  assert.equal((await go(guest, 'texts/partner'))[0], 404, 'Partner-Seite braucht ihr eigenes Recht'); assert.ok((await go(boss, 'partner'))[1].blocks.some((b) => b.text === '10 %'), 'Konditionen sind bearbeitbar');
+  const more = await import('../src/weitere.js');
+  for (const x of [{ sites: [], text: 'a' }, { sites: ['shop'], text: 'a' }, { sites: ['__proto__'], text: 'a' }, { sites: ['beta'], text: 'a', link: 'javascript:1' }, { sites: ['beta'], text: 'a'.repeat(161) }]) assert.equal((await go(boss, 'hints', x))[0], 400);
+  assert.equal((await go(boss, 'hints', { sites: ['beta', 'partner'], text: ' <b>Wartung</b> ', link: 'https://x.de/' }))[0], 200);
+  assert.deepEqual(more.hint('beta'), { text: '<b>Wartung</b>', link: 'https://x.de/' }); assert.deepEqual([more.hint('team').text, more.hint('constructor').text, more.hint(undefined).text], ['', '', '']);
+  assert.equal((await web.publicSite(true)).notice, '<a class="hinweis" href="https://x.de/">&lt;b&gt;Wartung&lt;/b&gt;</a>'); assert.equal((await web.publicSite(true)).email, undefined); assert.equal((await web.publicSite()).notice, '');
+  assert.equal((await go(boss, 'hints', { sites: ['beta', 'partner'], text: '' }))[0], 200); assert.equal((await web.publicSite(true)).notice, '');
+  for (const x of [{ titel: '', stand: 'behebung', text: 'a' }, { titel: 'a', stand: 'constructor', text: 'a' }, { titel: 'a', stand: 'behebung', text: '' }]) assert.equal((await go(boss, 'status', x))[0], 400);
+  const note = (await go(boss, 'status', { titel: 'Shop', stand: 'pruefung', text: 'Wir schauen.' }))[1].list[0];
+  assert.equal((await go(boss, `status/${note.id}`, { titel: 'Shop', stand: 'erledigt', text: '' }))[0], 400, 'neuer Stand braucht einen Text'); assert.equal((await go(boss, `status/${note.id}`, { titel: 'Shop', stand: 'erledigt', text: 'Läuft.' }))[0], 200);
+  assert.deepEqual(more.publicNotes().map((n) => [Object.keys(n).join(), n.stand, n.schritte.length]), [['titel,stand,schritte', 'erledigt', 2]]); assert.equal(more.openNotes(), 0);
+  assert.equal((await go(boss, `status/${note.id}/delete`, { titel: 'Shop' }))[0], 200); assert.equal((await go(boss, `status/${note.id}/delete`, {}))[0], 400);
   // Marketplace: über dieselbe unterschriebene Schnittstelle, interne Dateinamen bleiben dort
   const shown = (await go(boss, 'addons'))[1]; assert.equal(shown.list[0].name, 'Uhr'); assert.ok(!JSON.stringify(shown).includes('geheim'));
   assert.equal((await go(boss, 'addons/abcdef12/paket', { version: '1.1', data: Buffer.from('PK').toString('base64') }))[0], 200); assert.deepEqual(seen.findLast((x) => x[0] === 'POST'), ['POST', '/api/panel/addons/abcdef12/datei?version=1.1&neu=', 'PK']);

@@ -1,4 +1,4 @@
-// websites.<domain>: ein Panel für Shop, Website und Marketplace. Anmeldung mit Discord, Zugriff pro Person und Bereich.
+// websites.<domain>: ein Panel für alle Ayvo-Websites (Shop, Website, Marketplace, Partner, Status, Hinweise). Anmeldung mit Discord, Zugriff pro Person und Bereich.
 // Alles dürfen nur Founder, Co-Founder, Discord Manager und Management (wie beim Tresor). Andere bekommen einzelne Bereiche, auch ohne Rolle im Team.
 // Die Rechte werden hier bei jeder Anfrage geprüft, die Oberfläche blendet nur aus.
 import { contactEmail, setContactEmail } from './legal.js';
@@ -9,6 +9,8 @@ import { allMessages, plain } from './transcript.js';
 import { save, state } from './ui.js';
 import { canVault } from './vault.js';
 import * as waitlist from './warteliste.js';
+import { canPoke } from './statusmessung.js';
+import * as more from './weitere.js';
 
 state.websites ??= {};
 const S = state.websites;
@@ -28,6 +30,9 @@ export const AREAS = {
   site: { site: 'Website', name: 'Einstellungen' },
   addons: { site: 'Marketplace', name: 'Add-ons' },
   market: { site: 'Marketplace', name: 'Einstellungen' },
+  partner: { site: 'Weitere Websites', name: 'Partner-Seite' },
+  status: { site: 'Weitere Websites', name: 'Status-Meldungen' },
+  hints: { site: 'Weitere Websites', name: 'Hinweise', hint: 'eine Zeile auf Partner, Beta, AI, Team und den anderen Panels' },
 };
 export const isAdmin = canVault;
 export const can = (m, area, write = false) => isAdmin(m) || (Object.hasOwn(AREAS, area) && (write ? ['write'] : ['read', 'write']).includes(S.access[m.id]?.areas[area]));
@@ -123,8 +128,8 @@ async function marketApi(method, b, me) {
   return [200, next];
 }
 
-/** Öffentlich für den Container von ayvo-home.eu. */
-export const publicSite = async () => ({ email: contactEmail(), notice: texts.noticeHtml(), pages: await texts.publicTexts() });
+/** Öffentlich für die Container von ayvo-home.eu und partner.<domain>. */
+export const publicSite = async (partner = false) => (partner ? { notice: more.hintHtml('partner'), pages: await texts.publicTexts(true) } : { email: contactEmail(), notice: texts.noticeHtml(), pages: await texts.publicTexts() });
 
 // ---------- Übersicht ----------
 async function overview(me, urls) {
@@ -142,7 +147,27 @@ async function overview(me, urls) {
   if (can(me, 'addons') || can(me, 'market')) {
     try { out.market = pick(await market(me, 'GET', '/uebersicht'), ['live', 'entwurf', 'versteckt', 'downloads', 'wartung']); } catch (e) { out.market = down(e); }
   }
+  if (can(me, 'status')) out.status = more.openNotes();
+  if (can(me, 'hints')) out.hints = more.hintList().filter((h) => h.text).length;
   return [200, out];
+}
+
+// ---------- Partner, Status, Hinweise ----------
+function statusApi(post, id, action, b, me) {
+  if (post) {
+    const err = action === 'delete' ? more.dropNote(id) : action ? 'Nicht gefunden' : more.setNote(id, b);
+    if (err) return bad(err);
+    log(me, 'status', `Status-Meldung „${line(b.titel, 80)}“ ${action ? 'gelöscht' : `gespeichert, ${more.STANDS[b.stand]}`}`);
+  }
+  return [200, { list: state.statusNotes, stands: more.STANDS, fast: canPoke() }];
+}
+function hintsApi(post, b, me) {
+  if (post) {
+    const err = more.setHints(b);
+    if (err) return bad(err);
+    log(me, 'hints', `Hinweis ${line(b.text, 200) ? 'gesetzt' : 'ausgeblendet'}: ${[...new Set(b.sites)].map((s) => more.HINT_SITES[s]).join(', ')}`);
+  }
+  return [200, { list: more.hintList() }];
 }
 
 // ---------- Zugriff ----------
@@ -183,8 +208,10 @@ export async function websitesApi(method, path, b, me, { client, guild, members,
     if (area === 'support') return await supportApi(method, id, action, b, me, client);
     if (area === 'addons') return await addonsApi(method, id, action, b, me);
     if (area === 'market') return await marketApi(method, b, me);
-    if (area === 'texts' || area === 'legal') {
-      const pages = Object.entries(texts.PAGES).filter(([, p]) => p.area === area).map(([k, p]) => ({ id: k, name: p.name, url: `${urls.website ?? ''}${p.path}` })), page = id ?? pages[0].id;
+    if (area === 'status') return statusApi(post, id, action, b, me);
+    if (area === 'hints') return hintsApi(post, b, me);
+    if (['texts', 'legal', 'partner'].includes(area)) {
+      const pages = Object.entries(texts.PAGES).filter(([, p]) => p.area === area).map(([k, p]) => ({ id: k, name: p.name, url: `${(k === 'partner' ? urls.partner : urls.website) ?? ''}${p.path}` })), page = id ?? pages[0].id;
       if (!pages.some((p) => p.id === page)) return bad('Diese Seite gibt es nicht.', 404);
       if (post) {
         const err = await texts.setText(page, String(b.key ?? ''), b.text === null ? null : b.text);

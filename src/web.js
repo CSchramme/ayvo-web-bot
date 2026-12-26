@@ -48,6 +48,7 @@ import { adminApi, mollieWebhook, orderStatus, placeOrder, publicCatalog, retryA
 import * as waitlist from './warteliste.js';
 import { watchApi } from './watch.js';
 import { can as canSite, publicSite, websitesApi } from './websites.js';
+import { hint, hintHtml, publicNotes } from './weitere.js';
 import { PAGES as TEXT_PAGES, apply as applyTexts, noticeHtml } from './seitentexte.js';
 import { DEMO_TEXT, demoOn, setDemo } from './demo.js';
 import { accessApi, appInfo, codeFor, demoHtml, ndaInvited, saveApp } from './demoapp.js';
@@ -64,7 +65,7 @@ const SECURE = PUBLIC_URL.startsWith('https://');
 // Die Hauptdomain ohne team. (z.B. ayvo-home.eu) zeigt die öffentliche Seite, bis es dort eine eigene Produktseite gibt
 const APEX = /^team\./.test(new URL(PUBLIC_URL).hostname) ? new URL(PUBLIC_URL).hostname.slice(5) : null;
 const SITE_FILES = { '/site.css': 'web/site/site.css', '/site.js': 'web/site/site.js', '/theme.js': 'web/site/theme.js', '/partner.css': 'web/site/partner.css', '/assets/logo.svg': 'assets/site/logo.svg', '/assets/logo-hell.svg': 'assets/site/logo-hell.svg', '/assets/geist.svg': 'assets/site/geist.svg', '/assets/favicon.svg': 'assets/site/favicon.svg' };
-const APEX_FILES = [...Object.keys(SITE_FILES), '/logo.png', '/favicon.png', '/og.png', '/api/public', '/api/community/stats', '/impressum', '/datenschutz', '/agb'];
+const APEX_FILES = [...Object.keys(SITE_FILES), '/logo.png', '/favicon.png', '/og.png', '/api/public', '/api/site/inhalte', '/api/community/stats', '/impressum', '/datenschutz', '/agb'];
 // Öffentliche Hauptadresse für Suchmaschinen (canonical, Sitemap, Vorschaubild)
 const SITE = APEX ? `https://${APEX}` : PUBLIC_URL;
 // Ohne SESSION_SECRET gelten Logins nur bis zum nächsten Neustart.
@@ -144,7 +145,7 @@ export async function sitePage(html) {
 async function file(res, path) {
   let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
   const page = path.slice(4, -5); // web/landing.html wird landing
-  if (SITE_PAGES.includes(path)) data = await sitePage(TEXT_PAGES[page] ? applyTexts(String(data).replaceAll('\r\n', '\n'), page).replace('%KOPF%', () => `%KOPF%${noticeHtml()}`) : String(data));
+  if (SITE_PAGES.includes(path)) data = await sitePage(TEXT_PAGES[page] ? applyTexts(String(data).replaceAll('\r\n', '\n'), page).replace(...(page === 'partner' ? ['</header>\n<main', () => `</header>\n${hintHtml('partner')}<main`] : ['%KOPF%', () => `%KOPF%${noticeHtml()}`])) : String(data));
   if (path === 'web/shop.html' && demoOn()) data = String(data).replace('content="index, follow"', 'content="noindex, nofollow"'); // Entwurf: nicht in Suchmaschinen
   res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
   res.end(data);
@@ -532,6 +533,10 @@ export async function handle(req, res, client, guild) {
     return res.end();
   }
 
+  // Weitere Websites aus dem Panel: Hinweis für genau diese Adresse (web/leiste.js) und Meldungen für die Status-Seite (holt die Messung bei GitHub ab)
+  if (req.method === 'GET' && path === '/api/site/hinweis') return send(res, 200, hint(host === new URL(PUBLIC_URL).hostname ? 'team' : Object.entries(SUB).find(([, u]) => new URL(u).hostname === host)?.[0]));
+  if (req.method === 'GET' && path === '/api/site/meldungen') return send(res, 200, publicNotes());
+
   // WebDAV (Drive im Explorer): Windows fragt vor der Anmeldung mit OPTIONS, welche Methoden es gibt
   if (req.method === 'OPTIONS') {
     res.writeHead(200, { ...HEADERS, DAV: '1, 2', 'MS-Author-Via': 'DAV', Allow: DAV_METHODS, 'Content-Length': 0 });
@@ -758,11 +763,11 @@ export async function handle(req, res, client, guild) {
       return res.end(previews.get(m.id) ?? '<p>Keine Vorschau.</p>');
     }
     const members = async () => (await allMembers(guild)).list ?? [...guild.members.cache.values()];
-    const urls = { website: SITE, shop: SUB.shop ?? (APEX ? `https://shop.${APEX}` : `${PUBLIC_URL}/shop`), market: APEX ? `https://marketplace.${APEX}` : null, verwaltung: SUB.verwaltung ?? `${PUBLIC_URL}/verwaltung` };
+    const urls = { website: SITE, shop: SUB.shop ?? (APEX ? `https://shop.${APEX}` : `${PUBLIC_URL}/shop`), market: APEX ? `https://marketplace.${APEX}` : null, verwaltung: SUB.verwaltung ?? `${PUBLIC_URL}/verwaltung`, partner: SUB.partner ?? (APEX ? `https://partner.${APEX}` : PUBLIC_URL) };
     const [code, out] = await websitesApi(req.method, sub, req.method === 'POST' ? await jsonBody(req, /^addons\/\w+\/paket$/.test(sub) && canSite(m, 'addons', true) ? 6_000_000 : /^addons\/\w+\/icon$/.test(sub) ? 450_000 : 60_000) : {}, m, { client, guild, members, urls, mailbox: previews });
     return send(res, code, out);
   }
-  if (path === '/api/site/inhalte' && req.method === 'GET') return send(res, 200, await publicSite()); // geänderte Texte für den Container von ayvo-home.eu
+  if (path === '/api/site/inhalte' && req.method === 'GET') return send(res, 200, await publicSite(url.searchParams.get('seite') === 'partner')); // geänderte Texte für die Container von ayvo-home.eu und partner.
   if (path.startsWith('/api/meet/')) { // Ayvo Meet: Räume. Gäste brauchen kein Konto, Anlegen darf nur das Team
     if (!meetEnabled()) return send(res, 503, { error: 'Meet ist nicht eingerichtet.' });
     const m = await memberOf(req, guild);

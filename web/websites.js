@@ -1,5 +1,5 @@
 'use strict';
-// Panel für Shop, Website und Marketplace. Rechte prüft der Server bei jeder Anfrage (src/websites.js), hier wird nur ausgeblendet.
+// Panel für alle Ayvo-Websites. Rechte prüft der Server bei jeder Anfrage (src/websites.js), hier wird nur ausgeblendet.
 const ICONS = {
   login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
@@ -20,6 +20,9 @@ const ICONS = {
   log: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3.5 2"/>',
 };
 ICONS.market = ICONS.site;
+ICONS.partner = '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>';
+ICONS.status = '<path d="M3 12h4l3 8 4-16 3 8h4"/>';
+ICONS.hints = '<path d="M3 11v2a1 1 0 0 0 1 1h3l8 5V5L7 10H4a1 1 0 0 0-1 1z"/><path d="M18.5 9a4 4 0 0 1 0 6"/>';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ico = (n) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -33,8 +36,9 @@ const AREA = { // Reihenfolge und Gruppen wie in der Seitenleiste
   orders: ['Shop', 'Bestellungen', 'Was gekauft wurde und wo es gerade steht'], products: ['Shop', 'Produkte', 'Namen, Preise und Bestand'], messages: ['Shop', 'Nachrichten', 'Aus dem Kontaktformular im Shop'], discounts: ['Shop', 'Rabattcodes', 'Codes für die Kasse'], shop: ['Shop', 'Shop-Status', 'Offen, geschlossen oder Wartung'],
   texts: ['Website', 'Texte und Seiten', 'Text antippen, ändern, speichern'], waitlist: ['Website', 'Warteliste', 'Einträge und Newsletter'], support: ['Website', 'Support', 'Anfragen über das Formular auf der Website'], legal: ['Website', 'Rechtstexte', 'Impressum, Datenschutz und AGB'], site: ['Website', 'Einstellungen', 'Kontakt, Ziel der Warteliste und Hinweisleiste'],
   addons: ['Marketplace', 'Add-ons', 'Was im Marketplace steht'], market: ['Marketplace', 'Einstellungen', 'Startseite und Wartung'],
+  partner: ['Weitere Websites', 'Partner-Seite', 'Texte und Konditionen auf der Partner-Seite'], status: ['Weitere Websites', 'Status-Meldungen', 'Störungen und Wartung auf der Status-Seite'], hints: ['Weitere Websites', 'Hinweise', 'Eine kurze Nachricht auf einzelnen Websites'],
 };
-const DOT = { Shop: 'green', Website: 'orange', Marketplace: 'violet' };
+const DOT = { Shop: 'green', Website: 'orange', Marketplace: 'violet', 'Weitere Websites': 'blue' };
 let me, cur = '', turn = 0;
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3600); }
@@ -95,7 +99,8 @@ const PANES = {
     const k = o.market ?? {};
     el.innerHTML = `<div class="ws-sites">${site('Shop', s.error ? 'Keine Verbindung' : s.maintenance ? 'Wartung ist an' : s.ordersOpen ? 'Nimmt Bestellungen an' : 'Bestellungen sind geschlossen', o.urls.shop, link(s, 'Der Shop', 'in <code>/opt/ayvo-shop/.env</code> eintragen und den Shop neu starten.') || (o.shop ? `${n('orders', 'Neue Bestellungen', num(s.newOrders), s.newOrders > 0)}${n('orders', 'Bestellwert gesamt', eur(s.volume))}${n('messages', 'Ungelesene Nachrichten', num(s.unread), s.unread > 0)}${n('products', 'Produkte im Shop', num(s.published))}${n('shop', 'Shop-Status', s.maintenance ? 'Wartung' : s.ordersOpen ? 'Offen' : 'Zu')}` + (a.discounts && !a.orders ? n('discounts', 'Rabattcodes', 'Ansehen') : '') : ''))}
       ${site('Website', 'ayvo-home.eu', o.urls.website, `${n('waitlist', `Warteliste, Ziel ${num(o.waitlist?.goal)}`, num(o.waitlist?.count))}${n('support', 'Offene Anfragen', num(o.support), o.support > 0)}${n('texts', 'Texte und Seiten', 'Ändern')}${n('legal', 'Rechtstexte', 'Ansehen')}${!a.waitlist && !a.support && !a.texts ? n('site', 'Einstellungen', 'Öffnen') : ''}`)}
-      ${site('Marketplace', k.error ? 'Keine Verbindung' : k.wartung ? 'Wartung ist an' : 'Ist offen', o.urls.market, link(k, 'Der Marketplace', 'in <code>/opt/ayvo/sites/marketplace.env</code> eintragen und die Domain in der Server-Verwaltung aktualisieren.') || (o.market ? `${n('addons', 'Sichtbare Add-ons', num(k.live))}${n('addons', 'Entwürfe', num(k.entwurf))}${n('addons', 'Downloads', num(k.downloads))}${n('market', 'Marketplace', k.wartung ? 'Wartung' : 'Offen')}` : ''))}</div>
+      ${site('Marketplace', k.error ? 'Keine Verbindung' : k.wartung ? 'Wartung ist an' : 'Ist offen', o.urls.market, link(k, 'Der Marketplace', 'in <code>/opt/ayvo/sites/marketplace.env</code> eintragen und die Domain in der Server-Verwaltung aktualisieren.') || (o.market ? `${n('addons', 'Sichtbare Add-ons', num(k.live))}${n('addons', 'Entwürfe', num(k.entwurf))}${n('addons', 'Downloads', num(k.downloads))}${n('market', 'Marketplace', k.wartung ? 'Wartung' : 'Offen')}` : ''))}
+      ${site('Weitere Websites', 'Partner, Status und Panels', null, `${n('partner', 'Partner-Seite', 'Ändern')}${n('status', 'Laufende Meldungen', num(o.status), o.status > 0)}${n('hints', 'Sichtbare Hinweise', num(o.hints))}`)}</div>
       ${o.log.length ? `<div class="vw-block"><h2>Zuletzt geändert</h2>${logList(o.log)}</div>` : ''}`;
   },
   async orders(el, arg, go) {
@@ -150,6 +155,33 @@ const PANES = {
   },
   texts: (el, arg, go) => pages('texts', el, arg, go),
   legal: (el, arg, go) => pages('legal', el, arg, go),
+  partner: (el, arg, go) => pages('partner', el, arg, go),
+  async status(el, arg, go) {
+    const d = await go('status'), rw = mayWrite(), cls = { erledigt: 'st-on', geplant: 'st-info' };
+    const edit = (n) => {
+      const { f, d: box } = dialog(`<h2 id="dlg-title">${n ? 'Meldung fortführen' : 'Neue Meldung'}</h2>${field('Titel', 'titel', n?.titel, 'maxlength="120" placeholder="Zahlungen im Shop schlagen fehl"')}${select('Stand', 'stand', n?.stand ?? 'pruefung', d.stands)}${area(n ? 'Was hat sich getan?' : 'Was ist los?', 'text', '', 'rows="4" maxlength="600"')}
+        <span class="vw-err" role="alert"></span><div class="ws-foot">${n ? '<button class="btn btn-danger" type="button" data-del>Löschen</button>' : ''}<button class="btn" type="button" data-close>Abbrechen</button><button class="btn btn-primary" type="submit">Veröffentlichen</button></div>`);
+      onSave(f, (v) => call(n ? `status/${n.id}` : 'status', { titel: v.titel.value, stand: v.stand.value, text: v.text.value }), () => { box.close(); return open('status'); });
+      $('[data-del]', f)?.addEventListener('click', async () => { box.close(); if (await ask('Meldung löschen?', `„${esc(n.titel)}“ verschwindet von der Status-Seite. Ist die Störung vorbei, setz den Stand besser auf „Erledigt“.`, 'Löschen')) { try { await call(`status/${n.id}/delete`, { titel: n.titel }); toast('Gelöscht.'); open('status'); } catch (e) { toast(e.message); } } });
+    };
+    if (rw) act('Neue Meldung', () => edit());
+    el.innerHTML = `<p class="muted small">Eine Meldung steht nach ${d.fast ? 'etwa zwei' : 'höchstens zehn'} Minuten auf der Status-Seite und bleibt dort auch bei einem Ausfall des Servers sichtbar. Erledigte verschwinden nach drei Tagen. Ob ein Dienst läuft, misst die Seite selbst.</p>
+      ${d.list.length ? d.list.map((n, i) => `<article class="ws-card"><div class="ws-switch"><div><h2>${esc(n.titel)}</h2><p>Zuletzt ${when(n.schritte.at(-1).zeit)}</p></div><span class="st ${cls[n.stand] ?? 'st-warn'}">${esc(d.stands[n.stand])}</span></div><ul class="hist">${[...n.schritte].reverse().map((s) => `<li>${esc(s.text)}<br><small>${when(s.zeit)}</small></li>`).join('')}</ul>${rw ? `<div class="ws-act"><button class="btn" type="button" data-i="${i}" aria-label="${esc(n.titel)} fortführen">Fortführen</button></div>` : ''}</article>`).join('') : empty('Keine Meldungen', 'Schreib eine, wenn etwas gestört ist oder eine Wartung ansteht.')}`;
+    for (const b of $$('[data-i]', el)) b.addEventListener('click', () => edit(d.list[b.dataset.i]));
+  },
+  async hints(el, arg, go) {
+    const { list } = await go('hints'), rw = mayWrite();
+    const edit = (x) => {
+      const { f, d: box } = dialog(`<h2 id="dlg-title">${x?.text ? `Hinweis auf ${x.name}` : 'Neuer Hinweis'}</h2>${field('Text', 'text', x?.text, 'maxlength="160" placeholder="Heute ab 20 Uhr kurze Wartung"')}${field('Link, wenn man mehr lesen soll', 'link', x?.link, 'maxlength="200" placeholder="https://"')}
+        <fieldset class="ws-checks"><legend>Wo soll er stehen?</legend>${list.map((h) => `<label><input type="checkbox" name="s-${h.id}" ${h.id === x?.id ? 'checked' : ''}>${esc(h.name)}</label>`).join('')}</fieldset>
+        <span class="vw-err" role="alert"></span><div class="ws-foot"><button class="btn" type="button" data-close>Abbrechen</button><button class="btn btn-primary" type="submit">Anzeigen</button></div>`);
+      onSave(f, (v) => { if (!v.text.value.trim()) throw new Error('Schreib einen Text für den Hinweis.'); return call('hints', { text: v.text.value, link: v.link.value, sites: list.filter((h) => v[`s-${h.id}`].checked).map((h) => h.id) }); }, () => { box.close(); return open('hints'); });
+    };
+    if (rw) act('Neuer Hinweis', () => edit());
+    el.innerHTML = `<p class="muted small">Besucher sehen den Hinweis beim nächsten Laden der Seite und können ihn in den Panels schließen. Shop, Website und Marketplace haben ihre eigene Leiste unter „Shop-Status“ und „Einstellungen“.</p><ul class="ws-list">${list.map((h, i) => `<li><div class="ws-main"><strong>${esc(h.name)}</strong><span>${h.text ? `${esc(h.text)}${h.link ? ` (${esc(h.link)})` : ''}` : 'Kein Hinweis'}</span></div><div class="ws-side">${h.text ? '<span class="st st-on">Sichtbar</span>' : ''}${rw ? `<button class="btn" type="button" data-i="${i}" aria-label="Hinweis auf ${esc(h.name)} ${h.text ? 'ändern' : 'setzen'}">${h.text ? 'Ändern' : 'Setzen'}</button>${h.text ? `<button class="btn" type="button" data-off="${h.id}" aria-label="Hinweis auf ${esc(h.name)} ausblenden">Ausblenden</button>` : ''}` : ''}</div></li>`).join('')}</ul>`;
+    for (const b of $$('[data-i]', el)) b.addEventListener('click', () => edit(list[b.dataset.i]));
+    for (const b of $$('[data-off]', el)) b.addEventListener('click', () => busy(b, async () => { await call('hints', { sites: [b.dataset.off], text: '' }); toast('Ausgeblendet.'); await open('hints'); }));
+  },
   async waitlist(el, arg, go) {
     const w = await go('waitlist'), pct = Math.min(100, Math.round((w.count / w.goal) * 100)), max = Math.max(1, ...w.days.map((d) => d.n)), rw = mayWrite();
     el.innerHTML = `<div class="ws-card"><p class="muted small">Bestätigte Einträge</p><p class="wl-big"><strong>${num(w.count)}</strong><span>von ${num(w.goal)}</span></p><div class="wl-bar" role="img" aria-label="${pct} Prozent des Ziels"><i data-w="${pct}"></i></div>
@@ -279,7 +311,7 @@ async function ticket(el, id, go) {
 }
 async function pages(kind, el, arg, go) {
   const d = await go(arg ? `${kind}/${arg}` : kind), rw = mayWrite(), url = d.pages.find((p) => p.id === d.page).url;
-  el.innerHTML = `<div class="ws-tools"><div class="vw-filter" role="group" aria-label="Seite wählen">${d.pages.map((p) => `<button type="button" data-go="${kind}" data-id="${p.id}" aria-pressed="${p.id === d.page}">${p.name}</button>`).join('')}</div>${/^https?:/.test(url) ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Seite ansehen${ico('open')}</a>` : ''}</div>
+  el.innerHTML = `<div class="ws-tools">${d.pages.length < 2 ? '' : `<div class="vw-filter" role="group" aria-label="Seite wählen">${d.pages.map((p) => `<button type="button" data-go="${kind}" data-id="${p.id}" aria-pressed="${p.id === d.page}">${p.name}</button>`).join('')}</div>`}${/^https?:/.test(url) ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Seite ansehen${ico('open')}</a>` : ''}</div>
     <p class="muted small">${kind === 'legal' ? 'Rechtstexte vor größeren Änderungen prüfen lassen. ' : ''}<code>**fett**</code> und <code>[Text](https://…)</code> gehen in jedem Feld. Änderungen stehen nach höchstens einer Minute auf der Website.</p>
     <div class="ws-list">${d.blocks.map((b, i) => `<div class="ws-text ${/Über|titel/.test(b.kind) ? 'head' : ''}" data-i="${i}"><label for="b-${i}">${b.kind}</label><textarea id="b-${i}" rows="1" ${rw ? '' : 'readonly'}>${esc(b.text)}</textarea>${b.changed ? '<span class="st st-info">Geändert</span>' : '<span></span>'}<div class="ws-save" ${b.changed && rw ? '' : 'hidden'}><button class="btn btn-primary" type="button" data-b="save" hidden>Speichern</button><button class="btn" type="button" data-b="undo" hidden>Verwerfen</button>${b.changed ? '<button class="btn" type="button" data-b="reset">Original wiederherstellen</button>' : ''}<span class="vw-err" role="alert"></span></div></div>`).join('')}</div>`;
   const grow = (t) => { if (CSS.supports('field-sizing', 'content')) return; t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
@@ -306,7 +338,7 @@ async function pages(kind, el, arg, go) {
 }
 
 // ---------- Rahmen ----------
-const TOP = { overview: ['Übersicht', 'Shop, Website und Marketplace auf einen Blick'], access: ['Zugriff', 'Wer hier was sehen und ändern darf'], log: ['Protokoll', 'Wer hier was geändert hat'] };
+const TOP = { overview: ['Übersicht', 'Alle Websites auf einen Blick'], access: ['Zugriff', 'Wer hier was sehen und ändern darf'], log: ['Protokoll', 'Wer hier was geändert hat'] };
 function act(label, fn) { const b = document.createElement('button'); b.className = 'btn btn-primary'; b.type = 'button'; b.innerHTML = `${ico('plus')}${label}`; b.addEventListener('click', fn); $('#page-act').replaceChildren(b); }
 const navOpen = (on) => { $('.shell').classList.toggle('nav-open', on); $('#nav-toggle').setAttribute('aria-expanded', String(on)); };
 const allowed = (p) => p === 'overview' || (['access', 'log'].includes(p) ? me.admin : !!me.areas[p]);

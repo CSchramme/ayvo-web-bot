@@ -11,7 +11,11 @@ export async function triggerCheck(token, ask = fetch) {
     return [401, 403, 404].includes(r.status) ? `GitHub lehnt den Schlüssel ab (${r.status}). Er braucht Actions: Read and write für ayvohome/ayvo-status und darf nicht abgelaufen sein.` : `GitHub antwortet mit ${r.status}.`;
   } catch { return 'GitHub ist nicht erreichbar.'; }
 }
-export function startStatusTrigger(token = process.env.STATUS_GITHUB_TOKEN?.trim()) {
+const TOKEN = () => process.env.STATUS_GITHUB_TOKEN?.trim();
+export const canPoke = () => !!TOKEN();
+/** Sofort messen, zum Beispiel nach einer neuen Meldung. Ohne Schlüssel holt GitHub sie bei der nächsten Messung. */
+export const pokeStatus = () => { if (TOKEN()) triggerCheck(TOKEN()).then((err) => err && console.log(`Status-Messung: ${err}`)); };
+export function startStatusTrigger(token = TOKEN()) {
   if (!token) return;
   let last;
   const run = async () => { // nur Änderungen ins Protokoll, nicht alle 5 Minuten dieselbe Zeile

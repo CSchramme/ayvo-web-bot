@@ -14,6 +14,7 @@ export const PAGES = {
   impressum: { name: 'Impressum', path: '/impressum', area: 'legal' },
   datenschutz: { name: 'Datenschutz', path: '/datenschutz', area: 'legal' },
   agb: { name: 'AGB', path: '/agb', area: 'legal' },
+  partner: { name: 'Partner-Seite', path: '/', area: 'partner' }, // eigene Domain partner.<domain>
 };
 const KIND = { h1: 'Überschrift', h2: 'Überschrift', h3: 'Zwischentitel', h4: 'Zwischentitel', p: 'Text', li: 'Listenpunkt', a: 'Knopf', summary: 'Frage' };
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -74,20 +75,22 @@ export async function setText(page, key, text) {
 }
 
 export const notice = () => state.siteNotice;
+export const linkOk = (l) => /^(https:\/\/|\/(?!\/))[^\s"'<>\\]*$/.test(l);
 export function setNotice({ on, text, link }) {
   const t = String(text ?? '').replace(/\s+/g, ' ').trim(), l = String(link ?? '').trim();
   if (t.length > 160 || (on && !t)) return 'Die Hinweisleiste braucht 1 bis 160 Zeichen.';
-  if (l && !/^(https:\/\/|\/(?!\/))[^\s"'<>\\]*$/.test(l)) return 'Der Link beginnt mit https:// oder /.';
+  if (l && !linkOk(l)) return 'Der Link beginnt mit https:// oder /.';
   state.siteNotice = { on: !!on, text: t, link: l };
   save();
   return null;
 }
-export const noticeHtml = () => { const n = state.siteNotice; return !n.on ? '' : n.link ? `<a class="hinweis" href="${esc(n.link)}">${esc(n.text)}</a>` : `<p class="hinweis">${esc(n.text)}</p>`; };
+export const noticeOf = (n) => (!n.on ? '' : n.link ? `<a class="hinweis" href="${esc(n.link)}">${esc(n.text)}</a>` : `<p class="hinweis">${esc(n.text)}</p>`);
+export const noticeHtml = () => noticeOf(state.siteNotice);
 
-/** Fertige Seiten für den Container von ayvo-home.eu: nur Seiten mit Änderungen, als Liste „Stelle -> neues HTML“. Alles davon ist ohnehin öffentlich. */
-export async function publicTexts() {
+/** Fertige Seiten für die Container von ayvo-home.eu und partner.<domain>: nur Seiten mit Änderungen, als Liste „Stelle -> neues HTML“. Alles davon ist ohnehin öffentlich. */
+export async function publicTexts(partner = false) {
   const pages = {};
-  for (const page of Object.keys(PAGES)) {
+  for (const page of Object.keys(PAGES).filter((p) => (p === 'partner') === partner)) {
     const own = state.siteTexts[page] ?? {};
     if (Object.keys(own).length) pages[`${page}.html`] = blocks(await source(page)).filter((b) => own[b.key]).map((b) => ({ tag: b.tag, from: b.from, n: b.n, to: own[b.key] }));
   }
