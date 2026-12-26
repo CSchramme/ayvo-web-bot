@@ -163,7 +163,7 @@ export function teamLinksPanel() {
   const links = [
     ['Team-Panel', webUrl('/'), 'status', 'Tickets, Bewerbungen, Team, Updates, AutoMod'],
     ['Entwickler-Dashboard', dev, 'chip', 'Aufgaben und wer woran arbeitet'],
-    ...(drive ? [['Drive', drive, 'display', 'Dateien des Teams']] : []),
+    ...(drive ? [['Drive', drive, 'display', 'Alte Dateien ansehen und herunterladen, nichts Neues mehr']] : []),
     ['Website', webUrl('/mitmachen'), 'community', 'Öffentliche Seite des Teams, ohne Anmeldung'],
     ['Erste Schritte', webUrl('/erste-schritte'), 'pfeil', 'Für Neue im Team: erste Woche, Werkzeuge, Tickets'],
     ['Wer macht was', webUrl('/befehle'), 'info', 'Zuständigkeiten und alle Bot-Befehle'],

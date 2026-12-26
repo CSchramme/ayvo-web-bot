@@ -4,7 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
-import { DIR, MAX_FILE, driveApi, newId, quotaOf, storeBody, usedBy } from './drive.js';
+import { DIR, MAX_FILE, driveApi, driveLocked, newId, quotaOf, storeBody, usedBy } from './drive.js';
 import { save, state } from './ui.js';
 
 const xml = (s) => String(s).replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -59,6 +59,9 @@ export async function davHandle(req, res, me, path, headers, base) {
   const segs = segments(path);
   const at = segs && resolve(me.id, segs);
   if (!segs) return done(400);
+  // Nur lesen: LOCK ablehnen, damit Office und Windows die Datei gleich schreibgeschützt öffnen und nicht erst beim Speichern scheitern
+  const locked = driveLocked();
+  if (locked && ['PUT', 'MKCOL', 'MOVE', 'COPY', 'LOCK', 'PROPPATCH'].includes(req.method)) return done(403, { Connection: 'close' });
   const href = (s, folder) => `/dav/${s.map(encodeURIComponent).join('/')}${folder && s.length ? '/' : ''}`;
 
   switch (req.method) {
@@ -68,7 +71,7 @@ export async function davHandle(req, res, me, path, headers, base) {
       if (at.kind === 'file') return multi(entry(href(segs), at.name, D.files[at.id], false));
       // Wurzel: belegter und freier Platz, damit der Explorer die Speicheranzeige zeigt
       let out = at.kind === 'root'
-        ? entry(href(segs, true), 'AYVO Drive', null, true).replace('</D:prop>', `<D:quota-used-bytes>${usedBy(me.id)}</D:quota-used-bytes><D:quota-available-bytes>${Math.max(0, quotaOf(me.id) - usedBy(me.id))}</D:quota-available-bytes></D:prop>`)
+        ? entry(href(segs, true), 'AYVO Drive', null, true).replace('</D:prop>', `<D:quota-used-bytes>${usedBy(me.id)}</D:quota-used-bytes><D:quota-available-bytes>${locked ? 0 : Math.max(0, quotaOf(me.id) - usedBy(me.id))}</D:quota-available-bytes></D:prop>`)
         : entry(href(segs, true), at.name, D.folders[at.id], true);
       if (req.headers.depth !== '0') {
         for (const f of Object.values(D.folders)) if (f.owner === me.id && f.parent === at.id) out += entry(href([...segs, f.name], true), f.name, f, true);

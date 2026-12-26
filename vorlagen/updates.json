@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-drive-lesen-2026-12-26",
+    "title": "Team-Update: Der Drive nimmt nichts Neues mehr an",
+    "version": "Team-Update 26.12.2026",
+    "new": "",
+    "improved": "Eure Dateien im **Drive** bleiben da: ansehen, herunterladen, freigeben und löschen geht weiter. Bestehende Freigabe-Links funktionieren auch weiter\n**Bitte ladet herunter, was ihr behalten möchtet**, und löscht, was ihr nicht mehr braucht",
+    "fixed": "",
+    "removed": "Hochladen, neue Dateien und Ordner, Bearbeiten, Umbenennen und Verschieben im Drive. Das gilt auch für das Laufwerk **AYVO Drive** in der Windows-App"
+  },
+  {
     "id": "team-tickets-bot-2026-12-26",
     "title": "Team-Update: Tickets beantwortet zuerst der Bot",
     "version": "Team-Update 26.12.2026",

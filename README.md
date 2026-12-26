@@ -477,6 +477,8 @@ Auf dem Handy öffnet der Knopf links oben (drei Striche) die Seitenleiste als M
 
 ## Drive
 
+**Nur noch lesen:** Der Drive nimmt nichts Neues mehr an. Ansehen, Herunterladen, Freigeben und Löschen geht weiter, im Panel, auf drive. und im Windows-Laufwerk. `DRIVE_WRITE=1` in der `.env` und ein Neustart erlauben das Schreiben wieder; der Rest dieses Abschnitts beschreibt diesen vollen Umfang.
+
 Jede Person im Team hat eigenen Speicher, Standard 5 GB (`DRIVE_DEFAULT_GB`), Founder und Discord Manager stellen ihn pro Person ein. Dateien liegen auf dem Bot-Server unter `data/drive` (nicht im Git, beim Hoster mitsichern). Eine Datei höchstens 2 GB. Dateien über 32 MB lädt das Panel in Stücken hoch (`X-Total`, `X-Offset`, `X-Upload`), weil der nginx des Hosters vor dem Bot nur Anfragen bis etwa 60 MB annimmt (darüber Fehler 413). **Freigeben** erzeugt einen dauerhaften Link `/d/...`, der ohne Anmeldung lädt, bis die Freigabe aufgehoben oder die Datei gelöscht wird. Downloads kommen immer als Anhang, nie im Browser geöffnet.
 
 ## Subdomains developers. und drive.

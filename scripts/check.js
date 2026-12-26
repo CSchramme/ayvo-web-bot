@@ -296,6 +296,8 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   const { createServer } = await import('node:http');
   const { davHandle } = await import('../src/dav.js');
   const { desktopCode, takeCode } = await import('../src/desktop.js');
+  const writeBefore = process.env.DRIVE_WRITE;
+  process.env.DRIVE_WRITE = '1'; // voller Umfang, die Sperre wird danach geprüft
   const owner = `dav${Date.now()}`; // eigene Ablage je Lauf, falls data/ noch Reste hat
   const c = desktopCode('42');
   assert.equal(takeCode(c), '42');
@@ -326,6 +328,21 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.equal((await dav('DELETE', '/Projekte%20A')).status, 204);
   assert.equal((await dav('GET', '/Projekte%20A/N%C3%BCtz.txt')).status, 404);
   assert.deepEqual(Object.values(state.drive.files).filter((f) => f.owner === owner).map((f) => f.name), ['Kopie.txt']);
+  // Nur lesen: nichts Neues und keine Änderung, auch nicht über das Laufwerk. Lesen, Freigeben und Löschen gehen weiter
+  delete process.env.DRIVE_WRITE;
+  const { driveApi, driveUpload } = await import('../src/drive.js');
+  const snap = () => JSON.stringify([state.drive.files, state.drive.folders]);
+  const fixed = snap(), kopie = Object.keys(state.drive.files).find((k) => state.drive.files[k].owner === owner);
+  for (const [m, p, init] of [['PUT', '/Neu.txt', { body: 'x' }], ['PUT', '/Kopie.txt', { body: 'x' }], ['MKCOL', '/Neu'], ['LOCK', '/Kopie.txt', { body: '' }],
+    ['MOVE', '/Kopie.txt', { headers: { Destination: `${B}/B.txt` } }], ['COPY', '/Kopie.txt', { headers: { Destination: `${B}/B.txt` } }]]) assert.equal((await dav(m, p, init)).status, 403, `${m} trotz Sperre`);
+  for (const [k, a, b] of [[null, 'folder', { name: 'N' }], [null, 'newfile', { name: 'N' }], [kopie, 'rename', { name: 'N' }], [kopie, 'move', { folder: null }], [kopie, 'save', { text: 'x' }]]) assert.equal((await driveApi('POST', k, a, b, { id: owner }, 'http://x'))[0], 403, `${a} trotz Sperre`);
+  assert.equal((await driveUpload({ headers: {} }, { id: owner }, 'http://x'))[0], 403, 'Upload trotz Sperre');
+  assert.equal(snap(), fixed, 'Sperre hat etwas verändert');
+  assert.equal(await (await dav('GET', '/Kopie.txt')).text(), 'Hallo Welt', 'Lesen trotz Sperre');
+  assert.equal((await driveApi('GET', null, undefined, {}, { id: owner }, 'http://x'))[1].locked, true);
+  assert.ok((await driveApi('POST', kopie, 'share', { on: true }, { id: owner }, 'http://x'))[1].share);
+  assert.equal((await dav('DELETE', '/Kopie.txt')).status, 204, 'Löschen trotz Sperre');
+  if (writeBefore !== undefined) process.env.DRIVE_WRITE = writeBefore;
   srv.close();
 
   // Ganzer Weg über den Webserver: App-Schlüssel als Basic-Passwort (fing einmal einen Absturz in web.js nicht ab)

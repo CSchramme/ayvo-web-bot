@@ -15,6 +15,9 @@ export const DIR = new URL('../data/drive/', import.meta.url);
 const GB = 1024 ** 3;
 export const DEFAULT_GB = Number(process.env.DRIVE_DEFAULT_GB) || 5;
 export const MAX_FILE = 2 * GB; // eine Datei höchstens 2 GB
+// Der Drive wird abgeschafft: nur noch ansehen, herunterladen, freigeben und löschen. DRIVE_WRITE=1 in der .env erlaubt das Schreiben wieder.
+export const driveLocked = () => process.env.DRIVE_WRITE !== '1';
+const LOCKED = [403, { error: 'Der Drive nimmt nichts Neues mehr an. Herunterladen, freigeben und löschen geht weiter.' }];
 const MAX_TEXT = 1024 ** 2; // im Editor höchstens 1 MB, größere Dateien nur herunterladen
 // files: id -> { owner, name, size, at, share, folder }; folders: id -> { owner, name, parent, at }; quota: userId -> GB
 state.drive ??= { files: {}, quota: {} };
@@ -32,6 +35,7 @@ const ownFolder = (uid, id) => id == null || id === '' ? null : state.drive.fold
 
 /** POST /api/drive/upload: Datei roh im Body, Name im Header X-File-Name (URL-kodiert), Ziel-Ordner in X-Folder. */
 export async function driveUpload(req, me, base) {
+  if (driveLocked()) return LOCKED;
   const name = cleanName(decodeURIComponent(String(req.headers['x-file-name'] ?? '')));
   const folder = ownFolder(me.id, req.headers['x-folder']);
   const len = Number(req.headers['content-length']);
@@ -148,9 +152,10 @@ export async function driveApi(method, id, action, body, me, base) {
   if (method === 'GET') {
     const files = Object.entries(D.files).filter(([, f]) => f.owner === me.id).map(([fid, f]) => fileView(fid, f, base));
     const folders = Object.entries(D.folders).filter(([, f]) => f.owner === me.id).map(([fid, f]) => ({ id: fid, name: f.name, parent: f.parent, at: f.at }));
-    return [200, { used: usedBy(me.id), quota: quotaOf(me.id), files, folders }];
+    return [200, { used: usedBy(me.id), quota: quotaOf(me.id), locked: driveLocked(), files, folders }];
   }
   if (method !== 'POST') return [405, { error: 'Nicht erlaubt' }];
+  if (driveLocked() && !['share', 'delete'].includes(action)) return LOCKED;
 
   if (action === 'folder') {
     const name = cleanName(body.name);
@@ -241,7 +246,7 @@ export async function storageApi(method, body, guild, me, people) {
     const disk = await statfs(new URL('..', DIR)).catch(() => null);
     const ids = new Set([...people.map((m) => m.id), ...Object.keys(state.drive.quota), ...Object.values(state.drive.files).map((f) => f.owner)]);
     return [200, {
-      defaultGb: DEFAULT_GB,
+      defaultGb: DEFAULT_GB, locked: driveLocked(),
       used: Object.values(state.drive.files).reduce((s, f) => s + f.size, 0),
       diskFree: disk ? disk.bavail * disk.bsize : null,
       list: [...ids].map((uid) => {
