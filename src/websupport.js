@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { ImapFlow } from 'imapflow';
 import nodemailer from 'nodemailer';
 import { simpleParser } from 'mailparser';
-import { limited, seal, unseal } from './mail.js';
+import { limited, pause, paused, resume, seal, unseal } from './mail.js';
 import { plainBody, render } from './mailhtml.js';
 import { card, save, state } from './ui.js';
 
@@ -123,11 +123,12 @@ async function handle(client, parsed) {
 let polling = false;
 /** Neue Mails aus dem Support-Postfach ins passende Ticket holen. Läuft alle 60 Sekunden, nie doppelt. */
 export async function pollInbox(client) {
-  if (polling || !supportMailEnabled()) return;
+  if (polling || !supportMailEnabled() || paused('server') || paused('support')) return;
   polling = true;
   const imap = new ImapFlow({ host: IMAP.host, port: IMAP.port, secure: IMAP.port === 993, auth: { user: USER, pass: PASS }, logger: false });
   try {
     await imap.connect();
+    resume('server'); resume('support');
     const lock = await imap.getMailboxLock('INBOX');
     try {
       const uids = await imap.search({ seen: false }, { uid: true });
@@ -139,7 +140,7 @@ export async function pollInbox(client) {
         await imap.messageFlagsAdd(uid, ['\\Seen'], { uid: true }).catch(() => {}); // auch bei Fehler als gelesen, sonst hängt dieselbe Mail jede Minute
       }
     } finally { lock.release(); }
-  } catch (err) { console.error('[websupport] Postfach:', err.message); } finally { await imap.logout().catch(() => imap.close()); polling = false; }
+  } catch (err) { console.error('[websupport] Postfach:', err.message); pause(err.authenticationFailed ? 'support' : 'server'); } finally { await imap.logout().catch(() => imap.close()); polling = false; }
 }
 export function startInbox(client) {
   if (!supportMailEnabled()) { console.log('Online-Support per Mail: aus, SUPPORT_PASS (und MAIL_IMAP_HOST) fehlt in der .env'); return; }

@@ -256,13 +256,26 @@ async function adminApi(method, sub, b, team) {
   return view();
 }
 
+// ---------- Pause bei Störungen ----------
+// Weist der Mail-Server uns ab, fragt der Bot immer seltener nach (2, 4, 8 ... höchstens 30 Minuten). Ständiges Anklopfen und falsche
+// Passwörter im Minutentakt führen beim Anbieter sonst zu einer Sperre. Schlüssel: 'server' (nicht erreichbar) oder das Konto (Passwort falsch).
+const pauses = new Map(); // Schlüssel -> { n, until }
+export const paused = (key, now = Date.now()) => (pauses.get(key)?.until ?? 0) > now;
+export function pause(key, now = Date.now()) {
+  const n = Math.min(5, (pauses.get(key)?.n ?? 0) + 1);
+  pauses.set(key, { n, until: now + Math.min(30, 2 ** n) * 60_000 - 5_000 });
+}
+export const resume = (key) => pauses.delete(key);
+
 // ---------- Neue Mails für die Benachrichtigungen ----------
 // shortcut: Feed nur im Speicher und Abruf jede Minute; nach einem Neustart meldet er nur, was danach ankommt. IMAP IDLE, wenn es schneller gehen soll.
 const FEED = []; // { key, at, owners, title, body, q }
 const lastUid = {}; // Konto -> höchste bekannte UID im Posteingang
 /** Neue Mails seit dem letzten Abruf merken (beim ersten Abruf je Konto nur den Stand). */
 export async function pollMail(accounts = state.mail.accounts, open = imap, now = Date.now()) {
+  if (paused('server', now)) return;
   for (const [id, acc] of Object.entries(accounts)) {
+    if (paused(id, now)) continue;
     try {
       await open(acc, async (client) => {
         const lock = await client.getMailboxLock('INBOX', { readOnly: true });
@@ -279,7 +292,12 @@ export async function pollMail(accounts = state.mail.accounts, open = imap, now 
           lastUid[id] = next - 1;
         } finally { lock.release(); }
       });
-    } catch (err) { failed(err); }
+      resume('server'); resume(id);
+    } catch (err) {
+      failed(err);
+      if (err.authenticationFailed) pause(id, now);
+      else if (['ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'ENOTFOUND', 'CONNECT_TIMEOUT'].includes(err.code)) { pause('server', now); break; } // die anderen Konten scheitern genauso
+    }
   }
   FEED.splice(0, Math.max(0, FEED.length - 300));
 }

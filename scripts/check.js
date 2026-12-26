@@ -567,6 +567,40 @@ for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
   assert.deepEqual(feed.map((i) => [i.key, i.body, i.q]), [['mtest:5', 'Max: Hallo', 'acc=test&uid=5']], 'neue Mail fehlt oder gelesene gemeldet');
   assert.equal(mailFeed(other, 0).length, 0, 'fremde Mail im Feed');
   assert.equal(mailFeed(owner, 2000).length, 0, 'since wird nicht beachtet');
+  // Störung: nach einer Abweisung kein weiteres Konto und eine wachsende Pause, danach wieder normal
+  const { paused, resume } = await import('../src/mail.js');
+  const quiet = console.error, quietLog = console.log;
+  console.error = () => {}; console.log = () => {};
+  try {
+    let tries = 0;
+    const refuse = async () => { tries++; throw Object.assign(new Error('zu'), { code: 'ECONNREFUSED' }); };
+    const two = { a: { owners: [] }, b: { owners: [] } };
+    await pollMail(two, refuse, 0);
+    assert.equal(tries, 1, 'nach einer Abweisung weitere Konten versucht');
+    await pollMail(two, refuse, 60_000);
+    assert.equal(tries, 1, 'Pause nicht eingehalten');
+    await pollMail(two, refuse, 120_000);
+    assert.equal(tries, 2, 'nach der Pause kein neuer Versuch');
+    assert.ok(paused('server', 300_000) && !paused('server', 360_000), 'Pause wächst nicht');
+    resume('server');
+    await pollMail(two, async (acc) => { tries++; if (acc === two.a) throw Object.assign(new Error('Passwort'), { authenticationFailed: true }); }, 0);
+    assert.ok(tries === 4 && paused('a', 60_000) && !paused('b', 60_000) && !paused('server', 60_000), 'falsches Passwort bremst andere Konten');
+    resume('a');
+    // Systemmails: bei Störung aufheben und nachholen, endgültige Fehler nicht wiederholen
+    const { mailQueue } = await import('../src/sysmail.js');
+    let down = true, run = null, wait = 0, clock = 0;
+    const out = [];
+    const q = mailQueue(async (m) => { if (m === 'falsch') throw Object.assign(new Error('nein'), { responseCode: 550 }); if (down) throw Object.assign(new Error('zu'), { code: 'ESOCKET' }); out.push(m); },
+      { later: (fn, ms) => { run = fn; wait = ms; }, now: () => clock });
+    await q.add('falsch'); assert.equal(q.waiting.length, 0, 'endgültiger Fehler wird wiederholt');
+    await q.add('eins'); await q.add('zwei');
+    assert.deepEqual([q.waiting.length, wait], [2, 60_000], 'Mails bei Störung verloren');
+    await run(); assert.deepEqual([q.waiting.length, wait], [2, 120_000], 'Pause wächst nicht');
+    down = false; await run();
+    assert.deepEqual([out, q.waiting.length], [['eins', 'zwei'], 0], 'Mails nicht oder doppelt nachgeholt');
+    down = true; await q.add('alt'); clock = 49 * 3_600_000; down = false; await run();
+    assert.deepEqual([out.length, q.waiting.length], [2, 0], 'veraltete Mail doch verschickt');
+  } finally { console.error = quiet; console.log = quietLog; }
   delete state.mail.accounts.test;
   assert.equal(mailFeed(owner, 0).length, 0, 'Feed nach Entfernen des Kontos');
 }
