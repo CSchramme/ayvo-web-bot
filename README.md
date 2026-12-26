@@ -611,7 +611,7 @@ Das Team kann sich zusätzlich zu Discord mit E-Mail und Passwort anmelden (`/au
 - Braucht den Mail-Versand (`NOREPLY_PASS`). Fehlt er, fragt niemand danach, und es bleibt bei Discord.
 - Das Konto gehört zu einer Discord-ID. Rechte kommen weiter aus den Rollen, wer das Team verlässt, verliert den Zugang sofort und das Konto wird innerhalb eines Tages gelöscht.
 - Passwörter liegen nur als scrypt-Hash in `state.logins`, Codes gelten 10 Minuten und fünf Versuche. Ein neues Passwort beendet alle Sitzungen aus dieser Anmeldung.
-- Gilt nicht für Server-Verwaltung und Ayvo Payment, beide haben eine eigene Anmeldung. Code: `src/konten.js`, Oberfläche `web/anmelden.*`.
+- Server-Verwaltung: dasselbe Konto, aber jede Person muss es dort einmal nach einer Discord-Anmeldung freischalten (`serverpanel/mail.js`). Nach einem neuen Passwort verfällt das. Ayvo Payment hat eine eigene Anmeldung. Code: `src/konten.js`, Oberfläche `web/anmelden.*`.
 
 ## Panel für Shop, Website und Marketplace (websites.<domain>)
 

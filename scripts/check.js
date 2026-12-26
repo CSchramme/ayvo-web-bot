@@ -982,6 +982,8 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   const g = client(); await g.go('/auth/email/login', { email: 'max@example.org', password: PW }); const real = codeOf();
   for (let i = 0; i < 5; i++) await g.go('/auth/email/code', { code: wrong(real) });
   assert.equal((await g.go('/auth/email/code', { code: real }))[0], 410, 'nach fünf falschen Codes ist Schluss');
+  // Server-Verwaltung: nur Kennung und Stand, keine Sitzung
+  const sv = client(); await sv.go('/auth/email/login', { email: 'max@example.org', password: PW }); assert.deepEqual(await sv.go('/auth/email/code', { code: codeOf(), ziel: 'server' }), [200, { ok: true, uid: '777', rev: st.logins['777'].rev }]); assert.deepEqual(sv.jar, {});
   // Eigene Seiten bekommen keine Panel-Sitzung
   const w = client(); await w.go('/auth/email/login', { email: 'max@example.org', password: PW }); assert.equal((await w.go('/auth/email/code', { code: codeOf(), ziel: 'websites' }))[0], 200);
   assert.ok(Object.keys(w.jar).some((k) => k.endsWith('ayvo_apply'))); assert.ok(!Object.keys(w.jar).some((k) => k.endsWith('ayvo_session'))); assert.equal((await w.go('/api/konto'))[0], 200);

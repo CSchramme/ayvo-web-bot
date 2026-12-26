@@ -665,6 +665,7 @@ export async function handle(req, res, client, guild) {
     if (err) return send(res, ...err);
     const member = await guild.members.fetch(uid).catch(() => null);
     if (!member || !canPanel(member)) return send(res, 403, { error: 'Dieses Konto gehört nicht mehr zum Ayvo-Team.' });
+    if (b.ziel === 'server') { res.setHeader('Set-Cookie', cookie(C.code, '', 0)); return send(res, 200, { ok: true, uid: member.id, rev }); } // Server-Verwaltung (serverpanel/mail.js): eigene Sitzung und eigene Rechte
     const goal = GOALS[b.ziel] ?? 'p';
     res.setHeader('Set-Cookie', [grant(goal, member.id, rev), cookie(C.code, '', 0)]);
     return send(res, 200, { ok: true, to: homes[goal] ?? '/' });
