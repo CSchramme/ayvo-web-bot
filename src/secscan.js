@@ -2,6 +2,7 @@
 // Geprüft werden: npm-Pakete gegen die öffentliche Datenbank OSV.dev (geschickt werden nur Paketname und Version), die Node-Version, die eigenen
 // Websites (Zertifikat, HTTPS, Schutz-Header, versehentlich öffentliche Dateien), die Schlüssel in der .env (nur ob sie da und lang genug sind)
 // und die Rechte auf dem Discord-Server. Nur eigene Adressen aus der .env, nur lesend, nichts wird ausprobiert oder verändert.
+import { randomInt } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { connect } from 'node:tls';
 import { MessageFlags, PermissionFlagsBits as P, escapeMarkdown } from 'discord.js';
@@ -11,6 +12,17 @@ import { card, em, save, state, teamPing } from './ui.js';
 // Schlüssel -> { sev, title, fix, url, at, posted }: was gerade offen ist. at: Zeitpunkt des letzten Laufs, skipped: was nicht prüfbar war
 state.secscan ??= { at: 0, open: {}, skipped: [] };
 const EVERY = 6 * 3_600_000;
+/** Zufällige Kennung aus 8 Großbuchstaben. Ohne Vokale, damit keine Wörter entstehen und nichts mit 0 oder 1 verwechselt wird. */
+export function newCode(taken = new Set()) {
+  const abc = 'BCDFGHJKLMNPQRSTVWXZ';
+  for (;;) { const c = Array.from({ length: 8 }, () => abc[randomInt(abc.length)]).join(''); if (!taken.has(c)) return c; }
+}
+/** Kennung eines automatischen Funds. Sie bleibt gemerkt: Taucht derselbe Fund später wieder auf, heißt er wieder so. */
+export function findingCode(scan, key, taken) {
+  scan.codes ??= {};
+  if (!Object.hasOwn(scan.codes, key)) scan.codes[key] = newCode(new Set([...Object.values(scan.codes), ...(taken ?? [])]));
+  return scan.codes[key];
+}
 const SEV = { kritisch: 0, hoch: 1, mittel: 2, niedrig: 3 };
 const UA = 'Sicherheitscheck/1.0';
 const http = (url, opt = {}) => fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(12_000), ...opt, headers: { 'User-Agent': UA, ...opt.headers } });
@@ -162,14 +174,14 @@ export function mergeFindings(scan, groups, now = Date.now()) {
   for (const g of groups.filter((x) => x.items)) {
     const found = new Map(g.items);
     for (const k of Object.keys(scan.open)) if (k.startsWith(g.prefix) && !found.has(k)) { if (scan.open[k].posted) gone.push(scan.open[k]); delete scan.open[k]; }
-    for (const [k, f] of found) scan.open[k] = { ...f, at: scan.open[k]?.at ?? now, posted: scan.open[k]?.posted ?? false };
+    for (const [k, f] of found) scan.open[k] = { ...f, code: findingCode(scan, k, Object.values(state.watch?.items ?? {}).map((i) => i.code)), at: scan.open[k]?.at ?? now, posted: scan.open[k]?.posted ?? false };
   }
   Object.assign(scan, { at: now, skipped: groups.filter((g) => !g.items).map((g) => g.name) });
   return gone;
 }
 const sorted = (list) => [...list].sort((a, b) => SEV[a.sev] - SEV[b.sev] || a.at - b.at);
 const CAP = { kritisch: 'Kritisch', hoch: 'Hoch', mittel: 'Mittel', niedrig: 'Niedrig' };
-const entry = (f) => `**${CAP[f.sev]}** · ${escapeMarkdown(f.title)}\n${f.fix}${f.url ? ` [Mehr dazu](${f.url})` : ''}`;
+const entry = (f) => `**${CAP[f.sev]}** · ${escapeMarkdown(f.title)}\n${f.code && !(f.n > 1) ? `\`${f.code}\` · ` : ''}${f.fix}${f.url ? ` [Mehr dazu](${f.url})` : ''}`;
 /** Mehrere Lücken im selben Paket zusammenfassen. Die schwerste steht vorn, ihr Fix gilt meist für alle. */
 export function grouped(list) {
   const out = new Map();

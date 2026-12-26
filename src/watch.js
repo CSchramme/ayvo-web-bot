@@ -4,7 +4,7 @@
 import { escapeMarkdown } from 'discord.js';
 import { MANAGER_ID, OWNER_ID } from './config.js';
 import { limited } from './mail.js';
-import { canSecurity } from './secscan.js';
+import { canSecurity, findingCode, newCode } from './secscan.js';
 import { card, em, save, state, teamPing } from './ui.js';
 
 state.watch ??= { next: 1, items: {} };
@@ -12,6 +12,9 @@ export const SEVERITY = { kritisch: { name: 'Kritisch', days: 2 }, hoch: { name:
 export const STATUS = { neu: 'Neu', geprueft: 'Bestätigt', arbeit: 'In Arbeit', behoben: 'Behoben', abgelehnt: 'Kein Problem' };
 export const KINDS = ['Zugriff ohne Erlaubnis', 'Daten sichtbar', 'Schadcode im Browser', 'Anmeldung oder Sitzung', 'Einstellung oder Server', 'Veraltete Software', 'Phishing oder Betrug', 'Sonstiges'];
 export const SYSTEMS = ['Ayvo-App', 'Startseite', 'Team-Panel', 'Drive', 'Entwicklung', 'Beta-Portal', 'Webmail', 'Shop', 'Payment', 'Verwaltung', 'Partnerprogramm', 'Meet', 'Ayvo AI', 'KI-Hub', 'Server-Verwaltung', 'Discord', 'Sonstiges'];
+/** Jede Meldung hat eine feste Kennung aus 8 Buchstaben, keine kommt doppelt vor. Ein übernommener Fund behält seine. */
+const freeCode = () => newCode(new Set([...Object.values(state.watch.items).map((i) => i.code), ...Object.values(state.secscan.codes ?? {})]));
+const codeOf = (i) => (i.code ??= i.scan ? findingCode(state.secscan, i.scan) : freeCode());
 const CLOSED = new Set(['behoben', 'abgelehnt']), DAY = 86_400_000, HOUR = 3_600_000;
 
 const bad = (error, field) => [400, { error, ...(field && { field }) }];
@@ -24,7 +27,7 @@ const mayRemove = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || ['founder', 'c
 
 function view(i, m, sec) {
   const own = i.by === m.id, closed = CLOSED.has(i.status);
-  return { nr: i.nr, title: i.title, system: i.system, kind: i.kind, sev: i.sev, status: i.status, at: i.at, updated: i.updated, closedAt: i.closedAt ?? null, due: closed ? null : dueAt(i),
+  return { nr: i.nr, code: codeOf(i), title: i.title, system: i.system, kind: i.kind, sev: i.sev, status: i.status, at: i.at, updated: i.updated, closedAt: i.closedAt ?? null, due: closed ? null : dueAt(i),
     text: i.text, steps: i.steps, impact: i.impact, links: i.links, by: i.byName, own, owner: i.ownerName ?? null, ownerMe: !!i.owner && i.owner === m.id,
     data: i.data.map((d) => ({ id: d.id, label: d.label, value: d.value, by: d.byName, at: d.at, own: d.by === m.id })),
     talk: i.talk.filter((t) => sec || !t.intern).map((t) => ({ by: t.byName, at: t.at, text: t.text, ...(t.kind && { kind: t.kind }), ...(t.intern && { intern: true }), team: !!t.team, own: t.by === m.id })) };
@@ -42,7 +45,7 @@ function create(b, m, sec) {
   if (links.includes(null)) return bad('Ein Link ist ungültig. Er muss mit https:// anfangen.', 'links');
   if (limited(`watch:${m.id}`, sec ? 60 : 10, DAY)) return [429, { error: 'Du hast heute schon viele Meldungen geschickt. Ergänze bitte eine bestehende oder versuche es morgen wieder.' }];
   const now = Date.now(), nr = state.watch.next++;
-  const i = { nr, title, system: b.system, kind: b.kind, sev: b.sev, status: 'neu', text, steps: clean(b.steps, 4000), impact: clean(b.impact, 2000), links, by: m.id, byName: m.displayName, at: now, updated: now, rows: 0, data: [], talk: [] };
+  const i = { nr, code: freeCode(), title, system: b.system, kind: b.kind, sev: b.sev, status: 'neu', text, steps: clean(b.steps, 4000), impact: clean(b.impact, 2000), links, by: m.id, byName: m.displayName, at: now, updated: now, rows: 0, data: [], talk: [] };
   for (const d of (Array.isArray(b.data) ? b.data : []).slice(0, 20).map(row).filter(Boolean)) i.data.push({ id: ++i.rows, ...d, by: m.id, byName: m.displayName, at: now });
   state.watch.items[nr] = i;
   return i;
@@ -64,7 +67,7 @@ async function announce(guild, i) {
   const channel = guild.channels.cache.get(state.channels.securityNews);
   if (!channel) return;
   const url = process.env.WATCH_URL?.replace(/\/$/, '');
-  await channel.send(card({ sections: [`## ${em('schloss')} Neue Meldung W-${i.nr}\n**${SEVERITY[i.sev].name}** · ${escapeMarkdown(i.title)}\n${i.system}, ${i.kind}. Gemeldet von ${escapeMarkdown(i.byName)}.${url ? `\n[In Watch öffnen](${url}/#W-${i.nr})` : ''}`],
+  await channel.send(card({ sections: [`## ${em('schloss')} Neue Meldung W-${i.nr}\n\`${codeOf(i)}\` · **${SEVERITY[i.sev].name}** · ${escapeMarkdown(i.title)}\n${i.system}, ${i.kind}. Gemeldet von ${escapeMarkdown(i.byName)}.${url ? `\n[In Watch öffnen](${url}/#W-${i.nr})` : ''}`],
     footer: `Ziel: behoben in ${SEVERITY[i.sev].days} Tagen. Einzelheiten bitte nur in Watch besprechen.` }));
   const ping = ['kritisch', 'hoch'].includes(i.sev) ? teamPing(['securityLead', 'security']) : { ids: [] };
   if (ping.ids.length) await channel.send({ content: `${ping.text} · bitte ansehen`, allowedMentions: { roles: ping.ids } });
@@ -75,8 +78,12 @@ export async function watchApi(method, action, b, m, guild) {
   const sec = canSecurity(m), W = state.watch;
   const mine = () => Object.values(W.items).filter((i) => sec || i.by === m.id).sort((a, z) => z.nr - a.nr);
   if (method === 'GET' && action === 'list') {
+    // Einträge von früher bekommen ihre Kennung beim ersten Ansehen, danach bleibt sie
+    const before = Object.keys(state.secscan.codes ?? {}).length, old = Object.values(W.items).filter((i) => !i.code);
+    old.forEach(codeOf); Object.keys(state.secscan.open).forEach((k) => findingCode(state.secscan, k, Object.values(W.items).map((i) => i.code)));
+    if (old.length || Object.keys(state.secscan.codes ?? {}).length !== before) save();
     return [200, { me: { name: m.displayName, avatar: m.displayAvatarURL({ size: 64 }), security: sec, remove: mayRemove(m) }, now: Date.now(), severity: SEVERITY, status: STATUS, kinds: KINDS, systems: SYSTEMS, items: mine().map((i) => view(i, m, sec)),
-      ...(sec && { scan: { at: state.secscan.at, items: Object.entries(state.secscan.open).map(([key, f]) => ({ key, sev: f.sev, title: f.title, fix: f.fix, url: f.url ?? null, at: f.at, nr: Object.values(W.items).find((i) => i.scan === key && !CLOSED.has(i.status))?.nr ?? null })) } }) }];
+      ...(sec && { scan: { at: state.secscan.at, items: Object.entries(state.secscan.open).map(([key, f]) => ({ key, code: findingCode(state.secscan, key, Object.values(W.items).map((i) => i.code)), sev: f.sev, title: f.title, fix: f.fix, url: f.url ?? null, at: f.at, nr: Object.values(W.items).find((i) => i.scan === key && !CLOSED.has(i.status))?.nr ?? null })) } }) }];
   }
   if (method !== 'POST' || !b || typeof b !== 'object' || Array.isArray(b)) return [405, { error: 'Nicht erlaubt' }];
   if (action === 'report') {
@@ -92,7 +99,7 @@ export async function watchApi(method, action, b, m, guild) {
     const old = Object.values(W.items).find((i) => i.scan === b.key && !CLOSED.has(i.status));
     if (old) return [200, view(old, m, sec)];
     const now = Date.now(), nr = W.next++;
-    const i = W.items[nr] = { nr, scan: b.key, title: clean(f.title, 120), system: 'Sonstiges', kind: /^(pkg:|node)/.test(b.key) ? 'Veraltete Software' : 'Einstellung oder Server', sev: Object.hasOwn(SEVERITY, f.sev) ? f.sev : 'mittel', status: 'geprueft', text: `${f.title}\n\nVorschlag: ${f.fix}`, steps: '', impact: '', links: f.url ? [f.url] : [], by: m.id, byName: 'Automatischer Check', at: now, updated: now, owner: m.id, ownerName: m.displayName, rows: 0, data: [], talk: [] };
+    const i = W.items[nr] = { nr, code: findingCode(state.secscan, b.key), scan: b.key, title: clean(f.title, 120), system: 'Sonstiges', kind: /^(pkg:|node)/.test(b.key) ? 'Veraltete Software' : 'Einstellung oder Server', sev: Object.hasOwn(SEVERITY, f.sev) ? f.sev : 'mittel', status: 'geprueft', text: `${f.title}\n\nVorschlag: ${f.fix}`, steps: '', impact: '', links: f.url ? [f.url] : [], by: m.id, byName: 'Automatischer Check', at: now, updated: now, owner: m.id, ownerName: m.displayName, rows: 0, data: [], talk: [] };
     note(i, m, `${m.displayName} hat den Fund übernommen`, true); save();
     return [200, view(i, m, sec)];
   }

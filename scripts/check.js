@@ -635,6 +635,14 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   for (const a of ['talk', 'data', 'undata', 'change', 'remove']) assert.equal((await go(ben, `${i.nr}/${a}`, { text: 'x', label: 'a', value: 'b' }))[0], 404, `fremde Meldung: ${a}`);
   assert.equal((await go(anna, `${i.nr}/change`, { status: 'behoben' }))[0], 403); assert.equal((await go(anna, 'adopt', { key: 'x' }))[0], 403); assert.equal((await go(sec, `${i.nr}/remove`, {}))[0], 403); assert.equal((await go(sec, `${i.nr}/change`, { status: 'toString' }))[0], 400);
   await go(sec, `${i.nr}/talk`, { text: 'nur intern', intern: true }); await go(anna, `${i.nr}/talk`, { text: 'mehr', intern: true }); await go(sec, `${i.nr}/data`, { label: 'CVE', value: 'keine' });
+  { // Kennung aus 8 Buchstaben: fest, einmalig, auch für automatische Funde und Einträge von früher
+    const scan = state.secscan; state.secscan = { at: 1, open: { 'dc:x': { sev: 'mittel', title: 'Testfund', fix: 'Beheben', at: 1 } }, skipped: [] };
+    assert.match(i.code, /^[A-Z]{8}$/); const seen = async () => (await go(sec, 'list'))[1], one = await seen(), two = await seen();
+    assert.equal(two.items[0].code, i.code); assert.match(one.scan.items[0].code, /^[A-Z]{8}$/); assert.equal(two.scan.items[0].code, one.scan.items[0].code); assert.notEqual(one.scan.items[0].code, i.code);
+    const taken = (await go(sec, 'adopt', { key: 'dc:x' }))[1]; assert.equal(taken.code, one.scan.items[0].code, 'übernommener Fund behält die Kennung');
+    delete state.watch.items[i.nr].code; const late = (await seen()).items.find((x) => x.nr === i.nr).code; assert.match(late, /^[A-Z]{8}$/); assert.equal((await seen()).items.find((x) => x.nr === i.nr).code, late, 'alter Eintrag: einmal vergeben, dann fest');
+    await go(lead, `${taken.nr}/remove`, {}); state.secscan = scan;
+  }
   const own = (await go(anna, 'list'))[1].items[0]; assert.ok(!JSON.stringify(own).includes('nur intern')); assert.ok(own.talk.some((t) => t.text === 'mehr' && !t.intern)); assert.equal((await go(anna, `${i.nr}/undata`, { id: 2 }))[0], 403); assert.equal((await go(anna, `${i.nr}/undata`, { id: 1 }))[0], 200);
   const t = (await go(sec, `${i.nr}/change`, { take: true }))[1]; assert.deepEqual([t.status, t.owner], ['geprueft', 'P3']); const z = (await go(sec, `${i.nr}/change`, { status: 'behoben' }))[1]; assert.ok(z.closedAt && z.due === null);
   assert.equal((await go(lead, `${i.nr}/remove`, {}))[0], 200); assert.equal((await go(anna, 'list'))[1].items.length, 0);
