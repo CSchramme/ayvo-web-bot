@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-formular-2026-12-26",
+    "title": "Team-Update: Formular für Rollenwechsel",
+    "version": "Team-Update 26.12.2026",
+    "new": "**/teamupdate formular**: Person wählen, neue Rolle und Grund eintragen, fertig. Das gilt für Aufnahme, Rollenwechsel und Rauswurf",
+    "improved": "**Einheitliche Team-Updates**: In #team-updates steht jetzt immer, um wen es geht, wer es ausgeführt hat, die letzte und die neue Rolle. Mit dem Formular ist auch der Grund immer dabei",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-design-2026-12-25",
     "title": "Team-Update: Neues Design, Cyber Security, Domains",
     "version": "Team-Update 25.12.2026",

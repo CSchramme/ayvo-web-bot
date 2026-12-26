@@ -34,14 +34,17 @@ export function grantable(actor) {
 /** Darf eine besonders geschützte Rolle (RESTRICTED_GRANTS) vergeben. Alle anderen Rollen sind davon nicht betroffen. */
 export const mayGrant = (actor, key) => !RESTRICTED_GRANTS[key] || actor.id === OWNER_ID || RESTRICTED_GRANTS[key].some((k) => actor.roles.cache.has(state.roles[k]));
 
-/** Vergibt (add) oder entzieht eine Rolle. Rückgabe: Fehlertext oder { role, wasTeam, leftTeam }. */
+const nameOf = (guild, key) => roleOf(guild, key)?.name;
+/** Welche Rolle als "Letzte Rolle" gilt, wenn keine wegfällt: die höchste bisherige. Dazu, ob die neue höher steht. */
+const step = (guild, had, key) => ({ before: had.slice(0, 1).map((k) => nameOf(guild, k)), up: !!had.length && roleOf(guild, key).position > roleOf(guild, had[0]).position });
+
+/** Vergibt (add) oder entzieht eine Rolle. Rückgabe: Fehlertext oder { role, before, up, leftTeam }. */
 export async function setTeamRole(actor, member, key, add) {
   if (!grantable(actor).includes(key)) return 'Diese Rolle darfst du nicht vergeben.';
   if (add && !mayGrant(actor, key)) return RESTRICTED_GRANTS[key].length ? 'Cyber Security vergeben nur der Inhaber und der Security Lead.' : 'Diese Rolle vergibt nur der Inhaber.';
   if (outranked(actor, member)) return `${member.displayName} steht in der Hierarchie nicht unter dir.`;
   const role = roleOf(actor.guild, key);
-  const staff = STAFF.map((k) => state.roles[k]);
-  const wasTeam = member.roles.cache.some((r) => r.id !== role.id && staff.includes(r.id));
+  const had = teamRolesOf(member).filter((k) => k !== key);
   const reason = `${add ? 'Vergeben' : 'Entzogen'} von ${actor.user.tag}`;
   if (add) {
     const team = TEAMS.find((t) => t.lead === key); // Leitung bekommt die Team-Rolle mit
@@ -50,7 +53,7 @@ export async function setTeamRole(actor, member, key, add) {
     member = await member.roles.remove(role, reason);
   }
   await syncTeamRole(member);
-  return { role, wasTeam, leftTeam: !add && !teamRolesOf(member).length };
+  return { role, ...step(actor.guild, had, key), leftTeam: !add && !teamRolesOf(member).length };
 }
 
 /** Nimmt alle Team-Rollen (Team verlassen). Rückgabe: Fehlertext oder { names } der bisherigen Rollen. */
@@ -65,6 +68,30 @@ export async function leaveTeam(actor, member) {
   member = await member.roles.remove(keys.map((k) => state.roles[k]), `Team verlassen, eingetragen von ${actor.user.tag}`);
   await syncTeamRole(member); // nimmt "Ayvo Team" und löscht die Teamdaten
   return { names };
+}
+
+/**
+ * Rollenwechsel in einem Schritt (Formular): `key` dazu, `drop` weg. Prüft erst alles und ändert dann alles auf einmal.
+ * Rückgabe: Fehlertext oder { before, up }.
+ */
+export async function switchTeamRole(actor, member, key, drop = []) {
+  const allowed = grantable(actor);
+  if (!STAFF.includes(key) || !allowed.includes(key)) return 'Diese Rolle darfst du nicht vergeben.';
+  if (outranked(actor, member)) return `${member.displayName} steht in der Hierarchie nicht unter dir.`;
+  const had = teamRolesOf(member);
+  if (!had.includes(key) && !mayGrant(actor, key)) return RESTRICTED_GRANTS[key].length ? 'Cyber Security vergeben nur der Inhaber und der Security Lead.' : 'Diese Rolle vergibt nur der Inhaber.';
+  // Eine Leitung behält bzw. bekommt die Team-Rolle ihres Teams mit
+  const gain = [key, TEAMS.find((t) => t.lead === key)?.roles[0]].filter(Boolean);
+  const gone = had.filter((k) => drop.includes(k) && !gain.includes(k));
+  const denied = gone.find((k) => !allowed.includes(k));
+  if (denied) return `Die Rolle ${nameOf(actor.guild, denied)} darfst du nicht entziehen.`;
+  if (had.includes(key) && !gone.length) return `${member.displayName} hat die Rolle ${nameOf(actor.guild, key)} schon.`;
+  const goneIds = gone.map((k) => state.roles[k]);
+  const ids = [...member.roles.cache.keys()].filter((id) => id !== actor.guild.id && !goneIds.includes(id));
+  const next = await member.roles.set([...new Set([...ids, ...gain.map((k) => state.roles[k]).filter(Boolean)])], `Team-Update von ${actor.user.tag}`);
+  await syncTeamRole(next);
+  const { before, up } = step(actor.guild, gone.length ? gone : had, key);
+  return { before: gone.length ? gone.map((k) => nameOf(actor.guild, k)) : before, up };
 }
 
 /** Gibt oder nimmt die Rolle "Ayvo Team", je nachdem ob das Mitglied eine Team-Rolle hat. */
@@ -93,15 +120,28 @@ export async function syncTeam(guild) {
   if (full && full.size < 1000) for (const id of Object.keys(state.teamData ?? {})) if (!full.has(id)) dropTeamData(id);
 }
 
-/** Postet "Willkommen im Team" bzw. "Neue Rolle" in #team-updates. Nur für Team-Rollen. */
-export async function announceTeam(guild, member, key, wasTeam, byName) {
+/** Angaben unter jedem Team-Update: immer dieselben fünf, damit niemand sie von Hand schreiben muss. */
+export function updateFields({ who, by, reason, before = [], after }) {
+  const why = reason?.replace(/\s+/g, ' ').trim().slice(0, 300);
+  return [
+    ['Wer', who],
+    ['Ausgeführt von', by && escapeMarkdown(by)],
+    ['Grund', why],
+    ['Letzte Rolle', before.join(', ') || 'Keine, neu im Team'],
+    ['Neue Rolle', after || 'Keine, nicht mehr im Team'],
+  ].filter(([, v]) => v).map(([k, v]) => `**${k}:** ${v}`).join('\n');
+}
+
+/**
+ * Postet "Willkommen im Team", "Beförderung" bzw. "Neue Rolle" in #team-updates. Nur für Team-Rollen.
+ * before = Namen der bisherigen Team-Rollen (leer: neu im Team), up = die neue Rolle steht höher als die bisherige.
+ */
+export async function announceTeam(guild, member, key, { before = [], up = false, byName, reason } = {}) {
   const channel = guild.channels.cache.get(state.channels.teamUpdates);
   if (!channel || !STAFF.includes(key)) return null;
-  const name = roleOf(guild, key).name;
-  const text = wasTeam
-    ? `## ${em('verbessert')} Neue Rolle\n<@${member.id}> ist ab sofort **${name}**. Herzlichen Glückwunsch!`
-    : `## ${em('community')} Willkommen im Team\n<@${member.id}> verstärkt ab sofort das Ayvo Team als **${name}**. Herzlich willkommen!`;
-  return post(channel, text, byName, [member.id]);
+  const title = !before.length ? `${em('community')} Willkommen im Team` : `${em('verbessert')} ${up ? 'Beförderung' : 'Neue Rolle'}`;
+  const text = !before.length ? 'Herzlich willkommen im Ayvo Team!\n' : up ? 'Herzlichen Glückwunsch!\n' : '';
+  return post(channel, `## ${title}\n${text}${updateFields({ who: `<@${member.id}>`, by: byName, reason, before, after: roleOf(guild, key).name })}`, [member.id]);
 }
 
 /**
@@ -112,16 +152,13 @@ export async function announceLeave(guild, member, names, byName, reason) {
   const channel = guild.channels.cache.get(state.channels.teamUpdates);
   if (!channel || !names.length) return null;
   const who = byName ? `<@${member.id}>` : `**${escapeMarkdown(member.displayName ?? member.user.username)}**`;
-  const why = reason?.replace(/\s+/g, ' ').trim().slice(0, 300);
-  const text = `## ${em('pfeil')} Abschied aus dem Team\n${who} war bei uns **${names.join(', ')}** und verlässt ` +
-    `${byName ? 'das Ayvo Team' : 'mit dem Server auch das Ayvo Team'}. Danke für deinen Einsatz und alles Gute!${why ? `\n> ${why}` : ''}`;
-  return post(channel, text, byName, byName ? [member.id] : []);
+  return post(channel, `## ${em('pfeil')} Abschied aus dem Team\n${updateFields({ who, by: byName, reason: byName ? reason : 'Nicht mehr auf dem Server', before: names })}`, byName ? [member.id] : []);
 }
 
-async function post(channel, text, byName, users) {
+async function post(channel, text, users) {
   const msg = await channel.send(card({
     header: 'team', sections: [text],
-    footer: `${byName ? `${byName} · ` : ''}Ayvo Team · <t:${Math.floor(Date.now() / 1000)}:D>`,
+    footer: `Ayvo Team · <t:${Math.floor(Date.now() / 1000)}:D>`,
     mentions: { users },
   }));
   if (channel.type === ChannelType.GuildAnnouncement) await msg.crosspost().catch(console.error);

@@ -8,7 +8,8 @@ import { dutiesPanel, faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPane
 import { asset, card, em, state } from '../src/ui.js';
 import { commandsHtml, newSession, readSession, SITE_PAGES, sitePage } from '../src/web.js';
 import { ticketScope } from '../src/tickets.js';
-import { grantable, mayGrant } from '../src/team.js';
+import { announceLeave, announceTeam, grantable, mayGrant, switchTeamRole } from '../src/team.js';
+import { submitTeamForm, teamForm } from '../src/teamform.js';
 import { canDecide, validateApplication } from '../src/apply.js';
 import { validateTeamData } from '../src/teamdata.js';
 import { PermissionFlagsBits as P } from 'discord.js';
@@ -93,6 +94,64 @@ assert.deepEqual(grantable(actor(['supportLead', 'support'])), ['support', 'supp
 assert.deepEqual(grantable(actor(['modLead', 'moderator'])), ['moderator']);
 assert.deepEqual(grantable(actor(['moderator', 'support'])), []);
 assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
+
+// Team-Update-Formular: Rollenwechsel in einem Schritt, Rechte, und immer dieselben fünf Angaben im Post
+{
+  const sent = [];
+  const names = new Map(ROLES.map((r) => [state.roles[r.key], { id: state.roles[r.key], name: r.name, position: pos[r.key], editable: true }]));
+  const was = state.channels.teamUpdates;
+  state.channels.teamUpdates = 'tu';
+  const guild = { id: 'g', ownerId: 'o', roles: { cache: names }, channels: { cache: new Map([['tu', { type: 0, send: async (m) => { sent.push(JSON.stringify(m)); return { url: 'post' }; } }]]) } };
+  const person = (id, keys, perms = []) => {
+    const m = { id, guild, user: { bot: false, tag: id, username: id }, displayName: `Name ${id}`, permissions: { has: (p) => perms.includes(p) } };
+    const cache = new Map(['team', ...keys].map((k) => [state.roles[k], names.get(state.roles[k])]));
+    m.roles = {
+      cache, get highest() { return { position: Math.max(0, ...[...cache.values()].map((r) => r.position)) }; },
+      set: async (ids) => { cache.clear(); ids.forEach((x) => cache.set(x, names.get(x))); return m; },
+      remove: async (ids) => { [ids].flat().forEach((x) => cache.delete(x.id ?? x)); return m; }, add: async (ids) => { [ids].flat().forEach((x) => cache.set(x, names.get(x))); return m; },
+    };
+    return m;
+  };
+  const keysOf = (m) => ROLES.map((r) => r.key).filter((k) => k !== 'team' && m.roles.cache.has(state.roles[k]));
+  const boss = person('90', ['manager'], [P.ManageRoles]);
+  const label = (k) => ROLES.find((r) => r.key === k).name;
+  // Beförderung: Trainee fällt weg, Support kommt dazu, andere Rollen bleiben
+  const a = person('91', ['supportTrial', 'customer']);
+  assert.deepEqual(await switchTeamRole(boss, a, 'support', ['supportTrial']), { before: [label('supportTrial')], up: true });
+  assert.deepEqual(keysOf(a).sort(), ['customer', 'support']);
+  assert.match(await switchTeamRole(boss, a, 'support', []), /schon/);
+  // Zur Leitung: die Team-Rolle bleibt, auch wenn sie als "Letzte Rolle" gewählt ist. Zurück: nur die Leitung fällt weg
+  assert.deepEqual(await switchTeamRole(boss, a, 'supportLead', ['support']), { before: [label('support')], up: true });
+  assert.deepEqual(keysOf(a).sort(), ['customer', 'support', 'supportLead']);
+  assert.deepEqual(await switchTeamRole(boss, a, 'support', ['supportLead']), { before: [label('supportLead')], up: false });
+  assert.deepEqual(keysOf(a).sort(), ['customer', 'support']);
+  // Rechte: keine Rolle über der eigenen, nicht über Ranghöhere, Cyber Security nur Inhaber und Security Lead
+  assert.equal(typeof await switchTeamRole(boss, a, 'manager', []), 'string');
+  assert.equal(typeof await switchTeamRole(person('92', ['management'], [P.ManageRoles]), boss, 'support', []), 'string');
+  assert.match(await switchTeamRole(boss, a, 'security', []), /Cyber Security/);
+  assert.equal(typeof await switchTeamRole(person('93', ['support']), a, 'moderator', []), 'string');
+  assert.deepEqual(keysOf(a).sort(), ['customer', 'support'], 'abgelehnt heißt: nichts geändert');
+  // Formular: höchstens 25 Auswahlen, gültig für Discord, geschützte Rollen fehlen
+  const form = teamForm(boss, a).toJSON();
+  assert.equal(form.components.length, 3);
+  const roles = form.components[1].component.options.map((o) => o.value);
+  assert.ok(roles.includes('raus') && roles.includes('support') && !roles.includes('security') && !roles.includes('manager') && roles.length <= 25);
+  assert.equal(teamForm(boss, person('94', [])).toJSON().components.length, 2, 'neu im Team: keine letzte Rolle');
+  assert.equal(typeof teamForm(person('95', ['support']), a), 'string');
+  // Absenden: Rauswurf mit allen fünf Angaben
+  let answer;
+  guild.members = { fetch: async () => a };
+  await submitTeamForm({ guild, member: boss, deferReply: async () => {}, editReply: async (x) => { answer = x; },
+    fields: { fields: new Map(), getStringSelectValues: () => ['raus'], getTextInputValue: () => 'Lange\nnicht aktiv' } }, '91');
+  assert.match(answer, /nicht mehr im Team/);
+  assert.deepEqual(keysOf(a), ['customer']);
+  for (const x of ['**Wer:** <@91>', '**Ausgeführt von:** Name 90', '**Grund:** Lange nicht aktiv', `**Letzte Rolle:** ${label('support')}`, '**Neue Rolle:** Keine, nicht mehr im Team']) assert.ok(sent.at(-1).includes(x), `Team-Update: ${x}`);
+  await announceTeam(guild, a, 'support', { byName: 'Tim' });
+  assert.ok(sent.at(-1).includes('Willkommen im Team') && sent.at(-1).includes('Keine, neu im Team') && !sent.at(-1).includes('**Grund:**'));
+  await announceLeave(guild, a, ['Support']);
+  assert.ok(!sent.at(-1).includes('<@91>') && !sent.at(-1).includes('Ausgeführt von'));
+  state.channels.teamUpdates = was;
+}
 
 // Bewerbungsformular: Pflichtfelder, Grenzen, Einwilligung
 const appl = { name: 'Max', age: 19, position: 'Support', hours: '10 Stunden', about: 'x'.repeat(30), motivation: 'y'.repeat(30), consent: true };

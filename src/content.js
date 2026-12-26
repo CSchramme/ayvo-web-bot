@@ -141,7 +141,7 @@ export function teamInfoPanel() {
       (data ? `Bitte halte deine Angaben aktuell: ${data}\n` : '') +
       'Vorname, Alter und Verfügbarkeit sehen nur Founder, Discord Manager und Management (`/teamdaten liste`). Wer das Team verlässt, dessen Daten werden gelöscht.',
       `### ${em('verbessert')} Rollen und Posts\n` +
-      `- \`/teamupdate vergeben\`, \`entziehen\` und \`verlassen\` ändern Team-Rollen und verkünden Neuzugänge und Abschiede in ${ch('teamUpdates')}. Leitungen vergeben die Rollen ihres Teams im Team-Panel.\n` +
+      `- \`/teamupdate formular\` ändert Team-Rollen und verkündet Aufnahme, Rollenwechsel und Abschied mit Grund in ${ch('teamUpdates')}. Leitungen vergeben die Rollen ihres Teams im Team-Panel.\n` +
       '- Die Rolle Ayvo Team kommt automatisch mit jeder Team-Rolle.\n' +
       `- \`/ankuendigung\` und \`/changelog\` posten im Ayvo-Design in ${ch('news')} und ${ch('changelog')}. Updates schreiben Founder, Discord Manager und Management auch im Team-Panel unter Updates.`,
       `### ${em('schloss')} Vertraulich\n` +

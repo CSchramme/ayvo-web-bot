@@ -32,12 +32,16 @@ export const COMMANDS = [
   // Sichtbar für alle mit "Rollen verwalten" (Founder, Discord Manager, Management). Team-Leitungen nutzen das Team-Panel.
   new SlashCommandBuilder().setName('teamupdate').setDescription('Team-Rollen ändern und in #team-updates verkünden')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('formular').setDescription('Aufnahme, Rollenwechsel oder Rauswurf per Formular, mit Grund')
+      .addUserOption((o) => o.setName('user').setDescription('Um wen geht es?').setRequired(true)))
     .addSubcommand((s) => s.setName('vergeben').setDescription('Rolle vergeben: neu im Team oder aufgestiegen (wird verkündet)')
       .addUserOption((o) => o.setName('user').setDescription('Wer kommt ins Team oder steigt auf?').setRequired(true))
-      .addRoleOption((o) => o.setName('role').setDescription('Die neue Rolle').setRequired(true)))
+      .addRoleOption((o) => o.setName('role').setDescription('Die neue Rolle').setRequired(true))
+      .addStringOption((o) => o.setName('grund').setDescription('Optional, steht im Team-Update').setMaxLength(300)))
     .addSubcommand((s) => s.setName('entziehen').setDescription('Eine Rolle entziehen (verkündet nur, wenn danach keine Team-Rolle bleibt)')
       .addUserOption((o) => o.setName('user').setDescription('Wem?').setRequired(true))
-      .addRoleOption((o) => o.setName('role').setDescription('Welche Rolle?').setRequired(true)))
+      .addRoleOption((o) => o.setName('role').setDescription('Welche Rolle?').setRequired(true))
+      .addStringOption((o) => o.setName('grund').setDescription('Optional, steht im Team-Update').setMaxLength(300)))
     .addSubcommand((s) => s.setName('verlassen').setDescription('Jemand verlässt das Team: alle Team-Rollen weg, Abschied wird verkündet')
       .addUserOption((o) => o.setName('user').setDescription('Wer verlässt das Team?').setRequired(true))
       .addStringOption((o) => o.setName('grund').setDescription('Optional, steht im Abschied (z.B. "Mehr Zeit für das Studium")').setMaxLength(300))),
@@ -162,7 +166,7 @@ export const HELP = [
   }],
   ['Team', 'Founder, Discord Manager, Management (Recht „Rollen verwalten“)', 'In jedem Kanal', {
     tb: 'Teambesprechung ansetzen: datum:12.12. uhrzeit:19:00, optional thema. Erscheint in #team-news mit Ping an das Team und als Discord-Event im Kanal Team-Besprechung.',
-    teamupdate: 'Ändert Team-Rollen und verkündet es in #team-updates. Team-Leitungen vergeben ihre Rollen im Team-Panel.',
+    teamupdate: 'formular: Person wählen, dann neue Rolle (oder raus aus dem Team) und Grund eintragen. Der Bot ändert die Rollen und verkündet in #team-updates, wer es ist, wer es ausgeführt hat, Grund, letzte und neue Rolle. vergeben, entziehen und verlassen gehen weiterhin direkt. Team-Leitungen vergeben ihre Rollen im Team-Panel.',
     teamdaten: 'anfrage bittet alle im Team, ihre Daten auf der Website zu prüfen. liste zeigt die Daten, nur für dich sichtbar.',
   }],
   ['Giveaways', 'Founder, Discord Manager, Management, Social Media Leitung', 'In jedem Kanal, das Giveaway erscheint in #giveaways', {

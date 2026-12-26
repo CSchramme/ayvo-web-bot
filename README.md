@@ -329,8 +329,9 @@ Für Founder, Discord Manager und Management (Recht *Rollen verwalten*). Geposte
 
 | Befehl | Was passiert |
 |---|---|
-| `/teamupdate vergeben user role` | Rolle dazu. War die Person noch nicht im Team: **Willkommen im Team**, sonst **Neue Rolle**. Alte Rollen bleiben. |
-| `/teamupdate entziehen user role` | Rolle weg. Bleibt danach keine Team-Rolle übrig, kommt der **Abschied aus dem Team**, sonst kein Post. |
+| `/teamupdate formular user` | Öffnet ein Formular: letzte Rolle (vorausgewählt, fällt weg), neue Rolle oder *raus aus dem Team*, Grund (Pflicht). Ändert alles auf einmal und postet **Wer, Ausgeführt von, Grund, Letzte Rolle, Neue Rolle** in #team-updates, auch bei Herabstufungen. |
+| `/teamupdate vergeben user role [grund]` | Rolle dazu. War die Person noch nicht im Team: **Willkommen im Team**, sonst **Beförderung** bzw. **Neue Rolle**. Alte Rollen bleiben. |
+| `/teamupdate entziehen user role [grund]` | Rolle weg. Bleibt danach keine Team-Rolle übrig, kommt der **Abschied aus dem Team**, sonst kein Post. |
 | `/teamupdate verlassen user [grund]` | Alle Team-Rollen und *Ayvo Team* weg, Teamdaten gelöscht, **Abschied aus dem Team** mit den bisherigen Rollen und dem Grund. |
 
 Verlässt jemand aus dem Team den Discord-Server, postet der Bot den Abschied von selbst (braucht den *Server Members Intent*). Im Team-Panel gilt dasselbe: Wer dort seine letzte Team-Rolle verliert, bekommt den Abschied.

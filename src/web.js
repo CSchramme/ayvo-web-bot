@@ -1178,7 +1178,7 @@ export async function handle(req, res, client, guild) {
       const result = await setTeamRole(me, member, role, !!add);
       if (typeof result === 'string') return send(res, 409, { error: result });
       members.at = 0;
-      const msg = add ? (announce ? await announceTeam(guild, member, role, result.wasTeam, me.displayName) : null)
+      const msg = add ? (announce ? await announceTeam(guild, member, role, { ...result, byName: me.displayName }) : null)
         : result.leftTeam ? await announceLeave(guild, member, [result.role.name], me.displayName) : null;
       return send(res, 200, { ok: true, announced: !!msg, leftTeam: !!result.leftTeam });
     }

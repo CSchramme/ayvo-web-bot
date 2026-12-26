@@ -9,6 +9,7 @@ import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
 import { manageSuggestion, onSuggestion, setSuggestionStatus, suggestionToTask, voteSuggestion } from './suggestions.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
+import { openTeamForm, submitTeamForm } from './teamform.js';
 import { backfillDots, claimTicket, closeCommand, closeTicket, createTicket, keepTicket, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
@@ -162,23 +163,25 @@ async function postTeamNews(i) {
   const sub = i.options.getSubcommand();
   const member = i.options.getMember('user');
   if (!member) return i.reply(ephemeral('Diese Person ist nicht auf dem Server.'));
+  if (sub === 'formular') return openTeamForm(i, member);
   await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const reason = i.options.getString('grund');
   const done = (text, msg) => i.editReply(`${em('erfolg')} ${text}${msg ? ` Verkündet: ${msg.url}` : ''}`);
 
   if (sub === 'verlassen') {
     const res = await leaveTeam(i.member, member);
     if (typeof res === 'string') return i.editReply(`${em('fehler')} ${res}`);
     return done(`${member.displayName} ist nicht mehr im Team.`,
-      await announceLeave(i.guild, member, res.names, i.member.displayName, i.options.getString('grund')));
+      await announceLeave(i.guild, member, res.names, i.member.displayName, reason));
   }
   const role = i.options.getRole('role');
   const key = Object.keys(state.roles).find((k) => state.roles[k] === role.id);
   const add = sub === 'vergeben';
   const res = key ? await setTeamRole(i.member, member, key, add) : 'Diese Rolle gehört nicht zur Ayvo-Struktur.';
   if (typeof res === 'string') return i.editReply(`${em('fehler')} ${res}`);
-  if (add) return done(`${member.displayName} hat jetzt **${role.name}**.`, await announceTeam(i.guild, member, key, res.wasTeam, i.member.displayName));
+  if (add) return done(`${member.displayName} hat jetzt **${role.name}**.`, await announceTeam(i.guild, member, key, { ...res, byName: i.member.displayName, reason }));
   return done(`${member.displayName} hat **${role.name}** nicht mehr.${res.leftTeam ? ' Damit ist die Person nicht mehr im Team.' : ''}`,
-    res.leftTeam ? await announceLeave(i.guild, member, [role.name], i.member.displayName) : null);
+    res.leftTeam ? await announceLeave(i.guild, member, [role.name], i.member.displayName, reason) : null);
 }
 
 // ---------- Regeln & Rollen ----------
@@ -323,6 +326,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'complaint' && action === 'submit') return await submitComplaint(i);
       if (scope === 'complaint' && action === 'reply') return await replyComplaint(i, arg);
       if (scope === 'devtask') return await submitDevTask(i, arg);
+      if (scope === 'teamform') return await submitTeamForm(i, arg);
     }
   } catch (err) {
     console.error(err);

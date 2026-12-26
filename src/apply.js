@@ -155,7 +155,7 @@ export async function decideApplication(i, accept, userId) {
     if (role) {
       const res = await setTeamRole(i.member, member, role, true);
       if (typeof res === 'string') notes.push(`Rolle nicht vergeben: ${res} Bitte per /teamupdate vergeben nachholen.`);
-      else await announceTeam(i.guild, member, role, res.wasTeam, i.member.displayName).catch(console.error);
+      else await announceTeam(i.guild, member, role, { ...res, byName: i.member.displayName, reason: 'Bewerbung angenommen' }).catch(console.error);
     } else notes.push('Für „Sonstiges“ gibt es keine feste Rolle. Bitte per /teamupdate vergeben eintragen.');
     seedTeamData(userId, a);
   }
