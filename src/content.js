@@ -199,7 +199,7 @@ export function faqPanel() {
       `### ${em('erfolg')} Was gilt für alle Stellen?\n${APPLY_EVERYONE.map((n) => `- ${n}`).join('\n')}`,
       `### ${em('link')} Wie bewerbe ich mich?\n${apply ? `Über das Formular: ${apply}` : 'Über ein Ticket in der Kategorie Bewerbung.'}\n` +
         'Nach dem Absenden meldet sich das Team in einem privaten Ticket. Pro Person geht eine Bewerbung alle 7 Tage.',
-      `### ${em('support')} Ich brauche Hilfe mit Ayvo\nÖffne ein Ticket in ${ch('support')}. Das Team meldet sich dort, bis dahin beantwortet die KI erste Fragen.`,
+      `### ${em('support')} Ich brauche Hilfe mit Ayvo\nÖffne ein Ticket in ${ch('support')}. Zuerst antwortet dort der KI-Assistent. Kommt er nicht weiter oder möchtest du mit einem Menschen sprechen, holt er das Team.`,
       `### ${em('licht')} Ich habe eine Idee für Ayvo\nSchreib sie in ${ch('ideas')}. Die Community stimmt ab, angenommene Vorschläge gehen direkt an die Entwicklung.`,
       `### ${em('beta')} Wie werde ich Beta-Tester?\nBewirb dich in ${ch('betaApply')} per Button.`,
     ],

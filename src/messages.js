@@ -14,7 +14,7 @@ state.texts ??= {};
 export const TEXTS = {
   ticketGreeting: {
     label: 'Ticket: Begrüßung',
-    hint: 'Platzhalter: {person} (die Person), {zuständig} (wer sich kümmert, oder dass das Team sich meldet)',
+    hint: 'Platzhalter: {person} (die Person), {zuständig} (wer sich kümmert: der KI-Assistent, eine Person oder das Team)',
     def: 'Hallo {person}, danke für deine Anfrage. {zuständig}',
   },
   ticketFooter: { label: 'Ticket: Fußzeile', hint: 'Kleine Zeile unten in der Karte', def: 'Schließe das Ticket, sobald dein Anliegen geklärt ist. Teile hier keine Passwörter.' },

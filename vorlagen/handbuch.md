@@ -1,6 +1,6 @@
 # Handbuch für den KI-Assistenten im Ticket
 
-Dieses Handbuch liest die KI, bevor sie im Ticket antwortet. Was hier nicht steht, weiß sie nicht und verweist aufs Team.
+Dieses Handbuch liest die KI, bevor sie im Ticket antwortet. Neue Tickets beantwortet sie zuerst allein, ohne das Team zu pingen. Was hier nicht steht, weiß sie nicht und ruft dann das Team.
 Bearbeiten geht im Team-Panel unter Nachrichten (dann gilt die Fassung aus dem Panel) oder hier in der Datei.
 Kurze, klare Sätze schreiben. Keine Passwörter oder internen Links eintragen.
 

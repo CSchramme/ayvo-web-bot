@@ -207,7 +207,7 @@ const status = (t) => (t.closedAt ? 'closed' : t.claimedBy ? 'claimed' : 'open')
 const ticketView = (id, t) => ({
   id, num: t.num, kind: t.type === 'apply' ? 'apply' : 'ticket', type: TICKET_TYPES[t.type]?.label ?? t.type, subject: t.subject ?? '', status: status(t),
   user: { name: t.userName ?? 'Unbekannt', tag: t.userTag ?? '', avatar: t.userAvatar ?? null },
-  createdAt: t.createdAt ?? null, claimedByName: t.claimedByName ?? null, closedAt: t.closedAt ?? null, closedByName: t.closedByName ?? null,
+  createdAt: t.createdAt ?? null, claimedByName: t.claimedByName ?? null, bot: !!t.bot && !t.closedAt, closedAt: t.closedAt ?? null, closedByName: t.closedByName ?? null,
 });
 
 /** Die Bewerbung zu einem Bewerbungs-Ticket, nur für alle, die #team-bewerbungen sehen. */
@@ -236,7 +236,7 @@ export function desktopFeed(m, since) {
       if (t.claimedBy === m.id && !t.closedAt) add(`r${id}:${ownerLastAt(id)}`, ownerLastAt(id), `${t.userName} hat geschrieben`, 'Beta-Gespräch', 'team', '/panel/beta');
       continue;
     }
-    add(`t${id}`, t.createdAt ?? 0, `Neues Ticket #${t.num}`, t.subject ?? TICKET_TYPES[t.type]?.label, 'team', `/ticket/${t.num}`);
+    if (!t.bot) add(`t${id}`, t.teamAt ?? t.createdAt ?? 0, `Neues Ticket #${t.num}`, t.subject ?? TICKET_TYPES[t.type]?.label, 'team', `/ticket/${t.num}`);
     if (t.claimedBy === m.id && !t.closedAt) add(`r${id}:${ownerLastAt(id)}`, ownerLastAt(id), `Neue Antwort in Ticket #${t.num}`, t.subject, 'team', `/ticket/${t.num}`);
   }
   if (canApps(m)) for (const d of Object.values(applicationDocs())) add(`a${d.num}`, d.at, 'Neue Bewerbung', `${d.name}, ${d.position}`, 'team', '/panel/bewerbungen');

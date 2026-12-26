@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-tickets-bot-2026-12-26",
+    "title": "Team-Update: Tickets beantwortet zuerst der Bot",
+    "version": "Team-Update 26.12.2026",
+    "new": "**Erst der Bot, dann das Team**: Bei Fragen, Technik und Fehlern antwortet zuerst der KI-Assistent, ohne Ping an euch. Kommt er nicht weiter oder ist es dringend, ruft er das Team mit Grund\n**Knopf Team rufen**: Wer lieber mit einem Menschen spricht, holt euch mit einem Klick",
+    "improved": "**Ihr bestimmt, was der Bot weiß**: Fragen und Antworten kommen ins KI-Handbuch im Team-Panel unter Nachrichten. Je mehr dort steht, desto seltener werdet ihr gebraucht",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-formular-2026-12-26",
     "title": "Team-Update: Formular für Rollenwechsel",
     "version": "Team-Update 26.12.2026",

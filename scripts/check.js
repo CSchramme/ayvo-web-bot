@@ -153,6 +153,85 @@ assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
   state.channels.teamUpdates = was;
 }
 
+// Tickets: erst der Bot, das Team wird genau einmal gepingt, sobald er nicht weiterkommt
+{
+  const T = await import('../src/tickets.js');
+  const { onTicketMessage, resumeBotTickets } = await import('../src/triage.js');
+  const before = { fetch: globalThis.fetch, key: process.env.SANDAI_API_KEY, support: state.channels.support, tickets: state.tickets, count: state.ticketCount };
+  process.env.SANDAI_API_KEY = 'test';
+  state.channels.support = 'sup';
+  state.tickets = {};
+  let ai, asked = '', n = 0;
+  globalThis.fetch = async (url, o) => {
+    asked = JSON.parse(o.body).messages[0].content;
+    if (ai instanceof Error) throw ai;
+    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(ai) } }] }) };
+  };
+  const threads = new Map();
+  const chans = new Map([['sup', { permissionsFor: () => ({ has: () => false }), threads: { create: async ({ name }) => {
+    const th = { id: `t${++n}`, name, out: [], members: { add: async () => {} }, setName: async () => {}, sendTyping: async () => {}, toString: () => '<#t>',
+      send: async (m) => { th.out.push(m); }, messages: { fetch: async () => ({ first: () => th.last }) } };
+    threads.set(th.id, th);
+    return th;
+  } } }]]);
+  const guild = { id: 'g', channels: { cache: chans, fetch: async (id) => threads.get(id) ?? null }, roles: { cache: new Map() }, members: { fetch: async () => null } };
+  const user = { id: '71', displayName: 'Mia', guild, permissionsIn: () => ({ has: () => false }), permissions: { has: () => false }, user: { tag: 'mia', username: 'mia', displayAvatarURL: () => null } };
+  const pings = (th) => th.out.filter((m) => /<@&/.test(m.content ?? '')).length;
+  const cards = (th) => th.out.map((m) => JSON.stringify(m)).join('\n');
+  const idle = () => new Promise((ok) => { setTimeout(ok, 30); });
+  const open = async (type, answer) => { ai = answer; const th = await T.openThread(guild, user, type, 'Betreff', 'Mein Anliegen'); await idle(); return th; };
+  const say = (th, content, answer, files = 0) => { ai = answer; return onTicketMessage({ guild, channelId: th.id, channel: th, author: { id: '71', bot: false }, member: user, content, attachments: { size: files } }); };
+  const ok = { stufe: 'normal', zusammenfassung: 'z', grund: 'g', antwort: 'So geht das.', team: false };
+
+  const a = await open('general', ok);
+  assert.equal(pings(a), 0, 'neues Ticket pingt niemanden');
+  assert.ok(state.tickets[a.id].bot && cards(a).includes('So geht das.') && cards(a).includes('ticket:human'));
+  assert.ok(asked.includes('Handbuch:'), 'die erste Antwort kennt das Handbuch');
+  await say(a, 'Und wie noch?', { antwort: 'Auch so.', schliessen: false, team: false });
+  assert.equal(pings(a), 0);
+  await Promise.all([say(a, 'Klappt nicht', { antwort: 'Ich hole das Team.', team: true }), say(a, 'Hallo?', { antwort: 'Ich hole das Team.', team: true })]);
+  assert.equal(pings(a), 1, 'genau ein Ping, auch bei zwei Nachrichten gleichzeitig');
+  assert.ok(!state.tickets[a.id].bot && state.tickets[a.id].teamAt);
+
+  for (const [why, answer] of [['KI kann es nicht', { ...ok, team: true }], ['dringend', { ...ok, stufe: 'dringend' }], ['ohne Antwort', { ...ok, antwort: '' }], ['KI nicht erreichbar', new Error('weg')]]) {
+    const errors = console.error; console.error = () => {};
+    assert.equal(pings(await open('bug', answer)), 1, why);
+    console.error = errors;
+  }
+  assert.equal(pings(await open('partner', ok)), 1, 'Partnerschaft geht direkt ans Team');
+  // Nur ein Bild, Schließen, zu viele Antworten
+  const b = await open('tech', ok);
+  await say(b, '', ok, 1);
+  assert.equal(pings(b), 1, 'Bild ohne Text');
+  const c = await open('tech', ok);
+  await say(c, 'Hat sich erledigt', { antwort: 'Gern!', schliessen: true, team: true });
+  assert.ok(pings(c) === 0 && cards(c).includes('ticket:keep'), 'Schließen pingt nicht');
+  for (let k = 0; k < 7; k++) await say(c, `Frage ${k}`, { antwort: 'x', team: false });
+  assert.equal(pings(c), 1, 'nach 8 Antworten übernimmt das Team');
+  // Knopf: nur die Person selbst oder das Team, danach kein zweiter Ping
+  const d = await open('general', ok);
+  const click = (id) => T.humanTicket({ channelId: d.id, guild, user: { id }, member: { ...user, id }, reply: async () => {}, deferUpdate: async () => {} });
+  await click('99'); assert.equal(pings(d), 0);
+  await click('71'); await click('71'); assert.equal(pings(d), 1);
+  // Übernimmt jemand vorher, entfällt der Ping
+  const e = await open('general', ok);
+  await T.claim({ channels: { fetch: async (id) => threads.get(id) } }, e.id, { id: '80', displayName: 'Tom', guild });
+  assert.equal(await T.callTeam(guild, e.id, 'x'), false);
+  assert.equal(pings(e), 0);
+  // Neustart: nur Tickets mit offener Antwort
+  const f = await open('general', ok), g = await open('general', ok);
+  f.last = { author: { id: '71' } }; g.last = { author: { id: 'bot' } };
+  await resumeBotTickets(guild);
+  assert.deepEqual([pings(f), pings(g)], [1, 0]);
+  // Ohne KI-Schlüssel wie früher: sofort das Team
+  delete process.env.SANDAI_API_KEY;
+  assert.equal(pings(await open('general', ok)), 1, 'ohne KI sofort das Team');
+
+  globalThis.fetch = before.fetch;
+  if (before.key !== undefined) process.env.SANDAI_API_KEY = before.key;
+  state.channels.support = before.support; state.tickets = before.tickets; state.ticketCount = before.count;
+}
+
 // Bewerbungsformular: Pflichtfelder, Grenzen, Einwilligung
 const appl = { name: 'Max', age: 19, position: 'Support', hours: '10 Stunden', about: 'x'.repeat(30), motivation: 'y'.repeat(30), consent: true };
 assert.equal(typeof validateApplication(appl), 'object');

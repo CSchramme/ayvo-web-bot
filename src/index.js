@@ -10,7 +10,7 @@ import { goodbye, welcome } from './members.js';
 import { manageSuggestion, onSuggestion, setSuggestionStatus, suggestionToTask, voteSuggestion } from './suggestions.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
 import { openTeamForm, submitTeamForm } from './teamform.js';
-import { backfillDots, claimTicket, closeCommand, closeTicket, createTicket, keepTicket, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
+import { backfillDots, claimTicket, closeCommand, closeTicket, createTicket, humanTicket, keepTicket, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { protokollCommand } from './protokoll.js';
@@ -26,7 +26,7 @@ import { onCount, quickLinks, tbCommand, websiteCommand } from './extras.js';
 import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
 import { awayCommand } from './away.js';
-import { backfillApplications, onTicketMessage } from './triage.js';
+import { backfillApplications, onTicketMessage, resumeBotTickets } from './triage.js';
 import { securityCommand, startSecurityScan } from './secscan.js';
 import { betaAutocomplete, betaButton, betaCommand, submitBeta } from './beta.js';
 import { finishDue, giveawayAutocomplete, giveawayCommand, giveawayJoin } from './giveaway.js';
@@ -76,6 +76,7 @@ client.once(Events.ClientReady, async () => {
   startInbox(client); // Online-Support: Antworten der Kunden aus dem Postfach holen
   backfillDots(client).catch(console.error); // Statuspunkt an alten offenen Tickets nachziehen
   backfillApplications(guild).catch(console.error); // laufende Bewerbungen ohne KI-Zusammenfassung nachholen
+  resumeBotTickets(guild).catch(console.error); // Tickets, bei denen der Neustart eine Antwort des Bots verhindert hat
   refreshPeoplePanels(guild); // feste Büros, Rezeption und Zuständigkeiten nach dem Start abgleichen
   // Ohne Server-Members-Events: Rollen, die in Discord von Hand geändert werden, alle 10 Minuten abgleichen.
   setInterval(() => {
@@ -302,6 +303,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'ticket' && action === 'open') return await openTicket(i, arg);
       if (scope === 'ticket' && action === 'claim') return await claimTicket(i);
       if (scope === 'ticket' && action === 'close') return await closeTicket(i);
+      if (scope === 'ticket' && action === 'human') return await humanTicket(i);
       if (scope === 'ticket' && action === 'keep') return await keepTicket(i);
       if (scope === 'voice' && action === 'accept') return await acceptCall(i, arg);
       if (scope === 'apply') return await decideApplication(i, action === 'accept', arg);

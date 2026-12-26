@@ -1,7 +1,7 @@
 // Ticket-System über private Threads im #support-Kanal.
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, PermissionFlagsBits,
-  TextInputStyle, ThreadAutoArchiveDuration,
+  TextInputStyle, ThreadAutoArchiveDuration, escapeMarkdown,
 } from 'discord.js';
 import { mailClosed, mailReply } from './websupport.js';
 import { APPLY_PING, CALLS, DEV_ROLES, DEV_TICKET_TYPES, STAFF, TICKET_PING, TICKET_TYPES } from './config.js';
@@ -9,7 +9,7 @@ import { withEmojis } from './posts.js';
 import { awayNow } from './away.js';
 import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
 import { text } from './messages.js';
-import { noteTeamReply, triageTicket } from './triage.js';
+import { aiReady, noteTeamReply, triageTicket } from './triage.js';
 import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
 
 // Staff = darf Threads in #support verwalten (Support, Moderator, Developer, Management, Discord Manager, Founder).
@@ -102,6 +102,65 @@ export async function backfillDots(client) {
   }
 }
 
+/** Automatisch zuweisen: wer im Team gerade aktiv ist und am wenigsten offene Tickets hat. Niemand aktiv: undefined. */
+async function autoAssign(guild, thread, ticket) {
+  const pick = (await activeTeam(guild, ticket)).sort((a, b) => openLoad(a.id) - openLoad(b.id) || lastActive.get(b.id) - lastActive.get(a.id))[0];
+  if (pick) {
+    Object.assign(ticket, { claimedBy: pick.id, claimedByName: pick.displayName, claimedAt: Date.now(), assignedAuto: true });
+    save();
+    await thread.members.add(pick.id).catch(() => {});
+    setDot(thread, 'work');
+  }
+  return pick;
+}
+// Allgemeine Fragen: ohne Moderation, das ist Sache des Supports
+const pingKeysFor = (type) => (type === 'apply' ? APPLY_PING : type === 'general' ? TICKET_PING.filter((k) => k !== 'moderator') : TICKET_PING);
+const humanRow = () => new ActionRowBuilder().addComponents(button('ticket:human', 'Team rufen', 'community'));
+
+/** Karte des Bots im Ticket. Solange er das Ticket allein betreut, mit dem Knopf „Team rufen“. */
+export const botCard = (t, title, answer, note) => card({
+  sections: [`### ${em('support')} ${title}\n${answer}\n-# ${note}`],
+  rows: t.bot ? [humanRow()] : [],
+});
+
+/**
+ * Der Bot kommt nicht weiter (oder die Person möchte einen Menschen): jetzt erst zuweisen und das Team pingen.
+ * Passiert je Ticket nur einmal. why: Grund, steht im Ticket und im Ticket-Log.
+ */
+export async function callTeam(guild, id, why) {
+  const t = state.tickets[id];
+  if (!t?.bot || t.closedAt) return false;
+  delete t.bot; // zuerst: zwei Auslöser gleichzeitig pingen sonst doppelt
+  t.teamAt = Date.now();
+  save();
+  const thread = await guild.channels.fetch(id).catch(() => null);
+  if (!thread) { // nicht erreichbar: wenigstens im Ticket-Log Bescheid sagen
+    log(guild, card({ sections: [`### ${em('warnung')} Ticket #${t.num} braucht das Team\n${why}\nDer Bot konnte im Ticket nicht pingen.\n<#${id}>`] }));
+    return false;
+  }
+  const pick = t.claimedBy ? null : await autoAssign(guild, thread, t).catch((err) => { console.error(err); });
+  const ping = teamPing(pingKeysFor(t.type));
+  await thread.send(card({
+    sections: [`### ${em('community')} Das Team ist gerufen\n${why}\n` +
+      (pick ? `<@${pick.id}> aus dem Team kümmert sich darum.` : 'Jemand aus dem Team meldet sich hier so schnell wie möglich.') +
+      `\n${waitText((await activeTeam(guild, t)).length)}`],
+    mentions: { users: pick ? [pick.id] : [] },
+  })).catch(console.error);
+  if (ping.ids.length) await thread.send({ content: `${ping.text} · Ticket #${t.num} braucht euch`, allowedMentions: { roles: ping.ids } }).catch(console.error);
+  log(guild, card({ sections: [`### ${em('community')} Ticket #${t.num}: Team gerufen\n${why}${pick ? `\n**Zugewiesen:** <@${pick.id}> (automatisch)` : ''}\n<#${id}>`] }));
+  return true;
+}
+
+/** Knopf „Team rufen“ unter den Antworten des Bots. */
+export async function humanTicket(i) {
+  const t = state.tickets[i.channelId];
+  if (!t || t.closedAt) return i.reply(ephemeral('Dieses Ticket ist bereits geschlossen.'));
+  if (i.user.id !== t.user && !isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Das entscheidet die Person, die das Ticket eröffnet hat.`));
+  if (!t.bot) return i.reply(ephemeral(`${em('info')} Das Team weiß schon Bescheid und meldet sich hier.`));
+  await i.deferUpdate();
+  await callTeam(i.guild, i.channelId, `**${escapeMarkdown(i.member.displayName)}** möchte mit dem Team sprechen.`);
+}
+
 export async function openThread(guild, member, type, subject, details, pingKeys) {
   const t = TICKET_TYPES[type];
   const num = String(++state.ticketCount).padStart(4, '0');
@@ -122,20 +181,15 @@ export async function openThread(guild, member, type, subject, details, pingKeys
   };
   save();
 
-  // Automatisch zuweisen: wer im Team gerade aktiv ist und am wenigsten offene Tickets hat. Bewerbungen nicht (gehen an die Leitungen).
+  // Zuerst der Bot (sofern die KI eingerichtet ist): niemand wird zugewiesen oder gepingt, bis callTeam das Team holt.
   const ticket = state.tickets[thread.id];
-  const pick = type === 'apply' ? null
-    : (await activeTeam(guild, ticket)).sort((a, b) => openLoad(a.id) - openLoad(b.id) || lastActive.get(b.id) - lastActive.get(a.id))[0];
-  if (pick) {
-    Object.assign(ticket, { claimedBy: pick.id, claimedByName: pick.displayName, claimedAt: Date.now(), assignedAuto: true });
-    save();
-    await thread.members.add(pick.id).catch(() => {});
-    setDot(thread, 'work');
-  }
-  const load = type === 'apply' ? '' : waitText((await activeTeam(guild, ticket)).length);
-  // Jedes neue Ticket pingt das ganze Support-Team (Bewerbungen: die Leitungen), auch wenn es schon jemandem zugewiesen ist
-  // Allgemeine Fragen: ohne Moderation, das ist Sache des Supports
-  const ping = teamPing(pingKeys ?? (type === 'apply' ? APPLY_PING : type === 'general' ? TICKET_PING.filter((k) => k !== 'moderator') : TICKET_PING));
+  const bot = !!t.bot && aiReady();
+  if (bot) { ticket.bot = true; save(); }
+  // Sonst gleich zuweisen. Bewerbungen nicht (gehen an die Leitungen).
+  const pick = type === 'apply' || bot ? null : await autoAssign(guild, thread, ticket);
+  const load = type === 'apply' || bot ? '' : waitText((await activeTeam(guild, ticket)).length);
+  // Ohne Bot pingt jedes neue Ticket das ganze Support-Team (Bewerbungen: die Leitungen), auch wenn es schon jemandem zugewiesen ist
+  const ping = teamPing(bot ? [] : pingKeys ?? pingKeysFor(type));
   // In der Karte nur Rollennamen: Erwähnungen in Components-V2-Karten zeigt Discord am Handy als „unknown role“
   const roleNames = ping.ids.map((id) => guild.roles.cache.get(id)?.name).filter(Boolean).join(', ') || 'Support';
   await thread.send(card({
@@ -143,7 +197,7 @@ export async function openThread(guild, member, type, subject, details, pingKeys
       `## ${em('ticket')} Ticket #${num}\n` +
       // Begrüßung im Team-Panel unter Nachrichten einstellbar
       text('ticketGreeting', { person: `<@${member.id}>`,
-        zuständig: pick ? `<@${pick.id}> aus dem Team kümmert sich darum und meldet sich hier (${roleNames}).` : `Das Team (${roleNames}) meldet sich hier so schnell wie möglich.` }) + '\n\n' +
+        zuständig: bot ? 'Unser KI-Assistent antwortet dir gleich hier. Kommt er nicht weiter, holt er das Team dazu.' : pick ? `<@${pick.id}> aus dem Team kümmert sich darum und meldet sich hier (${roleNames}).` : `Das Team (${roleNames}) meldet sich hier so schnell wie möglich.` }) + '\n\n' +
       `**Kategorie:** ${em(t.emoji)} ${t.label}\n**Betreff:** ${subject}${load ? `\n${load}` : ''}`,
       `>>> ${details}`,
     ],
@@ -160,6 +214,7 @@ export async function openThread(guild, member, type, subject, details, pingKeys
   const panel = process.env.DISCORD_CLIENT_SECRET && process.env.PUBLIC_URL;
   log(guild, card({
     sections: [`### ${em('ticket')} Ticket #${num} eröffnet\n**Von:** <@${member.id}> (${member.user.tag})\n**Kategorie:** ${t.label}\n**Betreff:** ${subject}\n**Thread:** ${thread}` +
+      (bot ? '\n-# Der Bot antwortet zuerst. Das Team wird gerufen, wenn er nicht weiterkommt.' : '') +
       (pick ? `\n**Zugewiesen:** <@${pick.id}> (automatisch, hat in den letzten ${ACTIVE_MINUTES} Minuten geschrieben)` : '')],
     rows: panel ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link)
       .setLabel('Im Team-Panel öffnen').setURL(`${panel.replace(/\/$/, '')}/panel#ticket=${thread.id}`))] : [],
@@ -182,13 +237,7 @@ export async function openWebThread(guild, { name, email, label, subject, messag
     user: `web:${num}`, userName: name, userTag: 'Online-Support', userAvatar: null, web: { e: email, ids: [] },
   };
   save();
-  const pick = (await activeTeam(guild, ticket)).sort((a, b) => openLoad(a.id) - openLoad(b.id) || lastActive.get(b.id) - lastActive.get(a.id))[0];
-  if (pick) {
-    Object.assign(ticket, { claimedBy: pick.id, claimedByName: pick.displayName, claimedAt: Date.now(), assignedAuto: true });
-    save();
-    await thread.members.add(pick.id).catch(() => {});
-    setDot(thread, 'work');
-  }
+  const pick = await autoAssign(guild, thread, ticket);
   const ping = teamPing(TICKET_PING.filter((k) => k !== 'moderator'));
   await thread.send(card({
     sections: [
@@ -274,6 +323,7 @@ export async function claim(client, id, member) {
   if (t.type === 'beta') return BETA_FIXED;
   if (t.claimedBy) return `Bereits übernommen von ${t.claimedByName}.`;
   Object.assign(t, { claimedBy: member.id, claimedByName: member.displayName, claimedAt: Date.now() });
+  delete t.bot; // ab jetzt ist ein Mensch zuständig
   save();
   const thread = await threadOf(client, id);
   setDot(thread, 'work');
@@ -300,6 +350,7 @@ export async function assign(client, id, actor, targetId) {
   }
   const before = t.claimedByName;
   Object.assign(t, { claimedBy: target.id, claimedByName: target.displayName, claimedAt: Date.now(), assignedAuto: false });
+  delete t.bot;
   save();
   const thread = await threadOf(client, id);
   await thread?.members.add(target.id).catch(() => {});
@@ -419,7 +470,7 @@ export function waitText(active) {
   const all = Object.values(state.tickets).filter((x) => !['apply', 'beta'].includes(x.type));
   const open = all.filter((x) => !x.closedAt).length;
   // Median der letzten 20 ersten Antworten aus dem Team (Discord oder Panel); erst ab drei Werten
-  const times = all.filter((x) => x.firstReplyAt).sort((a, b) => b.createdAt - a.createdAt).slice(0, 20).map((x) => x.firstReplyAt - x.createdAt).sort((a, b) => a - b);
+  const times = all.filter((x) => x.firstReplyAt).sort((a, b) => b.createdAt - a.createdAt).slice(0, 20).map((x) => x.firstReplyAt - (x.teamAt ?? x.createdAt)).sort((a, b) => a - b);
   const typical = times.length >= 3 ? times[Math.floor(times.length / 2)] : null;
   return `**Auslastung:** ${open} ${open === 1 ? 'offenes Ticket' : 'offene Tickets'}, ${active} aus dem Team gerade aktiv.` +
     (typical ? ` Eine erste Antwort kommt meist nach etwa ${mins(typical)}.` : '') + (active ? '' : ' Gerade ist niemand aktiv, es kann etwas länger dauern.');

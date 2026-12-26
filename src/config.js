@@ -95,7 +95,7 @@ export const RESTRICTED_GRANTS = { securityLead: [], security: ['securityLead'] 
 export const TEAM_KEYS = ['founder', 'coFounder', ...STAFF]; // wer eine dieser Rollen hat, bekommt "Ayvo Team"
 export const DEV_ROLES = ['devLead', 'developer', 'devTrial'];
 // Diese Rollen werden bei neuen Tickets und Sprach-Support-Anrufen gepingt (Leitungen haben die Team-Rolle mit).
-export const TICKET_PING = ['supportLead', 'support', 'supportTrial', 'moderator', 'management']; // neues Ticket: alle davon werden gepingt
+export const TICKET_PING = ['supportLead', 'support', 'supportTrial', 'moderator', 'management']; // alle davon werden gepingt, sobald ein Ticket das Team braucht
 // Level-System: ab diesem Level gibt es diese Rolle.
 export const LEVEL_ROLES = [[5, 'lvl5'], [15, 'lvl15'], [30, 'lvl30']];
 // Verwarnungen (AutoMod und /verwarnung) gelten so viele Tage. Ab [Anzahl] aktiven Verwarnungen: Timeout in Minuten.
@@ -403,10 +403,11 @@ export const APPLY_ROUTES = { Robotik: { channel: 'robotApps', ping: ['robotLead
 export const APPLY_PING = ['management', 'devLead', 'modLead', 'supportLead'];
 
 // ---------- Ticket-Kategorien (Buttons im Support-Panel) ----------
+// bot: Hier antwortet zuerst der Bot, das Team wird erst gepingt, wenn er nicht weiterkommt. Ohne diese Angabe sofort.
 export const TICKET_TYPES = {
-  general: { label: 'Allgemeine Frage', emoji: 'info' },
-  tech:    { label: 'Technischer Support', emoji: 'einstellungen' },
-  bug:     { label: 'Fehler melden', emoji: 'bug' },
+  general: { label: 'Allgemeine Frage', emoji: 'info', bot: true },
+  tech:    { label: 'Technischer Support', emoji: 'einstellungen', bot: true },
+  bug:     { label: 'Fehler melden', emoji: 'bug', bot: true },
   partner: { label: 'Partnerschaft & Presse', emoji: 'link' },
   online:  { label: 'Online-Support', emoji: 'info', web: true }, // kommt von der Website, nie aus dem Discord-Panel
   beta:    { label: 'Beta-Gespräch', emoji: 'beta', web: true }, // Zuständige und Beta-Bewerber (src/beta.js), nie aus dem Discord-Panel
