@@ -174,7 +174,7 @@ async function hub(data) {
   const curl = url ? `curl ${url} \\\n  -H "Authorization: Bearer DEIN_HUB_SCHLUESSEL" \\\n  -H "Content-Type: application/json" \\\n  -d '{"messages":[{"role":"user","content":"Hallo"}]}'` : 'API_URL fehlt in der .env, dann gibt es hier die Adresse.';
   const used = Object.entries(d.usage).map(([k, n]) => `${esc(k.slice(8))}: ${n.toLocaleString('de-DE')}`).join(' · ');
   el.innerHTML = `<div class="vw-panel card"><p class="muted small">Adresse für Anwendungen (OpenAI-kompatibel)</p><pre class="hub-code" id="hub-curl">${esc(curl)}</pre>
-    <p class="wl-gap">${d.apiUrl ? `<a class="btn" href="${esc(d.apiUrl)}/docs" target="_blank" rel="noopener noreferrer">API-Referenz</a> ` : ''}<a class="btn" href="https://chat.nexlolabs.eu/docs" target="_blank" rel="noopener noreferrer">Nexlo / Gry API</a></p>
+    <p class="wl-gap">${d.apiUrl ? `<a class="btn" href="${esc(d.apiUrl)}/docs" target="_blank" rel="noopener noreferrer">API-Referenz</a> ` : ''}<a class="btn" href="https://chat.nexlolabs.eu/docs" target="_blank" rel="noopener noreferrer">Nexlo / Gry API</a> <a class="btn" href="https://candy-hosting.com/ai-docs" target="_blank" rel="noopener noreferrer">Candy Ai API</a></p>
     <p class="muted small">${used ? `Tokens diesen Monat: ${used}` : 'Diesen Monat noch nichts verbraucht.'}</p></div>
     <h3 class="vw-h">Ayvo-Modelle</h3><form class="vw-panel card" id="hub-routes"></form>
     <h3 class="vw-h">Ayvo AI (Chat für Mitglieder und Team)</h3><form class="vw-panel card" id="hub-ailimits"></form>

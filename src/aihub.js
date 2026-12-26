@@ -21,10 +21,14 @@ const sha = (s) => createHash('sha256').update(s).digest('hex');
 export const PRESETS = {
   openai: { name: 'OpenAI (ChatGPT)', type: 'openai', baseUrl: 'https://api.openai.com/v1', imageModel: 'gpt-image-2.5-flare', models: [{ id: 'gpt-4o-mini', up: 'gpt-4o-mini' }, { id: 'gpt-4.1-mini', up: 'gpt-4.1-mini' }, { id: 'gpt-4o', up: 'gpt-4o' }] },
   nexlo: { name: 'Nexlo (Gry)', type: 'openai', baseUrl: 'https://chat.nexlolabs.eu/v1', models: [{ id: 'gry-flash', up: 'gry-flash' }] },
+  candy: { name: 'Candy Ai (Candy Hosting)', type: 'openai', baseUrl: 'https://candy-hosting.com/api/ai/v1', imageModel: 'candy-ai-image-generate', models: [{ id: 'candy-ai', up: 'candy-ai' }, { id: 'candy-coding-ai', up: 'candy-coding-ai' }] },
   anthropic: { name: 'Anthropic (Claude)', type: 'anthropic', baseUrl: 'https://api.anthropic.com', models: [{ id: 'claude-sonnet-5-5', up: 'claude-sonnet-5-5' }, { id: 'claude-haiku-5-5', up: 'claude-haiku-5-5' }] },
   gemini: { name: 'Google (Gemini)', type: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com', models: [{ id: 'gemini-2.5-flash', up: 'gemini-2.5-flash' }, { id: 'gemini-2.5-pro', up: 'gemini-2.5-pro' }] },
 };
-if (!Object.keys(H.providers).length) { for (const [id, p] of Object.entries(PRESETS)) H.providers[id] = { ...p, key: '', enabled: false }; save(); }
+if (!Object.keys(H.providers).length) { for (const [id, p] of Object.entries(PRESETS)) H.providers[id] = { ...p, key: '', enabled: false }; H.candySeeded = true; save(); }
+// Candy kam später dazu: einmal eintragen, ausgeschaltet und ohne Schlüssel. Wer es löscht, bekommt es nicht wieder
+if (!H.candySeeded) { H.providers.candy ??= { ...PRESETS.candy, key: '', enabled: false }; H.candySeeded = true; save(); }
+const ONLY_FIXED = new Set(['candy-coding-ai']); // reine Code-Modelle: nie automatisch, nur wenn sie einer Stufe fest zugeordnet sind
 
 const CHAT_PROFILES = [
   { id: 'ayvo-impuls', name: 'Ayvo Impuls', level: 'Einfach', preferred: ['gry-flash', 'gpt-4o-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
@@ -63,6 +67,20 @@ export const fromGemini = (alias, j) => {
   const c = j.candidates?.[0];
   return reply(alias, (c?.content?.parts ?? []).map((p) => p.text ?? '').join(''), c?.finishReason === 'MAX_TOKENS' ? 'length' : 'stop', j.usageMetadata?.promptTokenCount ?? 0, j.usageMetadata?.candidatesTokenCount ?? 0);
 };
+
+// ---------- Candy Ai: OpenAI-Format mit eigenen Grenzen (candy-hosting.com/ai-docs) ----------
+const isCandy = (p) => { try { return new URL(p.baseUrl).hostname === 'candy-hosting.com'; } catch { return false; } };
+/** Höchstens 2048 Token Antwort. Ohne ausdrücklichen Wunsch keine Internetsuche, sonst gingen Suchbegriffe aus den Nachrichten an Suchmaschinen. */
+export function toCandy({ max_completion_tokens: m, ...body }) {
+  const max = body.max_tokens ?? m;
+  return { web_search: false, ...body, ...(max != null ? { max_tokens: Math.min(2048, max) } : {}) };
+}
+/** Candy kennt drei Bildgrößen, keine Qualität und höchstens 2000 Zeichen Beschreibung. */
+export function toCandyImage({ prompt, size, output_format }, model) {
+  if (prompt.length > 2000) throw fail(400, 'Die Bildbeschreibung darf bei diesem Anbieter höchstens 2.000 Zeichen haben.', 'invalid_request');
+  const [w, h] = String(size ?? '').split('x').map(Number);
+  return { model, prompt, n: 1, size: w > h ? '1344x768' : h > w ? '768x1344' : '1024x1024', ...(output_format ? { output_format } : {}) };
+}
 
 // ---------- JSON auf Wunsch ----------
 const wantsJson = (body) => ['json_object', 'json_schema'].includes(body.response_format?.type);
@@ -140,10 +158,10 @@ function chatRoutes() {
   return CHAT_PROFILES.map((profile) => {
     const configured = H.routes[profile.id];
     const ex = new Set(H.exclude[profile.id] ?? []);
-    const available = [...unassigned].filter(({ m }) => !ex.has(m.id));
+    const available = [...unassigned].filter(({ m }) => !ex.has(m.id) && !ONLY_FIXED.has(m.id));
     const target = configured
       ? models.find(({ m }) => m.id === configured)
-      : profile.preferred.map((alias) => available.find(({ m }) => m.id === alias)).find(Boolean) ?? available[0] ?? models.filter(({ m }) => !ex.has(m.id)).at(-1);
+      : profile.preferred.map((alias) => available.find(({ m }) => m.id === alias)).find(Boolean) ?? available[0] ?? models.filter(({ m }) => !ex.has(m.id) && !ONLY_FIXED.has(m.id)).at(-1);
     unassigned.delete(target);
     return { profile, target };
   });
@@ -202,7 +220,7 @@ async function completeWithProvider(body, p, m, alias = m.id, signal) {
   if (p.type === 'anthropic') return fromAnthropic(alias, await call(`${base}/v1/messages`, { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, toAnthropic(body, m.up), signal));
   if (p.type === 'gemini') return fromGemini(alias, await call(`${base}/v1beta/models/${encodeURIComponent(m.up)}:generateContent`, { 'x-goog-api-key': key }, toGemini(body), signal));
   const { stream, ...rest } = body; // eslint-disable-line no-unused-vars
-  const j = await call(`${base}/chat/completions`, { Authorization: `Bearer ${key}` }, { ...rest, model: m.up }, signal);
+  const j = await call(`${base}/chat/completions`, { Authorization: `Bearer ${key}` }, { ...(isCandy(p) ? toCandy(rest) : rest), model: m.up }, signal);
   if (!Array.isArray(j.choices) || !j.choices[0]?.message) {
     throw fail(502, 'Der Anbieter hat keine Chat-Antwort geliefert.', 'upstream_bad');
   }
@@ -221,9 +239,8 @@ export async function generateImage(body) {
   if (!route) throw fail(503, 'Für Ayvo Prisma ist kein Bildanbieter verfügbar.', 'no_provider');
   const [, p] = route;
   const { prompt, size, quality, output_format } = body;
-  const j = await call(`${p.baseUrl.replace(/\/$/, '')}/images/generations`, { Authorization: `Bearer ${keyOf(p)}` }, {
-    model: imageModelOf(p), prompt, n: 1, size, quality, output_format,
-  });
+  const j = await call(`${p.baseUrl.replace(/\/$/, '')}/images/generations`, { Authorization: `Bearer ${keyOf(p)}` },
+    isCandy(p) ? toCandyImage(body, imageModelOf(p)) : { model: imageModelOf(p), prompt, n: 1, size, quality, output_format });
   if (!Array.isArray(j.data) || !j.data.length) throw fail(502, 'Der Anbieter hat kein Bild geliefert.', 'upstream_bad');
   return { ...j, model: IMAGE_PROFILE.id };
 }
