@@ -26,7 +26,7 @@ import { submit as submitSupport } from './websupport.js';
 import { aiReady, ayvoChat, ayvoImage } from './aihub.js';
 import { aiApi } from './ayvoai.js';
 import { discordStats, publicStats } from './discordstats.js';
-import { asStream, authorize, complete, generateImage, hubAdmin, modelList, record } from './aihub.js';
+import { asStream, authorize, completeFor, generateImage, hubAdmin, modelList, record } from './aihub.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
@@ -592,7 +592,8 @@ export async function handle(req, res, client, guild) {
         if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') return err(415, 'Content-Type muss application/json sein.', 'invalid_request');
         const body = await jsonBody(req, 400_000);
         const isChat = path === '/v1/chat/completions';
-        const out = await (isChat ? complete(body) : generateImage(body));
+        const { out, hit } = isChat ? await completeFor(rec, body) : { out: await generateImage(body) };
+        if (isChat) res.setHeader('X-Ayvo-Cache', hit ? 'HIT' : 'MISS');
         record(rec, out.model, out.usage);
         if (isChat && body.stream) { res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(asStream(out)); }
         return send(res, 200, out);

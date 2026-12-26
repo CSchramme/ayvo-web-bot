@@ -178,6 +178,7 @@ async function hub(data) {
     <p class="muted small">${used ? `Tokens diesen Monat: ${used}` : 'Diesen Monat noch nichts verbraucht.'}</p></div>
     <h3 class="vw-h">Ayvo-Modelle</h3><form class="vw-panel card" id="hub-routes"></form>
     <h3 class="vw-h">Ayvo AI (Chat für Mitglieder und Team)</h3><form class="vw-panel card" id="hub-ailimits"></form>
+    <h3 class="vw-h">Antwortspeicher für Anwendungen</h3><form class="vw-panel card" id="hub-cache" novalidate></form>
     <h3 class="vw-h">Anbieter</h3><div id="hub-prov"></div>
     <div class="vw-panel card wl-gap"><label class="wl-f">Anbieter hinzufügen<select id="hub-preset">${Object.entries(d.presets).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('')}<option value="">Anderer (OpenAI-Format)</option></select></label><p class="wl-gap"><button class="btn" id="hub-add" type="button">Hinzufügen</button></p></div>
     <h3 class="vw-h">Zugänge für Anwendungen</h3><div class="vw-panel card" id="hub-keys"></div>`;
@@ -198,6 +199,14 @@ async function hub(data) {
           ${options.map((option) => `<label class="wait-check"><input type="checkbox" data-ex="${esc(route.id)}" value="${esc(option.id)}" ${(d.exclude[route.id] ?? []).includes(option.id) ? 'checked' : ''}><span>${esc(option.label)}</span></label>`).join('') || '<span class="muted small">Noch keine Modelle.</span>'}</details>`}</div>`;
     }).join('')}</div>
     <div class="vw-save"><button class="btn btn-primary" type="submit">Modellzuordnung speichern</button><span class="vw-err" role="alert"></span></div>`;
+  const mem = $('#hub-cache'), nr = (n) => Number(n ?? 0).toLocaleString('de-DE');
+  mem.innerHTML = `<p class="muted small">Schickt eine Anwendung genau dieselbe Anfrage noch einmal, kommt die gespeicherte Antwort, ohne neue KI-Anfrage und ohne Tokens. Jeder Zugang hat seinen eigenen Speicher.</p>
+    <p class="wl-gap"><strong>${nr(d.cache.hits)}</strong> Antworten kamen diesen Monat aus dem Speicher, das spart ${nr(d.cache.saved)} Tokens.${d.stored == null ? '' : ` Gespeichert sind gerade ${nr(d.stored)}.`}</p>
+    <div class="hub-grid wl-gap"><label class="wl-f">Aufheben, in Tagen (0 = aus)<input name="days" type="number" min="0" max="90" step="1" value="${d.cache.days}"></label></div>
+    <div class="vw-save"><button class="btn btn-primary" type="submit">Speichern</button><button class="btn" type="button" data-clear>Speicher leeren</button><span class="vw-err" role="alert"></span></div>`;
+  const memSend = async (body, msg) => { try { await hub(await hubCall('/cache', body)); toast(msg); } catch (x) { mem.querySelector('[role=alert]').textContent = x.message; } };
+  mem.addEventListener('submit', (e) => { e.preventDefault(); memSend({ days: mem.days.value === '' ? NaN : Number(mem.days.value) }, 'Gespeichert.'); });
+  mem.querySelector('[data-clear]').addEventListener('click', () => memSend({ clear: true }, 'Speicher geleert.'));
   const lim = $('#hub-ailimits');
   lim.innerHTML = `<p class="muted small">Jede Person hat ein Limit an Tokens pro Tag auf der Seite Ayvo AI, dazu gibt es ein Gesamtbudget pro Tag für alle zusammen (ein Bild zählt 2.000). Ist das Budget aufgebraucht, geht es erst am nächsten Tag weiter. 0 heißt ohne Limit. Die Seite braucht AI_URL in der .env.</p>
     <div class="hub-grid wl-gap"><label class="wl-f">Mitglieder, Tokens pro Tag<input name="member" type="number" min="0" step="1000" value="${d.aiLimits.member}"></label>

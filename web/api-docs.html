@@ -67,6 +67,7 @@
         <div class="docs-endpoint"><span class="docs-method is-post">POST</span><code>/v1/chat/completions</code></div>
         <p>Sende JSON mit 1 bis 200 Nachrichten. Der Hub stuft die Anfrage anhand von Inhalt und Länge ein. Bei vorübergehenden Anbieterfehlern versucht er die nächste verfügbare höhere Stufe in der Reihenfolge Impuls, Fokus, Atlas.</p>
         <p>Brauchst du JSON, sende <code>"response_format": {"type": "json_object"}</code> mit, oder <code>json_schema</code> mit deinem Schema. Dann ist <code>content</code> bei jedem Modell reines JSON. Liefert ein Modell trotzdem keins, bekommst du Status 502 mit <code>invalid_json</code> oder <code>json_truncated</code> statt einer unlesbaren Antwort. Plane für Anfragen mindestens 30 Sekunden Wartezeit ein.</p>
+        <p>Stellst du mit demselben Schlüssel genau dieselbe Anfrage noch einmal, kommt die Antwort in der Regel 14 Tage lang aus dem Speicher des Hubs: sofort, ohne Tokens und mit der Kopfzeile <code>X-Ayvo-Cache: HIT</code>. Schon ein anderes Zeichen, etwa eine Uhrzeit im Systemprompt, macht daraus eine neue Anfrage. Brauchst du immer eine frische Antwort, sende <code>"cache": false</code> mit.</p>
         <p>Wenn dein SDK eine Modell-ID verlangt, verwende <code>ayvo-auto</code>. Das Feld <code>model</code> dient der Client-Kompatibilität. In der Antwort steht das tatsächlich genutzte Ayvo-Profil.</p>
         <div class="docs-code">
           <button type="button" class="btn" data-copy hidden>Kopieren</button>

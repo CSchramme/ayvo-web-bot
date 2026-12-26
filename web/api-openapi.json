@@ -438,6 +438,11 @@
             "minimum": 1,
             "description": "Obergrenze für Antwort-Tokens, sofern der Anbieter sie unterstützt."
           },
+          "cache": {
+            "type": "boolean",
+            "default": true,
+            "description": "Dieselbe Anfrage mit demselben Schlüssel beantwortet der Hub in der Regel 14 Tage lang aus seinem Speicher (Kopfzeile X-Ayvo-Cache: HIT, keine Tokens). false fragt immer neu und speichert nichts."
+          },
           "response_format": {
             "type": "object",
             "required": ["type"],

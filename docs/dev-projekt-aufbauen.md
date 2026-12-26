@@ -101,6 +101,8 @@ const antwort = (await res.json()).choices[0].message.content;
 
 Braucht deine Anwendung JSON (zum Beispiel für Timer), sende `"response_format": {"type": "json_object"}` mit und beschreibe das Objekt im Systemprompt. Der Hub sorgt dann bei jedem Modell dafür, dass in `content` nur gültiges JSON steht, sonst kommt Status 502 mit `invalid_json` oder `json_truncated`. Wartezeit in der Anwendung: mindestens 30 Sekunden.
 
+Genau dieselbe Anfrage beantwortet der Hub 14 Tage lang aus seinem Speicher, ohne Tokens (Kopfzeile `X-Ayvo-Cache: HIT`). Setz deshalb nichts in den Systemprompt, was sich ständig ändert, zum Beispiel die Uhrzeit. Für Fragen, deren Antwort sich ändern kann (Wetter, Zustand von Geräten), sende `"cache": false` mit.
+
 ```python
 # Python: die normale OpenAI-Bibliothek, nur andere Adresse
 import os

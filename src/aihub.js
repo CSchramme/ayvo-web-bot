@@ -3,6 +3,7 @@
 // Anbieter und Modellnamen pflegt das Management in der Verwaltung. Clients bekommen eigene Hub-Schlüssel (nur als Hash gespeichert), mit Monatslimit.
 // Schlüssel der Anbieter liegen verschlüsselt in state.json. Anwendungen sehen Ayvo-Profile. Chat-SSE liefert einen fertigen Textblock.
 import { createHash, randomBytes } from 'node:crypto';
+import { cacheCount, clearCache, remembered, sweep } from './hubspeicher.js';
 import { limited, seal, unseal } from './mail.js';
 import { save, state } from './ui.js';
 
@@ -13,6 +14,7 @@ H.exclude ??= {}; // profileId -> [Modellnamen], die bei „Automatisch“ für 
 H.aiLimits ??= {}; // Ayvo AI: Tokens pro Person und Tag und für alle zusammen, 0 = unbegrenzt
 if (H.aiLimits.member === 30_000 && H.aiLimits.team === 300_000) H.aiLimits = {}; // alte Voreinstellung war zu hoch
 H.aiLimits.member ??= 2_000; H.aiLimits.team ??= 10_000; H.aiLimits.total ??= 30_000;
+H.cache ??= { days: 14 }; // Antwortspeicher für Anwendungen, 0 = aus
 const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
 const KEY = secret ? createHash('sha256').update(secret).digest() : null;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -213,6 +215,17 @@ export async function complete(body) {
   throw lastError ?? fail(503, 'Für diese Textstufe ist kein Anbieter verfügbar.', 'no_provider');
 }
 
+/** Anfrage einer Anwendung: gleiche Fragen kommen aus dem Speicher und kosten nichts. rec ist der Zugang aus authorize(). */
+export async function completeFor(rec, body) {
+  const { cache, ...ask } = body && typeof body === 'object' ? body : {}; // eslint-disable-line no-unused-vars
+  if (cache != null && typeof cache !== 'boolean') throw fail(400, 'cache muss ein boolescher Wert sein.', 'invalid_request');
+  const r = await remembered({ owner: `${rec.prefix}:${rec.at}`, body, days: H.cache.days, key: KEY, ask: () => complete(ask) });
+  if (r.hit) { const m = month(); if (H.cache.month !== m) Object.assign(H.cache, { month: m, hits: 0, saved: 0 }); H.cache.hits++; H.cache.saved += r.saved; }
+  return r;
+}
+const tidy = () => sweep(H.cache.days).catch((e) => console.error(`[ki-hub] Aufräumen: ${e.message}`));
+setTimeout(tidy, 60_000).unref(); setInterval(tidy, 6 * 3_600_000).unref();
+
 async function completeWithProvider(body, p, m, alias = m.id, signal) {
   const key = keyOf(p);
   if (!key) throw fail(503, 'Für diesen Anbieter ist kein Schlüssel hinterlegt.', 'no_provider_key');
@@ -324,7 +337,7 @@ const view = () => ({
     { ...IMAGE_PROFILE, modality: 'image', configured: H.routes[IMAGE_PROFILE.id] ?? '', active: imageRoute()?.[0] ?? '' },
   ],
   keys: Object.entries(H.keys).map(([id, k]) => ({ id: id.slice(0, 12), name: k.name, prefix: k.prefix, scopes: k.scopes ?? ['ai'], at: k.at, lastUsed: k.lastUsed ?? null, requests: k.requests ?? 0, tokens: k.month === month() ? k.tokens ?? 0 : 0, limit: k.limit ?? 0, revoked: !!k.revoked })).sort((a, b) => b.at - a.at),
-  aiLimits: H.aiLimits, exclude: H.exclude,
+  aiLimits: H.aiLimits, exclude: H.exclude, cache: { days: H.cache.days, hits: H.cache.month === month() ? H.cache.hits : 0, saved: H.cache.month === month() ? H.cache.saved : 0 },
   usage: Object.fromEntries(Object.entries(H.usage ?? {}).filter(([k]) => k.startsWith(month()))), presets: PRESETS,
 });
 const parseModels = (list) => {
@@ -340,7 +353,7 @@ const parseModels = (list) => {
 /** Verwaltung des Hubs. Rechte prüft web.js. Gibt [Status, Antwort] zurück. */
 export async function hubAdmin(method, path, body) {
   if (!KEY) return [503, { error: 'Es fehlt ein Schlüssel zum Verschlüsseln (SHOP_SECRET, VAULT_SECRET oder MAIL_SECRET in der .env).' }];
-  if (method === 'GET') return [200, view()];
+  if (method === 'GET') return [200, { ...view(), stored: await cacheCount() }];
   if (method !== 'POST') return [405, { error: 'Methode nicht erlaubt.' }];
   if (!body || typeof body !== 'object' || Array.isArray(body)) return [400, { error: 'JSON-Objekt erwartet.' }];
   if (path === 'routes') {
@@ -380,6 +393,15 @@ export async function hubAdmin(method, path, body) {
     H.aiLimits = { member: n(body.member), team: n(body.team), total: n(body.total) };
     save();
     return [200, view()];
+  }
+  if (path === 'cache') { // Antwortspeicher: Tage und Leeren
+    if (body.clear === true) await clearCache();
+    else {
+      const days = Number(body.days);
+      if (!Number.isInteger(days) || days < 0 || days > 90) return [400, { error: 'Bitte 0 bis 90 Tage angeben.' }];
+      H.cache.days = days; save(); await sweep(days);
+    }
+    return [200, { ...view(), stored: await cacheCount() }];
   }
   if (path === 'key') {
     const name = String(body.name ?? '').trim().slice(0, 60);

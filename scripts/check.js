@@ -944,6 +944,25 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   srv.close(); srv.closeAllConnections(); state.roles = roles;
 }
 
+// Antwortspeicher des KI-Hubs: gleiche Frage nur einmal zur KI, je Zugang getrennt, nichts im Klartext auf der Platte
+{
+  const { mkdtempSync, readFileSync: read, readdirSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path'), { pathToFileURL } = await import('node:url'), { randomBytes } = await import('node:crypto');
+  const { remembered, sweep, clearCache, cacheCount } = await import('../src/hubspeicher.js');
+  const path = mkdtempSync(join(tmpdir(), 'ayvo-hub-')), dir = pathToFileURL(`${path}/`), key = randomBytes(32), T = 1_800_000_000_000, D = 86_400_000;
+  let n = 0, finish = 'stop';
+  const go = (over = {}, owner = 'a', now = T, days = 14) => remembered({ owner, days, key, dir, now, body: { messages: [{ role: 'user', content: 'Geheime Frage' }], ...over }, ask: async () => { n++; await new Promise((ok) => { setTimeout(ok, 5); }); return { id: 'x', choices: [{ message: { role: 'assistant', content: 'Geheime Antwort' }, finish_reason: finish }], usage: { total_tokens: 40 } }; } });
+  const both = await Promise.all([go(), go({ stream: true })]); assert.equal(n, 1, 'gleichzeitig gefragt: nur eine Anfrage'); assert.deepEqual(both.map((x) => x.hit), [false, true]);
+  const again = await go({ model: 'ayvo-auto' }, 'a', T + 13 * D); assert.equal(n, 1); assert.equal(again.hit, true); assert.equal(again.saved, 40); assert.equal(again.out.usage.total_tokens, 0); assert.equal(again.out.choices[0].message.content, 'Geheime Antwort');
+  for (const f of readdirSync(path)) assert.ok(!read(join(path, f), 'utf8').includes('Geheime'));
+  await go({}, 'b'); assert.equal(n, 2, 'anderer Zugang, eigener Speicher'); await go({ temperature: 1 }); assert.equal(n, 3);
+  for (const over of [{ cache: false }, { web_search: true }]) { await go(over); await go(over); } assert.equal(n, 7, 'auf Wunsch immer frisch'); await go({}, 'a', T, 0); assert.equal(n, 8, '0 Tage = aus');
+  finish = 'length'; await go({ max_tokens: 1 }); await go({ max_tokens: 1 }); assert.equal(n, 10, 'abgeschnittene Antworten werden nicht gespeichert'); finish = 'stop';
+  assert.equal((await go({}, 'a', T + 14 * D)).hit, false, 'nach 14 Tagen neu');
+  await assert.rejects(remembered({ owner: 'z', days: 14, key, dir, body: { messages: [] }, ask: async () => { throw new Error('weg'); } }), /weg/);
+  assert.equal(await cacheCount(dir), 3); await sweep(14, dir); assert.equal(await cacheCount(dir), 3); await sweep(14, dir, Date.now() + 15 * D); assert.equal(await cacheCount(dir), 0);
+  await go({ seed: 1 }); await clearCache(dir); assert.equal(await cacheCount(dir), 0); rmSync(path, { recursive: true, force: true });
+}
+
 // Status-Messung: Anstoß geht an den richtigen Ablauf, Fehler verraten nie den Schlüssel
 {
   const { triggerCheck } = await import('../src/statusmessung.js');
