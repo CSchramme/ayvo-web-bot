@@ -57,6 +57,9 @@ function take(kind, token, code, now = Date.now()) {
   }
   return { p, done: () => pending.delete(id) };
 }
+/** Vorgang zu einem Token ohne Code-Prüfung ansehen (für den letzten Schritt beim Einrichten). */
+const peek = (kind, token, now = Date.now()) => { const p = pending.get(sha(String(token ?? ''))); return p && p.kind === kind && p.exp > now ? p : null; };
+const dropPending = (token) => pending.delete(sha(String(token ?? '')));
 const newCode = () => String(randomInt(1_000_000)).padStart(6, '0');
 let deliver = sendNow; // im Selbsttest ausgetauscht
 export const _setDeliver = (fn) => { deliver = fn ?? sendNow; };
@@ -78,6 +81,8 @@ const NOSEND = fail(502, 'Der Code konnte gerade nicht verschickt werden. Versuc
 /** Sitzungen aus dieser Anmeldung tragen rev. Neues Passwort oder Entfernen macht sie ungültig. */
 export const revOk = (uid, rev) => L[uid]?.rev === rev;
 export const revOf = (uid) => L[uid]?.rev;
+/** Hat die Person ein Einmalpasswort offen, das sie noch ändern muss? */
+export const mustChangeFor = (uid) => !!L[uid]?.mustChange;
 /** Nach der Anmeldung mit Discord: Fehlt E-Mail und Passwort noch, fragt die Seite /konto danach. */
 export const askSetup = (uid) => ready() && !L[uid];
 /** Schritt 1: E-Mail und Passwort. Stimmen beide, geht ein Code raus. Gibt [Status, Antwort, Token] zurück. */
@@ -120,13 +125,13 @@ export async function reset(token, b, ip) {
   const bad = weak(b?.password, acc.email); // Code bleibt gültig, das Passwort darf neu gewählt werden
   if (bad) return { err: fail(400, bad) };
   done();
-  acc.hash = await hashPassword(b.password); acc.rev = randomBytes(8).toString('hex'); acc.last = Date.now(); save();
+  acc.hash = await hashPassword(b.password); acc.rev = randomBytes(8).toString('hex'); acc.last = Date.now(); delete acc.mustChange; save();
   note(acc.email, 'dein Passwort für die Ayvo-Panels wurde gerade neu gesetzt. Alle Geräte, die mit E-Mail angemeldet waren, sind abgemeldet.');
   return { uid: p.uid, rev: acc.rev };
 }
 
 // ---------- Einrichten (angemeldet) ----------
-const view = (me) => { const a = L[me.id]; return { name: me.displayName, ready: ready(), email: a?.email ?? null, at: a?.at ?? null, last: a?.last ?? null }; };
+const view = (me) => { const a = L[me.id]; return { name: me.displayName, ready: ready(), email: a?.email ?? null, at: a?.at ?? null, last: a?.last ?? null, mustChange: !!a?.mustChange }; };
 /** /api/konto: ansehen, einrichten, ändern, entfernen. Ändern und Entfernen brauchen das bisherige Passwort, eine offene Sitzung allein reicht nicht. */
 export async function kontoApi(method, sub, b, me, token) {
   if (method === 'GET' && !sub) return [200, view(me)];
@@ -153,6 +158,15 @@ export async function kontoApi(method, sub, b, me, token) {
     if (acc) note(acc.email, `die Anmeldung mit E-Mail für die Ayvo-Panels wurde gerade geändert${acc.email === p.email ? '' : ', diese Adresse gilt dafür nicht mehr'}.`);
     return [200, view(me)];
   }
+  if (sub === 'pflicht') { // Einmalpasswort beim ersten Anmelden durch ein eigenes ersetzen; die Adresse wurde beim Einrichten schon bestätigt
+    if (!acc?.mustChange) return fail(400, 'Hier ist gerade kein Einmalpasswort zu ändern.');
+    const bad = weak(b?.password, acc.email);
+    if (bad) return fail(400, bad);
+    if (await checkPassword(b?.password, acc.hash)) return fail(400, 'Bitte wähle ein anderes Passwort als das Einmalpasswort.');
+    acc.hash = await hashPassword(b.password); acc.rev = randomBytes(8).toString('hex'); acc.last = Date.now(); delete acc.mustChange; save();
+    note(acc.email, 'dein eigenes Passwort für die Ayvo-Panels ist jetzt gesetzt. Das Einmalpasswort gilt nicht mehr.');
+    return [200, view(me)];
+  }
   if (sub === 'entfernen') {
     if (!acc) return [200, view(me)];
     if (limited(`konto:${me.id}`, 10, 15 * MIN)) return fail(429, 'Zu viele Versuche. Warte bitte ein paar Minuten.');
@@ -160,6 +174,47 @@ export async function kontoApi(method, sub, b, me, token) {
     delete L[me.id]; save();
     note(acc.email, 'die Anmeldung mit E-Mail für die Ayvo-Panels wurde entfernt. Du meldest dich jetzt wieder mit Discord an.');
     return [200, view(me)];
+  }
+  return fail(404, 'Nicht gefunden');
+}
+// ---------- Zugang für andere einrichten (nur Founder und Discord Manager, Prüfung in web.js) ----------
+// 1) start: Bestätigungscode an die Adresse der Zielperson. 2) code: den eingetroffenen Code eingeben. 3) setzen: Einmalpasswort vergeben, das die Person beim ersten Anmelden ändern muss.
+export async function provisionApi(method, sub, b, me, guild, token) {
+  if (method !== 'POST') return fail(405, 'Nicht erlaubt');
+  if (!ready()) return fail(503, 'Der Mail-Versand ist nicht eingerichtet.');
+  if (limited(`zugang:${me.id}`, 30, 15 * MIN)) return fail(429, 'Zu viele Versuche. Warte bitte ein paar Minuten.');
+  if (sub === 'start') {
+    const email = mailOf(b?.email), target = String(b?.userId ?? '');
+    if (!/^\d{17,20}$/.test(target)) return fail(400, 'Bitte eine Person über ihre Discord-ID wählen.');
+    if (!EMAIL.test(email)) return fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
+    const m = await guild.members.fetch(target).catch(() => null);
+    if (!m) return fail(404, 'Diese Person ist nicht auf dem Server.');
+    const other = byMail(email);
+    if (other && other[0] !== target) return fail(409, 'Diese Adresse gehört schon zu einem anderen Konto.');
+    const code = newCode();
+    if (!(await mailCode(email, code, 'zum Bestätigen der Adresse'))) return fail(502, 'Der Code konnte nicht verschickt werden. Prüf die Adresse.');
+    return [200, { ok: true, name: m.displayName }, open('zugang', target, code, { email, by: me.id })];
+  }
+  if (sub === 'code') {
+    const r = take('zugang', token, b?.code);
+    if (r.err) return r.err;
+    if (r.p.by !== me.id) { r.done(); return fail(409, 'Bitte fang noch einmal von vorn an.'); }
+    r.p.ok = true; // bestätigt; der Token bleibt für den letzten Schritt gültig
+    return [200, { ok: true, email: r.p.email }, token];
+  }
+  if (sub === 'setzen') {
+    const p = peek('zugang', token);
+    if (!p || p.by !== me.id || !p.ok) return fail(409, 'Bitte bestätige zuerst den Code.');
+    const pw = String(b?.password ?? ''), bad = weak(pw, p.email);
+    if (bad) return fail(400, bad);
+    const m = await guild.members.fetch(p.uid).catch(() => null);
+    if (!m) { dropPending(token); return fail(404, 'Diese Person ist nicht mehr auf dem Server.'); }
+    const other = byMail(p.email);
+    if (other && other[0] !== p.uid) { dropPending(token); return fail(409, 'Diese Adresse gehört schon zu einem anderen Konto.'); }
+    L[p.uid] = { email: p.email, hash: await hashPassword(pw), rev: randomBytes(8).toString('hex'), at: Date.now(), last: null, mustChange: true }; save();
+    dropPending(token);
+    note(p.email, 'für dich wurde eine Anmeldung mit E-Mail für die Ayvo-Panels eingerichtet. Melde dich mit dieser Adresse und dem Einmalpasswort an, das du erhalten hast. Beim ersten Anmelden musst du ein eigenes Passwort setzen.');
+    return [200, { ok: true, name: m.displayName, email: p.email }];
   }
   return fail(404, 'Nicht gefunden');
 }

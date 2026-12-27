@@ -1053,4 +1053,32 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   delete state.roles.observe; state.observe = {};
 }
 
+// E-Mail-Zugang durch den Manager: Code bestätigen, Einmalpasswort, erzwungene Änderung
+{
+  const K = await import('../src/konten.js');
+  let code = ''; K._setDeliver(async (m) => { code = (m.subject.match(/\d{6}/) ?? m.text.match(/\b\d{6}\b/) ?? [''])[0]; });
+  const me = { id: '1227890622153883668', displayName: 'Chef', user: { tag: 'chef#0' } };
+  const target = { id: '888888888888888888', displayName: 'Neu' };
+  const guild = { members: { fetch: async (id) => (id === target.id ? target : null) } };
+  delete state.logins[target.id];
+  const [st, , token] = await K.provisionApi('POST', 'start', { userId: target.id, email: 'neu@example.org' }, me, guild);
+  assert.equal(st, 200); assert.ok(token && /^\d{6}$/.test(code), 'Bestätigungscode verschickt');
+  assert.equal((await K.provisionApi('POST', 'start', { userId: '123', email: 'x@y.de' }, me, guild))[0], 400, 'ungültige ID');
+  assert.equal((await K.provisionApi('POST', 'setzen', { password: 'vier worte sind gut!' }, me, guild, token))[0], 409, 'ohne Code kein Passwort');
+  assert.equal((await K.provisionApi('POST', 'code', { code: '000000' }, me, guild, token))[0], 400, 'falscher Code');
+  const ok = await K.provisionApi('POST', 'code', { code }, me, guild, token);
+  assert.equal(ok[0], 200); assert.equal(ok[2], token, 'Token bleibt für den letzten Schritt');
+  assert.equal((await K.provisionApi('POST', 'setzen', { password: 'kurz' }, me, guild, token))[0], 400, 'zu schwach');
+  const temp = 'start wolke sieben gruen!';
+  assert.equal((await K.provisionApi('POST', 'setzen', { password: temp }, me, guild, token))[0], 200);
+  assert.ok(state.logins[target.id]?.mustChange && K.mustChangeFor(target.id), 'Einmalpasswort, muss geändert werden');
+  const km = (sub, b) => K.kontoApi('POST', sub, b, target, null);
+  assert.equal((await km('pflicht', { password: temp }))[0], 400, 'nicht dasselbe wie das Einmalpasswort');
+  const res = await km('pflicht', { password: 'mein eigenes langes!' });
+  assert.equal(res[0], 200); assert.equal(res[1].mustChange, false);
+  assert.equal(K.mustChangeFor(target.id), false, 'Pflicht erledigt');
+  assert.ok(await K.checkPassword('mein eigenes langes!', state.logins[target.id].hash), 'neues Passwort gilt');
+  delete state.logins[target.id]; K._setDeliver(null);
+}
+
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

@@ -26,7 +26,7 @@ import { submit as submitSupport } from './websupport.js';
 import { aiReady, ayvoChat, ayvoImage } from './aihub.js';
 import { aiApi } from './ayvoai.js';
 import { discordStats, publicStats } from './discordstats.js';
-import { askSetup, forgot, kontoApi, login, loginCode, reset, revOf, revOk, tidyLogins } from './konten.js';
+import { askSetup, forgot, kontoApi, login, loginCode, mustChangeFor, provisionApi, reset, revOf, revOk, tidyLogins } from './konten.js';
 import { asStream, authorize, completeFor, generateImage, hubAdmin, modelList, record } from './aihub.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
 export { ticketScope };
@@ -673,7 +673,7 @@ export async function handle(req, res, client, guild) {
   }
 
   // Eigene Anmeldung mit E-Mail einrichten: mit jeder Sitzung dieser Adresse (Panel, Formulare, Beta), aber nur fürs Team
-  const km = path.match(/^\/api\/konto(?:\/(start|code|entfernen))?$/);
+  const km = path.match(/^\/api\/konto(?:\/(start|code|entfernen|pflicht))?$/);
   if (km) {
     const jar = cookies(req);
     for (const name of [C.session, C.apply, C.beta]) {
@@ -683,7 +683,7 @@ export async function handle(req, res, client, guild) {
       if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
       const [status, out, token] = await kontoApi(req.method, km[1], req.method === 'POST' ? await jsonBody(req, 4000) : null, m, jar[C.code]);
       if (token) res.setHeader('Set-Cookie', cookie(C.code, token, 600));
-      else if (status === 200 && km[1] === 'code' && s.k) res.setHeader('Set-Cookie', cookie(name, newSession(s.id, Date.now(), 7, revOf(id)), 7 * 86_400)); // dieses Gerät bleibt angemeldet
+      else if (status === 200 && (km[1] === 'code' || km[1] === 'pflicht') && s.k) res.setHeader('Set-Cookie', cookie(name, newSession(s.id, Date.now(), 7, revOf(id)), 7 * 86_400)); // dieses Gerät bleibt angemeldet
       return send(res, status, out);
     }
     return send(res, 401, { error: 'Nicht angemeldet' });
@@ -982,6 +982,16 @@ export async function handle(req, res, client, guild) {
     }
     return send(res, 404, { error: 'Nicht gefunden.' });
   }
+  // E-Mail-Zugang für andere einrichten: Code an deren Adresse, du gibst ihn ein, dann ein Einmalpasswort. Nur Founder und Discord Manager.
+  const zm = path.match(/^\/api\/zugang\/(start|code|setzen)$/);
+  if (zm) {
+    if (!canServer(me)) return send(res, 403, { error: 'E-Mail-Zugänge richtet nur der Founder oder Discord Manager ein.' });
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    const [status, out, token] = await provisionApi('POST', zm[1], await jsonBody(req, 4000), me, guild, cookies(req)[C.code]);
+    if (token) res.setHeader('Set-Cookie', cookie(C.code, token, 600));
+    else if (status === 200 && zm[1] === 'setzen') res.setHeader('Set-Cookie', cookie(C.code, '', 0));
+    return send(res, status, out);
+  }
   // Rechtliches: nur LEGAL_IDS. Upload roh wie im Drive (eigene Header erzwingen den Preflight)
   if (path.startsWith('/api/legal')) {
     if (!canLegal(me)) return send(res, 403, { error: 'Rechtliches sieht nur, wer dafür eingetragen ist.' });
@@ -1043,7 +1053,7 @@ export async function handle(req, res, client, guild) {
     const role = scope ? `${me.roles.highest.name} · nur ${scope.map((k) => TICKET_TYPES[k].label).join(', ')}` : me.roles.highest.name;
     return send(res, 200, { name: me.displayName, avatar: me.displayAvatarURL({ size: 64 }), role, canSupport: canSupport(me), canApps: canApps(me), canApplyTickets: canApplyTickets(me), canAccess: canServer(me), canTeam: canServer(me) || grantable(me).length > 0, canTeamData: canTeamData(me), canUpdates: canUpdates(me), canDev: canDev(me), canGiveaway: canGiveaway(me), canMod: canMod(me), canMessages: canBotWrite(me), msgLimited: !canMessages(me), canApp: canDev(me) || canServer(me), canDrive: driveOk, canStorage: canDriveAdmin(me),
       // Eigene Subdomains: Entwicklung und Drive im Panel leiten dorthin weiter
-      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canMail: canMail(me), mailUrl: SUB.mail ?? `${PUBLIC_URL}/mail`, canLegal: canLegal(me), canVault: canVault(me), canObserve: canObserve(me), canBeta: canDecideBeta(me) || hasBetaApps(me),
+      devUrl: SUB.dev ?? null, driveUrl: SUB.drive ?? null, canMail: canMail(me), mailUrl: SUB.mail ?? `${PUBLIC_URL}/mail`, canLegal: canLegal(me), canVault: canVault(me), canObserve: canObserve(me), canServer: canServer(me), mustChange: mustChangeFor(me.id), canBeta: canDecideBeta(me) || hasBetaApps(me),
       // Eigene Emojis für die Auswahl in Antworten und Updates (als :name: eingefügt, der Bot setzt das Emoji ein)
       emojis: Object.entries(state.emojis).map(([name, id]) => ({ name, id })) });
   }
