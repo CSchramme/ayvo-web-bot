@@ -1,5 +1,6 @@
 // KI-Hub: eine eigene, OpenAI-kompatible Schnittstelle (api.<domain>/v1/chat/completions), hinter der beliebig viele Anbieter hängen:
-// OpenAI (ChatGPT), Anthropic (Claude), Google (Gemini) und alles, was das OpenAI-Format spricht (zum Beispiel Nexlo, chat.nexlolabs.eu).
+// Groq (Standard, gratis gpt-oss-120b), Candy Ai (Bilder + Websuche), OpenAI (ChatGPT), Anthropic (Claude), Google (Gemini)
+// und alles, was das OpenAI-Format spricht. Groq ist überall erste Wahl; fällt es aus, übernimmt automatisch Candy, dann der Rest.
 // Anbieter und Modellnamen pflegt das Management in der Verwaltung. Clients bekommen eigene Hub-Schlüssel (nur als Hash gespeichert), mit Monatslimit.
 // Schlüssel der Anbieter liegen verschlüsselt in state.json. Anwendungen sehen Ayvo-Profile. Chat-SSE liefert einen fertigen Textblock.
 import { createHash, randomBytes } from 'node:crypto';
@@ -23,6 +24,7 @@ const sha = (s) => createHash('sha256').update(s).digest('hex');
 
 /** Vorlagen für „Anbieter hinzufügen“. up ist der Modellname beim Anbieter, id die Kennung für die Modellzuordnung. */
 export const PRESETS = {
+  groq: { name: 'Groq', type: 'openai', baseUrl: 'https://api.groq.com/openai/v1', models: [{ id: 'gpt-oss-120b', up: 'openai/gpt-oss-120b' }, { id: 'gpt-oss-20b', up: 'openai/gpt-oss-20b' }, { id: 'llama-3.3-70b', up: 'llama-3.3-70b-versatile' }, { id: 'groq-websuche', up: 'groq/compound' }] },
   openai: { name: 'OpenAI (ChatGPT)', type: 'openai', baseUrl: 'https://api.openai.com/v1', imageModel: 'gpt-image-2.5-flare', models: [{ id: 'gpt-4o-mini', up: 'gpt-4o-mini' }, { id: 'gpt-4.1-mini', up: 'gpt-4.1-mini' }, { id: 'gpt-4o', up: 'gpt-4o' }] },
   nexlo: { name: 'Nexlo (Gry)', type: 'openai', baseUrl: 'https://chat.nexlolabs.eu/v1', models: [{ id: 'gry-flash', up: 'gry-flash' }] },
   candy: { name: 'Candy Ai (Candy Hosting)', type: 'openai', baseUrl: 'https://candy-hosting.com/api/ai/v1', imageModel: 'candy-ai-image-generate', models: [{ id: 'candy-ai', up: 'candy-ai' }, { id: 'candy-coding-ai', up: 'candy-coding-ai' }] },
@@ -32,12 +34,16 @@ export const PRESETS = {
 if (!Object.keys(H.providers).length) { for (const [id, p] of Object.entries(PRESETS)) H.providers[id] = { ...p, key: '', enabled: false }; H.candySeeded = true; save(); }
 // Candy kam später dazu: einmal eintragen, ausgeschaltet und ohne Schlüssel. Wer es löscht, bekommt es nicht wieder
 if (!H.candySeeded) { H.providers.candy ??= { ...PRESETS.candy, key: '', enabled: false }; H.candySeeded = true; save(); }
-const ONLY_FIXED = new Set(['candy-coding-ai']); // reine Code-Modelle: nie automatisch, nur wenn sie einer Stufe fest zugeordnet sind
+// Groq kam als neuer Standard dazu: einmal eintragen, ausgeschaltet und ohne Schlüssel. Den Schlüssel trägt das Management in der Verwaltung ein. Wer es löscht, bekommt es nicht wieder
+if (!H.groqSeeded) { H.providers.groq ??= { ...PRESETS.groq, key: '', enabled: false }; H.groqSeeded = true; save(); }
+// Nie automatisch, nur wenn einer Stufe fest zugeordnet: reine Code-Modelle und das Websuche-Modell (groq/compound sucht sonst bei jeder Antwort im Netz)
+const ONLY_FIXED = new Set(['candy-coding-ai', 'groq-websuche']);
 
+// Groq steht überall vorn (gratis gpt-oss); danach Candy und der Rest als Ausweichziel.
 const CHAT_PROFILES = [
-  { id: 'ayvo-impuls', name: 'Ayvo Impuls', level: 'Einfach', preferred: ['gry-flash', 'gpt-4o-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
-  { id: 'ayvo-fokus', name: 'Ayvo Fokus', level: 'Mittel', preferred: ['gpt-4.1-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
-  { id: 'ayvo-atlas', name: 'Ayvo Atlas', level: 'Hochleistung', preferred: ['claude-sonnet-5-5', 'gemini-2.5-pro', 'gpt-4o'] },
+  { id: 'ayvo-impuls', name: 'Ayvo Impuls', level: 'Einfach', preferred: ['gpt-oss-20b', 'gpt-oss-120b', 'candy-ai', 'gry-flash', 'gpt-4o-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
+  { id: 'ayvo-fokus', name: 'Ayvo Fokus', level: 'Mittel', preferred: ['gpt-oss-120b', 'llama-3.3-70b', 'candy-ai', 'gpt-4.1-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
+  { id: 'ayvo-atlas', name: 'Ayvo Atlas', level: 'Hochleistung', preferred: ['gpt-oss-120b', 'llama-3.3-70b', 'candy-ai', 'claude-sonnet-5-5', 'gemini-2.5-pro', 'gpt-4o'] },
 ];
 const IMAGE_PROFILE = { id: 'ayvo-prisma', name: 'Ayvo Prisma', level: 'Bildgenerierung' };
 
@@ -351,7 +357,7 @@ export function asStream(r) {
 }
 
 // ---------- Verwaltung ----------
-const SLUG = /^[a-z0-9-]{2,30}$/, ALIAS = /^[\w.:-]{1,60}$/;
+const SLUG = /^[a-z0-9-]{2,30}$/, ALIAS = /^[\w.:-]{1,60}$/, UPNAME = /^[\w./:-]{1,80}$/; // UPNAME: Upstream-Modellname, darf Schrägstriche haben (z. B. openai/gpt-oss-120b, groq/compound)
 const okUrl = (u) => { try { const x = new URL(u); return x.protocol === 'https:' || (x.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(x.hostname)); } catch { return false; } };
 const view = () => ({
   providers: Object.entries(H.providers).map(([id, p]) => ({ id, name: p.name, type: p.type, baseUrl: p.baseUrl, enabled: p.enabled, hasKey: !!keyOf(p), models: p.models, imageModel: imageModelOf(p) })),
@@ -369,7 +375,7 @@ const parseModels = (list) => {
   const out = [], seen = new Set();
   for (const m of Array.isArray(list) ? list : []) {
     const id = String(m?.id ?? '').trim(), up = String(m?.up ?? m?.id ?? '').trim();
-    if (!ALIAS.test(id) || !ALIAS.test(up)) return null;
+    if (!ALIAS.test(id) || !UPNAME.test(up)) return null;
     if (!seen.has(id)) { seen.add(id); out.push({ id, up }); }
   }
   return out;
@@ -404,7 +410,7 @@ export async function hubAdmin(method, path, body) {
     if (!okUrl(body.baseUrl)) return [400, { error: 'Die Adresse muss mit https:// beginnen.' }];
     const models = parseModels(body.models);
     const imageModel = body.type === 'openai' ? String(body.imageModel ?? (old && imageModelOf(old)) ?? '').trim() : '';
-    if (!models || (!models.length && !imageModel)) return [400, { error: 'Mindestens ein gültiges Text- oder Bildmodell ist erforderlich. Erlaubt sind Buchstaben, Zahlen und . _ : -' }];
+    if (!models || (!models.length && !imageModel)) return [400, { error: 'Mindestens ein gültiges Text- oder Bildmodell ist erforderlich. Erlaubt sind Buchstaben, Zahlen und . _ : - (beim Anbieter-Modellnamen auch /)' }];
     if (imageModel && !ALIAS.test(imageModel)) return [400, { error: 'Ungültiger Name für das Bildmodell.' }];
     for (const [oid, p] of Object.entries(H.providers)) if (oid !== id && p.models.some((m) => models.some((x) => x.id === m.id))) return [409, { error: 'Ein Modellname gibt es schon bei einem anderen Anbieter.' }];
     const key = String(body.key ?? '').trim();
