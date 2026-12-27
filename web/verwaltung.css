@@ -139,6 +139,13 @@
 .hub-new { margin-top: 14px; padding: 18px; border-radius: 20px; background: var(--green-deep); }
 .hub-new .hub-code { background: var(--bg); }
 @media (max-width: 700px) { .hub-grid { grid-template-columns: 1fr; } }
+.train-list { display: grid; gap: 8px; margin-top: 10px; }
+.train-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-radius: 14px; background: var(--raise); }
+.train-row span { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.train-x { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); cursor: pointer; }
+.train-x:hover { background: var(--raise-2, rgba(255,255,255,.06)); color: var(--text); }
+.train-x:focus-visible { outline: 2px solid var(--chrome); outline-offset: 2px; }
+.train-x .icon { width: 18px; height: 18px; }
 
 .hub-scopes { border: 0; padding: 0; margin: 0; }
 .hub-scopes legend { padding: 0; margin-bottom: 6px; }

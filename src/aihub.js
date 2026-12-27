@@ -15,6 +15,7 @@ H.aiLimits ??= {}; // Ayvo AI: Tokens pro Person und Tag und für alle zusammen,
 if (H.aiLimits.member === 30_000 && H.aiLimits.team === 300_000) H.aiLimits = {}; // alte Voreinstellung war zu hoch
 H.aiLimits.member ??= 2_000; H.aiLimits.team ??= 10_000; H.aiLimits.total ??= 30_000;
 H.cache ??= { days: 14 }; // Antwortspeicher für Anwendungen, 0 = aus
+H.aiTrain ??= { note: '', facts: [] }; // Training: feste Anweisungen und Wissen, kommen in jeden Ayvo-AI-Systemprompt
 const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
 const KEY = secret ? createHash('sha256').update(secret).digest() : null;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -260,6 +261,14 @@ export async function generateImage(body) {
 
 // ---------- Ayvo AI: der Chat fürs Team, ohne Hub-Schlüssel (Anmeldung im Panel genügt) ----------
 const AYVO_AI = 'Du bist Ayvo AI, der Assistent des Ayvo-Teams. Ayvo ist eine Home-Assistant-Oberfläche mit Cloud. Antworte auf Deutsch, klar und knapp, es sei denn, jemand schreibt in einer anderen Sprache. Erfinde keine Fakten über Ayvo; wenn du etwas nicht weißt, sag es.';
+// Training: vom Management gepflegte Anweisungen und Fakten, die in jeder Antwort gelten.
+const trainSystem = () => {
+  const t = H.aiTrain ?? {}; let s = '';
+  if (t.note?.trim()) s += `\n\nBesondere Anweisungen vom Ayvo-Team:\n${t.note.trim()}`;
+  const facts = (t.facts ?? []).filter(Boolean);
+  if (facts.length) s += `\n\nWissen über Ayvo, nutze es wenn es passt und erfinde nichts darüber hinaus:\n${facts.map((f) => `- ${f}`).join('\n')}`;
+  return s;
+};
 const EFFORT = {
   min: { model: 'ayvo-impuls', hint: ' Antworte so kurz wie möglich, in ein bis zwei Sätzen, ohne Umschweife.' },
   low: { model: 'ayvo-impuls', hint: ' Antworte kurz und auf den Punkt.' },
@@ -277,7 +286,7 @@ export async function ayvoChat(body, extraSystem = '', maxTokens = 0) {
   const effort = EFFORT[body.effort] ? body.effort : 'mid';
   const picked = CHAT_PROFILES.some((p) => p.id === body.model) ? body.model : 'ayvo-auto';
   const model = picked === 'ayvo-auto' && EFFORT[effort].model ? EFFORT[effort].model : picked;
-  const r = await complete({ model, ...(maxTokens ? { max_tokens: maxTokens } : {}), messages: [{ role: 'system', content: AYVO_AI + EFFORT[effort].hint + extraSystem }, ...msgs] });
+  const r = await complete({ model, ...(maxTokens ? { max_tokens: maxTokens } : {}), messages: [{ role: 'system', content: AYVO_AI + EFFORT[effort].hint + extraSystem + trainSystem() }, ...msgs] });
   const out = text(r.choices[0].message.content);
   return { text: out, model: r.model, tokens: r.usage?.total_tokens ?? Math.ceil((msgs.reduce((n, m) => n + m.content.length, 0) + out.length) / 4) };
 }
@@ -338,6 +347,7 @@ const view = () => ({
   ],
   keys: Object.entries(H.keys).map(([id, k]) => ({ id: id.slice(0, 12), name: k.name, prefix: k.prefix, scopes: k.scopes ?? ['ai'], at: k.at, lastUsed: k.lastUsed ?? null, requests: k.requests ?? 0, tokens: k.month === month() ? k.tokens ?? 0 : 0, limit: k.limit ?? 0, revoked: !!k.revoked })).sort((a, b) => b.at - a.at),
   aiLimits: H.aiLimits, exclude: H.exclude, cache: { days: H.cache.days, hits: H.cache.month === month() ? H.cache.hits : 0, saved: H.cache.month === month() ? H.cache.saved : 0 },
+  aiTrain: { note: H.aiTrain.note ?? '', facts: H.aiTrain.facts ?? [] },
   usage: Object.fromEntries(Object.entries(H.usage ?? {}).filter(([k]) => k.startsWith(month()))), presets: PRESETS,
 });
 const parseModels = (list) => {
@@ -391,6 +401,13 @@ export async function hubAdmin(method, path, body) {
   if (path === 'ailimits') { // Ayvo AI: Tokens pro Person und Tag
     const n = (v) => Math.min(10_000_000, Math.max(0, Math.floor(Number(v) || 0)));
     H.aiLimits = { member: n(body.member), team: n(body.team), total: n(body.total) };
+    save();
+    return [200, view()];
+  }
+  if (path === 'training') { // Ayvo AI trainieren: Anweisungen und Wissen
+    const note = String(body.note ?? '').slice(0, 4000);
+    const facts = (Array.isArray(body.facts) ? body.facts : []).map((f) => String(f ?? '').trim().slice(0, 500)).filter(Boolean).slice(0, 40);
+    H.aiTrain = { note, facts };
     save();
     return [200, view()];
   }

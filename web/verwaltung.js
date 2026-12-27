@@ -12,6 +12,8 @@ const ICONS = {
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
 };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -178,6 +180,7 @@ async function hub(data) {
     <p class="muted small">${used ? `Tokens diesen Monat: ${used}` : 'Diesen Monat noch nichts verbraucht.'}</p></div>
     <h3 class="vw-h">Ayvo-Modelle</h3><form class="vw-panel card" id="hub-routes"></form>
     <h3 class="vw-h">Ayvo AI (Chat für Mitglieder und Team)</h3><form class="vw-panel card" id="hub-ailimits"></form>
+    <h3 class="vw-h">Ayvo AI trainieren</h3><form class="vw-panel card" id="hub-train" novalidate></form>
     <h3 class="vw-h">Antwortspeicher für Anwendungen</h3><form class="vw-panel card" id="hub-cache" novalidate></form>
     <h3 class="vw-h">Anbieter</h3><div id="hub-prov"></div>
     <div class="vw-panel card wl-gap"><label class="wl-f">Anbieter hinzufügen<select id="hub-preset">${Object.entries(d.presets).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('')}<option value="">Anderer (OpenAI-Format)</option></select></label><p class="wl-gap"><button class="btn" id="hub-add" type="button">Hinzufügen</button></p></div>
@@ -214,6 +217,21 @@ async function hub(data) {
     <label class="wl-f">Alle zusammen, Tokens pro Tag<input name="total" type="number" min="0" step="1000" value="${d.aiLimits.total}"></label></div>
     <div class="vw-save"><button class="btn btn-primary" type="submit">Limits speichern</button></div>`;
   lim.addEventListener('submit', async (e) => { e.preventDefault(); try { await hub(await hubCall('/ailimits', { member: lim.member.value, team: lim.team.value, total: lim.total.value })); toast('Gespeichert.'); } catch (x) { toast(x.message); } });
+  const tr = $('#hub-train'); let facts = [...(d.aiTrain?.facts ?? [])];
+  const paintFacts = () => { $('#hub-facts').innerHTML = facts.length ? facts.map((f, i) => `<div class="train-row"><span>${esc(f)}</span><button class="train-x" type="button" data-i="${i}" aria-label="Entfernen">${ico('close')}</button></div>`).join('') : '<p class="muted small">Noch kein Wissen hinterlegt.</p>'; };
+  tr.innerHTML = `<p class="muted small">Hier bringst du Ayvo AI bei, wie es antworten soll und was es über euch wissen muss. Das gilt in jeder Antwort auf der Seite Ayvo AI.</p>
+    <label class="wl-f wl-gap">Anweisungen: wie soll Ayvo AI auftreten und antworten?<textarea name="note" rows="4" maxlength="4000" placeholder="z. B. Antworte locker und duze alle. Bei Support-Fragen verweise auf #hilfe.">${esc(d.aiTrain?.note ?? '')}</textarea></label>
+    <p class="wl-f wl-gap" style="margin-bottom:2px">Wissen über Ayvo (kurze Fakten)</p>
+    <div id="hub-facts" class="train-list"></div>
+    <div class="hub-grid wl-gap"><label class="wl-f">Fakt hinzufügen<input id="hub-fact-new" maxlength="500" placeholder="z. B. Ayvo läuft auf Home Assistant mit eigener Cloud."></label></div>
+    <p class="wl-gap"><button class="btn" id="hub-fact-add" type="button">${ico('add')}Wissen hinzufügen</button></p>
+    <div class="vw-save wl-gap"><button class="btn btn-primary" type="submit">${ico('save')}Training speichern</button><span class="vw-err" id="e-train" role="alert"></span></div>`;
+  paintFacts();
+  const addFact = () => { const v = $('#hub-fact-new').value.trim(); if (!v) return; if (facts.length >= 40) { toast('Höchstens 40 Fakten.'); return; } facts.push(v.slice(0, 500)); $('#hub-fact-new').value = ''; paintFacts(); $('#hub-fact-new').focus(); };
+  $('#hub-fact-add').addEventListener('click', addFact);
+  $('#hub-fact-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addFact(); } });
+  $('#hub-facts').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; facts.splice(Number(b.dataset.i), 1); paintFacts(); });
+  tr.addEventListener('submit', async (e) => { e.preventDefault(); try { await hub(await hubCall('/training', { note: tr.note.value, facts })); toast('Training gespeichert.'); } catch (x) { $('#e-train').textContent = x.message; } });
   routes.addEventListener('submit', async (e) => {
     e.preventDefault();
     try { const exclude = {};
