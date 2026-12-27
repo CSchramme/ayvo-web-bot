@@ -16,6 +16,7 @@ if (H.aiLimits.member === 30_000 && H.aiLimits.team === 300_000) H.aiLimits = {}
 H.aiLimits.member ??= 2_000; H.aiLimits.team ??= 10_000; H.aiLimits.total ??= 30_000;
 H.cache ??= { days: 14 }; // Antwortspeicher für Anwendungen, 0 = aus
 H.aiTrain ??= { note: '', facts: [] }; // Training: feste Anweisungen und Wissen, kommen in jeden Ayvo-AI-Systemprompt
+H.aiTrain.lessons ??= []; // Aus echten Fragen gelernte Wunsch-Antworten: [{ q, a, at }]
 const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
 const KEY = secret ? createHash('sha256').update(secret).digest() : null;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -267,7 +268,20 @@ const trainSystem = () => {
   if (t.note?.trim()) s += `\n\nBesondere Anweisungen vom Ayvo-Team:\n${t.note.trim()}`;
   const facts = (t.facts ?? []).filter(Boolean);
   if (facts.length) s += `\n\nWissen über Ayvo, nutze es wenn es passt und erfinde nichts darüber hinaus:\n${facts.map((f) => `- ${f}`).join('\n')}`;
+  const lessons = (t.lessons ?? []).filter((l) => l?.q && l?.a).slice(0, 30);
+  if (lessons.length) s += `\n\nGewünschte Antworten auf bestimmte Fragen (passt die Frage einer Person sinngemäß dazu, antworte in diesem Sinn):\n${lessons.map((l) => `Frage: ${l.q}\nAntwort: ${l.a}`).join('\n\n')}`;
   return s;
+};
+// Die zuletzt gestellten Fragen quer über alle Chats, anonym (ohne Person), für die Lern-Ansicht im KI-Hub.
+const recentQuestions = () => {
+  const out = [];
+  for (const c of Object.values(state.aiChats ?? {}).flat().sort((a, b) => b.at - a.at)) {
+    for (let i = c.msgs.length - 1; i >= 1; i--) {
+      if (c.msgs[i].role === 'assistant' && c.msgs[i - 1]?.role === 'user') { out.push({ q: c.msgs[i - 1].content.slice(0, 500), a: c.msgs[i].content.slice(0, 1500), at: c.at }); break; }
+    }
+    if (out.length >= 60) break;
+  }
+  return out;
 };
 const EFFORT = {
   min: { model: 'ayvo-impuls', hint: ' Antworte so kurz wie möglich, in ein bis zwei Sätzen, ohne Umschweife.' },
@@ -347,7 +361,8 @@ const view = () => ({
   ],
   keys: Object.entries(H.keys).map(([id, k]) => ({ id: id.slice(0, 12), name: k.name, prefix: k.prefix, scopes: k.scopes ?? ['ai'], at: k.at, lastUsed: k.lastUsed ?? null, requests: k.requests ?? 0, tokens: k.month === month() ? k.tokens ?? 0 : 0, limit: k.limit ?? 0, revoked: !!k.revoked })).sort((a, b) => b.at - a.at),
   aiLimits: H.aiLimits, exclude: H.exclude, cache: { days: H.cache.days, hits: H.cache.month === month() ? H.cache.hits : 0, saved: H.cache.month === month() ? H.cache.saved : 0 },
-  aiTrain: { note: H.aiTrain.note ?? '', facts: H.aiTrain.facts ?? [] },
+  aiTrain: { note: H.aiTrain.note ?? '', facts: H.aiTrain.facts ?? [], lessons: (H.aiTrain.lessons ?? []).map((l) => ({ q: l.q, a: l.a })) },
+  learn: recentQuestions(),
   usage: Object.fromEntries(Object.entries(H.usage ?? {}).filter(([k]) => k.startsWith(month()))), presets: PRESETS,
 });
 const parseModels = (list) => {
@@ -407,8 +422,20 @@ export async function hubAdmin(method, path, body) {
   if (path === 'training') { // Ayvo AI trainieren: Anweisungen und Wissen
     const note = String(body.note ?? '').slice(0, 4000);
     const facts = (Array.isArray(body.facts) ? body.facts : []).map((f) => String(f ?? '').trim().slice(0, 500)).filter(Boolean).slice(0, 40);
-    H.aiTrain = { note, facts };
+    H.aiTrain = { note, facts, lessons: H.aiTrain.lessons ?? [] };
     save();
+    return [200, view()];
+  }
+  if (path === 'lesson') { // Aus einer echten Frage eine Wunsch-Antwort lernen
+    const q = String(body.q ?? '').trim().slice(0, 500), a = String(body.a ?? '').trim().slice(0, 1500);
+    if (!q || !a) return [400, { error: 'Frage und gewünschte Antwort dürfen nicht leer sein.' }];
+    H.aiTrain.lessons = [{ q, a, at: Date.now() }, ...(H.aiTrain.lessons ?? [])].slice(0, 40);
+    save();
+    return [200, view()];
+  }
+  if (path === 'lesson/delete') {
+    const i = Math.floor(Number(body.i));
+    if (Array.isArray(H.aiTrain.lessons) && i >= 0 && i < H.aiTrain.lessons.length) { H.aiTrain.lessons.splice(i, 1); save(); }
     return [200, view()];
   }
   if (path === 'cache') { // Antwortspeicher: Tage und Leeren

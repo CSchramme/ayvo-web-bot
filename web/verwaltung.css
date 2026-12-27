@@ -146,6 +146,19 @@
 .train-x:hover { background: var(--raise-2, rgba(255,255,255,.06)); color: var(--text); }
 .train-x:focus-visible { outline: 2px solid var(--chrome); outline-offset: 2px; }
 .train-x .icon { width: 18px; height: 18px; }
+.learn-lessons { display: grid; gap: 8px; margin-top: 10px; }
+.learn-lesson { display: flex; align-items: flex-start; gap: 10px; padding: 12px 12px 12px 14px; border-radius: 14px; background: var(--raise); }
+.learn-qa { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.learn-qa strong { font-size: 14px; overflow-wrap: anywhere; }
+.learn-qa span { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.learn-feed { display: grid; gap: 10px; margin-top: 10px; }
+.learn-item { padding: 12px 14px; border-radius: 14px; background: var(--raise); }
+.learn-q { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.learn-a { margin: 4px 0 0; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.learn-teach { margin-top: 10px; }
+.learn-edit { margin-top: 10px; display: grid; gap: 10px; }
+.learn-ta { width: 100%; padding: 12px 16px; border-radius: 14px; background: var(--chrome, var(--raise-2, #1c1c1e)); border: 1px solid transparent; color: var(--text); font: 15px/1.5 var(--font); resize: vertical; }
+.learn-ta:focus-visible { outline: 2px solid var(--chrome); outline-offset: 2px; }
 
 .hub-scopes { border: 0; padding: 0; margin: 0; }
 .hub-scopes legend { padding: 0; margin-bottom: 6px; }

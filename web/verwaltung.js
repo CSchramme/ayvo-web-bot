@@ -181,6 +181,7 @@ async function hub(data) {
     <h3 class="vw-h">Ayvo-Modelle</h3><form class="vw-panel card" id="hub-routes"></form>
     <h3 class="vw-h">Ayvo AI (Chat für Mitglieder und Team)</h3><form class="vw-panel card" id="hub-ailimits"></form>
     <h3 class="vw-h">Ayvo AI trainieren</h3><form class="vw-panel card" id="hub-train" novalidate></form>
+    <h3 class="vw-h">Ayvo AI aus Fragen lernen</h3><div class="vw-panel card" id="hub-learn"></div>
     <h3 class="vw-h">Antwortspeicher für Anwendungen</h3><form class="vw-panel card" id="hub-cache" novalidate></form>
     <h3 class="vw-h">Anbieter</h3><div id="hub-prov"></div>
     <div class="vw-panel card wl-gap"><label class="wl-f">Anbieter hinzufügen<select id="hub-preset">${Object.entries(d.presets).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('')}<option value="">Anderer (OpenAI-Format)</option></select></label><p class="wl-gap"><button class="btn" id="hub-add" type="button">Hinzufügen</button></p></div>
@@ -232,6 +233,26 @@ async function hub(data) {
   $('#hub-fact-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addFact(); } });
   $('#hub-facts').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; facts.splice(Number(b.dataset.i), 1); paintFacts(); });
   tr.addEventListener('submit', async (e) => { e.preventDefault(); try { await hub(await hubCall('/training', { note: tr.note.value, facts })); toast('Training gespeichert.'); } catch (x) { $('#e-train').textContent = x.message; } });
+  const learn = $('#hub-learn'); const qs = d.learn ?? [], lessons = d.aiTrain?.lessons ?? [];
+  learn.innerHTML = `<p class="muted small">Hier siehst du die zuletzt gestellten Fragen, anonym und ohne Namen. War eine Antwort schlecht, gib die richtige vor \u2013 Ayvo AI nutzt sie k\u00fcnftig f\u00fcr \u00e4hnliche Fragen.</p>
+    ${lessons.length ? `<p class="wl-f wl-gap" style="margin-bottom:2px">Gelernte Antworten (${lessons.length})</p>
+      <div class="learn-lessons">${lessons.map((l, i) => `<div class="learn-lesson"><div class="learn-qa"><strong>${esc(l.q)}</strong><span>${esc(l.a)}</span></div><button class="train-x" type="button" data-del="${i}" aria-label="Entfernen">${ico('close')}</button></div>`).join('')}</div>` : ''}
+    <p class="wl-f wl-gap" style="margin-bottom:2px">Zuletzt gefragt</p>
+    <div class="learn-feed">${qs.length ? qs.map((x, i) => `<div class="learn-item" data-i="${i}"><p class="learn-q"><strong>${esc(x.q)}</strong></p><p class="learn-a">${esc(x.a)}</p><button class="btn learn-teach" type="button" data-teach="${i}">Antwort vorgeben</button></div>`).join('') : '<p class="muted small">Noch keine Fragen. Sobald jemand Ayvo AI etwas fragt, erscheint es hier.</p>'}</div>`;
+  learn.addEventListener('click', async (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) { try { await hub(await hubCall('/lesson/delete', { i: Number(del.dataset.del) })); toast('Entfernt.'); } catch (x) { toast(x.message); } return; }
+    const teach = e.target.closest('[data-teach]');
+    if (teach) {
+      const x = qs[Number(teach.dataset.teach)], item = teach.closest('.learn-item'); if (!x || item.querySelector('.learn-edit')) return;
+      teach.remove();
+      const box = document.createElement('div'); box.className = 'learn-edit';
+      box.innerHTML = `<textarea class="learn-ta" rows="3" maxlength="1500"></textarea><div class="vw-save"><button class="btn btn-primary" type="button" data-save>${ico('save')}Als Antwort lernen</button><button class="btn" type="button" data-cancel>Abbrechen</button></div>`;
+      box.querySelector('.learn-ta').value = x.a; item.append(box); box.querySelector('.learn-ta').focus();
+      box.querySelector('[data-save]').addEventListener('click', async () => { try { await hub(await hubCall('/lesson', { q: x.q, a: box.querySelector('.learn-ta').value })); toast('Gelernt.'); } catch (err) { toast(err.message); } });
+      box.querySelector('[data-cancel]').addEventListener('click', () => hub(d));
+    }
+  });
   routes.addEventListener('submit', async (e) => {
     e.preventDefault();
     try { const exclude = {};
