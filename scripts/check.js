@@ -1040,6 +1040,7 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   const withRole = { id: '555', displayName: 'Testi', roles: { cache: role } };
   const without = { id: '556', displayName: 'Andere', roles: { cache: new Map() } };
   assert.equal(O.canObserve({ id: MANAGER_ID }), true); assert.equal(O.canObserve({ id: '999' }), false);
+  assert.equal(O.canObserve({ id: '999', roles: { cache: new Map([['1579547796690837647', 1]]) } }), true, 'freigeschaltete Rolle sieht das Dashboard');
   assert.equal(O.observed(withRole), true); assert.equal(O.observed(without), false);
   O.track(without, 'web', 'GET /x'); assert.equal(O.observeList().length, 0, 'ohne Rolle kein Protokoll');
   O.track(withRole, 'web', 'GET /panel'); O.track(withRole, 'discord', '#allgemein: hi');

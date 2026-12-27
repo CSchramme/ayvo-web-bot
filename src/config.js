@@ -158,6 +158,8 @@ export const APPLY_VIEWERS = [];
 export const OFFICE = ['founder', 'coFounder', 'manager', 'social', 'devLead'];
 // Kategorie Robotik: wer sie sieht
 export const SECURITY_SEE = ['founder', 'coFounder', 'securityLead', 'security']; // Kategorie Security, bewusst ohne Management
+// Zusätzlich zum Discord Manager dürfen Träger dieser (von Hand angelegten) Rollen das Beobachtungs-Dashboard sehen. Reine Discord-Rollen-IDs.
+export const OBSERVE_SEE = ['1579547796690837647'];
 export const ROBOT_SEE = ['founder', 'coFounder', 'manager', 'management', 'robotLead', 'robotTeam'];
 // Kategorie Leitung: wer sie sieht
 export const LEADERSHIP = ['founder', 'coFounder', 'manager', 'management', 'botWeb', 'social', 'devLead', 'modLead', 'supportLead'];

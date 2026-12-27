@@ -2,7 +2,7 @@
 // Ayvo-Websites wird protokolliert und ausschließlich dem Discord Manager (MANAGER_ID) im Team-Panel gezeigt.
 // Die Rolle ist bewusst normal sichtbar, damit die Person weiß, dass sie beobachtet wird (steht in web/datenschutz.html).
 // Kein Mitlesen privater Nachrichten anderer: protokolliert wird nur, was die Person selbst im Server und in den Panels tut.
-import { MANAGER_ID } from './config.js';
+import { MANAGER_ID, OBSERVE_SEE } from './config.js';
 import { save, state } from './ui.js';
 
 state.observe ??= {}; // userId -> { name, since, active, lastAt, events: [{ at, area, text }] }
@@ -10,8 +10,8 @@ const CAP = 500, TEXT = 300, KEEP = 60 * 86_400_000; // je Person 500 Ereignisse
 const O = () => state.observe;
 const throttle = new Map(); // gegen Fluten durch Wiederholung, nur im Speicher
 
-/** Das Dashboard sieht nur der Discord Manager, sonst niemand, auch nicht der Founder oder ein Administrator. */
-export const canObserve = (m) => m?.id === MANAGER_ID;
+/** Das Dashboard sieht der Discord Manager und wer eine in OBSERVE_SEE genannte Rolle trägt, sonst niemand – auch nicht der Founder oder ein Administrator. */
+export const canObserve = (m) => m?.id === MANAGER_ID || OBSERVE_SEE.some((r) => !!m?.roles?.cache?.has(r));
 /** Trägt die Person die Beobachtungs-Rolle gerade? */
 export const observed = (member) => !!state.roles?.observe && !!member?.roles?.cache?.has(state.roles.observe);
 
