@@ -9,6 +9,7 @@ import { asset, card, em, state } from '../src/ui.js';
 import { commandsHtml, newSession, readSession, SITE_PAGES, sitePage } from '../src/web.js';
 import { ticketScope } from '../src/tickets.js';
 import { announceLeave, announceTeam, grantable, mayGrant, switchTeamRole } from '../src/team.js';
+import { mergeRole } from '../src/setup.js';
 import { explain } from '../src/sprachnetz.js';
 import { LAW, lawPanels, lawSections } from '../src/teamgesetz.js';
 import { activityButton, activityCommand, activityTick, parseDays } from '../src/aktivcheck.js';
@@ -1225,6 +1226,26 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   for (const p of lawPanels()) assert.ok(p.components[0].toJSON().components.map((c) => c.content ?? '').join('').length <= 4000, 'Seite zu lang');
   const names = [...ROLES.map((r) => r.name), ...CATEGORIES.flatMap((c) => [c.name, ...c.channels.flatMap((x) => [x.name, x.topic ?? ''])])];
   assert.ok(!names.some((x) => /veltron/i.test(x)) && new Set(ROLES.map((r) => r.name)).size === ROLES.length, 'kein Veltron mehr, Rollennamen eindeutig');
+}
+
+// Rollen zusammenlegen: alle behalten Zugang, gelöscht wird erst, wenn jeder die neue Rolle hat
+{
+  const run = async ({ list = true, fail = false } = {}) => {
+    state.roles.veltron = 'alt';
+    const gone = [], notes = [], got = [];
+    const m = (id, has) => ({ displayName: id, roles: { cache: new Set(has), add: async (r) => { if (fail && id === 'b') throw new Error('zu hoch'); got.push(`${id}:${r}`); } } });
+    const people = new Map([['a', m('a', ['alt'])], ['b', m('b', ['alt'])], ['c', m('c', ['alt', state.roles.partner])], ['d', m('d', [])]]);
+    const guild = { roles: { cache: new Map([['alt', { name: 'Veltron', delete: async () => { gone.push('alt'); } }]]) }, members: { fetch: async () => { if (!list) throw new Error('Intent fehlt'); return people; } } };
+    await mergeRole(guild, 'veltron', 'partner', notes);
+    return { gone: gone.length, notes: notes.join(), got, left: state.roles.veltron };
+  };
+  const p = state.roles.partner;
+  assert.deepEqual(await run(), { gone: 1, notes: '', got: [`a:${p}`, `b:${p}`], left: undefined });
+  const half = await run({ fail: true });
+  assert.ok(!half.gone && half.left === 'alt' && half.notes.includes('fehlt bei: b'), 'klappt es bei einer Person nicht, bleibt die alte Rolle');
+  const blind = await run({ list: false });
+  assert.ok(!blind.gone && !blind.got.length && blind.left === 'alt', 'ohne Mitgliederliste passiert nichts');
+  delete state.roles.veltron;
 }
 
 // Sprachbeitritt: die Diagnose nennt die Stufe, an der es hängt, und schiebt nicht alles auf die Firewall

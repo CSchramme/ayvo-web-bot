@@ -28,6 +28,26 @@ async function purge(guild, keep = new Set()) {
   return failed;
 }
 
+/** Alte Rolle in eine andere überführen: erst bekommen alle die neue, dann wird die alte gelöscht. Klappt das bei jemandem nicht, bleibt die alte stehen. */
+export async function mergeRole(guild, from, to, notes) {
+  const id = state.roles[from];
+  if (!id) return;
+  const old = guild.roles.cache.get(id);
+  if (old) {
+    const all = await guild.members.fetch().catch(() => null); // ohne vollständige Liste wüsste der Bot nicht, wer die Rolle hat
+    if (!all) return void notes.push(`Rolle „${old.name}“ noch nicht zusammengelegt: Mitgliederliste nicht lesbar. Bitte /server update später erneut ausführen.`);
+    const missed = [];
+    for (const m of all.values()) {
+      if (!m.roles.cache.has(id) || m.roles.cache.has(state.roles[to])) continue;
+      await m.roles.add(state.roles[to], REASON).catch(() => missed.push(m.displayName));
+    }
+    const gone = !missed.length && await old.delete(REASON).then(() => true, () => false);
+    if (!gone) return void notes.push(`Rolle „${old.name}“ noch nicht gelöscht${missed.length ? `, neue Rolle fehlt bei: ${missed.join(', ')}` : ''}. Bot-Rolle nach oben ziehen und /server update erneut ausführen.`);
+  }
+  delete state.roles[from];
+  save();
+}
+
 export async function runSetup(guild, { wipe = false } = {}) {
   const notes = [];
   if (process.env.PUBLIC_URL_ERROR) notes.push(`PUBLIC_URL „${process.env.PUBLIC_URL_ERROR}“ ist keine gültige Adresse, darum fehlen die Website-Buttons. In .env z.B. PUBLIC_URL=https://team.ayvo-home.eu eintragen und den Bot neu starten.`);
@@ -123,6 +143,8 @@ export async function runSetup(guild, { wipe = false } = {}) {
     await manager.roles.add([state.roles.manager, state.roles.coFounder, state.roles.botWeb, state.roles.modLead, state.roles.member].filter(Boolean), REASON).catch((e) => notes.push(`Manager-Rollen nicht vergeben: ${e.message}`));
     if (MANAGER_ID !== OWNER_ID) await manager.roles.remove(state.roles.founder, REASON).catch(() => {}); // Founder-Rolle nur für den Founder
   }
+
+  await mergeRole(guild, 'veltron', 'partner', notes); // frühere Veltron-Rolle gehört jetzt zu Partner
 
   // 3. Kategorien und Kanäle mit Rechten
   step('Kanäle');

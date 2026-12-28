@@ -66,7 +66,6 @@ export const ROLES = [
   { key: 'team',         name: 'Ayvo Team',          color: 0xC9D1DC, color2: 0x7C8796, auto: true, perms: [] },
   { key: 'bots',         name: 'Bots',               color: 0x8B95A5, color2: 0x4B5563, hoist: true, icon: 'automation', perms: [] },
   { key: 'partner',      name: 'Partner',            color: 0xFCD34D, color2: 0xD97706, hoist: true, icon: 'link', perms: [] },
-  { key: 'veltron',      name: 'Partner-Team',       color: 0xA5B4FC, color2: 0x4F46E5, hoist: true, icon: 'link', perms: [] },
   { key: 'og',           name: 'OG',                 color: 0xFDBA74, color2: 0xEA580C, icon: 'erfolg', perms: [] },
   { key: 'vip',          name: 'VIP',                color: 0xF0ABFC, color2: 0xC026D3, icon: 'community', perms: [] },
   { key: 'beta',         name: 'Beta-Tester',        color: 0x7DD3FC, color2: 0x0284C7, icon: 'beta', perms: [] },
@@ -288,11 +287,11 @@ export const CATEGORIES = [
     { key: 'betaRequests', emoji: '🧪', name: 'team-beta-anfragen', topic: 'Beta-Bewerbungen. Entscheiden dürfen alle Leitungen und wem eine Bewerbung zugeteilt ist.', // die beiden Leitungen gehören nicht zur Kategorie, entscheiden hier aber mit
       perms: { everyone: { deny: WRITE }, robotLead: { allow: [P.ViewChannel] }, securityLead: { allow: [P.ViewChannel] } } },
   ] },
-  // Partner: nur die Rolle Partner-Team und die Leitung, die Rolle Partner allein reicht nicht. Im Chat schreiben alle davon, News nur die Leitung.
-  // Die Schlüssel heißen weiter veltron…, daran hängen die bestehenden Kanäle und die Rolle auf dem Server.
-  { key: 'catVeltron', name: 'Partner', perms: { everyone: { deny: [P.ViewChannel] }, veltron: { allow: READ }, ...Object.fromEntries(LEADERSHIP.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
-    { key: 'veltronNews', emoji: '📢', name: 'partner-news', topic: 'Neuigkeiten zur Partnerschaft mit Ayvo. Nur die Leitung schreibt hier.', perms: { everyone: { deny: WRITE }, veltron: { deny: WRITE } } },
-    { key: 'veltronChat', emoji: '💬', name: 'partner-chat', topic: 'Austausch zwischen Partnern und der Ayvo-Leitung. Alle hier schreiben.', perms: { veltron: { allow: WRITE } } },
+  // Partner: alle mit der Rolle Partner und die Leitung. Im Chat schreiben alle davon, News nur die Leitung.
+  // Die Schlüssel heißen weiter veltron…, daran hängen die bestehenden Kanäle auf dem Server samt Verlauf.
+  { key: 'catVeltron', name: 'Partner', perms: { everyone: { deny: [P.ViewChannel] }, partner: { allow: READ }, ...Object.fromEntries(LEADERSHIP.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
+    { key: 'veltronNews', emoji: '📢', name: 'partner-news', topic: 'Neuigkeiten zur Partnerschaft mit Ayvo. Nur die Leitung schreibt hier.', perms: { everyone: { deny: WRITE }, partner: { deny: WRITE } } },
+    { key: 'veltronChat', emoji: '💬', name: 'partner-chat', topic: 'Austausch zwischen Partnern und der Ayvo-Leitung. Alle hier schreiben.', perms: { partner: { allow: WRITE } } },
   ] },
   // Bewerbungsgespräche: Kennenlerngespräche mit Bewerbern. Nur das Team sieht die Kanäle und holt Bewerber per Verschieben (Lounge) herein.
   { key: 'catInterview', name: 'Bewerbungsgespräche', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
