@@ -50,7 +50,8 @@ apt-get update && apt-get install -y git curl && curl -fsSL https://get.docker.c
 | 22 TCP | SSH, möglichst nur von euren IPs |
 | 3478 UDP und TCP, 49160-49200 UDP | nur mit eigenem TURN-Server für Meet |
 
-80 und 443 bleiben zu, der Tunnel baut die Verbindung von innen auf. Ausgehend braucht der Server 7844 TCP (Tunnel), 443 und 80, 53 (DNS), 993 und 465 (Mail).
+80 und 443 bleiben zu, der Tunnel baut die Verbindung von innen auf. Ausgehend braucht der Server 7844 TCP (Tunnel), 443 und 80, 53 (DNS), 993 und 465 (Mail). Für Discord-Sprache (`/protokoll`, Sprach-Support, Meet) kommen dazu: **UDP zu den Ports 19294 bis 19344 und 50000 bis 65535**, für den Test 3478 UDP, und TCP 2053, 2083, 2087, 2096 und 8443.
+Merkt sich die Firewall beim Hoster keine Verbindungen (stateless), müssen auch die Antworten herein: eingehend UDP mit diesen **Quellports**. Prüfen mit `bash /opt/ayvo/umzug/udp-test.sh`, das Skript ändert nichts.
 Docker umgeht `ufw`. Deshalb bindet die Tunnel-Einstellung 80 und 443 nur an `127.0.0.1`.
 
 **Mail-Anbieter:** die neue Server-IP für 993 und 465 freischalten lassen. Mail geht nicht durch den Tunnel.
