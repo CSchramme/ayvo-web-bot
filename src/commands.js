@@ -10,6 +10,12 @@ export const COMMANDS = [
     .addStringOption((o) => o.setName('datum').setDescription('z.B. 12.12. oder 12.12.2026').setRequired(true).setMaxLength(10))
     .addStringOption((o) => o.setName('uhrzeit').setDescription('z.B. 19:00').setRequired(true).setMaxLength(8))
     .addStringOption((o) => o.setName('thema').setDescription('Worum geht es? (optional)').setMaxLength(90)),
+  // Aktivitäts-Check einstellen: Leitung (Recht "Rollen verwalten", prüft auch src/aktivcheck.js)
+  new SlashCommandBuilder().setName('aktivcheck').setDescription('Aktivitäts-Check fürs Team ansehen oder einstellen')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('tage').setDescription('z.B. Montag oder Mo, Do').setMaxLength(80))
+    .addStringOption((o) => o.setName('uhrzeit').setDescription('Deutsche Zeit, z.B. 00:02').setMaxLength(9))
+    .addIntegerOption((o) => o.setName('frist').setDescription('So viele Tage hat man Zeit').setMinValue(1).setMaxValue(7)),
   // Wichtige Links schnell posten: Support-Team (Recht "Threads verwalten")
   new SlashCommandBuilder().setName('website').setDescription('Wichtige Links posten, z.B. für jemanden im Ticket')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageThreads).setContexts(InteractionContextType.Guild)
@@ -165,6 +171,7 @@ export const HELP = [
     woran: 'Mit was:… trägst du ein, woran du gerade arbeitest. Es landet als deine Aufgabe „In Arbeit“ im Entwickler-Dashboard, dort setzt du später Prüfen oder Erledigt. Ohne was zeigt es, wer gerade woran arbeitet.',
   }],
   ['Team', 'Founder, Discord Manager, Management (Recht „Rollen verwalten“)', 'In jedem Kanal', {
+    aktivcheck: 'Ohne Angaben: zeigt, wann der nächste Aktivitäts-Check fürs Team kommt. Mit tage:Mo, Do, uhrzeit:00:02 und frist:3 stellst du ihn ein. Einmal verpasst gibt eine DM, zweimal hintereinander verpasst nimmt der Person alle Team-Rollen. Abgemeldete werden nicht gefragt.',
     tb: 'Teambesprechung ansetzen: datum:12.12. uhrzeit:19:00, optional thema. Erscheint in #team-news mit Ping an das Team und als Discord-Event im Kanal Team-Besprechung.',
     teamupdate: 'formular: Person wählen, dann neue Rolle (oder raus aus dem Team) und Grund eintragen. Der Bot ändert die Rollen und verkündet in #team-updates, wer es ist, wer es ausgeführt hat, Grund, letzte und neue Rolle. vergeben, entziehen und verlassen gehen weiterhin direkt. Team-Leitungen vergeben ihre Rollen im Team-Panel.',
     teamdaten: 'anfrage bittet alle im Team, ihre Daten auf der Website zu prüfen. liste zeigt die Daten, nur für dich sichtbar.',

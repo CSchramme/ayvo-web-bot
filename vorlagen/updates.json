@@ -1,9 +1,9 @@
 [
   {
     "id": "team-aktivcheck-2026-12-29",
-    "title": "Team-Update: Aktivitäts-Check, sonntags und dienstags",
+    "title": "Team-Update: Aktivitäts-Check, jeden Montag",
     "version": "Team-Update 29.12.2026",
-    "new": "**Aktivitäts-Check**: Jeden Sonntag und Dienstag um 00:00 Uhr fragt der Bot in #team-news, ob ihr noch dabei seid. Ein Klick auf **Ich bin aktiv** reicht, ihr habt 3 Tage Zeit\n**Einmal verpasst**: Ihr bekommt eine DM. **Zweimal hintereinander verpasst**: Der Bot entfernt eure Team-Rollen\n**Keine Zeit oder im Urlaub?** Meldet euch mit `/abwesend` ab, dann zählt der Check für euch nicht",
+    "new": "**Aktivitäts-Check**: Jeden Montag um 00:02 Uhr fragt der Bot in #team-news, ob ihr noch dabei seid. Ein Klick auf **Ich bin aktiv** reicht, ihr habt 3 Tage Zeit\n**Einmal verpasst**: Ihr bekommt eine DM. **Zweimal hintereinander verpasst**: Der Bot entfernt eure Team-Rollen\n**Keine Zeit oder im Urlaub?** Meldet euch mit `/abwesend` ab, dann zählt der Check für euch nicht",
     "improved": "",
     "fixed": "",
     "removed": ""
