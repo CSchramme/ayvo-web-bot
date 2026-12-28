@@ -9,6 +9,7 @@ import { asset, card, em, state } from '../src/ui.js';
 import { commandsHtml, newSession, readSession, SITE_PAGES, sitePage } from '../src/web.js';
 import { ticketScope } from '../src/tickets.js';
 import { announceLeave, announceTeam, grantable, mayGrant, switchTeamRole } from '../src/team.js';
+import { explain } from '../src/sprachnetz.js';
 import { activityButton, activityCommand, activityTick, parseDays } from '../src/aktivcheck.js';
 import { submitTeamForm, teamForm } from '../src/teamform.js';
 import { canDecide, validateApplication } from '../src/apply.js';
@@ -1183,6 +1184,17 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   delete state.activity; delete state.away;
   const info = teamInfoPanel().components.flatMap((c) => c.toJSON().components).map((c) => c.content ?? '').join('');
   assert.ok(info.length <= 4000, `#team-info ist zu lang: ${info.length} Zeichen`);
+}
+
+// Sprachbeitritt: die Diagnose nennt die Stufe, an der es hängt, und schiebt nicht alles auf die Firewall
+{
+  const why = (o, udp = true) => explain({ stage: -1, codes: [], endpoint: '', error: '', ...o }, async () => udp);
+  assert.match(await why({}), /nicht geantwortet/);
+  assert.match(await why({ stage: 0, endpoint: 'c-fra.discord.media:2096' }), /c-fra\.discord\.media:2096.*TCP/);
+  assert.match(await why({ stage: 1, codes: [1006, 4017] }), /Code 4017.*Firewall liegt es nicht/);
+  assert.match(await why({ stage: 2 }, false), /gar kein UDP/);
+  assert.match(await why({ stage: 2 }, true), /50000 bis 65535/);
+  assert.match(await why({ stage: 3 }), /Verschlüsselung/);
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

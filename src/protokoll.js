@@ -3,7 +3,8 @@
 // Die Aufnahme liegt nur im Arbeitsspeicher und wird laufend zu MP3 umgewandelt, auf der Festplatte des Servers bleibt nichts.
 // Nur mit OPENAI_API_KEY. Starten dürfen Founder, Co-Founder, Discord Manager und Management (wie beim Passwort-Tresor).
 import { AttachmentBuilder, ChannelType } from 'discord.js';
-import { EndBehaviorType, VoiceConnectionStatus, entersState, getVoiceConnection, joinVoiceChannel } from '@discordjs/voice';
+import { EndBehaviorType, VoiceConnectionStatus, entersState, getVoiceConnection } from '@discordjs/voice';
+import { joinVoice } from './sprachnetz.js';
 import prism from 'prism-media';
 import lamejs from '@breezystack/lamejs';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -22,7 +23,8 @@ const MAX_HOURS = 3, EMPTY_MS = 2 * 60_000, MIN_SEC = 0.8, MAX_SEC = 110;
 const RATE = 16000, BLOCK = RATE * 60, KBPS = 32; // Aufnahme: 16 kHz Mono, 32 kbit/s (Sprache), in Minutenblöcken
 
 const sessions = new Map(); // guildId -> Sitzung (nur im Speicher)
-export const isRecording = (guildId) => sessions.has(guildId);
+const joining = new Set(); // Server, auf denen der Bot gerade beitritt
+export const isRecording = (guildId) => sessions.has(guildId) || joining.has(guildId);
 
 const month = () => new Date().toISOString().slice(0, 7);
 function usedSeconds() { if (P.month !== month()) { P.month = month(); P.seconds = 0; } return P.seconds ?? 0; }
@@ -201,6 +203,7 @@ export async function stop(guild, reason = 'manuell') {
 /** Start von /protokoll start. Gibt eine Antwort für den Starter zurück. */
 async function start(i) {
   if (!key()) return 'Das Protokoll ist aus: OPENAI_API_KEY fehlt in der .env des Bots. Danach den Bot neu starten.';
+  if (joining.has(i.guildId)) return 'Der Bot tritt gerade schon bei. Warte einen Moment.';
   if (sessions.has(i.guildId)) return 'Es läuft schon ein Protokoll. Beende es zuerst mit /protokoll stop.';
   if (getVoiceConnection(i.guildId)) return 'Der Bot ist gerade im Sprach-Support (Warteraum) oder in einem Meeting. Versuche es gleich noch einmal.';
   if (usedSeconds() >= LIMIT_MIN() * 60) return `Das Monatslimit von ${LIMIT_MIN()} Minuten ist erreicht. Es gilt wieder ab dem nächsten Monat, oder das Limit mit PROTOKOLL_MINUTEN_MAX erhöhen.`;
@@ -210,19 +213,10 @@ async function start(i) {
   const perms = channel.permissionsFor(me);
   if (!perms?.has(['ViewChannel', 'Connect'])) return `Der Bot darf ${channel} nicht betreten (Rechte „Kanal ansehen“ und „Verbinden“ fehlen).`;
   if (channel.full && !perms.has('MoveMembers')) return `${channel} ist voll. Mach einen Platz frei oder gib dem Bot das Recht „Mitglieder verschieben“.`;
-  const conn = joinVoiceChannel({ channelId: channel.id, guildId: i.guildId, adapterCreator: i.guild.voiceAdapterCreator, selfDeaf: false, selfMute: true });
-  const path = [conn.state.status]; let lastErr = '';
-  conn.on('stateChange', (_, now) => { if (path.length < 40) path.push(now.status); });
-  conn.on('error', (err) => { lastErr = err.message; console.error('[protokoll] Sprachverbindung:', err.message); });
-  const ready = (ms) => entersState(conn, VoiceConnectionStatus.Ready, ms).then(() => true, () => false);
-  if (!(await ready(15_000)) && !(conn.state.status !== VoiceConnectionStatus.Destroyed && conn.rejoin() && await ready(15_000))) {
-    const connected = path.includes(VoiceConnectionStatus.Connecting); // Discord hat geantwortet, aber die Tonverbindung kam nicht zustande
-    console.error(`[protokoll] Beitritt zu ${channel.id} gescheitert: ${path.join(' > ')}${lastErr ? ` (${lastErr})` : ''}`);
-    if (conn.state.status !== VoiceConnectionStatus.Destroyed) conn.destroy();
-    return connected
-      ? 'Discord lässt den Bot in den Kanal, aber die Tonverbindung kommt nicht zustande. Meist blockiert der Server ausgehende UDP-Verbindungen (Firewall oder Docker-Netz). Details stehen im Protokoll des Bots unter [protokoll].'
-      : 'Discord hat auf den Beitritt nicht geantwortet. Prüfe die Rechte des Bots in diesem Kanal und versuche es noch einmal. Details stehen im Protokoll des Bots unter [protokoll].';
-  }
+  joining.add(i.guildId); // hält den Sprach-Support schon während des Beitritts fern
+  const { conn, why } = await joinVoice({ channelId: channel.id, guildId: i.guildId, adapterCreator: i.guild.voiceAdapterCreator, selfDeaf: false, selfMute: true }, { tag: 'protokoll' })
+    .finally(() => joining.delete(i.guildId));
+  if (!conn) return why;
   const s = { guild: i.guild, mix: newMix(partLimit()), conn, channelId: channel.id, channelName: channel.name, out: i.channel, startedBy: i.user.id, startedAt: Date.now(), lines: [], active: new Set(), pending: 0, errors: 0 };
   sessions.set(i.guildId, s);
   conn.receiver.speaking.on('start', (userId) => { if (!i.guild.members.cache.get(userId)?.user.bot) listen(s, userId); });

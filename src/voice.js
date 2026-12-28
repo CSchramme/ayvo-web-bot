@@ -37,7 +37,8 @@ function hangUp(guildId) {
   clearInterval(reminder);
   reminder = undefined;
   player.stop();
-  getVoiceConnection(guildId)?.destroy();
+  const conn = getVoiceConnection(guildId); // nur den Warteraum verlassen, nie ein laufendes Protokoll oder Meeting trennen
+  if (conn?.joinConfig.channelId === state.channels.waitingRoom) conn.destroy();
 }
 
 async function notify(member, channel) {
