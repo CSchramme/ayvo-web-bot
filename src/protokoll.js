@@ -209,8 +209,20 @@ async function start(i) {
   const me = i.guild.members.me;
   const perms = channel.permissionsFor(me);
   if (!perms?.has(['ViewChannel', 'Connect'])) return `Der Bot darf ${channel} nicht betreten (Rechte „Kanal ansehen“ und „Verbinden“ fehlen).`;
+  if (channel.full && !perms.has('MoveMembers')) return `${channel} ist voll. Mach einen Platz frei oder gib dem Bot das Recht „Mitglieder verschieben“.`;
   const conn = joinVoiceChannel({ channelId: channel.id, guildId: i.guildId, adapterCreator: i.guild.voiceAdapterCreator, selfDeaf: false, selfMute: true });
-  try { await entersState(conn, VoiceConnectionStatus.Ready, 20_000); } catch { conn.destroy(); return 'Der Bot kommt nicht in den Kanal. Bitte versuche es noch einmal.'; }
+  const path = [conn.state.status]; let lastErr = '';
+  conn.on('stateChange', (_, now) => { if (path.length < 40) path.push(now.status); });
+  conn.on('error', (err) => { lastErr = err.message; console.error('[protokoll] Sprachverbindung:', err.message); });
+  const ready = (ms) => entersState(conn, VoiceConnectionStatus.Ready, ms).then(() => true, () => false);
+  if (!(await ready(15_000)) && !(conn.state.status !== VoiceConnectionStatus.Destroyed && conn.rejoin() && await ready(15_000))) {
+    const connected = path.includes(VoiceConnectionStatus.Connecting); // Discord hat geantwortet, aber die Tonverbindung kam nicht zustande
+    console.error(`[protokoll] Beitritt zu ${channel.id} gescheitert: ${path.join(' > ')}${lastErr ? ` (${lastErr})` : ''}`);
+    if (conn.state.status !== VoiceConnectionStatus.Destroyed) conn.destroy();
+    return connected
+      ? 'Discord lässt den Bot in den Kanal, aber die Tonverbindung kommt nicht zustande. Meist blockiert der Server ausgehende UDP-Verbindungen (Firewall oder Docker-Netz). Details stehen im Protokoll des Bots unter [protokoll].'
+      : 'Discord hat auf den Beitritt nicht geantwortet. Prüfe die Rechte des Bots in diesem Kanal und versuche es noch einmal. Details stehen im Protokoll des Bots unter [protokoll].';
+  }
   const s = { guild: i.guild, mix: newMix(partLimit()), conn, channelId: channel.id, channelName: channel.name, out: i.channel, startedBy: i.user.id, startedAt: Date.now(), lines: [], active: new Set(), pending: 0, errors: 0 };
   sessions.set(i.guildId, s);
   conn.receiver.speaking.on('start', (userId) => { if (!i.guild.members.cache.get(userId)?.user.bot) listen(s, userId); });

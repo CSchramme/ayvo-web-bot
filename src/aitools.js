@@ -5,7 +5,7 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
-import { ayvoChat } from './aihub.js';
+import { ayvoChat, hubSearch } from './aihub.js';
 
 const MAX_STEPS = 5, MAX_AT_ONCE = 4;
 const UA = 'Mozilla/5.0 (compatible; AyvoAI/1.0)';
@@ -82,14 +82,16 @@ const strip = (h) => h.replace(/<(script|style|noscript|svg|head)[\s\S]*?<\/\1>/
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 
 // ---------- Werkzeuge ----------
-async function search(q) {
+async function search(q, spent) {
+  const hub = await hubSearch(q); // zuerst der KI-Anbieter (Groq, sonst Candy), danach eine normale Suchmaschine
+  if (hub) { spent?.(hub.tokens); return hub.text; }
   if (process.env.BRAVE_API_KEY) {
     const r = await fetch(`https://api.search.brave.com/res/v1/web/search?${new URLSearchParams({ q, count: '6', search_lang: 'de' })}`, { headers: { 'X-Subscription-Token': process.env.BRAVE_API_KEY, Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
     if (!r.ok) throw new Error(`Die Suche antwortet mit ${r.status}.`);
     const j = await r.json();
     return (j.web?.results ?? []).slice(0, 6).map((x) => `${x.title}\n${x.url}\n${strip(x.description ?? '')}`).join('\n\n') || 'Keine Treffer.';
   }
-  // ohne Schlüssel: die einfache Ergebnisseite von DuckDuckGo
+  // ohne beides: die einfache Ergebnisseite von DuckDuckGo
   const { text } = await get(`https://html.duckduckgo.com/html/?${new URLSearchParams({ q })}`);
   const out = [...text.matchAll(/<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g)].slice(0, 6).map((m) => {
     const href = decodeURIComponent((/uddg=([^&]+)/.exec(m[1]) ?? [])[1] ?? m[1]);
@@ -106,7 +108,7 @@ const calc = (s) => {
   return String(Math.round(v * 1e10) / 1e10);
 };
 const TOOLS = {
-  websuche: { label: (a) => `Websuche: ${clip(String(a.query ?? ''), 60)}`, run: (a, ctx) => search(String(a.query ?? '').slice(0, 300)) },
+  websuche: { label: (a) => `Websuche: ${clip(String(a.query ?? ''), 60)}`, run: (a, ctx) => search(String(a.query ?? '').slice(0, 300), ctx.spent) },
   lies_seite: { label: (a) => `Liest ${clip(String(a.url ?? ''), 60)}`, run: async (a) => { const p = await get(String(a.url ?? '')); return clip(/html|text/.test(p.type) || !p.type ? strip(p.text) : 'Das ist keine Textseite.', 6000); } },
   rechne: { label: (a) => `Rechnet ${clip(String(a.ausdruck ?? ''), 40)}`, run: async (a) => calc(a.ausdruck) },
   uhrzeit: { label: () => 'Prüft die Uhrzeit', run: async () => new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'full', timeStyle: 'medium' }) },
@@ -126,6 +128,7 @@ async function runTool(raw, ctx, max) {
  *  onTokens meldet den Verbrauch jeder Runde, damit er auch zählt, wenn eine spätere Runde scheitert. */
 export async function chatWithTools(body, ctx, lease, onTokens = () => {}) {
   const msgs = [...body.messages]; let tokens = 0; const steps = [];
+  const toolCtx = { ...ctx, spent: (n) => { tokens += n; onTokens(n); } }; // auch die Suche über den Anbieter zählt zum Tageslimit
   for (let i = 0; i <= MAX_STEPS; i++) {
     const inTok = Math.ceil((msgs.reduce((n, m) => n + m.content.length, 0) + TOOL_PROMPT.length + 500) / 4);
     const left = lease ? lease.free() - tokens - inTok : Infinity; // Limit der Person: keine weitere Runde, wenn nichts mehr übrig ist
@@ -136,7 +139,7 @@ export async function chatWithTools(body, ctx, lease, onTokens = () => {}) {
     tokens += r.tokens; onTokens(r.tokens);
     const calls = [...r.text.matchAll(/<tool>\s*(\{[\s\S]*?\})\s*<\/tool>/g)].slice(0, MAX_AT_ONCE);
     if (!calls.length || i === MAX_STEPS) return { text: r.text.replace(/<tool>[\s\S]*?<\/tool>/g, '').trim() || 'Ich konnte dazu keine Antwort finden.', model: r.model, tokens, steps };
-    const results = await Promise.all(calls.map((m) => runTool(m[1], ctx, Math.floor(7000 / calls.length)))); // eine Nachricht fasst höchstens 8000 Zeichen
+    const results = await Promise.all(calls.map((m) => runTool(m[1], toolCtx, Math.floor(7000 / calls.length)))); // eine Nachricht fasst höchstens 8000 Zeichen
     steps.push(...results.map((x) => x.step).filter(Boolean));
     msgs.push({ role: 'assistant', content: calls.map((m) => m[0]).join('\n') }, { role: 'user', content: results.map((x) => x.text).join('\n\n') });
   }

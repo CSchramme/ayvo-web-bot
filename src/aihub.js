@@ -24,7 +24,7 @@ const sha = (s) => createHash('sha256').update(s).digest('hex');
 
 /** Vorlagen für „Anbieter hinzufügen“. up ist der Modellname beim Anbieter, id die Kennung für die Modellzuordnung. */
 export const PRESETS = {
-  groq: { name: 'Groq', type: 'openai', baseUrl: 'https://api.groq.com/openai/v1', models: [{ id: 'gpt-oss-120b', up: 'openai/gpt-oss-120b' }, { id: 'gpt-oss-20b', up: 'openai/gpt-oss-20b' }, { id: 'llama-3.3-70b', up: 'llama-3.3-70b-versatile' }, { id: 'groq-websuche', up: 'groq/compound' }] },
+  groq: { name: 'Groq', type: 'openai', baseUrl: 'https://api.groq.com/openai/v1', models: [{ id: 'gpt-oss-120b', up: 'openai/gpt-oss-120b' }, { id: 'gpt-oss-20b', up: 'openai/gpt-oss-20b' }] },
   openai: { name: 'OpenAI (ChatGPT)', type: 'openai', baseUrl: 'https://api.openai.com/v1', imageModel: 'gpt-image-2.5-flare', models: [{ id: 'gpt-4o-mini', up: 'gpt-4o-mini' }, { id: 'gpt-4.1-mini', up: 'gpt-4.1-mini' }, { id: 'gpt-4o', up: 'gpt-4o' }] },
   nexlo: { name: 'Nexlo (Gry)', type: 'openai', baseUrl: 'https://chat.nexlolabs.eu/v1', models: [{ id: 'gry-flash', up: 'gry-flash' }] },
   candy: { name: 'Candy Ai (Candy Hosting)', type: 'openai', baseUrl: 'https://candy-hosting.com/api/ai/v1', imageModel: 'candy-ai-image-generate', models: [{ id: 'candy-ai', up: 'candy-ai' }, { id: 'candy-coding-ai', up: 'candy-coding-ai' }] },
@@ -36,14 +36,22 @@ if (!Object.keys(H.providers).length) { for (const [id, p] of Object.entries(PRE
 if (!H.candySeeded) { H.providers.candy ??= { ...PRESETS.candy, key: '', enabled: false }; H.candySeeded = true; save(); }
 // Groq kam als neuer Standard dazu: einmal eintragen, ausgeschaltet und ohne Schlüssel. Den Schlüssel trägt das Management in der Verwaltung ein. Wer es löscht, bekommt es nicht wieder
 if (!H.groqSeeded) { H.providers.groq ??= { ...PRESETS.groq, key: '', enabled: false }; H.groqSeeded = true; save(); }
-// Nie automatisch, nur wenn einer Stufe fest zugeordnet: reine Code-Modelle und das Websuche-Modell (groq/compound sucht sonst bei jeder Antwort im Netz)
-const ONLY_FIXED = new Set(['candy-coding-ai', 'groq-websuche']);
+// Groq hat diese Modelle 2026 abgeschaltet (console.groq.com/docs/deprecations): aus schon gespeicherten Einträgen und Zuordnungen nehmen
+const GROQ_GONE = new Set(['llama-3.3-70b-versatile', 'groq/compound', 'groq/compound-mini']);
+for (const p of Object.values(H.providers)) {
+  if (!isGroq(p) || !p.models.some((m) => GROQ_GONE.has(m.up))) continue;
+  const gone = new Set(p.models.filter((m) => GROQ_GONE.has(m.up)).map((m) => m.id));
+  p.models = p.models.filter((m) => !gone.has(m.id));
+  for (const [profile, id] of Object.entries(H.routes)) if (gone.has(id)) delete H.routes[profile];
+  save();
+}
+const ONLY_FIXED = new Set(['candy-coding-ai']); // reine Code-Modelle: nie automatisch, nur wenn sie einer Stufe fest zugeordnet sind
 
-// Groq steht überall vorn (gratis gpt-oss); danach Candy und der Rest als Ausweichziel.
+// Groq steht überall vorn (gpt-oss); danach Candy und der Rest als Ausweichziel, in dieser Reihenfolge.
 const CHAT_PROFILES = [
   { id: 'ayvo-impuls', name: 'Ayvo Impuls', level: 'Einfach', preferred: ['gpt-oss-20b', 'gpt-oss-120b', 'candy-ai', 'gry-flash', 'gpt-4o-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
-  { id: 'ayvo-fokus', name: 'Ayvo Fokus', level: 'Mittel', preferred: ['gpt-oss-120b', 'llama-3.3-70b', 'candy-ai', 'gpt-4.1-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
-  { id: 'ayvo-atlas', name: 'Ayvo Atlas', level: 'Hochleistung', preferred: ['gpt-oss-120b', 'llama-3.3-70b', 'candy-ai', 'claude-sonnet-5-5', 'gemini-2.5-pro', 'gpt-4o'] },
+  { id: 'ayvo-fokus', name: 'Ayvo Fokus', level: 'Mittel', preferred: ['gpt-oss-120b', 'gpt-oss-20b', 'candy-ai', 'gpt-4.1-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
+  { id: 'ayvo-atlas', name: 'Ayvo Atlas', level: 'Hochleistung', preferred: ['gpt-oss-120b', 'candy-ai', 'claude-sonnet-5-5', 'gemini-2.5-pro', 'gpt-4o'] },
 ];
 const IMAGE_PROFILE = { id: 'ayvo-prisma', name: 'Ayvo Prisma', level: 'Bildgenerierung' };
 
@@ -77,6 +85,15 @@ export const fromGemini = (alias, j) => {
   const c = j.candidates?.[0];
   return reply(alias, (c?.content?.parts ?? []).map((p) => p.text ?? '').join(''), c?.finishReason === 'MAX_TOKENS' ? 'length' : 'stop', j.usageMetadata?.promptTokenCount ?? 0, j.usageMetadata?.candidatesTokenCount ?? 0);
 };
+
+// ---------- Groq: OpenAI-Format, gpt-oss denkt vor der Antwort nach (console.groq.com/docs) ----------
+function isGroq(p) { try { return new URL(p.baseUrl).hostname === 'api.groq.com'; } catch { return false; } }
+/** Die Gedanken bleiben beim Anbieter. Sie zählen aber zu max_tokens: Bei kleinem Rest wenig nachdenken, sonst käme eine leere Antwort. */
+export function toGroq(body, up, alias) {
+  if (!up.startsWith('openai/gpt-oss')) return body;
+  const max = body.max_completion_tokens ?? body.max_tokens;
+  return { reasoning_effort: alias === 'ayvo-impuls' || (max != null && max < 1000) ? 'low' : 'medium', include_reasoning: false, ...body };
+}
 
 // ---------- Candy Ai: OpenAI-Format mit eigenen Grenzen (candy-hosting.com/ai-docs) ----------
 const isCandy = (p) => { try { return new URL(p.baseUrl).hostname === 'candy-hosting.com'; } catch { return false; } };
@@ -137,14 +154,16 @@ async function call(url, headers, payload, signal = AbortSignal.timeout(95_000))
     res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload), signal });
     raw = await res.text();
   } catch {
-    throw Object.assign(fail(504, signal.aborted ? 'Der Anbieter hat nicht rechtzeitig geantwortet.' : 'Der Anbieter ist nicht erreichbar.', 'upstream_unreachable'), { retryable: true });
+    throw Object.assign(fail(504, signal.aborted ? 'Der Anbieter hat nicht rechtzeitig geantwortet.' : 'Der Anbieter ist nicht erreichbar.', 'upstream_unreachable'), { retryable: true, down: true });
   }
   let j;
   try { j = JSON.parse(raw); } catch { j = null; }
   if (!res.ok) {
-    const status = res.status === 401 || res.status === 403 ? 502 : res.status;
+    const status = [401, 402, 403].includes(res.status) ? 502 : res.status;
     throw Object.assign(fail(status, `Anbieter meldet Fehler ${res.status}${j?.error?.message ? `: ${String(j.error.message).slice(0, 200)}` : ''}`, 'upstream_error'), {
-      retryable: res.status === 429 || res.status >= 500, retryAfter: Number(res.headers.get('retry-after')) * 1000 || 0,
+      // Hier hilft ein anderer Anbieter: Schlüssel oder Guthaben, Modell abgeschaltet, Anfrage zu groß für den Tarif, überlastet, Störung
+      retryable: [401, 402, 403, 404, 408, 413, 429].includes(res.status) || res.status >= 500 || j?.error?.code === 'model_decommissioned',
+      down: [401, 402, 403].includes(res.status), retryAfter: Number(res.headers.get('retry-after')) * 1000 || 0,
     });
   }
   if (!j) throw fail(502, 'Der Anbieter hat keine lesbare Antwort geschickt.', 'upstream_bad');
@@ -171,10 +190,18 @@ function chatRoutes() {
     const available = [...unassigned].filter(({ m }) => !ex.has(m.id) && !ONLY_FIXED.has(m.id));
     const target = configured
       ? models.find(({ m }) => m.id === configured)
-      : profile.preferred.map((alias) => available.find(({ m }) => m.id === alias)).find(Boolean) ?? available[0] ?? models.filter(({ m }) => !ex.has(m.id) && !ONLY_FIXED.has(m.id)).at(-1);
+      : profile.preferred.map((alias) => models.find(({ m }) => m.id === alias && !ex.has(m.id))).find(Boolean) ?? available[0] ?? models.filter(({ m }) => !ex.has(m.id) && !ONLY_FIXED.has(m.id)).at(-1);
     unassigned.delete(target);
     return { profile, target };
   });
+}
+
+/** Ausweichziele einer Stufe: erst die bevorzugten Modelle der Reihe nach, dann von jedem übrigen Anbieter das erste. Abgewählte und reine Code-Modelle nie. */
+function backups(profile) {
+  const ex = new Set(H.exclude[profile.id] ?? []);
+  const models = readyProviders().flatMap(([id, p]) => p.models.map((m) => ({ id, p, m }))).filter(({ m }) => !ex.has(m.id) && !ONLY_FIXED.has(m.id));
+  const first = profile.preferred.map((alias) => models.find(({ m }) => m.id === alias)).filter(Boolean), seen = new Set(first.map((t) => t.id));
+  return [...first, ...models.filter((t) => !seen.has(t.id) && seen.add(t.id))].map((target) => ({ profile, target }));
 }
 
 function imageRoute() {
@@ -182,7 +209,7 @@ function imageRoute() {
   return readyProviders().find(([id, p]) => imageModelOf(p) && (!configured || id === configured));
 }
 
-/** Wählt die Textstufe und versucht bei vorübergehenden Anbieterfehlern die nächste verfügbare Stufe. */
+/** Wählt die Textstufe. Fällt ein Anbieter aus, übernimmt der nächste, in derselben Stufe. */
 export async function complete(body) {
   if (!Array.isArray(body?.messages) || !body.messages.length || body.messages.length > 200 || body.messages.some((m) => !m || typeof m.role !== 'string')) {
     throw fail(400, '1 bis 200 Nachrichten mit Rolle sind erforderlich.', 'invalid_request');
@@ -196,11 +223,14 @@ export async function complete(body) {
   let lastError;
   const routes = chatRoutes();
   const chosen = routes.find(({ profile }) => profile.id === model);
-  // Ein gewähltes Ayvo-Modell gilt nur für sich: ist es ausgeschaltet oder hat kein Ziel, ist es nicht verfügbar (kein Ausweichen auf eine andere Stufe)
+  // Ein gewähltes Ayvo-Modell gilt nur für sich: ist es ausgeschaltet oder hat kein Ziel, ist es nicht verfügbar (kein Ausweichen auf eine andere Stufe, wohl aber auf einen anderen Anbieter)
   if (chosen && !chosen.target) throw fail(503, `${chosen.profile.name} ist gerade nicht verfügbar.`, 'model_unavailable');
-  const list = (chosen ? [chosen] : routes.slice(chatTier(body.messages))).filter(({ target }) => target && !attempts.has(`${target.id}:${target.m.up}`) && attempts.add(`${target.id}:${target.m.up}`));
+  const wanted = chosen ? [chosen] : routes.slice(chatTier(body.messages));
+  const list = [...wanted, ...backups(wanted[0].profile)].filter(({ target }) => target && !attempts.has(`${target.id}:${target.m.up}`) && attempts.add(`${target.id}:${target.m.up}`));
+  const down = new Set(); // Schlüssel ungültig oder nicht erreichbar: weitere Modelle dieses Anbieters überspringen
   for (const [i, { profile, target }] of list.entries()) {
-    const last = i === list.length - 1;
+    if (down.has(target.id)) continue;
+    const last = !list.slice(i + 1).some((x) => !down.has(x.target.id));
     // Gibt es noch ein anderes Ziel, blockiert ein hängender Anbieter höchstens 60 Sekunden
     const ask = (b) => timed(target.id, target.m, () => completeWithProvider(b, target.p, target.m, profile.id, last ? signal : AbortSignal.any([signal, AbortSignal.timeout(60_000)])));
     const once = async () => {
@@ -216,6 +246,8 @@ export async function complete(body) {
     try { return await once(); } catch (err) {
       if (!err.retryable || signal.aborted) throw err;
       lastError = err;
+      if (err.down) down.add(target.id);
+      console.warn(`[ki-hub] ${target.id} (${target.m.up}) fällt aus: ${err.message}`);
     }
     // Überlastet und kein anderes Ziel: bei vielen gleichzeitigen Anfragen einmal kurz warten, statt sofort abzubrechen
     if (last && lastError.status === 429) { await new Promise((r) => { setTimeout(r, Math.min(8000, lastError.retryAfter || 1500 + Math.random() * 1500)); }); return once(); }
@@ -241,11 +273,29 @@ async function completeWithProvider(body, p, m, alias = m.id, signal) {
   if (p.type === 'anthropic') return fromAnthropic(alias, await call(`${base}/v1/messages`, { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, toAnthropic(body, m.up), signal));
   if (p.type === 'gemini') return fromGemini(alias, await call(`${base}/v1beta/models/${encodeURIComponent(m.up)}:generateContent`, { 'x-goog-api-key': key }, toGemini(body), signal));
   const { stream, ...rest } = body; // eslint-disable-line no-unused-vars
-  const j = await call(`${base}/chat/completions`, { Authorization: `Bearer ${key}` }, { ...(isCandy(p) ? toCandy(rest) : rest), model: m.up }, signal);
+  const j = await call(`${base}/chat/completions`, { Authorization: `Bearer ${key}` }, { ...(isCandy(p) ? toCandy(rest) : isGroq(p) ? toGroq(rest, m.up, alias) : rest), model: m.up }, signal);
   if (!Array.isArray(j.choices) || !j.choices[0]?.message) {
     throw fail(502, 'Der Anbieter hat keine Chat-Antwort geliefert.', 'upstream_bad');
   }
   return { ...j, model: alias };
+}
+
+/** Websuche über den KI-Anbieter: Groq sucht selbst im Netz (browser_search), sonst Candy. Gibt { text, tokens } zurück, null = kein solcher Anbieter aktiv. */
+export async function hubSearch(q) {
+  const ready = readyProviders().map(([, p]) => p), groq = ready.find(isGroq), candy = ready.find(isCandy);
+  const messages = [{ role: 'user', content: `Suche im Web nach: ${q}\n\nListe bis zu 6 passende Treffer. Je Treffer drei Zeilen: Titel, vollständige https-Adresse, die wichtigsten Fakten daraus in ein bis zwei Sätzen. Nur was du wirklich gefunden hast, ohne Einleitung.` }];
+  const tries = [
+    groq && [groq, { up: groq.models.find((m) => m.up === 'openai/gpt-oss-20b')?.up ?? groq.models.find((m) => m.up.startsWith('openai/gpt-oss'))?.up }, { tools: [{ type: 'browser_search' }], tool_choice: 'required', max_completion_tokens: 2048, reasoning_effort: 'low' }],
+    candy && [candy, { up: candy.models[0]?.up }, { web_search: true, max_tokens: 1200 }],
+  ].filter((t) => t && t[1].up);
+  for (const [p, m, extra] of tries) {
+    try {
+      const r = await completeWithProvider({ messages, ...extra }, p, m, 'websuche', AbortSignal.timeout(40_000));
+      const out = text(r.choices[0].message.content).replace(/【[^】]*】/g, '').trim(); // Quellenmarken von gpt-oss sagen ohne die Seite nichts
+      if (out) return { text: out, tokens: r.usage?.total_tokens ?? 0 };
+    } catch (err) { console.warn(`[ki-hub] Websuche über ${p.name}: ${err.message}`); }
+  }
+  return null;
 }
 
 export async function generateImage(body) {
@@ -479,7 +529,7 @@ export async function hubAdmin(method, path, body) {
     if (!m) return [200, { ok: false, error: 'Bildanfragen kannst du in der API-Referenz testen.' }];
     const t0 = Date.now();
     try {
-      const r = await completeWithProvider({ messages: [{ role: 'user', content: 'Antworte nur mit dem Wort ok.' }], max_tokens: 16 }, p, m);
+      const r = await completeWithProvider({ messages: [{ role: 'user', content: 'Antworte nur mit dem Wort ok.' }], max_tokens: 200 }, p, m);
       return [200, { ok: true, ms: Date.now() - t0, text: text(r.choices[0].message.content).slice(0, 80), model: m.id }];
     } catch (err) { return [200, { ok: false, error: err.message }]; }
   }
