@@ -9,6 +9,7 @@ import { asset, card, em, state } from '../src/ui.js';
 import { commandsHtml, newSession, readSession, SITE_PAGES, sitePage } from '../src/web.js';
 import { ticketScope } from '../src/tickets.js';
 import { announceLeave, announceTeam, grantable, mayGrant, switchTeamRole } from '../src/team.js';
+import { activityButton, activityTick } from '../src/aktivcheck.js';
 import { submitTeamForm, teamForm } from '../src/teamform.js';
 import { canDecide, validateApplication } from '../src/apply.js';
 import { validateTeamData } from '../src/teamdata.js';
@@ -1080,6 +1081,89 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   assert.equal(K.mustChangeFor(target.id), false, 'Pflicht erledigt');
   assert.ok(await K.checkPassword('mein eigenes langes!', state.logins[target.id].hash), 'neues Passwort gilt');
   delete state.logins[target.id]; K._setDeliver(null);
+}
+
+// Aktivitäts-Check: So und Di um 00:00, 3 Tage Frist, erst DM, beim zweiten Mal in Folge raus, Abgemeldete und Gründer nie
+{
+  const T = (s) => Date.parse(s);
+  const MIN = 60_000;
+  const sup = state.roles.support;
+  const posts = new Map(); const lead = []; const updates = []; const dms = [];
+  const roles = new Map(ROLES.map((r) => [state.roles[r.key], { id: state.roles[r.key], name: r.name, position: 5, editable: true }]));
+  const people = new Map();
+  const guild = {
+    id: 'g', ownerId: OWNER_ID, roles: { cache: roles },
+    channels: { cache: new Map([
+      [state.channels.teamNews, { send: async (m) => { const id = `m${posts.size}`; posts.set(id, { m, edit: async (x) => { posts.get(id).m = x; } }); return { id }; },
+        messages: { fetch: async (id) => { if (!posts.has(id)) throw Object.assign(new Error('weg'), { code: 10008 }); return posts.get(id); } } }],
+      [state.channels.leadChat, { send: async (m) => { lead.push(JSON.stringify(m)); } }],
+      [state.channels.teamUpdates, { type: 0, send: async (m) => { updates.push(JSON.stringify(m)); return {}; } }],
+    ]) },
+    members: { list: async () => people, fetch: async ({ user }) => { if (!people.has(user)) throw Object.assign(new Error('weg'), { code: 10007 }); return people.get(user); } },
+  };
+  const person = (id, keys, dmOk = true) => {
+    const cache = new Map(keys.map((k) => [state.roles[k], roles.get(state.roles[k])]));
+    cache.highest = { position: 1 };
+    const m = { id, guild, displayName: id, user: { id, bot: false, username: id, tag: id }, permissions: { has: () => false },
+      send: async (x) => { if (!dmOk) throw new Error('DMs zu'); dms.push([id, JSON.stringify(x)]); } };
+    m.roles = { cache, highest: { position: 1 }, remove: async (x) => { for (const r of [x].flat()) cache.delete(r); return m; }, add: async () => m };
+    people.set(id, m);
+    return m;
+  };
+  guild.members.me = { id: 'bot', guild, displayName: 'Ayvo', user: { tag: 'Ayvo' }, permissions: { has: () => true }, roles: { cache: new Map(), highest: { position: 99 } } };
+  for (const id of ['fleissig', 'einmal', 'faul', 'weg', 'spaeterweg']) person(id, ['support']);
+  person('dmzu', ['support'], false); person('gruender', ['founder', 'support']); person('normal', ['member']); person(OWNER_ID, ['support']);
+  state.away = { weg: { from: 0, until: T('2027-02-01T00:00:00+01:00') } };
+  delete state.activity;
+  const click = async (id, check) => { const out = []; await activityButton({ user: { id }, guild, reply: async (m) => out.push(m.content), update: async (m) => { posts.get(state.activity.open[check].msg).m = m; }, followUp: async (m) => out.push(m.content) }, check); return out.join(); };
+  const text = (id) => JSON.stringify(posts.get(id).m);
+
+  await activityTick(guild, T('2026-12-29T00:20:00+01:00'));
+  assert.equal(posts.size, 0, 'beim ersten Start wird nicht mitten am Check-Tag losgefragt');
+  await activityTick(guild, T('2027-01-02T23:59:50+01:00'));
+  assert.equal(posts.size, 0, 'Samstag 23:59: noch nichts');
+  const sun = T('2027-01-03T00:00:10+01:00');
+  await activityTick(guild, sun); await activityTick(guild, sun + MIN);
+  assert.equal(posts.size, 1, 'Sonntag 00:00: genau ein Check');
+  assert.deepEqual([...state.activity.open['2027-01-03'].expected].sort(), ['dmzu', 'einmal', 'faul', 'fleissig', 'spaeterweg'], 'ohne Abgemeldete, Gründer, Inhaber und normale Mitglieder');
+  assert.deepEqual(posts.get('m0').m.allowedMentions, { parse: [], users: state.activity.open['2027-01-03'].expected }, 'gepingt wird nur, wer gefragt ist');
+  assert.match(await click('fleissig', '2027-01-03'), /aktiv eingetragen/);
+  assert.match(await click('fleissig', '2027-01-03'), /schon gemeldet/);
+  assert.match(await click('weg', '2027-01-03'), /nichts tun/);
+  state.away.spaeterweg = { from: sun + MIN, until: T('2027-01-20T00:00:00+01:00') };
+  await activityTick(guild, sun + 2 * MIN);
+  assert.ok(!text('m0').includes('<@spaeterweg>') && !text('m0').includes('<@fleissig>') && text('m0').includes('<@faul>'), 'wer sich abmeldet oder meldet, ist nicht mehr offen');
+  await activityTick(guild, T('2027-01-04T00:00:10+01:00'));
+  assert.equal(posts.size, 1, 'Montag: kein Check');
+  await activityTick(guild, T('2027-01-05T00:00:10+01:00'));
+  assert.equal(posts.size, 2, 'Dienstag 00:00: zweiter Check, der erste läuft noch');
+  await activityTick(guild, sun + 72 * 60 * MIN - MIN);
+  assert.equal(dms.length, 0, 'vor Ablauf der 3 Tage passiert nichts');
+  await activityTick(guild, sun + 72 * 60 * MIN + MIN);
+  assert.deepEqual(dms.map((d) => d[0]).sort(), ['einmal', 'faul'], 'erstes Mal verpasst: DM');
+  assert.ok(dms[0][1].includes('/m1)') && dms[0][1].includes('verlierst du deine Team-Rollen'), 'die DM verlinkt den laufenden Check');
+  assert.ok(people.get('faul').roles.cache.has(sup) && !updates.length, 'beim ersten Mal fliegt niemand');
+  assert.ok(lead.length === 1 && lead[0].includes('<@dmzu> (DM kam nicht an') && !text('m0').includes('activity:ok'), 'Leitung erfährt von blockierter DM, Knopf ist weg');
+  assert.match(await click('einmal', '2027-01-03'), /schon vorbei/);
+  await click('einmal', '2027-01-05'); await click('fleissig', '2027-01-05');
+  assert.equal(state.activity.missed.einmal, undefined, 'wer sich meldet, fängt wieder bei null an');
+  await activityTick(guild, T('2027-01-08T00:01:10+01:00'));
+  assert.ok(!people.get('faul').roles.cache.has(sup) && !people.get('dmzu').roles.cache.has(sup), 'zweites Mal in Folge: Team-Rollen weg');
+  for (const id of ['fleissig', 'einmal', 'weg', 'spaeterweg', 'gruender', OWNER_ID]) assert.ok(people.get(id).roles.cache.has(sup), `${id} bleibt im Team`);
+  assert.ok(updates.length === 2 && updates.join().includes('Zweimal nicht auf den Aktivitäts-Check gemeldet') && lead[1].includes('aus dem Team entfernt'));
+  // Bot war zur Frist aus: ein Tag Aufschub. Nachricht gelöscht: der Check zählt nicht. Sommerzeit: weiter um 00:00
+  await activityTick(guild, T('2027-01-10T00:00:10+01:00'));
+  await activityTick(guild, T('2027-01-13T05:00:00+01:00'));
+  assert.ok(state.activity.open['2027-01-10'] && !state.activity.missed.einmal, 'nach einem Ausfall gibt es Aufschub');
+  posts.delete('m2');
+  await activityTick(guild, T('2027-01-14T05:00:10+01:00'));
+  assert.ok(!state.activity.open['2027-01-10'] && !state.activity.missed.einmal, 'ohne Nachricht verpasst niemand etwas');
+  state.activity.open = {}; const before = posts.size;
+  await activityTick(guild, T('2027-06-05T23:59:50+02:00')); assert.equal(posts.size, before);
+  await activityTick(guild, T('2027-06-06T00:00:10+02:00')); assert.equal(posts.size, before + 1, 'Sommerzeit: Sonntag 00:00');
+  delete state.activity; delete state.away;
+  const info = teamInfoPanel().components.flatMap((c) => c.toJSON().components).map((c) => c.content ?? '').join('');
+  assert.ok(info.length <= 4000, `#team-info ist zu lang: ${info.length} Zeichen`);
 }
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

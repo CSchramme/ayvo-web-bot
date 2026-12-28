@@ -140,6 +140,8 @@ export function teamInfoPanel() {
       `### ${em('regeln')} Teamdaten\n` +
       (data ? `Bitte halte deine Angaben aktuell: ${data}\n` : '') +
       'Vorname, Alter und Verfügbarkeit sehen nur Founder, Discord Manager und Management (`/teamdaten liste`). Wer das Team verlässt, dessen Daten werden gelöscht.',
+      `### ${em('kalender')} Aktivitäts-Check\n` +
+      `Jeden Sonntag und Dienstag um 00:00 Uhr in ${ch('teamNews')}. Du hast 3 Tage für den Knopf. Einmal verpasst: DM. Zweimal hintereinander: Team-Rollen weg. Keine Zeit? Vorher \`/abwesend\`.`,
       `### ${em('verbessert')} Rollen und Posts\n` +
       `- \`/teamupdate formular\` ändert Team-Rollen und verkündet Aufnahme, Rollenwechsel und Abschied mit Grund in ${ch('teamUpdates')}. Leitungen vergeben die Rollen ihres Teams im Team-Panel.\n` +
       '- Die Rolle Ayvo Team kommt automatisch mit jeder Team-Rolle.\n' +

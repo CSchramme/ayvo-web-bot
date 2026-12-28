@@ -26,6 +26,7 @@ import { onAutoMod, onHoneypot, onJoinRaid, onSpam, onTeamPing, warnCommand } fr
 import { onCount, quickLinks, tbCommand, websiteCommand } from './extras.js';
 import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
+import { activityButton, startActivity } from './aktivcheck.js';
 import { awayCommand } from './away.js';
 import { backfillApplications, onTicketMessage, resumeBotTickets } from './triage.js';
 import { securityCommand, startSecurityScan } from './secscan.js';
@@ -87,6 +88,7 @@ client.once(Events.ClientReady, async () => {
   }, 10 * 60_000);
   finishDue(client).catch(console.error); // Giveaways, die während eines Neustarts abgelaufen sind
   setInterval(() => finishDue(client).catch(console.error), 30_000);
+  startActivity(guild); // Aktivitäts-Check fürs Team, sonntags und dienstags um 00:00 Uhr
   startWeb(client);
   startSecurityScan(guild); // eigene Pakete, Websites und Rechte prüfen, Neues in #security-news
   startStatusTrigger(); // Messung für status.<domain> alle 5 Minuten bei GitHub anstoßen
@@ -324,6 +326,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'complaint') return await complaintButton(i, action, arg);
       if (scope === 'devtask') return await devTaskButton(i, arg);
       if (scope === 'giveaway') return await giveawayJoin(i, arg);
+      if (scope === 'activity') return await activityButton(i, arg);
       if (scope === 'beta') return await betaButton(i, action, arg);
     }
     if (i.isUserSelectMenu() && scope === 'beta') return await betaButton(i, action, arg);

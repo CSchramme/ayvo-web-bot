@@ -399,6 +399,9 @@ export const APPLY_COOLDOWN_DAYS = 7; // so oft darf sich dieselbe Person bewerb
 // Testphase: Trainee-Rolle -> [volle Rolle, zuständige Leitung]. Nach TRIAL_DAYS Tagen meldet der Bot in #leitung.
 export const TRIALS = { devTrial: ['developer', 'devLead'], supportTrial: ['support', 'supportLead'] };
 export const TRIAL_DAYS = 14;
+
+// Aktivitäts-Check fürs Team: Wochentage (0 = Sonntag) jeweils um 00:00 Uhr, Frist in Stunden, beim wievielten Verpassen in Folge die Team-Rollen weg sind.
+export const ACTIVITY = { days: [0, 2], hours: 72, misses: 2 };
 export const APPLY_ROLES = { Support: 'supportTrial', Moderation: 'moderator', Developer: 'devTrial', Robotik: 'robotTeam', 'Cyber Security': 'security' };
 // Stellen mit eigenem Bewerbungskanal und eigenen Zuständigen (statt #team-bewerbungen und APPLY_PING).
 // deciders: nur diese Rollen und der Inhaber (OWNER_ID) entscheiden, sonst niemand, auch nicht Co-Founder, Management oder Administratoren.
