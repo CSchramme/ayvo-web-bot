@@ -21,7 +21,7 @@ import { runSetup } from './setup.js';
 import { adminSetTeamData, requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { awayList, endAway, setAway } from './away.js';
-import { activeTeam, assign, claim, close, closeRequest, isStaff, openWebThread, ownerLastAt, reply, ticketScope, unclaim, visible } from './tickets.js';
+import { activeTeam, assign, claim, close, closeRequest, isStaff, mayWrite, openWebThread, ownerLastAt, reply, ticketScope, unclaim, visible, writeHint } from './tickets.js';
 import { submit as submitSupport } from './websupport.js';
 import { aiReady, ayvoChat, ayvoImage } from './aihub.js';
 import { aiApi } from './ayvoai.js';
@@ -289,6 +289,7 @@ async function ticketDetail(client, id, me) {
   return {
     ...ticketView(id, state.tickets[id]),
     details: state.tickets[id].details ?? '',
+    writeHint: mayWrite(state.tickets[id], me) ? null : writeHint(state.tickets[id]), // steht statt des Antwortfelds
     application: ticketApplication(id, me),
     // Zuweisen geht nur an Teammitglieder, die in den letzten 30 Minuten geschrieben haben
     active: (await activeTeam(client.guilds.cache.get(GUILD_ID), state.tickets[id])).map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }) })),

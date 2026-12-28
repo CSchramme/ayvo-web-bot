@@ -123,7 +123,7 @@ export function teamInfoPanel() {
       'Hier steht alles, was du für deine Arbeit im Team brauchst. Neuigkeiten fürs Team posten Leitungen und Management in diesem Kanal.',
       `### ${em('ticket')} Tickets\n` +
       `- Tickets entstehen in ${ch('support')} als private Threads. Neue Tickets pingen Support und Moderation.\n` +
-      '- `/claim` übernimmt ein Ticket, `/unclaim` gibt es wieder frei. Freigeben kann nur, wer es hat, oder das Management.\n' +
+      '- `/claim` übernimmt ein Ticket, erst dann kannst du darin schreiben. `/unclaim` gibt es wieder frei. Freigeben kann nur, wer es hat, oder das Management.\n' +
       '- `/call` holt Leitung oder Management ins Ticket, wenn du nicht weiterkommst. In der Auswahl steht, wer wofür da ist (je Rolle höchstens alle 10 Minuten).\n' +
       `- Alles wird in ${ch('ticketLog')} protokolliert. Developer bekommen vor allem Fehler- und Technik-Tickets.`,
       `### ${em('mikrofon')} Sprach-Support\n` +
@@ -147,7 +147,8 @@ export function teamInfoPanel() {
       '- Die Rolle Ayvo Team kommt automatisch mit jeder Team-Rolle.\n' +
       `- \`/ankuendigung\` und \`/changelog\` posten im Ayvo-Design in ${ch('news')} und ${ch('changelog')}. Updates schreiben Founder, Discord Manager und Management auch im Team-Panel unter Updates.`,
       `### ${em('schloss')} Vertraulich\n` +
-      'Tickets, Bewerbungen und alles aus dem Team-Bereich bleiben im Team. Frag nie nach Passwörtern oder Zugangsdaten und gib keine persönlichen Daten weiter.',
+      'Tickets, Bewerbungen und alles aus dem Team-Bereich bleiben im Team. Frag nie nach Passwörtern oder Zugangsdaten und gib keine persönlichen Daten weiter.\n' +
+      `Alle Regeln fürs Team stehen in ${ch('teamLaw')}.`,
     ],
     footer: `Ayvo Team · Fragen? Einfach in ${ch('teamChat')} melden.`,
     rows: [panel, apply].some(Boolean) ? [row(...[

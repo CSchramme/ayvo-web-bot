@@ -6,6 +6,7 @@ import {
 } from 'discord.js';
 import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
 import { refreshSuggestions } from './suggestions.js';
+import { lawPanels } from './teamgesetz.js';
 import { dutiesPanel, faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, teamLinksPanel, welcomePanel } from './content.js';
 import { ensureAutoMod } from './automod.js';
 import { receptionPanel, syncOffices } from './office.js';
@@ -250,6 +251,12 @@ export async function runSetup(guild, { wipe = false } = {}) {
   }
   await upsert(get('teamList'), 'teamList', dutiesPanel(guild));
   await upsert(get('teamInfo'), 'teamInfo', teamInfoPanel());
+  const law = lawPanels();
+  for (const [n, panel] of law.entries()) await upsert(get('teamLaw'), `teamLaw${n}`, panel);
+  for (let n = law.length; state.messages[`teamLaw${n}`]; n++) { // Gesetzbuch ist kürzer geworden: übrige Seiten entfernen
+    await get('teamLaw').messages.delete(state.messages[`teamLaw${n}`]).catch(() => {});
+    delete state.messages[`teamLaw${n}`];
+  }
   const links = teamLinksPanel();
   if (links) {
     await upsert(get('teamInfo'), 'teamLinks', links); // ganz unten in #team-info

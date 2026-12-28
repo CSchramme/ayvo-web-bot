@@ -10,6 +10,7 @@ import { commandsHtml, newSession, readSession, SITE_PAGES, sitePage } from '../
 import { ticketScope } from '../src/tickets.js';
 import { announceLeave, announceTeam, grantable, mayGrant, switchTeamRole } from '../src/team.js';
 import { explain } from '../src/sprachnetz.js';
+import { LAW, lawPanels, lawSections } from '../src/teamgesetz.js';
 import { activityButton, activityCommand, activityTick, parseDays } from '../src/aktivcheck.js';
 import { submitTeamForm, teamForm } from '../src/teamform.js';
 import { canDecide, validateApplication } from '../src/apply.js';
@@ -225,6 +226,33 @@ assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
   f.last = { author: { id: '71' } }; g.last = { author: { id: 'bot' } };
   await resumeBotTickets(guild);
   assert.deepEqual([pings(f), pings(g)], [1, 0]);
+  // Schreiben im Ticket: nur Ersteller, wer es übernommen hat, Dazugeholte und Administratoren
+  {
+    const h = await open('general', ok), id = h.id, tk = state.tickets[id];
+    h.members.cache = new Map(); h.members.fetch = async () => new Map([['bot', 1], ['91', 1]]);
+    const m = (x, admin = false) => ({ ...user, id: x, displayName: `P${x}`, user: { ...user.user, bot: false }, permissions: { has: () => admin }, guild: { ...guild, members: { fetch: async (y) => m(y) } } });
+    const client = { user: { id: 'bot' }, channels: { fetch: async (x) => threads.get(x) ?? null } };
+    assert.deepEqual([T.mayWrite(tk, m('71')), T.mayWrite(tk, m('80')), T.mayWrite(tk, m('1', true))], [true, false, true], 'offen: nur Ersteller und Administrator');
+    assert.match(await T.reply(client, id, m('80'), 'Hallo'), /Übernimm das Ticket zuerst/, 'auch nicht über das Panel');
+    assert.match(await T.addUser(client, id, m('80'), '80'), /Übernimm das Ticket zuerst/, 'niemand holt sich selbst dazu');
+    await T.claim(client, id, m('80'));
+    assert.ok(T.mayWrite(tk, m('80')) && !T.mayWrite(tk, m('81')), 'übernommen: nur diese Person');
+    assert.match(await T.reply(client, id, m('81'), 'Hallo'), /P80 kann dich mit \/add/);
+    h.members.cache.set('81', 1); // hat nur hineingeschaut
+    assert.equal(await T.addUser(client, id, m('80'), '81'), null, 'wer nur im Thread steht, lässt sich trotzdem dazuholen');
+    assert.match(await T.addUser(client, id, m('80'), '81'), /schon im Ticket/);
+    assert.ok(T.mayWrite(tk, m('81')) && !T.mayWrite(tk, m('82')));
+    await T.unclaim(client, id, m('80'));
+    assert.ok(!T.mayWrite(tk, m('80')) && T.mayWrite(tk, m('81')), 'freigegeben: Schreibrecht weg, Dazugeholte bleiben');
+    const log = [], msg = (dm) => ({ content: 'Mein Text', channelId: id, delete: async () => log.push('gelöscht'), author: { id: '82', send: async (x) => { if (!dm) throw new Error('zu'); log.push(JSON.stringify(x)); } }, channel: { send: async (x) => { log.push(x.content); return { delete: async () => {} }; } } });
+    await T.blockMessage(msg(true), tk); await T.blockMessage(msg(false), tk);
+    assert.ok(log.length === 4 && log[0] === 'gelöscht' && log[1].includes('Mein Text') && log[3].startsWith('<@82> Übernimm'), 'löschen, Text per DM zurück, sonst kurzer Hinweis');
+    delete tk.added; // Ticket von früher
+    assert.ok(T.mayWrite(tk, m('82')), 'vor dem Nachtragen wird nichts gelöscht');
+    await T.backfillDots(client);
+    assert.ok(T.mayWrite(tk, m('91')) && !T.mayWrite(tk, m('82')) && !tk.added.includes('bot'), 'wer schon drin war, darf weiter schreiben');
+  }
+
   // Ohne KI-Schlüssel wie früher: sofort das Team
   delete process.env.SANDAI_API_KEY;
   assert.equal(pings(await open('general', ok)), 1, 'ohne KI sofort das Team');
@@ -1184,6 +1212,19 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   delete state.activity; delete state.away;
   const info = teamInfoPanel().components.flatMap((c) => c.toJSON().components).map((c) => c.content ?? '').join('');
   assert.ok(info.length <= 4000, `#team-info ist zu lang: ${info.length} Zeichen`);
+}
+
+// Team-Gesetzbuch: Paragraphen lückenlos, Verweise richtig, jede Seite passt in eine Discord-Nachricht. Veltron heißt überall Partner
+{
+  state.channels.support ??= 'support'; // ein Test weiter oben entfernt ihn
+  const all = lawSections().join('\n');
+  const count = LAW().flatMap(([, l]) => l).length;
+  assert.deepEqual([...all.matchAll(/^\*\*§ (\d+) /gm)].map((x) => +x[1]), Array.from({ length: count }, (_, i) => i + 1));
+  const nr = (t) => all.match(new RegExp(`§ (\\d+) ${t}`))[1];
+  assert.ok(all.includes(`§ ${nr('Zweitaccounts')} Absatz 2 und § ${nr('Aktivitäts-Check')} Absatz 3 bleiben unberührt`) && !/[{}]|undefined/.test(all));
+  for (const p of lawPanels()) assert.ok(p.components[0].toJSON().components.map((c) => c.content ?? '').join('').length <= 4000, 'Seite zu lang');
+  const names = [...ROLES.map((r) => r.name), ...CATEGORIES.flatMap((c) => [c.name, ...c.channels.flatMap((x) => [x.name, x.topic ?? ''])])];
+  assert.ok(!names.some((x) => /veltron/i.test(x)) && new Set(ROLES.map((r) => r.name)).size === ROLES.length, 'kein Veltron mehr, Rollennamen eindeutig');
 }
 
 // Sprachbeitritt: die Diagnose nennt die Stufe, an der es hängt, und schiebt nicht alles auf die Firewall

@@ -55,6 +55,26 @@ const threadOf = (client, id) => client.channels.fetch(id).catch(() => null);
 
 /** Darf dieses Ticket führen: das Support-Team, bei Beta-Gesprächen auch die zuständige Person (sie muss nicht im Support sein). */
 const runs = (m, t) => isStaff(m) || (t.type === 'beta' && t.claimedBy === m.id);
+/**
+ * Darf in diesem Ticket schreiben: wer es eröffnet hat, wer es übernommen hat, wer dazugeholt wurde (/add, /call) und Administratoren immer.
+ * Ohne t.added (Tickets von früher, bis backfillDots sie nachgetragen hat) dürfen alle.
+ */
+export const mayWrite = (t, m) => !t.added || [t.user, t.claimedBy, ...t.added].includes(m.id) || m.permissions.has(PermissionFlagsBits.Administrator);
+const noteAdded = (t, ids) => { t.added = [...new Set([...(t.added ?? []), ...ids])]; save(); };
+export const writeHint = (t) => (t.type === 'beta' ? 'In diesem Gespräch schreibt nur, wer die Bewerbung betreut.'
+  : t.claimedBy ? `Hier schreibt nur, wer das Ticket hat. ${t.claimedByName} kann dich mit /add dazuholen.`
+    : 'Übernimm das Ticket zuerst mit /claim oder dem Knopf „Übernehmen“, dann kannst du hier schreiben.');
+
+/** Nachricht von jemandem, der hier nicht schreiben darf: löschen und der Person per DM sagen, warum. Ihr Text steht dabei, damit nichts verloren geht. */
+export async function blockMessage(msg, t) {
+  await msg.delete();
+  const text = msg.content?.trim();
+  const sent = await msg.author.send(card({ sections: [`### ${em('schloss')} Ticket #${t.num}: Nachricht gelöscht\n${writeHint(t)}\n<#${msg.channelId}>` +
+    (text ? `\n\n**Dein Text:**\n>>> ${text.slice(0, 1800)}` : '')] })).then(() => true, () => false);
+  if (sent) return;
+  const note = await msg.channel.send({ content: `<@${msg.author.id}> ${writeHint(t)}`, allowedMentions: { users: [msg.author.id] } }); // DMs zu: kurz im Ticket
+  setTimeout(() => note.delete().catch(() => {}), 15_000).unref();
+}
 const BETA_FIXED = 'Beta-Gespräche gehören zur Bewerbung. Wer zuständig ist, ändert die Leitung mit /beta zuteilen oder im Team-Panel unter Beta.';
 
 /** Offenes Ticket eines Users (Beta-Gespräche zählen nicht, sonst könnte die Person kein Support-Ticket öffnen). Gelöschte/archivierte Threads werden als geschlossen markiert. */
@@ -98,6 +118,10 @@ export async function backfillDots(client) {
   for (const [id, t] of Object.entries(state.tickets)) {
     if (t.closedAt) continue;
     const thread = await threadOf(client, id);
+    if (thread && !t.added) { // Tickets von vor der Schreibregel: wer schon drin ist, darf weiter schreiben
+      const inside = await thread.members.fetch().catch(() => null);
+      if (inside) noteAdded(t, [...inside.keys()].filter((uid) => uid !== client.user.id));
+    }
     if (thread && !thread.archived) setDot(thread, t.claimedBy ? 'work' : 'open');
   }
 }
@@ -176,7 +200,7 @@ export async function openThread(guild, member, type, subject, details, pingKeys
   });
   await thread.members.add(member.id);
   state.tickets[thread.id] = {
-    num, type, subject, details, createdAt: Date.now(),
+    num, type, subject, details, createdAt: Date.now(), added: [],
     user: member.id, userName: member.displayName, userTag: member.user.username, userAvatar: member.user.displayAvatarURL({ size: 64 }),
   };
   save();
@@ -233,7 +257,7 @@ export async function openWebThread(guild, { name, email, label, subject, messag
     autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek, reason: `Online-Support ${num}`,
   });
   const ticket = state.tickets[thread.id] = {
-    num, type: 'online', subject, details: message, createdAt: Date.now(),
+    num, type: 'online', subject, details: message, createdAt: Date.now(), added: [],
     user: `web:${num}`, userName: name, userTag: 'Online-Support', userAvatar: null, web: { e: email, ids: [] },
   };
   save();
@@ -263,7 +287,7 @@ export async function openBetaThread(guild, member, lead) {
     autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek, reason: `Beta-Gespräch ${num}`,
   });
   state.tickets[thread.id] = {
-    num, type: 'beta', subject: 'Deine Beta-Bewerbung', details: '', createdAt: Date.now(),
+    num, type: 'beta', subject: 'Deine Beta-Bewerbung', details: '', createdAt: Date.now(), added: [],
     user: member.id, userName: member.displayName, userTag: member.user.username, userAvatar: member.user.displayAvatarURL({ size: 64 }),
     claimedBy: lead.id, claimedByName: lead.displayName, claimedAt: Date.now(),
   };
@@ -393,7 +417,7 @@ export async function callRole(client, id, member, key) {
   const ids = [...all.values()].filter((m) => !m.user.bot && m.id !== member.id && m.roles.cache.has(role.id)).slice(0, 10).map((m) => m.id);
   if (!ids.length) return `Außer dir hat niemand die Rolle ${role.name}.`;
   t.called[key] = Date.now();
-  save();
+  noteAdded(t, ids);
   for (const uid of ids) await thread.members.add(uid).catch(() => {}); // privater Thread: sonst sehen sie ihn nicht in ihrer Liste
   await thread.send({
     content: `${em('warnung')} ${ids.map((uid) => `<@${uid}>`).join(' ')}, ihr werdet als **${role.name}** in diesem Ticket gebraucht. Gerufen von **${member.displayName}**.`,
@@ -447,6 +471,7 @@ export async function reply(client, id, member, text) {
   noteActivity(member); // Antwort im Team-Panel zählt wie eine Nachricht in Discord
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist geschlossen.';
+  if (!mayWrite(t, member)) return writeHint(t);
   const thread = await threadOf(client, id);
   if (!thread) return 'Der Ticket-Thread existiert nicht mehr.';
   // @benutzername oder @Anzeigename (ohne Leerzeichen) wird zur echten Erwähnung, damit die Person einen Ping bekommt
@@ -538,12 +563,14 @@ export async function claimTicket(i) {
 export async function addUser(client, id, actor, targetId) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
+  if (!mayWrite(t, actor)) return writeHint(t); // sonst holt man sich einfach selbst dazu
   const member = await actor.guild.members.fetch(targetId).catch(() => null);
   if (!member) return 'Diese Person ist nicht auf dem Server.';
   if (member.user.bot) return 'Bots kann man nicht hinzufügen.';
   const thread = await client.channels.fetch(id);
-  if (thread.members.cache.has(member.id)) return `${member.displayName} ist schon im Ticket.`;
+  if (thread.members.cache.has(member.id) && mayWrite(t, member)) return `${member.displayName} ist schon im Ticket.`;
   await thread.members.add(member.id);
+  noteAdded(t, [member.id]);
   await thread.send(card({ sections: [`${em('community')} <@${member.id}> wurde von <@${actor.id}> zum Ticket hinzugefügt.`], mentions: { users: [member.id] } }));
   return null;
 }

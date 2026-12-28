@@ -78,7 +78,7 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-info (Abläufe und Link-Knöpfe, nur der Bot), #team-liste (wer wofür zuständig ist, hält der Bot aktuell), #team-docs (Links und Anleitungen), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat (auch Partner), Team-Besprechung (Voice) |
+| Team | #team-info (Abläufe und Link-Knöpfe, nur der Bot), #team-gesetzbuch (Regelwerk fürs Team in Paragraphen, Text in `src/teamgesetz.js`, nur der Bot), #team-liste (wer wofür zuständig ist, hält der Bot aktuell), #team-docs (Links und Anleitungen), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat (auch Partner), Team-Besprechung (Voice) |
 | Leitung | Nur Founder, Discord Manager, Management und die Leitungen: #leitung (Chat, Meldungen zur Testphase), #management (ohne die Team-Leitungen), #team-bewerbungen, #team-beschwerden (nur Founder, Discord Manager, Management), #team-beta-anfragen |
 | Protokolle | Ganzes Team liest, nur Bot und Discord schreiben: #team-ticket-log, #team-moderation, #team-hinweise |
 
@@ -116,6 +116,7 @@ Befehle im Ticket-Thread (nur Support-Team):
 
 - `/claim`: Ticket übernehmen (wie der Button)
 - `/unclaim`: Übernahme zurückgeben. Darf, wer das Ticket hat, oder das Management.
+- **Schreiben im Ticket:** nur wer es eröffnet, übernommen (oder zugewiesen bekommen) hat oder mit `/add` bzw. `/call` dazugeholt wurde, dazu Administratoren immer. Private Threads kennen in Discord keine Schreibrechte pro Person, deshalb löscht der Bot andere Nachrichten sofort und schickt der Person ihren Text mit Hinweis per DM. Auch das Antwortfeld im Team-Panel ist dann gesperrt. `/add` kann nur nutzen, wer selbst schreiben darf. Wer beim ersten Start mit dieser Regel schon in einem offenen Ticket war, darf dort weiter schreiben (`mayWrite` in `src/tickets.js`, Stand in `state.tickets[…].added`)
 - `/add user`: holt jemanden zusätzlich ins Ticket (z.B. einen Freund der Person oder jemanden aus dem Team), mit Erwähnung im Thread. Nicht für Bots und nur in offenen Tickets.
 - `/zuweisen user`: gibt das Ticket an ein Teammitglied (Erwähnung, wird dem Thread hinzugefügt). Erlaubt sind nur Teammitglieder, die in den letzten 30 Minuten etwas geschrieben haben, in Discord oder als Antwort im Team-Panel. Weitergeben darf, wer das Ticket hat, oder das Management. Im Team-Panel geht das über die Auswahl *Zuweisen* im Ticket
 - **Automatisch:** Sobald ein Ticket das Team braucht (außer Bewerbungen), weist der Bot es selbst zu: an die aktive Person mit den wenigsten offenen Tickets, die die Kategorie sehen darf. Dann wird nur sie erwähnt statt der ganzen Support-Rolle. Ist niemand aktiv, pingt der Bot wie bisher die Rollen

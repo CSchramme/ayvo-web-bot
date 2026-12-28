@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-gesetzbuch-2026-12-29",
+    "title": "Team-Update: Team-Gesetzbuch und Schreiben in Tickets",
+    "version": "Team-Update 29.12.2026 (2)",
+    "new": "**Ayvo Team-Gesetzbuch**: Alle Regeln fürs Team stehen jetzt in #team-gesetzbuch, sortiert nach Paragraphen. Bitte einmal durchlesen",
+    "improved": "**Erst übernehmen, dann schreiben**: In einem Ticket schreibt nur noch, wer es übernommen hat oder mit `/add` oder `/call` dazugeholt wurde. Andere Nachrichten löscht der Bot und schickt euch euren Text per DM zurück. Administratoren können immer schreiben",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-aktivcheck-2026-12-29",
     "title": "Team-Update: Aktivitäts-Check, jeden Montag",
     "version": "Team-Update 29.12.2026",

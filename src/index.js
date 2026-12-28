@@ -11,7 +11,7 @@ import { goodbye, welcome } from './members.js';
 import { manageSuggestion, onSuggestion, setSuggestionStatus, suggestionToTask, voteSuggestion } from './suggestions.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
 import { openTeamForm, submitTeamForm } from './teamform.js';
-import { backfillDots, claimTicket, closeCommand, closeTicket, createTicket, humanTicket, keepTicket, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
+import { backfillDots, blockMessage, claimTicket, closeCommand, closeTicket, createTicket, humanTicket, keepTicket, mayWrite, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
 import { protokollCommand } from './protokoll.js';
@@ -125,8 +125,15 @@ client.on(Events.MessageCreate, (msg) => {
 
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) levelMessage(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onCount(msg).catch(console.error); });
-client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && state.tickets[msg.channelId]) onTicketMessage(msg).catch(console.error); });
-client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && state.tickets[msg.channelId]) onTicketActivity(msg).catch(console.error); });
+// Tickets: erst prüfen, ob die Person hier schreiben darf. Sonst ginge ihre Nachricht bei Online-Tickets schon als Mail an den Kunden.
+client.on(Events.MessageCreate, (msg) => {
+  const t = msg.guildId === GUILD_ID && state.tickets[msg.channelId];
+  if (!t) return;
+  const person = msg.member ?? { id: msg.author.id, permissions: { has: () => false } };
+  if (!t.closedAt && !msg.author.bot && !msg.system && !mayWrite(t, person)) return void blockMessage(msg, t).catch(console.error);
+  onTicketMessage(msg).catch(console.error);
+  onTicketActivity(msg).catch(console.error);
+});
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onTeamPing(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onSpam(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onHoneypot(msg).catch(console.error); });
