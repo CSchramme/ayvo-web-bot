@@ -13,7 +13,7 @@ import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeam
 import { openTeamForm, submitTeamForm } from './teamform.js';
 import { backfillDots, blockMessage, claimTicket, closeCommand, closeTicket, createTicket, humanTicket, keepTicket, mayWrite, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
-import { acceptCall, onVoiceState, resumeVoice } from './voice.js';
+import { acceptCall, keepUnmuted, onVoiceState, resumeVoice } from './voice.js';
 import { protokollCommand } from './protokoll.js';
 import { demoCommand } from './demoapp.js';
 import { startInbox } from './websupport.js';
@@ -70,6 +70,7 @@ client.once(Events.ClientReady, async () => {
       `https://discord.com/oauth2/authorize?client_id=${client.user.id}&scope=bot+applications.commands&permissions=8`);
     return;
   }
+  keepUnmuted(guild.voiceStates.cache.get(MANAGER_ID)).catch((e) => console.error('[stumm]', e.message)); // während eines Neustarts stummgeschaltet
   await guild.commands.set(COMMANDS);
   await syncEmojis(guild);
   console.log('Slash-Commands registriert.');
@@ -97,6 +98,7 @@ client.once(Events.ClientReady, async () => {
 client.on(Events.AutoModerationActionExecution, (x) => { if (x.guild.id === GUILD_ID) onAutoMod(x).catch(console.error); });
 client.on(Events.VoiceStateUpdate, (oldS, newS) => {
   if (newS.guild.id !== GUILD_ID) return;
+  keepUnmuted(newS).catch((e) => console.error('[stumm]', e.message)); // zuerst, damit es ohne Wartezeit passiert
   onVoiceState(oldS, newS).catch(console.error);
   onVoiceTime(oldS, newS);
   officeVoice(oldS, newS).catch(console.error);

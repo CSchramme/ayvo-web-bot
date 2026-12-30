@@ -12,6 +12,7 @@ import { announceLeave, announceTeam, grantable, mayGrant, switchTeamRole } from
 import { mergeRole } from '../src/setup.js';
 import { explain } from '../src/sprachnetz.js';
 import { speak, speechAdmin, speechInfo } from '../src/speech.js';
+import { keepUnmuted } from '../src/voice.js';
 import { LAW, lawPanels, lawSections } from '../src/teamgesetz.js';
 import { activityButton, activityCommand, activityTick, parseDays } from '../src/aktivcheck.js';
 import { submitTeamForm, teamForm } from '../src/teamform.js';
@@ -1247,6 +1248,16 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   const blind = await run({ list: false });
   assert.ok(!blind.gone && !blind.got.length && blind.left === 'alt', 'ohne Mitgliederliste passiert nichts');
   delete state.roles.veltron;
+}
+
+// Server-Stummschaltung beim Discord Manager: sofort zurück, sonst bei niemandem
+{
+  const id = '1227890622153883668', edits = [], guild = { members: { edit: async (who, { reason, ...x }) => { edits.push([who, x]); } } };
+  const go = (x) => keepUnmuted({ id, channelId: 'k', serverMute: false, serverDeaf: false, selfMute: false, guild, ...x });
+  await go({ serverMute: true }); await go({ serverDeaf: true }); await go({ serverMute: true, serverDeaf: true });
+  assert.deepEqual(edits, [[id, { mute: false }], [id, { deaf: false }], [id, { mute: false, deaf: false }]]);
+  await go({}); await go({ selfMute: true, selfDeaf: true }); await go({ serverMute: true, channelId: null }); await go({ serverMute: true, id: '1' }); await keepUnmuted(undefined);
+  assert.equal(edits.length, 3, 'selbst stumm, nicht im Kanal, andere Personen: nichts tun');
 }
 
 // Speech-Hub: Haupt- und Zweitstimme, Monatslimit, verständliche Fehler. ElevenLabs ist hier nachgestellt

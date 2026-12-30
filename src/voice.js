@@ -5,7 +5,7 @@ import {
   entersState, getVoiceConnection, joinVoiceChannel,
 } from '@discordjs/voice';
 import { ActionRowBuilder, ButtonStyle, ChannelType, PermissionFlagsBits as P } from 'discord.js';
-import { STAFF, TICKET_PING } from './config.js';
+import { MANAGER_ID, STAFF, TICKET_PING } from './config.js';
 import { ACTIVE_MINUTES, activeTeam, isStaff } from './tickets.js';
 import { isRecording } from './protokoll.js';
 import { isBridging } from './meet.js';
@@ -138,4 +138,14 @@ export function voiceStatus(guild) {
     rooms: Object.keys(state.voiceRooms).map((id) => guild.channels.cache.get(id)).filter(Boolean)
       .map((r) => ({ name: r.name, members: r.members.map((m) => m.displayName) })),
   };
+}
+
+/**
+ * Hebt eine Server-Stummschaltung (Mikrofon oder Kopfhörer) beim Discord Manager sofort wieder auf, auch wenn er schon stumm in einen Kanal kommt.
+ * Selbst stummschalten bleibt möglich. Außerhalb eines Sprachkanals lässt Discord keine Änderung zu, dann greift es beim nächsten Beitritt.
+ */
+export async function keepUnmuted(state) {
+  if (state?.id !== MANAGER_ID || !state.channelId || !(state.serverMute || state.serverDeaf)) return;
+  // Beides in einer Anfrage, das ist schneller als zwei. Direkt über REST, ohne vorher das Mitglied zu laden
+  await state.guild.members.edit(state.id, { ...(state.serverMute && { mute: false }), ...(state.serverDeaf && { deaf: false }), reason: 'Stummschaltung beim Discord Manager wird automatisch aufgehoben' });
 }

@@ -139,6 +139,8 @@ Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen, Freigeben,
 4. Klickt ein Teammitglied auf *Annehmen*, legt der Bot einen privaten Sprachkanal `Support · Name` an und verschiebt das Mitglied hinein. Ist das Teammitglied gerade in einem Sprachkanal, wird es mit verschoben, sonst klickt es auf den Raum-Link in der Meldung.
 5. Sobald der Raum leer ist, löscht der Bot ihn. Wenn niemand mehr wartet, verlässt der Bot den Warteraum.
 
+**Discord Manager:** Schaltet ihm jemand Mikrofon oder Kopfhörer auf dem Server stumm, hebt der Bot das sofort wieder auf (`keepUnmuted` in `src/voice.js`). Selbst stummschalten geht weiterhin.
+
 Die Ansagen spricht die deutsche ElevenLabs-Stimme *WC Elena*. **Ansagen ändern:** Texte und Stimme stehen oben in `scripts/build-voice.js`. Neu erzeugen mit `npm run voice` (braucht `ELEVENLABS_API_KEY` in `.env` und ffmpeg). Eine andere Stimme einmalig: `ELEVENLABS_VOICE_ID` in `.env` setzen.
 Für eine eigene Aufnahme (z.B. professioneller Sprecher) die Datei umwandeln und ersetzen:
 ```powershell
