@@ -179,6 +179,7 @@ async function hub(data) {
     <p class="wl-gap">${d.apiUrl ? `<a class="btn" href="${esc(d.apiUrl)}/docs" target="_blank" rel="noopener noreferrer">API-Referenz</a> ` : ''}<a class="btn" href="https://chat.nexlolabs.eu/docs" target="_blank" rel="noopener noreferrer">Nexlo / Gry API</a> <a class="btn" href="https://candy-hosting.com/ai-docs" target="_blank" rel="noopener noreferrer">Candy Ai API</a></p>
     <p class="muted small">${used ? `Tokens diesen Monat: ${used}` : 'Diesen Monat noch nichts verbraucht.'}</p></div>
     <h3 class="vw-h">Ayvo-Modelle</h3><form class="vw-panel card" id="hub-routes"></form>
+    <h3 class="vw-h">Sprachausgabe</h3><div class="vw-panel card" id="hub-speech"><p class="muted">Stimmen werden geladen …</p></div>
     <h3 class="vw-h">Ayvo AI (Chat für Mitglieder und Team)</h3><form class="vw-panel card" id="hub-ailimits"></form>
     <h3 class="vw-h">Ayvo AI trainieren</h3><form class="vw-panel card" id="hub-train" novalidate></form>
     <h3 class="vw-h">Ayvo AI aus Fragen lernen</h3><div class="vw-panel card" id="hub-learn"></div>
@@ -187,6 +188,7 @@ async function hub(data) {
     <div class="vw-panel card wl-gap"><label class="wl-f">Anbieter hinzufügen<select id="hub-preset">${Object.entries(d.presets).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join('')}<option value="">Anderer (OpenAI-Format)</option></select></label><p class="wl-gap"><button class="btn" id="hub-add" type="button">Hinzufügen</button></p></div>
     <h3 class="vw-h">Zugänge für Anwendungen</h3><div class="vw-panel card" id="hub-keys"></div>`;
   $('#hub-curl').addEventListener('click', () => { navigator.clipboard?.writeText(curl).then(() => toast('Kopiert.')).catch(() => {}); });
+  speech(d.apiUrl);
   const routes = $('#hub-routes');
   routes.innerHTML = `<p class="muted small">Der Hub stuft Textanfragen ein und wählt den Anbieter. Unter „ausschließen“ legst du fest, welche Modelle eine Stufe bei „Automatisch“ nie bekommt (zum Beispiel ein teures Modell für einfache Fragen). Für Prisma braucht ein Anbieter ein Bildmodell mit OpenAI-kompatibler Bildschnittstelle.</p>
     <div class="hub-grid wl-gap">${d.routes.map((route) => {
@@ -301,15 +303,66 @@ async function hub(data) {
   d.providers.forEach((p) => prov.append(card(p, false)));
   $('#hub-add').addEventListener('click', () => { const k = $('#hub-preset').value, pr = d.presets[k] ?? { name: '', type: 'openai', baseUrl: 'https://', models: [] }; prov.prepend(card({ id: k || '', ...pr, enabled: true, hasKey: false }, true)); });
   const keys = $('#hub-keys');
-  keys.innerHTML = `${d.keys.length ? d.keys.map((k) => `<div class="hub-key"><div><strong>${esc(k.name)}</strong><span class="muted small"> ${esc(k.prefix)}… · ${(k.scopes ?? ['ai']).map((s) => ({ ai: 'KI', discord: 'Discord' }[s])).join(' + ')} · ${k.requests} Anfragen · ${k.tokens.toLocaleString('de-DE')} Tokens im Monat${k.limit ? ` von ${k.limit.toLocaleString('de-DE')}` : ''}${k.lastUsed ? ` · zuletzt ${when(k.lastUsed)}` : ''}${k.revoked ? ' · gesperrt' : ''}</span></div>${k.revoked ? '' : `<button class="btn btn-danger" data-rev="${k.id}" type="button">Sperren</button>`}</div>`).join('') : '<p class="muted">Noch kein Zugang. Jede Anwendung bekommt einen eigenen Schlüssel.</p>'}
-    <form id="hub-newkey" class="hub-grid wl-gap"><label class="wl-f">Name der Anwendung<input name="name" maxlength="60" autocomplete="off"></label><fieldset class="hub-scopes wl-f"><legend>Darf nutzen</legend><label class="wait-check"><input name="s-ai" type="checkbox" checked><span>KI (Chat und Bilder)</span></label><label class="wait-check"><input name="s-discord" type="checkbox"><span>Discord-Zahlen (Mitglieder, Online, Sprachkanal)</span></label></fieldset><label class="wl-f">Monatslimit in Tokens (0 = unbegrenzt)<input name="limit" type="number" min="0" value="0"></label></form>
+  keys.innerHTML = `${d.keys.length ? d.keys.map((k) => `<div class="hub-key"><div><strong>${esc(k.name)}</strong><span class="muted small"> ${esc(k.prefix)}… · ${(k.scopes ?? ['ai']).map((s) => ({ ai: 'KI', speech: 'Sprachausgabe', discord: 'Discord' }[s])).join(' + ')} · ${k.requests} Anfragen · ${k.tokens.toLocaleString('de-DE')} Tokens im Monat${k.limit ? ` von ${k.limit.toLocaleString('de-DE')}` : ''}${k.lastUsed ? ` · zuletzt ${when(k.lastUsed)}` : ''}${k.revoked ? ' · gesperrt' : ''}</span></div>${k.revoked ? '' : `<button class="btn btn-danger" data-rev="${k.id}" type="button">Sperren</button>`}</div>`).join('') : '<p class="muted">Noch kein Zugang. Jede Anwendung bekommt einen eigenen Schlüssel.</p>'}
+    <form id="hub-newkey" class="hub-grid wl-gap"><label class="wl-f">Name der Anwendung<input name="name" maxlength="60" autocomplete="off"></label><fieldset class="hub-scopes wl-f"><legend>Darf nutzen</legend><label class="wait-check"><input name="s-ai" type="checkbox" checked><span>KI (Chat und Bilder)</span></label><label class="wait-check"><input name="s-speech" type="checkbox"><span>Sprachausgabe (Haupt- und Zweitstimme)</span></label><label class="wait-check"><input name="s-discord" type="checkbox"><span>Discord-Zahlen (Mitglieder, Online, Sprachkanal)</span></label></fieldset><label class="wl-f">Monatslimit in Tokens (0 = unbegrenzt)<input name="limit" type="number" min="0" value="0"></label></form>
     <p><button class="btn btn-primary" id="hub-mk" type="button">Zugang anlegen</button> <span class="vw-err" id="hub-err" role="alert"></span></p>${d.created ? `<div class="hub-new"><strong>Dein neuer Schlüssel, er wird nur jetzt angezeigt:</strong><pre class="hub-code" id="hub-tok">${esc(d.created)}</pre></div>` : ''}`;
   keys.querySelectorAll('[data-rev]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('Diesen Zugang sperren?')) return;
     try { await hub(await hubCall('/key/revoke', { id: b.dataset.rev })); } catch (x) { $('#hub-err').textContent = x.message; }
   }));
-  $('#hub-mk').addEventListener('click', async () => { const f = $('#hub-newkey'); try { await hub(await hubCall('/key', { name: f.name.value, limit: f.limit.value, scopes: [f['s-ai'].checked && 'ai', f['s-discord'].checked && 'discord'].filter(Boolean) })); } catch (x) { $('#hub-err').textContent = x.message; } });
+  $('#hub-mk').addEventListener('click', async () => { const f = $('#hub-newkey'); try { await hub(await hubCall('/key', { name: f.name.value, limit: f.limit.value, scopes: [f['s-ai'].checked && 'ai', f['s-speech'].checked && 'speech', f['s-discord'].checked && 'discord'].filter(Boolean) })); } catch (x) { $('#hub-err').textContent = x.message; } });
   $('#hub-tok')?.addEventListener('click', () => { navigator.clipboard?.writeText(d.created).then(() => toast('Kopiert.')).catch(() => {}); });
+}
+
+// ---------- Speech-Hub: ElevenLabs, Haupt- und Zweitstimme ----------
+let sound = null; // läuft gerade
+/** Ton holen und abspielen. Über Web Audio, weil die Sicherheitsregeln der Seite keine Ton-Dateien aus dem Speicher erlauben. */
+async function play(path, body, onEnd) {
+  const ctx = (play.ctx ??= new AudioContext()); // vor dem ersten await: Safari erlaubt Ton nur direkt nach dem Tippen
+  ctx.resume(); sound?.stop(); sound = null;
+  const r = await fetch(`/api/hub/speech/${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Das hat nicht geklappt.');
+  const src = ctx.createBufferSource();
+  src.buffer = await ctx.decodeAudioData(await r.arrayBuffer());
+  sound?.stop(); sound = src;
+  src.connect(ctx.destination); src.onended = () => { if (sound === src) sound = null; onEnd(); }; src.start();
+}
+async function speech(apiUrl, data) {
+  const el = $('#hub-speech'), nr = (n) => Number(n).toLocaleString('de-DE');
+  let d; try { d = data ?? await hubCall('/speech'); } catch (e) { if (el.isConnected) el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  if (!el.isConnected) return; // KI-Hub wurde inzwischen neu gezeichnet
+  const curl = `curl ${apiUrl ?? 'https://api.…'}/v1/speech \\\n  -H "Authorization: Bearer DEIN_HUB_SCHLUESSEL" \\\n  -H "Content-Type: application/json" \\\n  -d '{"input":"Willkommen zu Hause.","voice":"main"}' -o ansage.mp3`;
+  const slot = (id, label, hint) => { const cur = d[id], known = d.voices.some((v) => v.id === cur?.id);
+    return `<div class="sp-voice" data-slot="${id}"><label class="wl-f">${label}<select name="${id}"${id === 'main' ? ' required' : ''}><option value="">${id === 'main' ? 'Bitte wählen' : 'Keine'}</option>${cur && !known ? `<option value="${esc(cur.id)}" selected>${esc(cur.name)}</option>` : ''}${d.voices.map((v) => `<option value="${esc(v.id)}"${v.id === cur?.id ? ' selected' : ''}>${esc(v.name)}${v.info ? ` (${esc(v.info)})` : ''}</option>`).join('')}</select></label>
+      <p class="muted small">${hint}</p><button class="btn" type="button" data-preview>Hörprobe</button></div>`; };
+  el.innerHTML = `<p class="muted small">Anwendungen schicken einen Text und bekommen gesprochenen Ton zurück. Sie sagen nur „main“ oder „second“. Welche Stimme dahinter steckt, legst du hier fest.</p>
+    <details class="sp-key"${d.hasKey ? '' : ' open'}><summary>ElevenLabs-Schlüssel <span class="hub-st ${d.hasKey && !d.error ? 'on' : ''}">${!d.hasKey ? 'fehlt' : d.error ? 'Problem' : d.ownKey ? 'hinterlegt' : 'aus der .env'}</span></summary>
+      <form id="sp-key" novalidate><label class="wl-f">Neuer Schlüssel<input name="key" type="password" autocomplete="off" spellcheck="false" placeholder="${d.hasKey ? 'Zum Ersetzen hier eintragen' : 'sk_…'}"></label>
+      <p class="muted small">Bei ElevenLabs unter „API Keys“ anlegen. Er braucht die Rechte „Text to Speech“ und „Voices: Read“.</p>
+      <div class="vw-save"><button class="btn${d.hasKey ? '' : ' btn-primary'}" type="submit">Schlüssel speichern</button>${d.ownKey ? '<button class="btn btn-danger" type="button" data-delkey>Entfernen</button>' : ''}<span class="vw-err" role="alert"></span></div></form></details>
+    ${d.error ? `<p class="vw-err wl-gap" role="alert">${esc(d.error)}</p>` : ''}
+    ${d.hasKey && !d.error ? `<form id="sp-form" class="wl-gap"><div class="hub-grid">
+      ${slot('main', 'Hauptstimme', 'Spricht immer, wenn eine Anwendung nichts anderes sagt.')}${slot('second', 'Zweitstimme', 'Spricht, wenn die Anwendung „second“ verlangt.')}
+      <label class="wl-f">Modell<select name="model">${Object.entries(d.models).map(([k, n]) => `<option value="${k}"${k === d.model ? ' selected' : ''}>${esc(n)} (${esc(k)})</option>`).join('')}</select></label>
+      <label class="wl-f">Zeichen im Monat, alle zusammen (0 = ohne Limit)<input name="limit" type="number" min="0" step="1" required value="${d.limit}"></label></div>
+      <p class="muted small">Diesen Monat gesprochen: ${nr(d.used)}${d.limit ? ` von ${nr(d.limit)}` : ''} Zeichen.</p>
+      <div class="vw-save"><button class="btn btn-primary" type="submit">Stimmen speichern</button><span class="vw-err" role="alert"></span></div></form>` : ''}
+    ${d.main && d.hasKey && !d.error ? `<form id="sp-test" class="sp-test" novalidate><label class="wl-f">Eigenen Text sprechen lassen<textarea class="learn-ta" name="text" rows="2" maxlength="300">Willkommen bei Ayvo. Dein Zuhause wird deine rechte Hand.</textarea></label>
+      <p class="muted small">Verbraucht Guthaben bei ElevenLabs. Es sprechen die gespeicherten Stimmen.</p>
+      <div class="vw-save"><button class="btn" type="button" data-say="main">Hauptstimme (${esc(d.main.name)})</button>${d.second ? `<button class="btn" type="button" data-say="second">Zweitstimme (${esc(d.second.name)})</button>` : ''}<span class="vw-err" role="alert"></span></div></form>
+    <p class="muted small wl-gap">So ruft eine Anwendung sie auf. Der Zugang braucht den Bereich „Sprachausgabe“.</p><pre class="hub-code">${esc(curl)}</pre>` : ''}`;
+  const send = (form, path, body, msg) => hubCall(`/speech${path}`, body()).then((x) => { toast(msg); return speech(apiUrl, x); }).catch((x) => { form.querySelector('[role=alert]').textContent = x.message; });
+  const key = $('#sp-key'), form = $('#sp-form'), test = $('#sp-test');
+  key.addEventListener('submit', (e) => { e.preventDefault(); if (key.key.value.trim()) send(key, '/key', () => ({ key: key.key.value }), 'Schlüssel gespeichert.'); });
+  key.querySelector('[data-delkey]')?.addEventListener('click', () => { if (confirm('Den ElevenLabs-Schlüssel entfernen? Danach ist die Sprachausgabe aus, außer in der .env steht einer.')) send(key, '/key', () => ({ key: '' }), 'Entfernt.'); });
+  form?.addEventListener('submit', (e) => { e.preventDefault(); send(form, '', () => ({ main: form.main.value, second: form.second.value, model: form.model.value, limit: Number(form.limit.value) }), 'Stimmen gespeichert.'); });
+  const listen = async (b, box, path, body) => { const label = b.textContent, back = () => { b.textContent = label; b.disabled = false; }; b.disabled = true; b.textContent = 'Spielt …'; box.querySelector('[role=alert]').textContent = '';
+    try { await play(path, body, back); } catch (x) { back(); box.querySelector('[role=alert]').textContent = x.message; } };
+  form?.querySelectorAll('.sp-voice').forEach((v) => { const sel = v.querySelector('select'), b = v.querySelector('[data-preview]');
+    const sync = () => { b.hidden = !d.voices.find((x) => x.id === sel.value)?.preview; }; sel.addEventListener('change', sync); sync();
+    b.addEventListener('click', () => listen(b, form, `preview/${encodeURIComponent(sel.value)}`)); });
+  test?.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => listen(b, test, 'test', { text: test.text.value, voice: b.dataset.say })));
+  el.querySelector('.hub-code')?.addEventListener('click', () => { navigator.clipboard?.writeText(curl).then(() => toast('Kopiert.')).catch(() => {}); });
 }
 
 // ---------- Warteliste (Landingpage), lädt eigene Zahlen ----------

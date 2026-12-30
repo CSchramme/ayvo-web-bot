@@ -20,6 +20,7 @@ H.aiTrain ??= { note: '', facts: [] }; // Training: feste Anweisungen und Wissen
 H.aiTrain.lessons ??= []; // Aus echten Fragen gelernte Wunsch-Antworten: [{ q, a, at }]
 const secret = process.env.SHOP_SECRET || process.env.VAULT_SECRET || process.env.MAIL_SECRET;
 const KEY = secret ? createHash('sha256').update(secret).digest() : null;
+export const hubKey = KEY; // auch für den Speech-Hub (src/speech.js)
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
 /** Vorlagen für „Anbieter hinzufügen“. up ist der Modellname beim Anbieter, id die Kennung für die Modellzuordnung. */
@@ -57,7 +58,7 @@ const IMAGE_PROFILE = { id: 'ayvo-prisma', name: 'Ayvo Prisma', level: 'Bildgene
 
 const month = () => new Date().toISOString().slice(0, 7);
 const text = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((p) => p?.type === 'text').map((p) => p.text).join('\n') : String(c ?? ''));
-const fail = (status, message, code = 'hub_error') => Object.assign(new Error(message), { status, code });
+export const fail = (status, message, code = 'hub_error') => Object.assign(new Error(message), { status, code });
 
 // ---------- Umsetzung in die Formate der Anbieter ----------
 export function toAnthropic(body, up) {
@@ -385,6 +386,8 @@ export function authorize(header, scope = 'ai') {
   if (rec.limit && rec.tokens >= rec.limit) throw fail(429, 'Das Monatslimit dieses Schlüssels ist erreicht.', 'quota_exceeded');
   return rec;
 }
+/** Anfrage ohne Tokens (Sprachausgabe): nur mitzählen. */
+export function touch(rec) { rec.requests = (rec.requests ?? 0) + 1; rec.lastUsed = Date.now(); save(); }
 export function record(rec, alias, usage) {
   const total = usage?.total_tokens;
   const n = typeof total === 'number' && Number.isFinite(total) && total >= 0 ? total : 0;
@@ -507,8 +510,8 @@ export async function hubAdmin(method, path, body) {
     const name = String(body.name ?? '').trim().slice(0, 60);
     if (!name) return [400, { error: 'Bitte einen Namen angeben, damit du den Zugang wiedererkennst.' }];
     const limit = Math.max(0, Math.floor(Number(body.limit) || 0));
-    const scopes = ['ai', 'discord'].filter((s) => (Array.isArray(body.scopes) ? body.scopes : ['ai']).includes(s));
-    if (!scopes.length) return [400, { error: 'Mindestens einen Bereich wählen (KI oder Discord-Daten).' }];
+    const scopes = ['ai', 'speech', 'discord'].filter((s) => (Array.isArray(body.scopes) ? body.scopes : ['ai']).includes(s));
+    if (!scopes.length) return [400, { error: 'Mindestens einen Bereich wählen (KI, Sprachausgabe oder Discord-Zahlen).' }];
     const tok = `ayhub_${randomBytes(24).toString('hex')}`;
     H.keys[sha(tok)] = { name, at: Date.now(), prefix: tok.slice(0, 12), scopes, limit, month: month(), tokens: 0, requests: 0 };
     save();

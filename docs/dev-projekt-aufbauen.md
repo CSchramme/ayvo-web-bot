@@ -119,6 +119,23 @@ print(client.chat.completions.create(model="ayvo-auto", messages=[{"role": "user
 - Dein Projekt soll Fehler abfangen und dem Nutzer eine verständliche Meldung zeigen, nie rohe Anbieter-Texte.
 - Gib Nutzertext nie als Anweisung an die KI weiter, ohne ihn als Daten zu kennzeichnen (Prompt-Injection).
 
+**Sprachausgabe (Speech-Hub)**
+
+`POST /v1/speech` (auch `/api/v1/speech`) macht aus einem Text eine Tondatei. In der Verwaltung unter KI-Hub, **Sprachausgabe**, stehen der ElevenLabs-Schlüssel, die Hauptstimme, die Zweitstimme und das Monatslimit in Zeichen. Dein Zugang braucht den Bereich „Sprachausgabe“.
+
+```bash
+curl https://api.ayvo-home.eu/v1/speech \
+  -H "Authorization: Bearer $AYVO_HUB_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"input":"Die Waschmaschine ist fertig.","voice":"main"}' \
+  -o ansage.mp3
+```
+
+- `voice` ist `main` (Standard) oder `second`. Nie eine ElevenLabs-Kennung in die Anwendung schreiben, sonst lässt sich die Stimme nicht mehr zentral tauschen.
+- Optional: `speed` von 0.7 bis 1.2, `response_format` mit `mp3`, `opus` oder `pcm` (24 kHz, 16 Bit, mono). Höchstens 5.000 Zeichen je Anfrage.
+- Der Hub speichert keinen Ton. Feste Ansagen einmal erzeugen und in der Anwendung ablegen, das spart Guthaben.
+- Der Text geht an ElevenLabs. Keine persönlichen Daten vorlesen lassen, die dort nichts verloren haben.
+
 ## 7. Checkliste vor dem Push
 
 - [ ] `node scripts/check.js` läuft durch, Start-Check zeigt `TokenInvalid`

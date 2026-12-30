@@ -28,6 +28,7 @@
       <a href="#models">Modelle</a>
       <a href="#chat">Chat</a>
       <a href="#bilder">Bilder</a>
+      <a href="#sprache">Sprachausgabe</a>
       <a href="#discord">Discord-Zahlen</a>
       <a href="#fehler">Fehlercodes</a>
       <a href="#test">API testen</a>
@@ -92,6 +93,23 @@
         </div>
       </section>
 
+      <section id="sprache">
+        <h2>Sprachausgabe</h2>
+        <div class="docs-endpoint"><span class="docs-method is-post">POST</span><code>/v1/speech</code></div>
+        <p>Sende einen Text in <code>input</code> (höchstens 5.000 Zeichen) und du bekommst die Tondatei zurück. Mit <code>voice</code> wählst du <code>main</code> (Hauptstimme, Standard) oder <code>second</code> (Zweitstimme). Welche Stimmen das sind, legt das Management in der Verwaltung fest. Der Zugang braucht den Bereich <strong>Sprachausgabe</strong>.</p>
+        <p>Optional sind <code>speed</code> von 0.7 bis 1.2 und <code>response_format</code> mit <code>mp3</code> (Standard), <code>opus</code> oder <code>pcm</code> (24 kHz, 16 Bit, mono). Für OpenAI-SDKs geht auch <code>/v1/audio/speech</code>.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/speech" \
+  -H "Authorization: Bearer $AYVO_HUB_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"input":"Die Waschmaschine ist fertig.","voice":"second"}' \
+  -o ansage.mp3</code></pre>
+        </div>
+        <div class="docs-endpoint"><span class="docs-method">GET</span><code>/v1/speech</code></div>
+        <p>Zeigt, welche der beiden Stimmen gerade verfügbar sind und wie sie heißen. Kostet nichts.</p>
+      </section>
+
       <section id="discord">
         <h2>Discord-Zahlen für Website und Shop</h2>
         <p>Der Bot beantwortet, wie viele Mitglieder auf dem Discord-Server sind, wie viele online und wie viele gerade im Sprachkanal. Es gibt nur Zahlen, nie Namen oder Nachrichten. Der Bot fragt Discord höchstens alle 30 Sekunden, deine Anfragen belasten ihn nicht.</p>
@@ -134,7 +152,7 @@ document.querySelector('#mitglieder').textContent = s.members.toLocaleString('de
 
       <section id="test">
         <h2>API testen</h2>
-        <p>Der Test verwendet deinen Hub-Schlüssel für die Anfrage an diese Domain. Chat- und Bildanfragen zählen zum normalen Verbrauch.</p>
+        <p>Der Test verwendet deinen Hub-Schlüssel für die Anfrage an diese Domain. Chat, Bilder und Sprachausgabe zählen zum normalen Verbrauch.</p>
         <form class="docs-form" id="api-test" method="post">
           <label for="hub-key">Hub-Schlüssel</label>
           <input id="hub-key" type="password" placeholder="ayhub_…" required autocomplete="off" spellcheck="false">
@@ -142,6 +160,8 @@ document.querySelector('#mitglieder').textContent = s.members.toLocaleString('de
           <select id="test-endpoint">
             <option value="chat">Chat-Antwort erzeugen</option>
             <option value="images">Bild erzeugen</option>
+            <option value="speech">Text sprechen lassen</option>
+            <option value="voices">Stimmen abrufen</option>
             <option value="models">Modelle abrufen</option>
             <option value="pubstats">Discord-Zahlen (öffentlich)</option>
             <option value="dcstats">Discord-Zahlen (mit Schlüssel)</option>

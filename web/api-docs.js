@@ -25,9 +25,10 @@ const status = document.querySelector('#test-status');
 const output = document.querySelector('#test-output');
 const image = document.querySelector('#test-image');
 const submit = form.querySelector('button');
-const paths = { chat: '/v1/chat/completions', images: '/v1/images/generations', models: '/v1/models', pubstats: '/v1/public/stats', dcstats: '/v1/discord/stats' };
-const getOnly = new Set(['models', 'pubstats', 'dcstats']);
-const samples = { chat: body.value, images: JSON.stringify({ prompt: 'Ein Leuchtturm im Nebel', output_format: 'png' }, null, 2) };
+const paths = { chat: '/v1/chat/completions', images: '/v1/images/generations', speech: '/v1/speech', voices: '/v1/speech', models: '/v1/models', pubstats: '/v1/public/stats', dcstats: '/v1/discord/stats' };
+const getOnly = new Set(['models', 'voices', 'pubstats', 'dcstats']);
+const samples = { chat: body.value, images: JSON.stringify({ prompt: 'Ein Leuchtturm im Nebel', output_format: 'png' }, null, 2), speech: JSON.stringify({ input: 'Willkommen zu Hause.', voice: 'main' }, null, 2) };
+let sound = null, player = null; // Web Audio: Die Sicherheitsregeln der Seite erlauben keine Ton-Dateien aus dem Speicher
 let selected = endpoint.value;
 const busy = (value) => { submit.disabled = value; endpoint.disabled = value; };
 function clearResult() {
@@ -35,6 +36,8 @@ function clearResult() {
   output.textContent = '';
   image.hidden = true;
   image.removeAttribute('src');
+  sound?.stop();
+  sound = null;
   status.textContent = '';
 }
 endpoint.addEventListener('change', () => {
@@ -68,6 +71,8 @@ form.addEventListener('submit', async (event) => {
   }
 
   busy(true);
+  const audio = selected === 'speech' ? (player ??= new AudioContext()) : null; // vor dem ersten await: Safari erlaubt Ton nur direkt nach dem Tippen
+  audio?.resume();
   status.textContent = 'Anfrage läuft …';
   const headers = selected === 'pubstats' ? {} : { Authorization: `Bearer ${token}` };
   if (isPost) headers['Content-Type'] = 'application/json';
@@ -80,6 +85,17 @@ form.addEventListener('submit', async (event) => {
       redirect: 'error',
     });
     const isJson = response.headers.get('Content-Type')?.startsWith('application/json');
+    if (audio && response.ok && !isJson) {
+      const bytes = await response.arrayBuffer(), size = Math.round(bytes.byteLength / 1024);
+      status.textContent = `HTTP ${response.status}, ${size} KB ${response.headers.get('Content-Type')}, ${response.headers.get('X-Ayvo-Characters')} Zeichen`;
+      try {
+        sound = audio.createBufferSource();
+        sound.buffer = await audio.decodeAudioData(bytes);
+        sound.connect(audio.destination);
+        sound.start();
+      } catch { sound = null; status.textContent += '. Dieses Format kann der Browser nicht abspielen.'; }
+      return;
+    }
     const result = isJson ? await response.json() : await response.text();
     status.textContent = `HTTP ${response.status}`;
     if (selected === 'images' && response.ok && Array.isArray(result?.data)) {

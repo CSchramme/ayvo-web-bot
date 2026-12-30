@@ -224,6 +224,156 @@
         }
       }
     },
+    "/v1/speech": {
+      "get": {
+        "operationId": "listVoices",
+        "summary": "Verfügbare Stimmen der Sprachausgabe",
+        "responses": {
+          "200": {
+            "description": "Haupt- und Zweitstimme mit Verfügbarkeit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "max_characters": {
+                      "type": "integer"
+                    },
+                    "formats": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "voices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "main",
+                              "second"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "default": {
+            "description": "Ungültige Anfrage oder Anbieterfehler.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSpeech",
+        "summary": "Text mit der Haupt- oder Zweitstimme sprechen lassen",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechRequest"
+              },
+              "example": {
+                "input": "Die Waschmaschine ist fertig.",
+                "voice": "second"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tondatei im gewünschten Format",
+            "headers": {
+              "X-Ayvo-Voice": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "main",
+                    "second"
+                  ]
+                }
+              },
+              "X-Ayvo-Characters": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/ogg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/pcm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "default": {
+            "description": "Ungültige Anfrage oder Anbieterfehler.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/public/stats": {
       "get": {
         "operationId": "publicStats",
@@ -389,6 +539,44 @@
       }
     },
     "schemas": {
+      "SpeechRequest": {
+        "type": "object",
+        "required": [
+          "input"
+        ],
+        "properties": {
+          "input": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000,
+            "description": "Text, der gesprochen wird."
+          },
+          "voice": {
+            "type": "string",
+            "enum": [
+              "main",
+              "second"
+            ],
+            "default": "main",
+            "description": "Haupt- oder Zweitstimme, wie in der Verwaltung gewählt."
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.7,
+            "maximum": 1.2,
+            "default": 1
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "mp3",
+              "opus",
+              "pcm"
+            ],
+            "default": "mp3"
+          }
+        }
+      },
       "ChatRequest": {
         "type": "object",
         "required": [

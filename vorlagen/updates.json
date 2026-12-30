@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-speech-hub-2026-12-30",
+    "title": "Team-Update: Ayvo kann jetzt sprechen",
+    "version": "Team-Update 30.12.2026",
+    "new": "**Sprachausgabe im KI-Hub**: Entwickler schicken einen Text an `/v1/speech` und bekommen gesprochenen Ton zurück\n**Zwei Stimmen**: Das Management wählt in der Verwaltung eine Hauptstimme und eine Zweitstimme. Wird eine Stimme getauscht, gilt das sofort für alle Anwendungen\n**So geht es**: Beispiele und ein Testformular stehen in der API-Referenz unter **Sprachausgabe**",
+    "improved": "",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-gesetzbuch-2026-12-29",
     "title": "Team-Update: Team-Gesetzbuch und Schreiben in Tickets",
     "version": "Team-Update 29.12.2026 (2)",

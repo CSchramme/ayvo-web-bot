@@ -11,6 +11,7 @@ import { ticketScope } from '../src/tickets.js';
 import { announceLeave, announceTeam, grantable, mayGrant, switchTeamRole } from '../src/team.js';
 import { mergeRole } from '../src/setup.js';
 import { explain } from '../src/sprachnetz.js';
+import { speak, speechAdmin, speechInfo } from '../src/speech.js';
 import { LAW, lawPanels, lawSections } from '../src/teamgesetz.js';
 import { activityButton, activityCommand, activityTick, parseDays } from '../src/aktivcheck.js';
 import { submitTeamForm, teamForm } from '../src/teamform.js';
@@ -1246,6 +1247,48 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   const blind = await run({ list: false });
   assert.ok(!blind.gone && !blind.got.length && blind.left === 'alt', 'ohne Mitgliederliste passiert nichts');
   delete state.roles.veltron;
+}
+
+// Speech-Hub: Haupt- und Zweitstimme, Monatslimit, verständliche Fehler. ElevenLabs ist hier nachgestellt
+{
+  const before = { fetch: globalThis.fetch, key: process.env.ELEVENLABS_API_KEY, speech: structuredClone(state.speech) }, calls = [];
+  const all = ['a', 'b', 'c'].map((x) => ({ voice_id: `voice${x}`, name: `Stimme ${x.toUpperCase()}`, labels: { language: 'de' }, preview_url: 'https://storage.test/p.mp3' }));
+  let answer = null;
+  const json = (status, x) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json' } });
+  globalThis.fetch = async (url, o = {}) => {
+    const u = new URL(url); calls.push({ u, body: o.body && JSON.parse(o.body), key: o.headers?.['xi-api-key'] });
+    if (u.hostname === 'storage.test') return new Response('probe');
+    if (u.pathname === '/v2/voices') return u.searchParams.has('next_page_token') ? json(200, { voices: all.slice(2), has_more: false }) : json(200, { voices: all.slice(0, 2), has_more: true, next_page_token: 'x y' });
+    return answer ?? new Response(`ton:${u.pathname.split('/').pop()}`);
+  };
+  const bad = (body, code) => assert.rejects(speak(body), { code });
+  delete process.env.ELEVENLABS_API_KEY; for (const k of ['key', 'main', 'second']) delete state.speech[k];
+  assert.equal(speechInfo().available, false);
+  await bad({ input: 'Hallo' }, 'voice_unavailable');
+  process.env.ELEVENLABS_API_KEY = 'xi-test';
+  const save1 = (x) => speechAdmin('POST', '', { main: 'voicea', second: 'voicec', model: 'eleven_multilingual_v2', limit: 20, ...x });
+  assert.equal((await save1({ main: '' }))[0], 400);
+  assert.equal((await save1({ second: 'voicea' }))[0], 400, 'zweimal dieselbe Stimme');
+  assert.equal((await save1({ second: 'fremd' }))[0], 400);
+  const [code, v] = await save1();
+  assert.ok(code === 200 && v.voices.length === 3 && v.second.name === 'Stimme C' && !JSON.stringify(v).includes('xi-test'), 'alle Seiten der Liste, Schlüssel nie in der Antwort');
+  assert.deepEqual(speechInfo().voices.map((x) => [x.id, x.name, x.available]), [['main', 'Stimme A', true], ['second', 'Stimme C', true]]);
+  assert.equal(String((await speak({ input: ' Hallo ' })).audio), 'ton:voicea', 'ohne Angabe spricht die Hauptstimme');
+  const two = await speak({ input: 'Hallo', voice: 'second', speed: 1.1, response_format: 'opus' }), sent = calls.at(-1);
+  assert.ok(String(two.audio) === 'ton:voicec' && two.type === 'audio/ogg' && sent.body.voice_settings.speed === 1.1 && sent.key === 'xi-test' && sent.u.searchParams.get('output_format') === 'opus_48000_64');
+  for (const [b, c] of [[{}, 'invalid_request'], [{ input: 'x'.repeat(5001) }, 'invalid_request'], [{ input: 'x', voice: 'constructor' }, 'invalid_voice'], [{ input: 'x', speed: 3 }, 'invalid_request'], [{ input: 'x', response_format: 'exe' }, 'invalid_request']]) await bad(b, c);
+  answer = json(401, { detail: { code: 'quota_exceeded', message: 'x' } });
+  await bad({ input: 'Hallo' }, 'upstream_quota');
+  assert.equal(state.speech.chars, 10, 'ein Fehler zählt nicht');
+  answer = null;
+  const race = await Promise.allSettled([1, 2, 3].map(() => speak({ input: '12345' })));
+  assert.deepEqual(race.map((r) => r.status), ['fulfilled', 'fulfilled', 'rejected'], 'gleichzeitige Anfragen überziehen das Limit nicht');
+  assert.equal(String((await speechAdmin('GET', 'preview/voiceb'))[1]), 'probe');
+  assert.equal((await speechAdmin('GET', 'preview/fremd'))[0], 404);
+  await save1({ second: '' });
+  await bad({ input: 'x', voice: 'second' }, 'voice_unavailable');
+  globalThis.fetch = before.fetch; if (before.key === undefined) delete process.env.ELEVENLABS_API_KEY; else process.env.ELEVENLABS_API_KEY = before.key;
+  for (const k of Object.keys(state.speech)) delete state.speech[k]; Object.assign(state.speech, before.speech);
 }
 
 // Sprachbeitritt: die Diagnose nennt die Stufe, an der es hängt, und schiebt nicht alles auf die Firewall

@@ -27,7 +27,8 @@ import { aiReady, ayvoChat, ayvoImage } from './aihub.js';
 import { aiApi } from './ayvoai.js';
 import { discordStats, publicStats } from './discordstats.js';
 import { askSetup, forgot, kontoApi, login, loginCode, mustChangeFor, provisionApi, reset, revOf, revOk, tidyLogins } from './konten.js';
-import { asStream, authorize, completeFor, generateImage, hubAdmin, modelList, record } from './aihub.js';
+import { asStream, authorize, completeFor, generateImage, hubAdmin, modelList, record, touch } from './aihub.js';
+import { speak, speechAdmin, speechInfo } from './speech.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
@@ -138,6 +139,7 @@ const FILES = {
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/figtree.woff2': 'assets/fonts/figtree.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
 };
+const SPEECH_PATHS = new Set(['/v1/speech', '/api/v1/speech', '/v1/audio/speech']); // der letzte ist der Pfad der OpenAI-SDKs
 const HUB_FILES = new Map([
   ['/docs', 'web/api-docs.html'], ['/docs/', 'web/api-docs.html'],
   ['/api-docs.css', 'web/api-docs.css'], ['/api-docs.js', 'web/api-docs.js'],
@@ -169,6 +171,7 @@ async function rawBody(req, max) {
 const previews = new Map(); // Vorschau je Person, nur im Speicher
 async function jsonBody(req, max = 10_000) {
   let raw = '';
+  req.setEncoding('utf8'); // sonst zerreißt ein Umlaut, der genau zwischen zwei Paketen liegt
   for await (const chunk of req) {
     raw += chunk;
     if (raw.length > max) throw Object.assign(new Error('zu groß'), { status: 413 });
@@ -587,7 +590,7 @@ export async function handle(req, res, client, guild) {
   if (SUB.api && host === new URL(SUB.api).hostname) {
     const err = (status, message, code) => send(res, status, { error: { message, type: 'ayvo_hub', code } });
     try {
-      if (req.method === 'GET' && path === '/') return send(res, 200, { name: 'Ayvo KI-Hub', chat: '/v1/chat/completions', images: '/v1/images/generations', models: '/v1/models', docs: '/docs', openapi: '/openapi.json' });
+      if (req.method === 'GET' && path === '/') return send(res, 200, { name: 'Ayvo KI-Hub', chat: '/v1/chat/completions', images: '/v1/images/generations', speech: '/v1/speech', models: '/v1/models', docs: '/docs', openapi: '/openapi.json' });
       if (req.method === 'GET' && HUB_FILES.has(path)) return await file(res, HUB_FILES.get(path));
       if (req.method === 'OPTIONS' && path.startsWith('/v1/public/')) { res.writeHead(204, { ...HEADERS, 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Max-Age': '86400' }); return res.end(); }
       if (req.method === 'GET' && path === '/v1/public/stats') { // ohne Schlüssel, für Websites (Zahlen sind gewollt öffentlich), höchstens 60 Abrufe pro Minute und Adresse
@@ -597,6 +600,15 @@ export async function handle(req, res, client, guild) {
         return res.end(JSON.stringify(publicStats(await discordStats(client, guild))));
       }
       if (req.method === 'GET' && path === '/v1/discord/stats') { authorize(req.headers.authorization, 'discord'); return send(res, 200, await discordStats(client, guild)); }
+      if (SPEECH_PATHS.has(path) && ['GET', 'POST'].includes(req.method)) { // Text sprechen lassen, Haupt- oder Zweitstimme (src/speech.js)
+        const rec = authorize(req.headers.authorization, 'speech');
+        if (req.method === 'GET') return send(res, 200, speechInfo());
+        if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') return err(415, 'Content-Type muss application/json sein.', 'invalid_request');
+        const { audio, type, voice, chars } = await speak(await jsonBody(req, 40_000));
+        touch(rec);
+        res.writeHead(200, { ...HEADERS, 'Content-Type': type, 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Ayvo-Voice': voice, 'X-Ayvo-Characters': chars });
+        return res.end(audio);
+      }
       if (req.method === 'GET' && path === '/v1/models') { authorize(req.headers.authorization); return send(res, 200, modelList()); }
       if (req.method === 'POST' && (path === '/v1/chat/completions' || path === '/v1/images/generations')) {
         const rec = authorize(req.headers.authorization);
@@ -1164,6 +1176,12 @@ export async function handle(req, res, client, guild) {
   if (path === '/api/hub' || path.startsWith('/api/hub/')) { // KI-Hub verwalten, gleiche Rechte wie Tresor und Shop
     if (!canVault(me)) return send(res, 403, { error: 'Keine Berechtigung' });
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    if (path === '/api/hub/speech' || path.startsWith('/api/hub/speech/')) {
+      const [code, out] = await speechAdmin(req.method, path.slice(16), req.method === 'POST' ? await jsonBody(req, 40_000) : {});
+      if (!Buffer.isBuffer(out)) return send(res, code, out);
+      res.writeHead(code, { ...HEADERS, 'Content-Type': 'audio/mpeg', 'Content-Length': out.length, 'Cache-Control': 'no-store' });
+      return res.end(out);
+    }
     const [code, out] = await hubAdmin(req.method, path.slice(9), req.method === 'POST' ? await jsonBody(req, 20_000) : {});
     return send(res, code, code === 200 ? { ...out, apiUrl: SUB.api ?? null } : out);
   }
