@@ -12,6 +12,8 @@ haupt() { # als Funktion: git pull darf diese Datei ersetzen, während sie läuf
     if [ -d sites/_server/.git ]; then git -C sites/_server pull --ff-only; fi
     echo "== Bot und Server-Verwaltung bauen"
     docker compose up -d --build bot serverpanel
+    echo "== Eigene Stimmen (beim ersten Mal dauert das ein paar Minuten)"
+    docker compose up -d --build stimme || echo "Der Sprachdienst ließ sich nicht starten. Alles andere läuft weiter, Hilfe: stimme/README.md"
   fi
   echo "== Seiten"
   for _ in $(seq 30); do docker exec ayvo-serverpanel true 2>/dev/null && break; sleep 1; done

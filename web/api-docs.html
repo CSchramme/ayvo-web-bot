@@ -96,7 +96,7 @@
       <section id="sprache">
         <h2>Sprachausgabe</h2>
         <div class="docs-endpoint"><span class="docs-method is-post">POST</span><code>/v1/speech</code></div>
-        <p>Sende einen Text in <code>input</code> (höchstens 5.000 Zeichen) und du bekommst die Tondatei zurück. Mit <code>voice</code> wählst du <code>main</code> (Hauptstimme, Standard) oder <code>second</code> (Zweitstimme). Welche Stimmen das sind, legt das Management in der Verwaltung fest. Der Zugang braucht den Bereich <strong>Sprachausgabe</strong>.</p>
+        <p>Sende einen Text in <code>input</code> (höchstens 5.000 Zeichen, mit einer eigenen Ayvo-Stimme 1.000) und du bekommst die Tondatei zurück. Mit <code>voice</code> wählst du <code>main</code> (Hauptstimme, Standard) oder <code>second</code> (Zweitstimme). Welche Stimmen das sind, legt das Management in der Verwaltung fest. Der Zugang braucht den Bereich <strong>Sprachausgabe</strong>.</p>
         <p>Optional sind <code>speed</code> von 0.7 bis 1.2 und <code>response_format</code> mit <code>mp3</code> (Standard), <code>opus</code> oder <code>pcm</code> (24 kHz, 16 Bit, mono). Für OpenAI-SDKs geht auch <code>/v1/audio/speech</code>.</p>
         <div class="docs-code">
           <button type="button" class="btn" data-copy hidden>Kopieren</button>
@@ -107,7 +107,7 @@
   -o ansage.mp3</code></pre>
         </div>
         <div class="docs-endpoint"><span class="docs-method">GET</span><code>/v1/speech</code></div>
-        <p>Zeigt, welche der beiden Stimmen gerade verfügbar sind und wie sie heißen. Kostet nichts.</p>
+        <p>Zeigt, welche der beiden Stimmen gerade verfügbar sind, wie sie heißen und wie lang ein Text sein darf (<code>max_characters</code>). Kostet nichts.</p>
       </section>
 
       <section id="discord">

@@ -13,7 +13,21 @@ services:
       WEBSITES_URL: ${WEBSITES_URL-https://websites.${DOMAIN}}   # Panel für Shop, Website und Marketplace (src/websites.js)
     volumes:
       - ./data:/app/data
+    networks: [default, stimme]
     expose: ["3000"]
+
+  # Eigene Stimmen für den Speech-Hub, ohne Kosten pro Zeichen (Ordner stimme/). Nur der Bot erreicht ihn. Anleitung: stimme/README.md
+  stimme:
+    build: ./stimme
+    container_name: ayvo-stimme
+    restart: unless-stopped
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}   # nur für Stimmen aus dem Team nötig
+    cpu_shares: 512   # bei Last haben Bot und Panels Vorrang
+    volumes:
+      - stimme_data:/data
+    networks: [stimme]
+    expose: ["3200"]
 
   serverpanel:
     build: ${SERVERPANEL_DIR:-./serverpanel}   # eigenes Repository: ayvohome/ayvo-server in ./sites/_server
@@ -132,10 +146,12 @@ services:
       ${TURN_EXTERNAL_IP:+--external-ip=${TURN_EXTERNAL_IP}}
 
 volumes:
+  stimme_data:
   caddy_data:
   caddy_config:
   payment_db:
 
 networks:
+  stimme:
   payment:
     internal: true

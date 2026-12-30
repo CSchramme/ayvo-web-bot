@@ -117,7 +117,7 @@ export async function syncTeam(guild) {
   const list = full ?? guild.members.cache;
   for (const m of list.values()) await syncTeamRole(m).catch(console.error);
   // Wer den Server verlassen hat, taucht in der Liste nicht mehr auf: Teamdaten löschen (nur mit vollständiger Liste).
-  if (full && full.size < 1000) for (const id of Object.keys(state.teamData ?? {})) if (!full.has(id)) dropTeamData(id);
+  if (full && full.size < 1000) for (const id of new Set([...Object.keys(state.teamData ?? {}), ...Object.keys(state.stimmen ?? {})])) if (!full.has(id)) dropTeamData(id);
 }
 
 /** Angaben unter jedem Team-Update: immer dieselben fünf, damit niemand sie von Hand schreiben muss. */

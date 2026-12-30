@@ -12,6 +12,7 @@ import { announceLeave, announceTeam, grantable, mayGrant, switchTeamRole } from
 import { mergeRole } from '../src/setup.js';
 import { explain } from '../src/sprachnetz.js';
 import { speak, speechAdmin, speechInfo } from '../src/speech.js';
+import { PRE, aufraeumen, stimmeApi } from '../src/stimmen.js';
 import { keepUnmuted } from '../src/voice.js';
 import { hosts, officeCommand, syncOffices } from '../src/office.js';
 import { ticketMessages, transcriptHtml } from '../src/transcript.js';
@@ -19,7 +20,7 @@ import { LAW, lawPanels, lawSections } from '../src/teamgesetz.js';
 import { activityButton, activityCommand, activityTick, parseDays } from '../src/aktivcheck.js';
 import { submitTeamForm, teamForm } from '../src/teamform.js';
 import { canDecide, validateApplication } from '../src/apply.js';
-import { validateTeamData } from '../src/teamdata.js';
+import { dropTeamData, validateTeamData } from '../src/teamdata.js';
 import { Collection, PermissionFlagsBits as P } from 'discord.js';
 import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
@@ -1364,7 +1365,7 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   assert.equal((await save1({ second: 'voicea' }))[0], 400, 'zweimal dieselbe Stimme');
   assert.equal((await save1({ second: 'fremd' }))[0], 400);
   const [code, v] = await save1();
-  assert.ok(code === 200 && v.voices.length === 3 && v.second.name === 'Stimme C' && !JSON.stringify(v).includes('xi-test'), 'alle Seiten der Liste, Schlüssel nie in der Antwort');
+  assert.ok(code === 200 && v.voices.filter((x) => !x.eigen).length === 3 && v.second.name === 'Stimme C' && !JSON.stringify(v).includes('xi-test'), 'alle Seiten der Liste, Schlüssel nie in der Antwort');
   assert.deepEqual(speechInfo().voices.map((x) => [x.id, x.name, x.available]), [['main', 'Stimme A', true], ['second', 'Stimme C', true]]);
   assert.equal(String((await speak({ input: ' Hallo ' })).audio), 'ton:voicea', 'ohne Angabe spricht die Hauptstimme');
   const two = await speak({ input: 'Hallo', voice: 'second', speed: 1.1, response_format: 'opus' }), sent = calls.at(-1);
@@ -1380,6 +1381,48 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   assert.equal((await speechAdmin('GET', 'preview/fremd'))[0], 404);
   await save1({ second: '' });
   await bad({ input: 'x', voice: 'second' }, 'voice_unavailable');
+  // Eigene Stimmen: ohne ElevenLabs, nur mit Zustimmung, zählen nicht aufs Limit, verschwinden überall beim Löschen
+  {
+    delete process.env.ELEVENLABS_API_KEY; for (const k of Object.keys(state.speech)) delete state.speech[k];
+    Object.assign(state.speech, { model: 'eleven_multilingual_v2', limit: 5 });
+    const alt = [state.stimmen, state.stimmenWeg], sent = []; state.stimmen = {}; state.stimmenWeg = [];
+    let an = true, kaputt = false;
+    globalThis.fetch = async (url, o = {}) => {
+      const u = new URL(url); assert.equal(u.host, 'stimme:3200', 'eigene Stimmen fragen nie bei ElevenLabs an');
+      if (!an) throw new TypeError('fetch failed');
+      sent.push([o.method, u.pathname, typeof o.body === 'string' ? JSON.parse(o.body) : o.body]);
+      if (u.pathname === '/status') return json(200, { bereit: true, klonen: true });
+      if (u.pathname === '/sprechen') return new Response('eigen', { headers: { 'content-type': 'audio/mpeg' } });
+      return kaputt ? json(400, { error: 'zu leise' }) : json(200, { sekunden: 20 });
+    };
+    const person = (id, team) => ({ id, displayName: 'Tim', user: { username: 'tim' }, displayAvatarURL: () => 'x', roles: { cache: new Map(team ? [[state.roles.support ?? 'r-support', 1]] : []) } });
+    const rolle = state.roles.support; state.roles.support ??= 'r-support';
+    const tim = person('1', true), ton = Buffer.alloc(6000), ruhe = () => new Promise((r) => { setTimeout(r, 20); });
+    assert.equal((await stimmeApi(person('2', false), 'POST', '', ton, '1'))[0], 403, 'nur fürs Team');
+    assert.equal((await stimmeApi(tim, 'POST', '', ton, '0'))[0], 400, 'nie ohne Zustimmung');
+    assert.ok(!sent.some(([, p]) => p.startsWith('/stimmen/')), 'ohne Zustimmung verlässt die Aufnahme den Bot nicht');
+    const [c1, v1] = await stimmeApi(tim, 'POST', '', ton, '1');
+    assert.ok(c1 === 200 && v1.stimme.sekunden === 20 && state.stimmen['1'].zustimmung === 1);
+    const erste = PRE + state.stimmen['1'].id;
+    const [c2, v2] = await speechAdmin('POST', '', { main: erste, second: `${PRE}juergen`, model: 'eleven_multilingual_v2', limit: 5 });
+    assert.ok(c2 === 200 && v2.main.name === 'Tim' && speechInfo().available && speechInfo().max_characters === 1000);
+    assert.equal(String((await speak({ input: 'Länger als das Limit' })).audio), 'eigen');
+    assert.equal(state.speech.chars ?? 0, 0, 'eigene Stimmen verbrauchen kein Kontingent');
+    await bad({ input: 'x'.repeat(1001) }, 'invalid_request');
+    assert.equal(String((await stimmeApi(tim, 'POST', '/probe', { text: 'Hallo' }))[1]), 'eigen');
+    await stimmeApi(tim, 'POST', '', ton, '1'); await ruhe();
+    assert.ok(state.speech.main.id !== erste && state.speech.main.id === PRE + state.stimmen['1'].id, 'neue Aufnahme ersetzt die alte, auch wo sie spricht');
+    assert.ok(sent.some(([m, p]) => m === 'DELETE' && p === `/stimmen/${erste.slice(PRE.length)}`) && !state.stimmenWeg.length);
+    kaputt = true; const jetzt = state.stimmen['1'].id;
+    assert.deepEqual(await stimmeApi(tim, 'POST', '', ton, '1'), [400, { error: 'zu leise' }]);
+    assert.equal(state.stimmen['1'].id, jetzt, 'eine misslungene Aufnahme lässt die alte Stimme in Ruhe');
+    kaputt = false; await ruhe(); an = false;
+    dropTeamData('1'); await ruhe();
+    assert.ok(!state.stimmen['1'] && !state.speech.main && state.speech.second && state.stimmenWeg.includes(jetzt), 'wer das Team verlässt, dessen Stimme ist weg, auch wenn der Dienst gerade fehlt');
+    await bad({ input: 'x', voice: 'second' }, 'voice_service_down');
+    an = true; await aufraeumen(); assert.deepEqual(state.stimmenWeg, []);
+    [state.stimmen, state.stimmenWeg] = alt; if (rolle === undefined) delete state.roles.support;
+  }
   globalThis.fetch = before.fetch; if (before.key === undefined) delete process.env.ELEVENLABS_API_KEY; else process.env.ELEVENLABS_API_KEY = before.key;
   for (const k of Object.keys(state.speech)) delete state.speech[k]; Object.assign(state.speech, before.speech);
 }

@@ -1,15 +1,16 @@
-// Speech-Hub: Text wird gesprochener Ton, über ElevenLabs. Teil des KI-Hubs: POST api.<domain>/v1/speech, Zugang mit Hub-Schlüssel (Bereich „speech“).
-// Das Management wählt in der Verwaltung eine Haupt- und eine Zweitstimme. Anwendungen kennen nur "main" und "second", nie die ElevenLabs-Kennung:
+// Speech-Hub: Text wird gesprochener Ton, mit eigenen Stimmen (kostenlos, stimmen.js) oder über ElevenLabs. Teil des KI-Hubs: POST api.<domain>/v1/speech, Zugang mit Hub-Schlüssel (Bereich „speech“).
+// Das Management wählt in der Verwaltung eine Haupt- und eine Zweitstimme. Anwendungen kennen nur "main" und "second", nie die Kennung der Stimme:
 // So lässt sich eine Stimme tauschen, ohne eine Anwendung anzufassen. Der Schlüssel liegt verschlüsselt in state.json, ersatzweise gilt ELEVENLABS_API_KEY aus der .env.
 import { fail, hubKey } from './aihub.js';
 import { seal, unseal } from './mail.js';
-import { save, state } from './ui.js';
+import { MAX_EIGEN, dienstStatus, eigenSprechen, eigeneStimmen, hoerprobe, istEigen, stimmeEntfernen } from './stimmen.js';
+import { save, state, webUrl } from './ui.js';
 
 const API = 'https://api.elevenlabs.io';
 state.speech ??= {};
 const S = state.speech;
 S.model ??= 'eleven_multilingual_v2';
-S.limit ??= 100_000; // Zeichen im Monat für alle Anwendungen zusammen, 0 = ohne Limit
+S.limit ??= 100_000; // Zeichen im Monat bei ElevenLabs für alle Anwendungen zusammen, 0 = ohne Limit. Eigene Stimmen zählen nicht
 export const MAX_CHARS = 5000;
 export const MODELS = { eleven_multilingual_v2: 'Natürlich', eleven_flash_v2_5: 'Schnell, halber Preis', eleven_v4: 'Ausdrucksstark' };
 const SLOTS = { main: 'Hauptstimme', second: 'Zweitstimme' };
@@ -18,7 +19,7 @@ const FORMATS = { mp3: ['mp3_44100_128', 'audio/mpeg'], opus: ['opus_48000_64', 
 const month = () => new Date().toISOString().slice(0, 7);
 const apiKey = () => { try { if (S.key) return unseal(S.key, hubKey); } catch { return ''; } return process.env.ELEVENLABS_API_KEY ?? ''; };
 const used = () => (S.month === month() ? S.chars ?? 0 : 0);
-const ready = () => Boolean(apiKey() && S.main);
+const works = (v) => Boolean(v && (istEigen(v.id) || apiKey()));
 
 async function eleven(path, body) {
   const key = apiKey();
@@ -48,6 +49,7 @@ export async function speak(body) {
   const v = S[voice];
   if (!v) throw fail(503, `Die ${SLOTS[voice]} ist noch nicht gewählt.`, 'voice_unavailable');
   const text = input.trim(), n = text.length, m = month();
+  if (istEigen(v.id)) return { audio: await eigenSprechen(v.id, { text, speed, format }), type: FORMATS[format][1], voice, chars: n };
   if (S.month !== m) Object.assign(S, { month: m, chars: 0 });
   if (S.limit && S.chars + n > S.limit) throw fail(429, 'Das Monatslimit der Sprachausgabe ist erreicht.', 'quota_exceeded');
   S.chars += n; // vorher zählen, damit gleichzeitige Anfragen das Limit nicht überziehen
@@ -58,7 +60,7 @@ export async function speak(body) {
 }
 
 /** Für Anwendungen: welche Stimmen es gerade gibt. */
-export const speechInfo = () => ({ available: ready(), max_characters: MAX_CHARS, formats: Object.keys(FORMATS), voices: Object.entries(SLOTS).map(([id, label]) => ({ id, label, name: S[id]?.name ?? null, available: Boolean(apiKey() && S[id]) })) });
+export const speechInfo = () => ({ available: works(S.main), max_characters: istEigen(S.main?.id) || istEigen(S.second?.id) ? MAX_EIGEN : MAX_CHARS, formats: Object.keys(FORMATS), voices: Object.entries(SLOTS).map(([id, label]) => ({ id, label, name: S[id]?.name ?? null, available: works(S[id]) })) });
 
 // ---------- Verwaltung ----------
 const GENDER = { female: 'weiblich', male: 'männlich', neutral: 'neutral' }, LANG = new Intl.DisplayNames('de', { type: 'language' });
@@ -79,14 +81,16 @@ async function voices() {
 }
 async function view() {
   let list = [], error = '';
+  const eigen = eigeneStimmen(), dienst = await dienstStatus();
   if (apiKey()) try { list = await voices(); } catch (e) { error = e.message; }
-  return { hasKey: !!apiKey(), ownKey: !!S.key, main: S.main ?? null, second: S.second ?? null, model: S.model, models: MODELS, limit: S.limit, used: used(), voices: list.map(({ preview, ...v }) => ({ ...v, preview: !!preview })), error };
+  return { hasKey: !!apiKey(), ownKey: !!S.key, main: S.main ?? null, second: S.second ?? null, model: S.model, models: MODELS, limit: S.limit, used: used(), voices: [...eigen.map((v) => ({ ...v, eigen: true })), ...list.map(({ preview, ...v }) => ({ ...v, preview: !!preview }))], dienst, seite: webUrl('/stimme'), error };
 }
 
 /** Verwaltung des Speech-Hubs. Rechte prüft web.js. Gibt [Status, Antwort] zurück, bei Ton ist die Antwort ein Buffer (MP3). */
 export async function speechAdmin(method, path, body) {
   try {
     if (method === 'GET' && path === '') return [200, await view()];
+    if (method === 'GET' && istEigen(path.slice(8)) && path.startsWith('preview/')) return [200, await hoerprobe(path.slice(8))];
     if (method === 'GET' && path.startsWith('preview/')) { // fertige Hörprobe von ElevenLabs, kostet nichts
       const url = (await voices()).find((v) => v.id === path.slice(8))?.preview;
       if (!/^https:\/\//.test(url ?? '')) return [404, { error: 'Für diese Stimme gibt es keine Hörprobe.' }];
@@ -95,6 +99,7 @@ export async function speechAdmin(method, path, body) {
     }
     if (method !== 'POST') return [405, { error: 'Methode nicht erlaubt.' }];
     if (path === 'test') return [200, (await speak({ input: body?.text, voice: body?.voice })).audio];
+    if (path === 'weg') return stimmeEntfernen(String(body?.id ?? '')) ? [200, await view()] : [404, { error: 'Diese Stimme gibt es nicht mehr.' }];
     if (path === 'key') {
       if (!hubKey) return [503, { error: 'Es fehlt ein Schlüssel zum Verschlüsseln (SHOP_SECRET, VAULT_SECRET oder MAIL_SECRET in der .env).' }];
       const key = String(body?.key ?? '').trim();
@@ -104,7 +109,8 @@ export async function speechAdmin(method, path, body) {
       return [200, await view()];
     }
     if (path === '') {
-      const pick = {}, list = await voices();
+      const pick = {}, list = eigeneStimmen(), ids = Object.keys(SLOTS).map((s) => String(body?.[s] ?? ''));
+      if (ids.some((id) => id && !istEigen(id))) list.push(...await voices());
       for (const slot of Object.keys(SLOTS)) {
         const id = String(body?.[slot] ?? '');
         pick[slot] = id ? list.find((v) => v.id === id) : null;

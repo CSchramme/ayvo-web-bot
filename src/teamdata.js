@@ -3,6 +3,7 @@
 // Wer das Team verlässt, dessen Daten löscht der Bot (team.js).
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
 import { ROLES, TEAM_KEYS } from './config.js';
+import { stimmeLoeschen } from './stimmen.js';
 import { card, em, save, state, webUrl } from './ui.js';
 
 state.teamData ??= {}; // userId -> { firstName, lastName, age, availability, languages, nick, since, at, checked }
@@ -88,6 +89,7 @@ export async function syncNick(member) {
 }
 
 export function dropTeamData(userId) {
+  stimmeLoeschen(userId); // eigene Stimme im Speech-Hub, falls es eine gibt
   if (!state.teamData[userId]) return;
   delete state.teamData[userId];
   save();

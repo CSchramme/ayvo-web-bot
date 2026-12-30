@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-eigene-stimmen-2026-12-31",
+    "title": "Team-Update: Ayvo spricht mit deiner Stimme",
+    "version": "Team-Update 31.12.2026",
+    "new": "**Eigene Stimmen**: Lies unter team.ayvo-home.eu/stimme einen kurzen Text vor, danach kann Ayvo mit deiner Stimme sprechen. Das ist freiwillig und geht nur mit deiner Zustimmung\n**Deine Kontrolle**: Du hörst dir das Ergebnis selbst an und kannst deine Stimme jederzeit löschen. Die Aufnahme selbst wird nicht gespeichert",
+    "improved": "**Sprachausgabe**: Läuft jetzt auf unserem eigenen Server und kostet nichts pro Zeichen",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-bueros-tickets-2026-12-31",
     "title": "Team-Update: Büro-Rollen, wer fragt wen und Tickets",
     "version": "Team-Update 31.12.2026",

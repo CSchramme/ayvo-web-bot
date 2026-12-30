@@ -192,13 +192,14 @@ export function teamLinksPanel() {
     ['Erste Schritte', webUrl('/erste-schritte'), 'pfeil', 'Für Neue im Team: erste Woche, Werkzeuge, Tickets'],
     ['Wer macht was', webUrl('/befehle'), 'info', 'Zuständigkeiten und alle Bot-Befehle'],
     ['Teamdaten', webUrl('/teamdaten'), 'regeln', 'Deine Angaben fürs Team prüfen'],
+    ['Eigene Stimme', webUrl('/stimme'), 'mikrofon', 'Text vorlesen, danach kann Ayvo mit deiner Stimme sprechen'],
     ['Bewerbungsformular', webUrl('/bewerben'), 'link', 'Für Leute, die ins Team wollen'],
   ].filter(([, url]) => url);
   if (!links.length) return null;
   const buttons = links.map(([label, url, emoji]) => linkButton(label, url, emoji));
   return card({
     sections: [`### ${em('link')} Wichtige Links\n${links.map(([label, url, , text]) => `- **[${label}](${url})** · ${text}`).join('\n')}`],
-    rows: [row(...buttons.slice(0, 4)), ...(buttons.length > 4 ? [row(...buttons.slice(4, 8))] : [])],
+    rows: [row(...buttons.slice(0, 4)), ...(buttons.length > 4 ? [row(...buttons.slice(4, 8))] : []), ...(buttons.length > 8 ? [row(...buttons.slice(8, 12))] : [])],
   });
 }
 

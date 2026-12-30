@@ -335,27 +335,34 @@ async function speech(apiUrl, data) {
   const slot = (id, label, hint) => { const cur = d[id], known = d.voices.some((v) => v.id === cur?.id);
     return `<div class="sp-voice" data-slot="${id}"><label class="wl-f">${label}<select name="${id}"${id === 'main' ? ' required' : ''}><option value="">${id === 'main' ? 'Bitte wählen' : 'Keine'}</option>${cur && !known ? `<option value="${esc(cur.id)}" selected>${esc(cur.name)}</option>` : ''}${d.voices.map((v) => `<option value="${esc(v.id)}"${v.id === cur?.id ? ' selected' : ''}>${esc(v.name)}${v.info ? ` (${esc(v.info)})` : ''}</option>`).join('')}</select></label>
       <p class="muted small">${hint}</p><button class="btn" type="button" data-preview>Hörprobe</button></div>`; };
+  const eleven = d.hasKey && !d.error, team = d.voices.filter((v) => v.team), eigen = (v) => d.voices.some((x) => x.eigen && x.id === v?.id);
+  const st = d.dienst, status = !st.laeuft ? 'läuft nicht' : !st.bereit ? 'startet' : 'bereit';
   el.innerHTML = `<p class="muted small">Anwendungen schicken einen Text und bekommen gesprochenen Ton zurück. Sie sagen nur „main“ oder „second“. Welche Stimme dahinter steckt, legst du hier fest.</p>
-    <details class="sp-key"${d.hasKey ? '' : ' open'}><summary>ElevenLabs-Schlüssel <span class="hub-st ${d.hasKey && !d.error ? 'on' : ''}">${!d.hasKey ? 'fehlt' : d.error ? 'Problem' : d.ownKey ? 'hinterlegt' : 'aus der .env'}</span></summary>
-      <form id="sp-key" novalidate><label class="wl-f">Neuer Schlüssel<input name="key" type="password" autocomplete="off" spellcheck="false" placeholder="${d.hasKey ? 'Zum Ersetzen hier eintragen' : 'sk_…'}"></label>
-      <p class="muted small">Bei ElevenLabs unter „API Keys“ anlegen. Er braucht die Rechte „Text to Speech“ und „Voices: Read“.</p>
-      <div class="vw-save"><button class="btn${d.hasKey ? '' : ' btn-primary'}" type="submit">Schlüssel speichern</button>${d.ownKey ? '<button class="btn btn-danger" type="button" data-delkey>Entfernen</button>' : ''}<span class="vw-err" role="alert"></span></div></form></details>
+    <h4 class="sp-h">Eigene Stimmen <span class="hub-st ${st.bereit ? 'on' : ''}">${status}</span></h4>
+    <p class="muted small">Laufen auf eurem Server und kosten nichts pro Zeichen.${!st.laeuft ? ' Der Sprachdienst fehlt noch. Er startet mit dem nächsten Server-Update.' : !st.bereit ? ' Beim ersten Start lädt das Modell, das dauert ein paar Minuten.' : ''}${st.laeuft && !st.klonen ? ' Aufnahmen aus dem Team sind noch gesperrt, weil HF_TOKEN in der .env fehlt.' : ''}</p>
+    ${team.length ? `<ul class="sp-team">${team.map((v) => `<li><span><strong>${esc(v.name)}</strong><span class="muted small">${[d.main, d.second].map((x, i) => (x?.id === v.id ? ['Hauptstimme', 'Zweitstimme'][i] : '')).filter(Boolean).join(', ') || 'spricht gerade nirgends'}</span></span><button class="btn btn-danger" type="button" data-weg="${esc(v.id)}" aria-label="Stimme von ${esc(v.name)} löschen">Löschen</button></li>`).join('')}</ul>` : '<p class="muted small">Aus dem Team hat noch niemand eine Stimme aufgenommen.</p>'}
+    ${d.seite ? `<p class="small">Aufnehmen unter <a href="${esc(d.seite)}" target="_blank" rel="noopener">${esc(d.seite.replace('https://', ''))}</a>, jede Person nur für sich selbst.</p>` : ''}
     ${d.error ? `<p class="vw-err wl-gap" role="alert">${esc(d.error)}</p>` : ''}
-    ${d.hasKey && !d.error ? `<form id="sp-form" class="wl-gap"><div class="hub-grid">
+    <form id="sp-form" class="wl-gap"><div class="hub-grid">
       ${slot('main', 'Hauptstimme', 'Spricht immer, wenn eine Anwendung nichts anderes sagt.')}${slot('second', 'Zweitstimme', 'Spricht, wenn die Anwendung „second“ verlangt.')}
-      <label class="wl-f">Modell<select name="model">${Object.entries(d.models).map(([k, n]) => `<option value="${k}"${k === d.model ? ' selected' : ''}>${esc(n)} (${esc(k)})</option>`).join('')}</select></label>
-      <label class="wl-f">Zeichen im Monat, alle zusammen (0 = ohne Limit)<input name="limit" type="number" min="0" step="1" required value="${d.limit}"></label></div>
-      <p class="muted small">Diesen Monat gesprochen: ${nr(d.used)}${d.limit ? ` von ${nr(d.limit)}` : ''} Zeichen.</p>
-      <div class="vw-save"><button class="btn btn-primary" type="submit">Stimmen speichern</button><span class="vw-err" role="alert"></span></div></form>` : ''}
-    ${d.main && d.hasKey && !d.error ? `<form id="sp-test" class="sp-test" novalidate><label class="wl-f">Eigenen Text sprechen lassen<textarea class="learn-ta" name="text" rows="2" maxlength="300">Willkommen bei Ayvo. Dein Zuhause wird deine rechte Hand.</textarea></label>
-      <p class="muted small">Verbraucht Guthaben bei ElevenLabs. Es sprechen die gespeicherten Stimmen.</p>
+      ${eleven ? `<label class="wl-f">Modell bei ElevenLabs<select name="model">${Object.entries(d.models).map(([k, n]) => `<option value="${k}"${k === d.model ? ' selected' : ''}>${esc(n)} (${esc(k)})</option>`).join('')}</select></label>
+      <label class="wl-f">Zeichen im Monat bei ElevenLabs (0 = ohne Limit)<input name="limit" type="number" min="0" step="1" required value="${d.limit}"></label>` : ''}</div>
+      ${eleven ? `<p class="muted small">Diesen Monat bei ElevenLabs gesprochen: ${nr(d.used)}${d.limit ? ` von ${nr(d.limit)}` : ''} Zeichen.</p>` : ''}
+      <div class="vw-save"><button class="btn btn-primary" type="submit">Stimmen speichern</button><span class="vw-err" role="alert"></span></div></form>
+    ${d.main ? `<form id="sp-test" class="sp-test" novalidate><label class="wl-f">Eigenen Text sprechen lassen<textarea class="learn-ta" name="text" rows="2" maxlength="300">Willkommen bei Ayvo. Dein Zuhause wird deine rechte Hand.</textarea></label>
+      <p class="muted small">Es sprechen die gespeicherten Stimmen.${eigen(d.main) && (!d.second || eigen(d.second)) ? '' : ' Stimmen von ElevenLabs verbrauchen dabei Guthaben.'}</p>
       <div class="vw-save"><button class="btn" type="button" data-say="main">Hauptstimme (${esc(d.main.name)})</button>${d.second ? `<button class="btn" type="button" data-say="second">Zweitstimme (${esc(d.second.name)})</button>` : ''}<span class="vw-err" role="alert"></span></div></form>
-    <p class="muted small wl-gap">So ruft eine Anwendung sie auf. Der Zugang braucht den Bereich „Sprachausgabe“.</p><pre class="hub-code">${esc(curl)}</pre>` : ''}`;
+    <p class="muted small wl-gap">So ruft eine Anwendung sie auf. Der Zugang braucht den Bereich „Sprachausgabe“.</p><pre class="hub-code">${esc(curl)}</pre>` : ''}
+    <details class="sp-key wl-gap"><summary>ElevenLabs, optional <span class="hub-st ${eleven ? 'on' : ''}">${!d.hasKey ? 'aus' : d.error ? 'Problem' : d.ownKey ? 'an' : 'an, aus der .env'}</span></summary>
+      <form id="sp-key" novalidate><label class="wl-f">Neuer Schlüssel<input name="key" type="password" autocomplete="off" spellcheck="false" placeholder="${d.hasKey ? 'Zum Ersetzen hier eintragen' : 'sk_…'}"></label>
+      <p class="muted small">Nur nötig, wenn ihr Stimmen von ElevenLabs nutzen wollt. Die kosten Geld pro Zeichen. Der Schlüssel braucht die Rechte „Text to Speech“ und „Voices: Read“.</p>
+      <div class="vw-save"><button class="btn" type="submit">Schlüssel speichern</button>${d.ownKey ? '<button class="btn btn-danger" type="button" data-delkey>Entfernen</button>' : ''}<span class="vw-err" role="alert"></span></div></form></details>`;
   const send = (form, path, body, msg) => hubCall(`/speech${path}`, body()).then((x) => { toast(msg); return speech(apiUrl, x); }).catch((x) => { form.querySelector('[role=alert]').textContent = x.message; });
   const key = $('#sp-key'), form = $('#sp-form'), test = $('#sp-test');
   key.addEventListener('submit', (e) => { e.preventDefault(); if (key.key.value.trim()) send(key, '/key', () => ({ key: key.key.value }), 'Schlüssel gespeichert.'); });
-  key.querySelector('[data-delkey]')?.addEventListener('click', () => { if (confirm('Den ElevenLabs-Schlüssel entfernen? Danach ist die Sprachausgabe aus, außer in der .env steht einer.')) send(key, '/key', () => ({ key: '' }), 'Entfernt.'); });
-  form?.addEventListener('submit', (e) => { e.preventDefault(); send(form, '', () => ({ main: form.main.value, second: form.second.value, model: form.model.value, limit: Number(form.limit.value) }), 'Stimmen gespeichert.'); });
+  key.querySelector('[data-delkey]')?.addEventListener('click', () => { if (confirm('Den ElevenLabs-Schlüssel entfernen? Stimmen von ElevenLabs sprechen danach nicht mehr, außer in der .env steht einer. Eigene Stimmen laufen weiter.')) send(key, '/key', () => ({ key: '' }), 'Entfernt.'); });
+  form?.addEventListener('submit', (e) => { e.preventDefault(); send(form, '', () => ({ main: form.main.value, second: form.second.value, model: form.model?.value ?? d.model, limit: form.limit ? Number(form.limit.value) : d.limit }), 'Stimmen gespeichert.'); });
+  el.querySelectorAll('[data-weg]').forEach((b) => b.addEventListener('click', () => { const v = team.find((x) => x.id === b.dataset.weg); if (confirm(`Die Stimme von ${v.name} endgültig löschen? Sie lässt sich nur mit einer neuen Aufnahme zurückholen.`)) send(form, '/weg', () => ({ id: v.id }), 'Stimme gelöscht.'); }));
   const listen = async (b, box, path, body) => { const label = b.textContent, back = () => { b.textContent = label; b.disabled = false; }; b.disabled = true; b.textContent = 'Spielt …'; box.querySelector('[role=alert]').textContent = '';
     try { await play(path, body, back); } catch (x) { back(); box.querySelector('[role=alert]').textContent = x.message; } };
   form?.querySelectorAll('.sp-voice').forEach((v) => { const sel = v.querySelector('select'), b = v.querySelector('[data-preview]');

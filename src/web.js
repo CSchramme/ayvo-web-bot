@@ -29,6 +29,7 @@ import { discordStats, publicStats } from './discordstats.js';
 import { askSetup, forgot, kontoApi, login, loginCode, mustChangeFor, provisionApi, reset, revOf, revOk, tidyLogins } from './konten.js';
 import { asStream, authorize, completeFor, generateImage, hubAdmin, modelList, record, touch } from './aihub.js';
 import { speak, speechAdmin, speechInfo } from './speech.js';
+import { MAX_AUFNAHME, stimmeApi } from './stimmen.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
@@ -102,10 +103,10 @@ const cookie = (name, value, maxAgeSec) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${SECURE ? '; Secure' : ''}`;
 
 // Ziele der Anmeldung: erstes Zeichen im state, gilt für Discord und E-Mail
-const GOALS = { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i', watch: 'w', websites: 's', konto: 'c' };
+const GOALS = { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i', watch: 'w', websites: 's', konto: 'c', stimme: 't' };
 /** Cookies nach der Anmeldung. Formulare und eigene Seiten bekommen eine Sitzung, die das Panel nicht öffnet. */
 const grant = (goal, id, k) => goal === 'e' ? cookie(C.beta, newSession(`beta:${id}`, Date.now(), 7, k), 30 * 86_400)
-  : 'advnqiws'.includes(goal) ? cookie(C.apply, newSession(`apply:${id}`, Date.now(), 7, k), 86_400)
+  : 'advnqiwst'.includes(goal) ? cookie(C.apply, newSession(`apply:${id}`, Date.now(), 7, k), 86_400)
   : cookie(C.session, newSession(id, Date.now(), 7, k), 7 * 86_400);
 
 // ---------- Antworten ----------
@@ -134,7 +135,7 @@ const FILES = {
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/leiste.css': 'web/leiste.css', '/leiste.js': 'web/leiste.js', '/anmelden.js': 'web/anmelden.js', '/anmelden.css': 'web/anmelden.css', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', '/panel/ai': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
-  '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/team.png': 'assets/headers/team.png',
+  '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/stimme': 'web/stimme.html', '/stimme.js': 'web/stimme.js', '/stimme.css': 'web/stimme.css', '/team.png': 'assets/headers/team.png',
   '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/support': 'web/support.html', '/nda': 'web/nda.html', '/nda.js': 'web/nda.js', '/ai.js': 'web/ai.js', '/ai.css': 'web/ai.css', '/meet.js': 'web/meet.js', '/meet.css': 'web/meet.css', '/meet-worklet.js': 'web/meet-worklet.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/partner': 'web/partner.html', '/websites': 'web/websites.html', '/websites.css': 'web/websites.css', '/websites.js': 'web/websites.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/figtree.woff2': 'assets/fonts/figtree.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
@@ -340,6 +341,23 @@ async function teamDataApi(req, res, guild) {
   const err = saveTeamData(member, await jsonBody(req));
   if (!err) syncNick(member).catch(console.error);
   return err ? send(res, 400, { error: err }) : send(res, 200, { ok: true });
+}
+
+/** Eigene Stimme aufnehmen (Seite /stimme). Die Aufnahme kommt als Rohdaten, die Kopfzeile mit der Zustimmung verhindert auch Anfragen von fremden Seiten. */
+async function stimmeAnfrage(req, res, path, guild) {
+  const member = await memberOf(req, guild);
+  if (!member) return send(res, 401, { error: 'Bitte melde dich mit Discord an.' });
+  let body = null;
+  if (req.method === 'POST') {
+    if (limited(`stimme:${member.id}`, 20, 600_000)) return send(res, 429, { error: 'Das waren viele Versuche. Bitte warte ein paar Minuten.' });
+    if (path === '/probe') { if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' }); body = await jsonBody(req, 2000); }
+    else if (!req.headers['x-zustimmung']) return send(res, 400, { error: 'Bitte stimme zuerst zu.' });
+    else body = await rawBody(req, MAX_AUFNAHME);
+  }
+  const [code, out] = await stimmeApi(member, req.method, path, body, req.headers['x-zustimmung']);
+  if (!Buffer.isBuffer(out)) return send(res, code, out);
+  res.writeHead(code, { ...HEADERS, 'Content-Type': 'audio/mpeg', 'Content-Length': out.length, 'Cache-Control': 'no-store' });
+  res.end(out);
 }
 
 async function applyApi(req, res, path, guild) {
@@ -661,7 +679,7 @@ export async function handle(req, res, client, guild) {
     return res.end(commandsHtml(guild));
   }
 
-  const homes = { a: '/bewerben', d: '/teamdaten', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', c: '/konto', s: websitesHost ? '/' : '/websites', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' };
+  const homes = { a: '/bewerben', d: '/teamdaten', t: '/stimme', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', c: '/konto', s: websitesHost ? '/' : '/websites', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' };
   // Anmeldung mit E-Mail, Passwort und Code (src/konten.js), auf jeder Adresse. Nur fürs Team: Das Konto gehört zu einer Discord-ID mit Team-Rolle.
   if (req.method === 'GET' && path === '/auth/email') return file(res, 'web/anmelden.html');
   if (req.method === 'GET' && path === '/konto') return file(res, 'web/anmelden.html');
@@ -897,6 +915,7 @@ export async function handle(req, res, client, guild) {
   }
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
   if (path === '/api/teamdata') return teamDataApi(req, res, guild);
+  if (path === '/api/stimme' || path === '/api/stimme/probe') return stimmeAnfrage(req, res, path.slice(11), guild);
   if (path === '/api/beta') { // Beta-Portal: eigene Sitzung, Rolle wird bei jeder Anfrage neu geprüft
     const bs = readSession(cookies(req)[C.beta]);
     const tester = bs?.id?.startsWith('beta:') && (await guild.members.fetch(bs.id.slice(5)).catch(() => null));

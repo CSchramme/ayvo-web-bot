@@ -9,5 +9,6 @@ desktop/*
 *.zip
 serverpanel
 sites
+stimme
 payment/*
 !payment/package-lock.json

@@ -22,6 +22,7 @@ import { onVoiceTime, startVoiceTime } from './voicetime.js';
 import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
+import { aufraeumen } from './stimmen.js';
 import { onAutoMod, onHoneypot, onJoinRaid, onSpam, onTeamPing, warnCommand } from './automod.js';
 import { onCount, quickLinks, tbCommand, websiteCommand } from './extras.js';
 import { checkTrainees } from './trainees.js';
@@ -90,6 +91,7 @@ client.once(Events.ClientReady, async () => {
   finishDue(client).catch(console.error); // Giveaways, die während eines Neustarts abgelaufen sind
   setInterval(() => finishDue(client).catch(console.error), 30_000);
   setInterval(() => sweepTickets(client).catch(console.error), 30_000); // fertige Tickets löschen
+  aufraeumen(); setInterval(aufraeumen, 600_000); // zurückgezogene Stimmen, falls der Sprachdienst beim Löschen nicht lief
   startActivity(guild); // Aktivitäts-Check fürs Team, Termin über /aktivcheck
   startWeb(client);
   startSecurityScan(guild); // eigene Pakete, Websites und Rechte prüfen, Neues in #security-news
