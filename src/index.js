@@ -11,7 +11,7 @@ import { goodbye, welcome } from './members.js';
 import { manageSuggestion, onSuggestion, setSuggestionStatus, suggestionToTask, voteSuggestion } from './suggestions.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
 import { openTeamForm, submitTeamForm } from './teamform.js';
-import { backfillDots, blockMessage, claimTicket, closeCommand, closeTicket, createTicket, humanTicket, keepTicket, mayWrite, noteActivity, onTicketActivity, openTicket, ticketCommand } from './tickets.js';
+import { backfillDots, blockMessage, claimTicket, closeCommand, closeTicket, createTicket, humanTicket, keepTicket, mayWrite, noteActivity, onTicketActivity, openTicket, sweepTickets, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, keepUnmuted, onVoiceState, resumeVoice } from './voice.js';
 import { protokollCommand } from './protokoll.js';
@@ -33,7 +33,7 @@ import { securityCommand, startSecurityScan } from './secscan.js';
 import { startStatusTrigger } from './statusmessung.js';
 import { betaAutocomplete, betaButton, betaCommand, submitBeta } from './beta.js';
 import { finishDue, giveawayAutocomplete, giveawayCommand, giveawayJoin } from './giveaway.js';
-import { officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
+import { officeCommand, officeDecide, officePick, officeVoice, refreshPeoplePanels } from './office.js';
 import { levelCommand, onMessage as levelMessage } from './levels.js';
 import { complaintButton, complaintModal, replyComplaint, submitComplaint } from './complaints.js';
 import { devTaskButton, devTaskCommand, submitDevTask } from './devtask.js';
@@ -89,6 +89,7 @@ client.once(Events.ClientReady, async () => {
   }, 10 * 60_000);
   finishDue(client).catch(console.error); // Giveaways, die während eines Neustarts abgelaufen sind
   setInterval(() => finishDue(client).catch(console.error), 30_000);
+  setInterval(() => sweepTickets(client).catch(console.error), 30_000); // fertige Tickets löschen
   startActivity(guild); // Aktivitäts-Check fürs Team, Termin über /aktivcheck
   startWeb(client);
   startSecurityScan(guild); // eigene Pakete, Websites und Rechte prüfen, Neues in #security-news
@@ -110,6 +111,7 @@ client.on(Events.GuildMemberAdd, (m) => { if (m.guild.id === GUILD_ID) { onJoinR
 client.on(Events.GuildMemberRemove, (m) => {
   if (m.guild.id !== GUILD_ID) return;
   dropTeamData(m.id);
+  refreshPeoplePanels(m.guild); // Büro und Listen
   goodbye(m).catch(console.error);
   // Rollen kennt der Bot nur, wenn das Mitglied im Cache war (Server Members Intent)
   if (!m.user.bot) announceLeave(m.guild, m, teamRolesOf(m).map((k) => m.guild.roles.cache.get(state.roles[k])?.name).filter(Boolean)).catch(console.error);
@@ -307,6 +309,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'tb') return await tbCommand(i);
       if (i.commandName === 'protokoll') return await protokollCommand(i);
       if (i.commandName === 'demozugang') return await demoCommand(i);
+      if (i.commandName === 'büro') return await officeCommand(i);
       if (i.commandName === 'meeting') return await meetCommand(i);
       if (i.commandName === 'website') return await websiteCommand(i);
       if (['claim', 'unclaim', 'call', 'zuweisen', 'add'].includes(i.commandName)) return await ticketCommand(i);

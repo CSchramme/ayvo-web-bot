@@ -1,6 +1,6 @@
 // Alle Texte der Panels. Nach Änderungen /setup erneut ausführen: die Panels werden aktualisiert.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { APPLY_EVERYONE, APPLY_REQUIREMENTS, CONTACTS, DUTIES, GUILD_ID, LINKS, ROLES, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
+import { APPLY_EVERYONE, APPLY_REQUIREMENTS, ASK_NEXT, CONTACTS, DUTIES, GUILD_ID, LINKS, ROLES, TEAMS, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
 import { minutes } from './automod.js';
 import { button, card, em, state, webUrl } from './ui.js';
 
@@ -110,6 +110,27 @@ export function dutiesPanel(guild) {
   const fits = (sections) => sections.join('').length + (footer?.length ?? 0) + 3 <= 4000;
   const sections = [25, 10, 5, 3, 2, 1, 0].map(build).find(fits) ?? build(0);
   return card({ sections, footer });
+}
+
+/** #team-liste, zweite Karte: wer wen fragt. Jede Person im Team steht bei ihrer Leitung, wer höher steht, nur weiter unten. */
+export function askPanel(guild) {
+  const people = (keys) => [...new Set(keys.flatMap((k) => [...(guild.roles.cache.get(state.roles[k])?.members.values() ?? [])].filter((m) => !m.user.bot).map((m) => m.id)))];
+  const [leads, top] = ASK_NEXT, bosses = people(top[2]), above = [...bosses, ...people(top[1])];
+  const build = (max) => {
+    const names = (ids) => (!ids.length ? 'noch niemand' : !max ? `${ids.length} ${ids.length === 1 ? 'Person' : 'Personen'}`
+      : ids.slice(0, max).map((id) => `<@${id}>`).join(', ') + (ids.length > max ? ` und ${ids.length - max} weitere` : ''));
+    const block = (title, from, to, higher, nobody) => {
+      const chiefs = people(to);
+      return `### ${title}\n**Leitung:** ${chiefs.length ? names(chiefs) : nobody}\n**Fragen dort:** ${names(people(from).filter((id) => !chiefs.includes(id) && !higher.includes(id)))}`;
+    };
+    return [
+      `## ${em('community')} Wer fragt wen?\nHast du eine Frage, geh zuerst zu deiner Leitung. Ist sie nicht da, frag das Management.`,
+      TEAMS.map((t) => block(DUTIES.find(([, list]) => list.some(([k]) => k === t.roles[0]))[0], t.roles, [t.lead], above, 'gerade frei, bitte das Management fragen')).join('\n'),
+      [block(...leads, above, 'gerade frei, bitte die Gründer fragen'), block(...top, bosses, 'gerade frei')].join('\n'),
+    ];
+  };
+  const sections = [25, 10, 5, 3, 2, 1, 0].map(build).find((x) => x.join('').length <= 3950) ?? build(0); // Discord: höchstens 4000 Zeichen
+  return card({ sections });
 }
 
 export function teamInfoPanel() {

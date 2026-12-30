@@ -7,7 +7,7 @@ import {
 import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
 import { refreshSuggestions } from './suggestions.js';
 import { lawPanels } from './teamgesetz.js';
-import { dutiesPanel, faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, teamLinksPanel, welcomePanel } from './content.js';
+import { askPanel, dutiesPanel, faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, teamLinksPanel, welcomePanel } from './content.js';
 import { ensureAutoMod } from './automod.js';
 import { receptionPanel, syncOffices } from './office.js';
 import { checkAi } from './triage.js';
@@ -272,6 +272,7 @@ export async function runSetup(guild, { wipe = false } = {}) {
     delete state.messages.duties;
   }
   await upsert(get('teamList'), 'teamList', dutiesPanel(guild));
+  await upsert(get('teamList'), 'askList', askPanel(guild));
   await upsert(get('teamInfo'), 'teamInfo', teamInfoPanel());
   const law = lawPanels();
   for (const [n, panel] of law.entries()) await upsert(get('teamLaw'), `teamLaw${n}`, panel);

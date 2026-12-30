@@ -7,7 +7,7 @@ import { mailClosed, mailReply } from './websupport.js';
 import { APPLY_PING, CALLS, DEV_ROLES, DEV_TICKET_TYPES, STAFF, TICKET_PING, TICKET_TYPES } from './config.js';
 import { withEmojis } from './posts.js';
 import { awayNow } from './away.js';
-import { allMessages, transcriptHtml, transcriptName } from './transcript.js';
+import { allMessages, saveMessages, transcriptHtml, transcriptName } from './transcript.js';
 import { text } from './messages.js';
 import { aiReady, noteTeamReply, triageTicket } from './triage.js';
 import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
@@ -56,10 +56,11 @@ const threadOf = (client, id) => client.channels.fetch(id).catch(() => null);
 /** Darf dieses Ticket führen: das Support-Team, bei Beta-Gesprächen auch die zuständige Person (sie muss nicht im Support sein). */
 const runs = (m, t) => isStaff(m) || (t.type === 'beta' && t.claimedBy === m.id);
 /**
- * Darf in diesem Ticket schreiben: wer es eröffnet hat, wer es übernommen hat, wer dazugeholt wurde (/add, /call) und Administratoren immer.
+ * Darf in diesem Ticket schreiben: wer es eröffnet hat, wer es übernommen hat, wer dazugeholt wurde (/add, /call).
+ * Administratoren und das Management (Server verwalten) immer.
  * Ohne t.added (Tickets von früher, bis backfillDots sie nachgetragen hat) dürfen alle.
  */
-export const mayWrite = (t, m) => !t.added || [t.user, t.claimedBy, ...t.added].includes(m.id) || m.permissions.has(PermissionFlagsBits.Administrator);
+export const mayWrite = (t, m) => !t.added || [t.user, t.claimedBy, ...t.added].includes(m.id) || m.permissions.has(PermissionFlagsBits.ManageGuild); // Administrator zählt hier mit
 const noteAdded = (t, ids) => { t.added = [...new Set([...(t.added ?? []), ...ids])]; save(); };
 export const writeHint = (t) => (t.type === 'beta' ? 'In diesem Gespräch schreibt nur, wer die Bewerbung betreut.'
   : t.claimedBy ? `Hier schreibt nur, wer das Ticket hat. ${t.claimedByName} kann dich mit /add dazuholen.`
@@ -427,10 +428,41 @@ export async function callRole(client, id, member, key) {
   return null;
 }
 
+// ---------- Fertige Tickets: kurz nach dem Schließen löscht der Bot den Thread, der Verlauf bleibt im Panel und als Transkript ----------
+const DELETE_AFTER = 5 * 60_000; // so lange kann man die Abschlussnachricht noch lesen
+/** Antwort auf eine Bewerbung in einem schon geschlossenen Ticket: erst einen Tag später löschen. */
+export function keepClosed(id) {
+  const t = state.tickets[id];
+  if (t?.deleteAt) { t.deleteAt = Date.now() + 24 * 60 * 60_000; save(); }
+}
+// Bewerbung noch offen: Die Entscheidung kommt in diesen Thread, also bleibt er bis dahin
+const waits = (id, t) => t.type === 'apply' && Object.values(state.applications ?? {}).some((a) => a.thread === id && a.status === 'offen');
+let sweeping = false;
+/** Fällige Threads löschen. Erst wenn der Verlauf gesichert ist, sonst bleibt der Thread und der nächste Versuch kommt in 10 Minuten. */
+export async function sweepTickets(client) {
+  if (sweeping) return;
+  sweeping = true;
+  try {
+    for (const [id, t] of Object.entries(state.tickets)) {
+      if (!t.deleteAt || t.deleteAt > Date.now() || waits(id, t)) continue;
+      try {
+        const thread = await client.channels.fetch(id);
+        saveMessages(id, await allMessages(thread));
+        await thread.delete(`Ticket ${t.num} ist fertig`);
+        delete t.deleteAt;
+      } catch (e) {
+        if (e.code === 10003) delete t.deleteAt; // Thread gibt es schon nicht mehr
+        else { t.deleteAt = Date.now() + 10 * 60_000; console.error(`[tickets] Ticket ${t.num} nicht gelöscht:`, e.message); }
+      }
+      save();
+    }
+  } finally { sweeping = false; }
+}
+
 export async function close(client, id, member, reason = null) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
-  Object.assign(t, { closedAt: Date.now(), closedBy: member.id, closedByName: member.displayName, closeReason: reason });
+  Object.assign(t, { closedAt: Date.now(), closedBy: member.id, closedByName: member.displayName, closeReason: reason, deleteAt: Date.now() + DELETE_AFTER });
   const why = reason ? `
 **Grund:** ${reason}` : '';
   save();
@@ -439,7 +471,7 @@ export async function close(client, id, member, reason = null) {
     sections: [`### ${em('schloss')} Ticket geschlossen
 Geschlossen von <@${member.id}>.${why}
 Danke, dass du dich an den Ayvo Support gewandt hast. ` +
-      `Neue Fragen? Öffne jederzeit ein neues Ticket in <#${state.channels.support}>.`],
+      `Neue Fragen? Öffne jederzeit ein neues Ticket in <#${state.channels.support}>.\n-# Der Bot löscht dieses Ticket gleich.${t.web ? '' : ' Den Verlauf bekommst du per DM.'}`],
   }));
   // Transkript vor dem Archivieren: ins Ticket-Log und per DM an den Ersteller
   const file = thread && await allMessages(thread).then((msgs) => ({ name: transcriptName(t), data: transcriptHtml(t, msgs) }))
@@ -450,7 +482,7 @@ Danke, dass du dich an den Ayvo Support gewandt hast. ` +
   log(member.guild, card({
     rows: view('Transkript ansehen'),
     sections: [`### ${em('schloss')} Ticket #${t.num} geschlossen
-von <@${member.id}> · <#${id}>${why}${file ? '' : '\n-# Kein Transkript: Der Verlauf konnte nicht gelesen werden.'}`],
+von <@${member.id}> · eröffnet von ${escapeMarkdown(t.userName ?? 'Unbekannt')}${why}${file ? '' : '\n-# Kein Transkript: Der Verlauf konnte nicht gelesen werden.'}`],
     attachments: file ? [file] : [],
   }));
   if (t.web) mailClosed(t).catch(console.error);

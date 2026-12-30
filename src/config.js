@@ -88,6 +88,11 @@ export const TEAMS = [
   { lead: 'modLead', roles: ['moderator'] },
   { lead: 'supportLead', roles: ['support', 'supportTrial'] },
 ];
+// Wen man als Nächstes fragt (Liste in #team-liste): die Teams fragen ihre Leitung (TEAMS), Leitungen das Management, das Management die Gründer.
+export const ASK_NEXT = [
+  ['Leitungen der Teams', TEAMS.map((t) => t.lead), ['management']],
+  ['Management, Discord Manager und Bot & Website', ['management', 'manager', 'botWeb'], ['founder', 'coFounder']],
+];
 // Rollen, die über Bot und Panel vergeben werden können (Mitglied kommt über die Regeln, Pings über #rollen).
 export const ASSIGNABLE = ROLES.filter((r) => !r.ping && !r.auto && !r.manual && r.key !== 'member').map((r) => r.key);
 export const STAFF = ['manager', 'botWeb', 'management', 'social', 'socialTeam', 'devLead', 'developer', 'devTrial', 'robotLead', 'robotTeam', 'securityLead', 'security', 'modLead', 'moderator', 'supportLead', 'support', 'supportTrial'];

@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-bueros-tickets-2026-12-31",
+    "title": "Team-Update: Büro-Rollen, wer fragt wen und Tickets",
+    "version": "Team-Update 31.12.2026",
+    "new": "**Büro-Rollen**: Zu jedem Büro gehört jetzt eine eigene Rolle. Wer ein Büro hat, benennt sie mit `/büro umbenennen` und gibt mit `/büro vergeben` anderen Zutritt\n**Wer fragt wen?** In #team-liste steht jetzt, wer deine Leitung ist",
+    "improved": "**Tickets**: Fertige Tickets löscht der Bot 5 Minuten nach dem Schließen. Der Verlauf bleibt im Team-Panel, Bilder und Dateien nicht\n**Management**: Kann jetzt in jedem Ticket schreiben, ohne es zu übernehmen",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-speech-hub-2026-12-30",
     "title": "Team-Update: Ayvo kann jetzt sprechen",
     "version": "Team-Update 30.12.2026",

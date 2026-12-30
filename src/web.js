@@ -37,7 +37,7 @@ import { voiceStats } from './voicetime.js';
 import { appApi, appAuth, appStatus, deviceAction, deviceList } from './appdata.js';
 import { DAV_METHODS, davHandle } from './dav.js';
 import { canDrive, desktopCode, driveOf, takeCode } from './desktop.js';
-import { allMessages, esc, plain, transcriptHtml, transcriptName } from './transcript.js';
+import { esc, plain, ticketMessages, transcriptHtml, transcriptName } from './transcript.js';
 import { draftUpdate } from './triage.js';
 import { save, state } from './ui.js';
 import { REPORT_STATUS, betaApi, betaReportsForDev } from './betaportal.js';
@@ -288,7 +288,7 @@ async function mentionable(guild, thread, t) {
 
 async function ticketDetail(client, id, me) {
   const thread = await client.channels.fetch(id).catch(() => null);
-  const msgs = thread ? await allMessages(thread) : [];
+  const msgs = await ticketMessages(thread, id);
   return {
     ...ticketView(id, state.tickets[id]),
     details: state.tickets[id].details ?? '',
@@ -297,7 +297,7 @@ async function ticketDetail(client, id, me) {
     // Zuweisen geht nur an Teammitglieder, die in den letzten 30 Minuten geschrieben haben
     active: (await activeTeam(client.guilds.cache.get(GUILD_ID), state.tickets[id])).map((m) => ({ id: m.id, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }) })),
     people: await mentionable(client.guilds.cache.get(GUILD_ID), thread, state.tickets[id]),
-    url: `https://discord.com/channels/${GUILD_ID}/${id}`,
+    url: thread ? `https://discord.com/channels/${GUILD_ID}/${id}` : null, // fertige Tickets löscht der Bot in Discord
     messages: msgs.map((m) => ({
       id: m.id,
       at: m.createdTimestamp,
@@ -411,7 +411,7 @@ async function transcriptPage(req, res, url, client, guild, id) {
     ...HEADERS, 'Content-Security-Policy': TRANSCRIPT_CSP, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
     'X-Robots-Tag': 'noindex', 'Content-Disposition': `${url.searchParams.has('download') ? 'attachment' : 'inline'}; filename="${transcriptName(t)}"`,
   });
-  res.end(transcriptHtml(t, thread ? await allMessages(thread) : []));
+  res.end(transcriptHtml(t, await ticketMessages(thread, id)));
 }
 
 // ---------- Bewerbungen im Browser: /bewerbungen (Liste) und /bewerbung/<nr> (eine, ?pdf lädt das PDF) ----------

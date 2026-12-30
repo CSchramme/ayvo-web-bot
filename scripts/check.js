@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { CALLS, CATEGORIES, DUTIES, OWNER_ID, ROLES, STAFF, TICKET_TYPES } from '../src/config.js';
 import { COMMANDS, HELP } from '../src/commands.js';
-import { dutiesPanel, faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from '../src/content.js';
+import { askPanel, dutiesPanel, faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, welcomePanel } from '../src/content.js';
 import { asset, card, em, state } from '../src/ui.js';
 import { commandsHtml, newSession, readSession, SITE_PAGES, sitePage } from '../src/web.js';
 import { ticketScope } from '../src/tickets.js';
@@ -13,12 +13,14 @@ import { mergeRole } from '../src/setup.js';
 import { explain } from '../src/sprachnetz.js';
 import { speak, speechAdmin, speechInfo } from '../src/speech.js';
 import { keepUnmuted } from '../src/voice.js';
+import { hosts, officeCommand, syncOffices } from '../src/office.js';
+import { ticketMessages, transcriptHtml } from '../src/transcript.js';
 import { LAW, lawPanels, lawSections } from '../src/teamgesetz.js';
 import { activityButton, activityCommand, activityTick, parseDays } from '../src/aktivcheck.js';
 import { submitTeamForm, teamForm } from '../src/teamform.js';
 import { canDecide, validateApplication } from '../src/apply.js';
 import { validateTeamData } from '../src/teamdata.js';
-import { PermissionFlagsBits as P } from 'discord.js';
+import { Collection, PermissionFlagsBits as P } from 'discord.js';
 import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
@@ -233,7 +235,8 @@ assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
   {
     const h = await open('general', ok), id = h.id, tk = state.tickets[id];
     h.members.cache = new Map(); h.members.fetch = async () => new Map([['bot', 1], ['91', 1]]);
-    const m = (x, admin = false) => ({ ...user, id: x, displayName: `P${x}`, user: { ...user.user, bot: false }, permissions: { has: () => admin }, guild: { ...guild, members: { fetch: async (y) => m(y) } } });
+    const m = (x, admin = false, lead = false) => ({ ...user, id: x, displayName: `P${x}`, user: { ...user.user, bot: false }, permissions: { has: (p) => admin || (lead && p === P.ManageGuild) }, guild: { ...guild, members: { fetch: async (y) => m(y) } } });
+    assert.ok(T.mayWrite(tk, m('2', false, true)), 'Management schreibt in jedem Ticket');
     const client = { user: { id: 'bot' }, channels: { fetch: async (x) => threads.get(x) ?? null } };
     assert.deepEqual([T.mayWrite(tk, m('71')), T.mayWrite(tk, m('80')), T.mayWrite(tk, m('1', true))], [true, false, true], 'offen: nur Ersteller und Administrator');
     assert.match(await T.reply(client, id, m('80'), 'Hallo'), /Übernimm das Ticket zuerst/, 'auch nicht über das Panel');
@@ -254,6 +257,27 @@ assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
     assert.ok(T.mayWrite(tk, m('82')), 'vor dem Nachtragen wird nichts gelöscht');
     await T.backfillDots(client);
     assert.ok(T.mayWrite(tk, m('91')) && !T.mayWrite(tk, m('82')) && !tk.added.includes('bot'), 'wer schon drin war, darf weiter schreiben');
+
+    // Fertige Tickets: erst Verlauf sichern, dann löschen. Ohne gesicherten Verlauf bleibt der Thread stehen
+    let gone = 0, broken = true;
+    const pic = { name: 'bild.png', url: 'https://x.test/b.png' }, author = { id: '71', bot: false, displayName: 'Anna', username: 'anna', displayAvatarURL: () => 'https://x.test/a.png' };
+    h.messages = { fetch: async () => { if (broken) throw new Error('weg'); return Object.assign(new Map([['1', { id: '1', createdTimestamp: 5, content: 'Hallo **Welt**', components: [], author, attachments: new Map([['1', pic]]), system: false }]]), { lastKey: () => '1' }); } };
+    h.delete = async () => { gone++; };
+    await T.sweepTickets(client); assert.equal(gone, 0, 'offene Tickets nie löschen');
+    Object.assign(tk, { closedAt: 1, deleteAt: Date.now() + 60_000 }); await T.sweepTickets(client); assert.equal(gone, 0, 'erst nach der Frist');
+    const errors = console.error; console.error = () => {};
+    tk.deleteAt = 1; await T.sweepTickets(client); console.error = errors;
+    assert.ok(gone === 0 && tk.deleteAt > Date.now(), 'Verlauf nicht lesbar: nicht löschen, später noch einmal');
+    broken = false; tk.deleteAt = 1; tk.type = 'apply'; (state.applications ??= {}).x71 = { thread: id, status: 'offen' };
+    await T.sweepTickets(client); assert.equal(gone, 0, 'Bewerbung noch nicht entschieden: Thread bleibt');
+    state.applications.x71.status = 'angenommen'; T.keepClosed(id); assert.ok(tk.deleteAt > Date.now() + 3_600_000);
+    tk.deleteAt = 1; await T.sweepTickets(client);
+    assert.ok(gone === 1 && !tk.deleteAt);
+    delete state.applications.x71; tk.type = 'general';
+    const kept = await ticketMessages(null, id);
+    assert.ok(kept.length === 1 && kept[0].createdTimestamp === 5 && kept[0].saved.startsWith('Hallo Welt') && kept[0].saved.includes('bild.png'));
+    assert.ok(transcriptHtml(tk, kept).includes('Hallo Welt') && transcriptHtml(tk, kept).includes('Anna'), 'Transkript auch nach dem Löschen');
+    assert.deepEqual(await ticketMessages(null, '../state'), []);
   }
 
   // Ohne KI-Schlüssel wie früher: sofort das Team
@@ -898,6 +922,64 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.equal((await go(lead, `${i.nr}/remove`, {}))[0], 200); assert.equal((await go(anna, 'list'))[1].items.length, 0);
   for (const id of ['1325861926663880769', '1227890622153883668']) assert.deepEqual([(await go(person(id), 'list'))[1].me.security, (await go(person(id), 'list'))[1].me.remove], [true, true], `Watch: ${id} darf alles`);
   state.watch = before; state.roles = roles;
+}
+
+// Wer fragt wen: jede Person steht bei ihrer Leitung, wer höher steht, nicht noch einmal unten
+{
+  const at = (k) => state.roles[k] ?? k, keys = Object.fromEntries(ROLES.map((r) => [at(r.key), r.key]));
+  const who = { founder: ['1'], management: ['2'], supportLead: ['3', '2'], support: ['3', '4', '2'], moderator: ['5'] };
+  const roles = { ...state.roles }; for (const r of ROLES) state.roles[r.key] ??= r.key;
+  const panel = (list) => askPanel({ roles: { cache: { get: (id) => ({ members: new Map((list(keys[id]) ?? []).map((x) => [x, { id: x, user: { bot: false } }])) }) } } }).components[0].toJSON().components.map((c) => c.content ?? '').join('\n');
+  const text = panel((k) => who[k]);
+  assert.match(text, /### Support\n\*\*Leitung:\*\* <@3>, <@2>\n\*\*Fragen dort:\*\* <@4>\n/);
+  assert.match(text, /### Moderation\n\*\*Leitung:\*\* gerade frei, bitte das Management fragen\n\*\*Fragen dort:\*\* <@5>/);
+  assert.match(text, /### Leitungen der Teams\n\*\*Leitung:\*\* <@2>\n\*\*Fragen dort:\*\* <@3>\n/);
+  assert.match(text, /\*\*Leitung:\*\* <@1>\n\*\*Fragen dort:\*\* <@2>$/);
+  const many = panel(() => Array.from({ length: 300 }, (_, x) => String(10n ** 18n + BigInt(x)))); assert.ok(many.length < 4000);
+  for (const k of Object.keys(state.roles)) delete state.roles[k]; Object.assign(state.roles, roles);
+}
+
+// Büros: Zugangsrolle je Büro, /büro create nur für eine Person und nur, solange sie die Rolle hat
+{
+  const keep = structuredClone({ offices: state.offices, officeBinds: state.officeBinds, roles: state.roles, channels: state.channels });
+  for (const o of [state.offices, state.officeBinds]) for (const k of Object.keys(o)) delete o[k];
+  Object.assign(state.roles, { founder: 'r-f' }); Object.assign(state.channels, { catOffice: 'cat', officeRequests: 'desk' });
+  const guild = { id: 'g' }, roles = new Collection(), channels = new Collection(), members = new Collection(); let n = 0, offline = false;
+  const ows = (list = []) => { const cache = new Collection(list.map((o) => [o.id, o])); return { cache, edit: async (x, p) => { cache.set(x.id, p); }, delete: async (id) => { cache.delete(id); } }; };
+  const role = (id, name, x = {}) => { const r = { id, name, managed: false, delete: async () => { roles.delete(id); for (const m of members.values()) m.roles.cache.delete(id); }, setName: async (v) => { r.name = v; }, get members() { return members.filter((m) => m.roles.cache.has(id)); }, ...x }; roles.set(id, r); return r; };
+  const person = (id, ...has) => { const cache = new Collection(has.map((r) => [r, 1])); const m = { id, displayName: `P${id}`, guild, user: { id, bot: false, tag: id }, permissions: { has: () => cache.has('r-lead') },
+    roles: { cache, add: async (r) => { cache.set(r.id, 1); }, remove: async (r) => { cache.delete(r.id); } } }; members.set(id, m); return m; };
+  Object.assign(guild, {
+    roles: { cache: roles, create: async ({ name }) => role(`neu${++n}`, name) },
+    members: { cache: members, fetch: async ({ user }) => { if (offline) throw Object.assign(new Error('x'), { code: 500 }); const m = members.get(user) ?? all[user]; if (!m) throw Object.assign(new Error('x'), { code: 10007 }); return m; } },
+    channels: { cache: channels, create: async ({ name, permissionOverwrites }) => { const c = { id: `raum${++n}`, name, permissionOverwrites: ows(permissionOverwrites), setName: async (v) => { c.name = v; }, delete: async () => { channels.delete(c.id); } }; channels.set(c.id, c); return c; } },
+  });
+  channels.set('cat', { id: 'cat', permissionOverwrites: ows() }); channels.set('desk', { id: 'desk', permissionOverwrites: ows() });
+  role('g', '@everyone'); role('r-f', 'Founder'); role('r-sup', 'Support'); role('r-lead', 'Leitung');
+  const boss = person('1', 'r-f'), lead = person('2', 'r-lead'), tom = person('3', 'r-sup'), eva = person('4', 'r-sup'), all = { 1: boss, 2: lead, 3: tom, 4: eva };
+  const run = async (by, sub, o = {}) => { let out; await officeCommand({ guild, member: by, user: by.user, deferReply: async () => {}, editReply: async (x) => { out = x.content; },
+    options: { getSubcommand: () => sub, getMember: () => o.user, getUser: () => o.user?.user, getRole: () => o.role, getString: () => o.name } }); return out; };
+  state.offices['1'] = {}; await Promise.all([syncOffices(guild), syncOffices(guild)]);
+  assert.ok(channels.size === 3 && roles.size === 5, 'zwei Läufe gleichzeitig legen nichts doppelt an');
+  assert.match(await run(tom, 'create', { user: tom, role: roles.get('r-sup') }), /können nur/);
+  assert.match(await run(tom, 'umbenennen', { name: 'x' }), /kein eigenes Büro/);
+  assert.match(await run(lead, 'create', { user: tom, role: roles.get('g') }), /geht nicht/);
+  assert.match(await run(lead, 'create', { user: tom, role: roles.get('r-sup') }), /hat jetzt das Büro/);
+  assert.deepEqual(hosts(guild).map((h) => h.member.id), ['1', '3'], 'nur die eine Person, nicht alle mit der Rolle');
+  const o = state.offices['3'], room = channels.get(o.channel);
+  assert.ok(room.permissionOverwrites.cache.get(o.role).allow.includes('Connect') && room.permissionOverwrites.cache.get('g').deny.includes('Connect') && channels.get('desk').permissionOverwrites.cache.has('3'));
+  assert.match(await run(tom, 'umbenennen', { name: 'Founder' }), /So heißt schon/); assert.match(await run(tom, 'umbenennen', { name: 'Foun\u200bder' }), /So heißt schon/);
+  await run(tom, 'umbenennen', { name: 'Toms Runde' }); await run(tom, 'vergeben', { user: eva });
+  await syncOffices(guild);
+  assert.ok(roles.get(o.role).name === 'Toms Runde' && eva.roles.cache.has(o.role), 'der eigene Name bleibt');
+  assert.equal(hosts(guild).length, 2, 'die Zugangsrolle gibt kein eigenes Büro');
+  await run(tom, 'entziehen', { user: eva }); assert.ok(!eva.roles.cache.has(o.role));
+  members.delete('3'); offline = true; await syncOffices(guild); assert.ok(channels.has(o.channel), 'Discord antwortet nicht: nichts löschen');
+  offline = false; await syncOffices(guild); assert.ok(channels.has(o.channel), 'nur nicht im Zwischenspeicher: Büro bleibt');
+  members.set('3', tom); tom.roles.cache.delete('r-sup'); await syncOffices(guild);
+  assert.ok(!channels.has(o.channel) && !roles.has(o.role) && !state.offices['3'] && !channels.get('desk').permissionOverwrites.cache.has('3'), 'Rolle weg: Büro und Zugangsrolle weg');
+  tom.roles.cache.set('r-sup', 1); await syncOffices(guild); assert.ok(state.offices['3'], 'Rolle wieder da: Büro wieder da');
+  for (const [k, v] of Object.entries(keep)) { for (const x of Object.keys(state[k])) delete state[k][x]; Object.assign(state[k], v); }
 }
 
 // Zuständigkeiten: passt auch mit sehr vielen Leuten je Rolle in eine Discord-Nachricht (4000 Zeichen)

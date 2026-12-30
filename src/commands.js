@@ -90,6 +90,20 @@ export const COMMANDS = [
   new SlashCommandBuilder().setName('wieder-da').setDescription('Abmeldung beenden: du bekommst wieder Tickets zugeteilt').setContexts(InteractionContextType.Guild),
   new SlashCommandBuilder().setName('woran').setDescription('Eintragen, woran du gerade arbeitest, oder sehen, wer woran arbeitet').setContexts(InteractionContextType.Guild)
     .addStringOption((o) => o.setName('was').setDescription('Leer lassen für die Übersicht').setMaxLength(100)),
+  // Büros (prüft src/office.js): create und delete für die Leitung, der Rest für Leute mit eigenem Büro
+  new SlashCommandBuilder().setName('büro').setDescription('Dein Büro: wer hinein darf. Für die Leitung: Büros anlegen').setContexts(InteractionContextType.Guild)
+    .addSubcommand((s) => s.setName('create').setDescription('Leitung: einer Person ein Büro geben, solange sie eine bestimmte Rolle hat')
+      .addUserOption((o) => o.setName('user').setDescription('Wer bekommt das Büro?').setRequired(true))
+      .addRoleOption((o) => o.setName('rolle').setDescription('Verliert die Person diese Rolle, ist auch das Büro weg').setRequired(true)))
+    .addSubcommand((s) => s.setName('delete').setDescription('Leitung: ein mit create angelegtes Büro wieder entfernen')
+      .addUserOption((o) => o.setName('user').setDescription('Wessen Büro?').setRequired(true)))
+    .addSubcommand((s) => s.setName('umbenennen').setDescription('Die Zugangsrolle deines Büros umbenennen')
+      .addStringOption((o) => o.setName('name').setDescription('Neuer Name der Rolle').setRequired(true).setMinLength(2).setMaxLength(60)))
+    .addSubcommand((s) => s.setName('vergeben').setDescription('Jemandem Zutritt zu deinem Büro geben')
+      .addUserOption((o) => o.setName('user').setDescription('Wer darf hinein?').setRequired(true)))
+    .addSubcommand((s) => s.setName('entziehen').setDescription('Jemandem den Zutritt zu deinem Büro nehmen')
+      .addUserOption((o) => o.setName('user').setDescription('Wer soll nicht mehr hinein?').setRequired(true)))
+    .addSubcommand((s) => s.setName('zugang').setDescription('Zeigen, wer in dein Büro darf')),
   // Meetings im Browser mit Discord-Kanal (Team; prüft src/meet.js)
   new SlashCommandBuilder().setName('meeting').setDescription('Meeting starten: Link für den Browser und ein Discord-Sprachkanal, beide hören sich').setContexts(InteractionContextType.Guild)
     .addSubcommand((s) => s.setName('start').setDescription('Neues Meeting starten und den Link hier posten')
@@ -148,7 +162,7 @@ export const HELP = [
   ['Tickets', 'Support-Team, Moderation, Leitungen', 'Nur im Ticket-Thread', {
     claim: 'Du übernimmst das Ticket und kannst ab dann darin schreiben. Die Person sieht, wer sich kümmert, das Team sieht im Panel, dass es vergeben ist.',
     unclaim: 'Gibt das Ticket wieder frei, zum Beispiel wenn du Schluss machst oder jemand anderes besser passt.',
-    close: 'Schließt das Ticket sofort. Die Person bekommt das Transkript per DM, das Team im Ticket-Log. Auch die Person selbst kann /close nutzen.',
+    close: 'Schließt das Ticket sofort, nach 5 Minuten löscht der Bot es. Die Person bekommt das Transkript per DM, das Team im Ticket-Log. Auch die Person selbst kann /close nutzen.',
     'close-request': 'Fragt die Person mit Erwähnung, ob ihr Anliegen erledigt ist. Sie klickt „Ja, schließen“ oder „Nein, offen lassen“.',
     zuweisen: 'Gibt das Ticket an ein Teammitglied, das in den letzten 30 Minuten etwas geschrieben hat (Discord oder Team-Panel). Die Person wird erwähnt und dem Thread hinzugefügt. Neue Tickets weist der Bot selbst zu: an die aktive Person mit den wenigsten offenen Tickets.',
     add: 'Holt jemanden zusätzlich ins Ticket, zum Beispiel einen Freund der Person oder jemanden aus dem Team. Die Person wird erwähnt und kann ab dann mitlesen und mitschreiben. Dazuholen kann nur, wer selbst im Ticket schreiben darf.',
@@ -184,6 +198,9 @@ export const HELP = [
   }],
   ['Sicherheit', 'Cyber Security und die Gründer', 'In jedem Kanal, die Antwort siehst nur du', {
     sicherheit: 'pruefen: Prüft sofort Pakete, Websites, Einstellungen und Discord-Rechte. Das passiert auch von selbst alle 6 Stunden, Neues und Behobenes steht dann in #security-news. offen: Zeigt alle Funde, die noch offen sind.',
+  }],
+  ['Büro', 'Alle mit eigenem Büro. create und delete: Gründer, Discord Manager, Management', 'In jedem Kanal, die Antwort siehst nur du', {
+    'büro': 'Zu jedem Büro gehört eine Zugangsrolle, wer sie hat, kommt jederzeit hinein. umbenennen: Gibt der Rolle einen eigenen Namen. vergeben und entziehen: Gibt jemandem den Zutritt oder nimmt ihn. zugang: Zeigt, wer hinein darf. create: Gibt einer einzelnen Person ein Büro, solange sie die gewählte Rolle hat. Andere mit dieser Rolle bekommen keins. delete: Entfernt so ein Büro wieder.',
   }],
   ['Meetings', 'Team', 'In jedem Kanal, die Nachricht erscheint dort', {
     meeting: 'start: Legt ein Meeting an und postet den Link. Der Browser-Link (meet.ayvo-home.eu) funktioniert für alle, auch ohne Discord und ohne Team. Dazu gibt es einen Discord-Sprachkanal, beide Seiten hören sich (nur Ton, Video gibt es im Browser). Wer im Discord-Kanal ist, kann nicht zusätzlich im Browser sein und umgekehrt. ende: beendet deine Meetings und löscht den Kanal. Leere Meetings enden nach 15 Minuten von selbst.',

@@ -5,7 +5,7 @@ import { contactEmail, setContactEmail } from './legal.js';
 import { market, publicKey, shop } from './panellink.js';
 import * as texts from './seitentexte.js';
 import { close, reply } from './tickets.js';
-import { allMessages, plain } from './transcript.js';
+import { plain, ticketMessages } from './transcript.js';
 import { save, state } from './ui.js';
 import { canVault } from './vault.js';
 import * as waitlist from './warteliste.js';
@@ -97,7 +97,7 @@ async function supportApi(method, id, action, b, me, client) {
     log(me, 'support', `Anfrage #${t.num} ${action === 'reply' ? 'beantwortet' : 'geschlossen'}`);
   }
   const thread = await client.channels.fetch(id).catch(() => null);
-  const msgs = thread ? await allMessages(thread, 300) : [];
+  const msgs = await ticketMessages(thread, id, 300);
   return [200, { ...ticketRow([id, t]), details: t.details ?? '', messages: msgs.map((m) => ({ at: m.createdTimestamp, name: m.member?.displayName ?? m.author.displayName ?? m.author.username, bot: m.author.bot, text: plain(m) })).filter((m) => m.text) }];
 }
 

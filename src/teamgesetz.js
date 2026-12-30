@@ -54,12 +54,16 @@ export const LAW = () => [
         'es mit `/claim` übernommen oder zugewiesen bekommen hat oder',
         'mit `/add` oder `/call` dazugeholt wurde.',
       ]],
-      'Administratoren dürfen in jedem Ticket schreiben.',
+      'Administratoren und das Management dürfen in jedem Ticket schreiben.',
       'Nachrichten anderer Personen löscht der Bot.',
     ]],
     ['Übernahme', [
       'Wer ein Ticket übernimmt, kümmert sich darum, bis es erledigt ist.',
       'Wer das nicht mehr kann, gibt es mit `/unclaim` frei oder mit `/zuweisen` weiter.',
+    ]],
+    ['Abschluss', [
+      'Ist ein Ticket erledigt, wird es geschlossen. Der Bot löscht es kurz danach in Discord.',
+      'Der Verlauf bleibt im Team-Panel und als Transkript lesbar. Bilder und Dateien daraus vorher sichern, wenn sie noch gebraucht werden.',
     ]],
   ]],
   ['Anwesenheit', [

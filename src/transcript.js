@@ -1,12 +1,14 @@
 // Ticket-Verlauf: Text aus Discord-Nachrichten holen und als eigenständige HTML-Datei (Transkript) bauen.
-import { cleanContent } from 'discord.js';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Collection, cleanContent } from 'discord.js';
 import { TICKET_TYPES } from './config.js';
 
 // Discord-Markup als reinen Text aufbereiten (Panel setzt ihn nur als Text, das Transkript escaped ihn).
 // Eigene Emojis bleiben als <:name:id> stehen, Panel und Transkript zeigen sie als Bild.
 const texts = (components = []) => components.flatMap((c) => [c.content, ...texts(c.components)]).filter(Boolean);
 // cleanContent würde Emojis zu :name: machen, darum nur die Stücke dazwischen säubern
-export const plain = (m) => [m.content, ...texts(m.components)].filter(Boolean).join('\n\n')
+export const plain = (m) => m.saved ?? [m.content, ...texts(m.components)].filter(Boolean).join('\n\n')
   .split(/(<a?:\w+:\d+>)/).map((part, i) => (i % 2 ? part : cleanContent(part, m.channel))).join('')
   .replace(/<@[!&]?\d+>/g, '@Nutzer')
   .replace(/<t:(\d+)(:\w)?>/g, (_, s) => new Date(s * 1000).toLocaleString('de-DE'))
@@ -25,6 +27,31 @@ export async function allMessages(thread, max = 5000) {
     before = batch.lastKey();
   }
   return out.reverse().filter((m) => !m.system);
+}
+
+// ---------- Verlauf gelöschter Tickets: data/transkripte/<Ticket-ID>.json ----------
+const DIR = new URL('../data/transkripte/', import.meta.url);
+const fileOf = (id) => new URL(`${String(id).replace(/\D/g, '')}.json`, DIR);
+/** Verlauf sichern, bevor der Thread gelöscht wird. Anhänge löscht Discord mit, darum bleibt nur ihr Name im Text. */
+export function saveMessages(id, msgs) {
+  const list = msgs.map((m) => ({
+    id: m.id, at: m.createdTimestamp, name: m.member?.displayName ?? m.author.displayName ?? m.author.username, bot: !!m.author.bot, avatar: m.author.displayAvatarURL({ size: 64 }),
+    text: [plain(m), ...[...m.attachments.values()].map((a) => `(Anhang „${a.name}“ wurde mit dem Ticket gelöscht)`)].filter(Boolean).join('\n'),
+  }));
+  mkdirSync(DIR, { recursive: true });
+  const file = fileURLToPath(fileOf(id));
+  writeFileSync(`${file}.part`, JSON.stringify(list));
+  renameSync(`${file}.part`, file); // erst ganz geschrieben zählt
+}
+/** Nachrichten eines Tickets: aus dem Thread oder, wenn er gelöscht ist, aus dem gesicherten Verlauf (gleicher Aufbau wie bei Discord). */
+export async function ticketMessages(thread, id, max) {
+  if (thread) return allMessages(thread, max);
+  let list;
+  try { list = JSON.parse(readFileSync(fileOf(id), 'utf8')); } catch { return []; }
+  return list.map((m) => ({
+    id: m.id, createdTimestamp: m.at, saved: m.text, attachments: new Collection(),
+    member: { displayName: m.name }, author: { bot: m.bot, displayName: m.name, username: m.name, displayAvatarURL: () => m.avatar },
+  }));
 }
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

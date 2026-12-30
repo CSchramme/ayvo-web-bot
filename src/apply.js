@@ -7,7 +7,7 @@ import { triageTicket } from './triage.js';
 import { applicationPdf } from './pdf.js';
 import { announceTeam, setTeamRole } from './team.js';
 import { seedTeamData } from './teamdata.js';
-import { openThread, openTicketFor } from './tickets.js';
+import { keepClosed, openThread, openTicketFor } from './tickets.js';
 import { button, card, em, save, state, webUrl } from './ui.js';
 
 // userId -> { at, num, status, thread } und bis zur Entscheidung { name, age, position, hours } für die Teamdaten.
@@ -176,6 +176,8 @@ export async function decideApplication(i, accept, userId) {
         `Du kannst dich in ${APPLY_COOLDOWN_DAYS} Tagen erneut bewerben.`,
     allowedMentions: { users: [userId] },
   }).catch(console.error);
+
+  keepClosed(a.thread); // schon geschlossen: einen Tag stehen lassen, damit die Person die Antwort noch liest
 
   // Buttons an der Bewerbung durch das Ergebnis ersetzen (PDF bleibt erhalten)
   const result = `${em(accept ? 'erfolg' : 'fehler')} **${accept ? 'Angenommen' : 'Abgelehnt'}** von <@${i.user.id}> am <t:${Math.floor(Date.now() / 1000)}:D>`;

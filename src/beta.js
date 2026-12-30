@@ -8,7 +8,7 @@ import { APPLY_COOLDOWN_DAYS, TEAMS } from './config.js';
 import { signedNda } from './nda.js';
 import { isTeam } from './teamdata.js';
 import { betaThread, close, moveBetaThread, openBetaThread, reply } from './tickets.js';
-import { allMessages, plain } from './transcript.js';
+import { plain, ticketMessages } from './transcript.js';
 import { button, card, em, ephemeral, save, state, webUrl } from './ui.js';
 
 const BETA_LEADS = ['botWeb', ...TEAMS.map((t) => t.lead)];
@@ -380,8 +380,8 @@ async function betaChat(guild, userId) {
   const id = state.betaApps[userId]?.thread, t = id && state.tickets[id];
   if (!t) return { userId, open: false, url: null, messages: [] };
   const thread = await guild.client.channels.fetch(id).catch(() => null);
-  return { userId, open: !t.closedAt && !!thread, url: `https://discord.com/channels/${guild.id}/${id}`,
-    messages: (thread ? await allMessages(thread) : []).map((m) => ({ id: m.id, at: m.createdTimestamp, text: plain(m),
+  return { userId, open: !t.closedAt && !!thread, url: thread ? `https://discord.com/channels/${guild.id}/${id}` : null,
+    messages: (await ticketMessages(thread, id)).map((m) => ({ id: m.id, at: m.createdTimestamp, text: plain(m),
       author: { name: m.member?.displayName ?? m.author.displayName, avatar: m.author.displayAvatarURL({ size: 64 }), bot: m.author.bot },
       attachments: m.attachments.map((a) => ({ name: a.name, url: a.url, image: !!a.contentType?.startsWith('image/') })) })) };
 }
