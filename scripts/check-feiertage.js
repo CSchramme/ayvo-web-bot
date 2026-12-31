@@ -30,12 +30,14 @@ assert.match(text(post.n[0]), /Frohes neues Jahr 2027!/); assert.match(text(post
 delete state.feiertage; await faellig(guild, null0 + 6 * STD); assert.deepEqual(zahl(), [1, 1], 'nach sechs Stunden wird nichts mehr nachgeholt');
 console.log = log; console.error = err;
 
-for (const [key, f] of Object.entries(FEIERTAGE)) for (const art of ['alle', 'team']) {
+const offen = Object.entries(FEIERTAGE).flatMap(([key, f]) => ['alle', 'team'].map((art) => [key, f, art]));
+await Promise.all(Array.from({ length: 4 }, async () => { for (let o; (o = offen.shift());) {
+  const [key, f, art] = o;
   const [zeilen, unter] = f[art].bild(2027), p = await gruss(key, art, 2027), t = text(p);
   assert.ok(zeilen.length <= 3 && [...zeilen, unter].every((z) => lesbar(z) === z), `${key}/${art}: die Schrift kennt alle Zeichen`);
   assert.ok(breite(unter, 30) <= 560, `${key}/${art}: kleine Zeile bleibt links`);
-  assert.equal(p.files.length, 1); assert.ok(p.files[0].attachment.length > 5000 && p.files[0].attachment.length < 1_000_000); assert.ok(t.includes(`attachment://${p.files[0].name}`));
+  assert.equal(p.files.length, 1); assert.equal(p.files[0].attachment.subarray(0, 6).toString(), 'GIF89a', `${key}/${art}: bewegt`); assert.ok(p.files[0].attachment.length > 50_000 && p.files[0].attachment.length < 1_000_000); assert.ok(t.includes(`attachment://${p.files[0].name}`));
   assert.deepEqual(p.allowedMentions, { parse: [] }, 'ein Gruß pingt niemanden'); assert.doesNotMatch(t, /<@|@everyone|@here/);
-}
+} }));
 Object.assign(state, vorher); if (!vorher.feiertage) delete state.feiertage;
 console.log('OK: Feiertagsgrüße.');

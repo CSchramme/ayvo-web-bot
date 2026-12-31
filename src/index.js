@@ -39,6 +39,7 @@ import { startZuhause, zuhauseAktion, zuhauseVoice } from './zuhause.js';
 import { bannAutocomplete, STRAF_BEFEHLE, strafCommand } from './massnahmen.js';
 import { startWahlen, wahlenCommand } from './wahlen.js';
 import { startFeiertage } from './feiertage.js';
+import { startServerbild } from './serverbild.js';
 import { stelleUm } from './teamgesetz.js';
 import { startStatusTrigger } from './statusmessung.js';
 import { betaAutocomplete, betaButton, betaCommand, submitBeta } from './beta.js';
@@ -117,6 +118,7 @@ client.once(Events.ClientReady, async () => {
   if (stelleUm()) save(); // Akten nennen den Paragraphen mit der heutigen Nummer
   startWahlen(guild); // Kandidatur, Abstimmung, Auswertung
   startFeiertage(guild); // Grüße zu Neujahr, Ostern, Weihnachten und mehr
+  startServerbild(guild); // Logo und Banner des Servers zu den Festen, danach wieder das vorherige Bild
   startZuhause(guild).catch((e) => console.error('[zuhause]', e.message)); // leere eigene Sprachkanäle aufräumen
   startDateien(guild); // Dateien der Entwicklung: Ablauf, Prüfung nach einem Neustart fortsetzen
   startWeb(client);

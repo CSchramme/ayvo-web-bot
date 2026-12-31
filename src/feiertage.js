@@ -1,7 +1,7 @@
-// Feiertagsgrüße: zum festen Zeitpunkt (Berliner Zeit) ein Gruß an alle in #ankündigungen und ein eigener fürs Team in #team-news, jeweils mit Bild.
+// Feiertagsgrüße: zum festen Zeitpunkt (Berliner Zeit) ein Gruß an alle in #ankündigungen und ein eigener fürs Team in #team-news, jeweils mit bewegtem Bild.
 // Jeder Gruß geht pro Jahr und Kanal genau einmal raus. War der Bot da gerade aus, holt er ihn bis zu sechs Stunden lang nach, danach nicht mehr.
 import { ChannelType, MediaGalleryBuilder } from 'discord.js';
-import { feiertagsBild } from './feiertagsbild.js';
+import { bewegt, feiertagsSvg, standbild } from './feiertagsbild.js';
 import { card, save, state } from './ui.js';
 
 const STUNDE = 3_600_000, NACHHOLEN = 6 * STUNDE;
@@ -45,11 +45,20 @@ const KANAELE = { alle: 'news', team: 'teamNews' };
 export const termine = (now) => { const j = new Date(now).getUTCFullYear(); return [j - 1, j, j + 1].flatMap((jahr) => Object.entries(FEIERTAGE).map(([key, f]) => ({ key, jahr, at: berlinMs(jahr, ...f.wann(jahr)) }))).sort((a, b) => a.at - b.at); };
 export const naechster = (now) => termine(now).find((t) => t.at > now);
 
+/** Bild zum Gruß: bewegt, ersatzweise als Standbild, zur Not keins. Wird vorab gezeichnet, damit der Gruß pünktlich rausgeht. */
+const fertig = new Map();
+export function bildFuer(key, art, jahr) {
+  const id = `${key}-${art}-${jahr}`; if (fertig.has(id)) return fertig.get(id);
+  const [zeilen, unter] = FEIERTAGE[key][art].bild(jahr), svg = feiertagsSvg(key, { zeilen, unter, team: art === 'team' }), fehler = (e) => console.error('[feiertage] Bild:', e.message);
+  const bild = bewegt(svg, 1000).then((data) => ({ data, endung: 'gif' })).catch(async (e) => { fehler(e); return { data: await standbild(svg), endung: 'png' }; }).catch((e) => { fehler(e); fertig.delete(id); return null; });
+  fertig.set(id, bild); return bild;
+}
+
 export async function gruss(key, art, jahr) {
-  const g = FEIERTAGE[key][art], [zeilen, unter] = g.bild(jahr), name = `ayvo-${key}-${jahr}.png`, payload = card({ sections: [g.text(jahr)] });
-  const data = await feiertagsBild(key, { zeilen, unter, team: art === 'team' }).catch((e) => { console.error('[feiertage] Bild:', e.message); return null; });
-  if (data) {
-    payload.files.push({ attachment: data, name });
+  const g = FEIERTAGE[key][art], [zeilen, unter] = g.bild(jahr), payload = card({ sections: [g.text(jahr)] }), bild = await bildFuer(key, art, jahr);
+  if (bild) {
+    const name = `ayvo-${key}-${jahr}.${bild.endung}`;
+    payload.files.push({ attachment: bild.data, name });
     payload.components[0].spliceComponents(0, 0, new MediaGalleryBuilder().addItems((i) => i.setURL(`attachment://${name}`).setDescription(`${zeilen.join(' ')}. ${unter}`)));
   }
   return payload;
@@ -69,7 +78,7 @@ async function sende(guild, now) {
       if (!kanal) return;
       try {
         const msg = await kanal.send(await gruss(key, art, jahr));
-        done[art] = msg.id; save();
+        done[art] = msg.id; save(); fertig.delete(`${key}-${art}-${jahr}`);
         console.log(`[feiertage] ${FEIERTAGE[key].name} ${jahr} steht in #${kanal.name}`);
         if (kanal.type === ChannelType.GuildAnnouncement) await msg.crosspost().catch((e) => console.error('[feiertage] Weiterleiten:', e.message));
       } catch (e) { console.error(`[feiertage] ${FEIERTAGE[key].name} in #${kanal.name}:`, e.message); } // nächster Versuch in 30 Sekunden
@@ -84,6 +93,7 @@ export function startFeiertage(guild) {
   const run = () => {
     faellig(guild).catch((e) => console.error('[feiertage]', e.message));
     const t = naechster(Date.now()), rest = t.at - Date.now();
+    if (rest <= 10 * 60_000) for (const art of Object.keys(KANAELE)) bildFuer(t.key, art, t.jahr);
     if (rest <= 60_000 && geplant !== t.at) { geplant = t.at; setTimeout(() => faellig(guild).catch((e) => console.error('[feiertage]', e.message)), rest + 50); } // auf die Sekunde genau
   };
   run(); setInterval(run, 30_000).unref();
