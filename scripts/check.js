@@ -1699,5 +1699,6 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
 }
 
 await import('./check-recht.js'); // Wahlen, Fälle, Strafen, Dateien der Entwicklung: läuft auch einzeln
+await import('./check-feiertage.js'); // Grüße zu Neujahr, Ostern, Weihnachten und mehr
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

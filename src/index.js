@@ -38,6 +38,7 @@ import { startFaelle } from './faelle.js';
 import { startZuhause, zuhauseAktion, zuhauseVoice } from './zuhause.js';
 import { bannAutocomplete, STRAF_BEFEHLE, strafCommand } from './massnahmen.js';
 import { startWahlen, wahlenCommand } from './wahlen.js';
+import { startFeiertage } from './feiertage.js';
 import { stelleUm } from './teamgesetz.js';
 import { startStatusTrigger } from './statusmessung.js';
 import { betaAutocomplete, betaButton, betaCommand, submitBeta } from './beta.js';
@@ -115,6 +116,7 @@ client.once(Events.ClientReady, async () => {
   startFaelle(guild); // eingereichte Formulare: Vorprüfung nachholen, Aufbewahrung
   if (stelleUm()) save(); // Akten nennen den Paragraphen mit der heutigen Nummer
   startWahlen(guild); // Kandidatur, Abstimmung, Auswertung
+  startFeiertage(guild); // Grüße zu Neujahr, Ostern, Weihnachten und mehr
   startZuhause(guild).catch((e) => console.error('[zuhause]', e.message)); // leere eigene Sprachkanäle aufräumen
   startDateien(guild); // Dateien der Entwicklung: Ablauf, Prüfung nach einem Neustart fortsetzen
   startWeb(client);
