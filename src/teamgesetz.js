@@ -505,6 +505,14 @@ export function vorschriften(suche, team) {
   const nr = /^\d+$/.test(q);
   return VORSCHRIFTEN.filter((v) => (team || !v.team) && (!q || (nr ? v.text.startsWith(`§ ${q}`) : v.text.toLowerCase().includes(q)))).slice(0, 25).map((v) => ({ name: v.text.slice(0, 100), value: v.key }));
 }
+/** Regeln für alle als Text für die KI-Prüfung: Nummer, Überschrift und Wortlaut. */
+export const regelText = () => LAW[1][1].flatMap(([, list]) => list).filter((p) => vorschrift(p[2], false))
+  .map((p) => `${PARAGRAF[p[2]]}: ${p[0]}. ${p[1].map((x) => fuelle(Array.isArray(x) ? [x[0], ...(x[1] ?? [])].join(' ') : x)).join(' ')}`).join('\n');
+/** Paragraphennummer -> Kürzel, nur Regeln für alle. */
+export const regelNr = (nr) => VORSCHRIFTEN.find((v) => !v.team && PARAGRAF[v.key] === Number(nr))?.key ?? null;
+/** „§ 10 Respekt“ -> Link auf genau diesen Paragraphen (Discord-Markdown). Ohne Website bleibt der Text, wie er ist. */
+export const paragrafUrl = (text) => { const nr = String(text ?? '').match(/^§ (\d+)/)?.[1]; return nr ? gesetzUrl(`/gesetzbuch#p-${nr}`) : null; };
+export const verweis = (text) => { const url = paragrafUrl(text); return url ? `[${text}](${url})` : text; };
 const kanaele = new Map(CATEGORIES.flatMap((c) => c.channels.map((x) => [x.key, x.name])));
 
 /** Verweise einsetzen. discord: Kanäle als Erwähnung, sonst mit Namen. */

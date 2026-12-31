@@ -166,7 +166,7 @@ function leiter(titel, stand, max, marken, text) {
     h('ol', { class: max > 4 ? 'eng' : null, 'aria-hidden': 'true', style: { '--max': max } }, Array.from({ length: max }, (_, i) => h('li', { class: i < stand ? 'an' : null, style: { '--s': `var(--skala-${Math.min(6, Math.ceil(((i + 1) / max) * 6))})`, '--n': i } }, marken[i + 1] ? h('span', {}, marken[i + 1]) : null))),
     h('p', { class: 'gb-nur-vorlesen' }, Object.entries(marken).map(([n, folge]) => `Ab ${n}: ${folge}.`).join(' ')));
 }
-const eintrag = (w, art) => h('li', {}, h('div', {}, h('strong', {}, w.paragraf ?? 'Ohne Paragraph'), h('p', {}, w.grund)),
+const eintrag = (w, art) => h('li', {}, h('div', {}, h('strong', {}, w.paragraf ? h('a', { href: `/gesetzbuch#p-${w.paragraf.match(/\d+/)[0]}` }, w.paragraf) : 'Ohne Paragraph'), h('p', {}, w.grund)),
   h('small', {}, `${art}, ${tag(w.at)}${w.von ? ` von ${w.von}` : ''}`), w.bis ? h('span', { class: 'gb-chip', 'data-s': w.aktiv ? 'offen' : null }, w.aktiv ? `gilt bis ${tag(w.bis)}` : 'abgelaufen') : h('span', { class: 'gb-chip', 'data-s': 'abgelehnt' }, 'Team'));
 function maleStrafen() {
   const aktiv = akte.server.filter((w) => w.aktiv).length, max = akte.stufen.at(-1).ab, naechste = akte.stufen.find((s) => s.ab > aktiv);

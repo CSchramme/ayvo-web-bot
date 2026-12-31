@@ -1311,7 +1311,7 @@ export async function handle(req, res, client, guild) {
       if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
       const { text } = await jsonBody(req, 20_000);
       if (!String(text ?? '').trim()) return send(res, 400, { error: 'Bitte Notizen oder Markdown einfügen.' });
-      try { return send(res, 200, await draftUpdate(text)); } catch (err) { return send(res, 502, { error: `KI nicht erreichbar: ${err.name === 'TimeoutError' ? 'SandAI hat nicht rechtzeitig geantwortet' : err.message}` }); }
+      try { return send(res, 200, await draftUpdate(text)); } catch (err) { return send(res, 502, { error: `KI nicht erreichbar: ${err.message}` }); }
     }
     const all = await readFile(fileURLToPath(new URL('../vorlagen/updates.json', import.meta.url)), 'utf8').then(JSON.parse).catch(() => []);
     return send(res, 200, { list: all.filter((t) => t.id && !(state.usedTemplates ?? []).includes(t.id)) });

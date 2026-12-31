@@ -30,7 +30,7 @@ import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
 import { activityButton, activityCommand, startActivity } from './aktivcheck.js';
 import { awayCommand } from './away.js';
-import { backfillApplications, onTicketMessage, resumeBotTickets } from './triage.js';
+import { aiReady, backfillApplications, onTicketMessage, resumeBotTickets } from './triage.js';
 import { securityCommand, startSecurityScan } from './secscan.js';
 import { antragFormular, antragKnopf, startAntraege } from './antraege.js';
 import { startStatusTrigger } from './statusmessung.js';
@@ -66,7 +66,7 @@ client.rest.on('rateLimited', (d) => console.log(`[discord] Rate-Limit ${d.metho
 
 client.once(Events.ClientReady, async () => {
   console.log(`Online als ${client.user.tag}`);
-  console.log(process.env.SANDAI_API_KEY?.trim() ? "KI-Vorprüfung der Tickets: an (SandAI)" : "KI-Vorprüfung der Tickets: aus, SANDAI_API_KEY fehlt in der .env");
+  console.log(aiReady() ? "KI-Vorprüfung: an (Ayvo AI)" : "KI-Vorprüfung: aus, Ayvo AI hat keinen aktiven Anbieter (Verwaltung, KI-Hub)");
   const guild = await client.guilds.fetch(GUILD_ID).catch(() => null);
   if (!guild) {
     console.error(`Bot ist nicht auf dem Server ${GUILD_ID}. Einladen mit:\n` +

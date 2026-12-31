@@ -52,7 +52,7 @@ export async function mergeRole(guild, from, to, notes) {
 export async function runSetup(guild, { wipe = false } = {}) {
   const notes = [];
   if (process.env.PUBLIC_URL_ERROR) notes.push(`PUBLIC_URL „${process.env.PUBLIC_URL_ERROR}“ ist keine gültige Adresse, darum fehlen die Website-Buttons. In .env z.B. PUBLIC_URL=https://team.ayvo-home.eu eintragen und den Bot neu starten.`);
-  const ai = await checkAi(); // fragt SandAI einmal kurz, damit Schlüssel- oder Verbindungsprobleme hier auffallen
+  const ai = await checkAi(); // fragt Ayvo AI einmal kurz, damit Schlüssel- oder Verbindungsprobleme hier auffallen
   if (ai) notes.push(ai);
   const step = (s) => console.log(`[setup] ${s}`);
 

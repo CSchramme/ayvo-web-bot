@@ -11,7 +11,7 @@ import { granted } from './access.js';
 import { reviewWarning } from './triage.js';
 import { announceLeave, leaveTeam } from './team.js';
 import { MAX_WARN, teamAkte, teamEnde, teamVerwarnung, teamVerwarnungWeg } from './teamakte.js';
-import { vorschrift, vorschriften } from './teamgesetz.js';
+import { paragrafUrl, verweis, vorschrift, vorschriften } from './teamgesetz.js';
 
 state.warnings ??= {}; // userId -> [{ reason, by, byName, at }]
 state.automodWords ??= []; // eigene gesperrte Wörter (Team-Panel)
@@ -134,10 +134,11 @@ export async function onSpam(msg) {
   const hits = flood ? burst : same;
   const reason = flood ? `Anti-Spam: ${hits.length} Nachrichten in ${cfg.seconds} Sekunden` : `Anti-Spam: dieselbe Nachricht ${hits.length}-mal`;
   const evidence = { content: hits.map((m) => m.msg.content).filter(Boolean).join(' | ').slice(0, 1000), channel: msg.channelId };
-  if (!(await aiCheck(msg.member, reason, evidence, msg.channel, hits[0].msg.id))) return; // kein Spam: Nachrichten bleiben stehen
+  const par = await aiCheck(msg.member, reason, evidence, msg.channel, 'm_spam', hits[0].msg.id);
+  if (!par) return; // kein Spam: Nachrichten bleiben stehen
   evidence.chat = await chatExcerpt(msg.guild, msg.channelId, msg.author.id, hits.map((m) => m.msg.id)); // vor dem Löschen sichern
   await Promise.all(hits.map((m) => m.msg.delete().catch(() => {})));
-  await warn(msg.member, reason, 'AutoMod', null, 0, evidence, 'm_spam');
+  await warn(msg.member, reason, 'AutoMod', null, 0, evidence, par);
 }
 
 // ---------- Honeypot #nicht-schreiben: Spam-Bots schreiben in jeden Kanal, Menschen lesen die Warnung ----------
@@ -170,7 +171,7 @@ export async function automodApi(method, action, body, guild, me) {
       userId, name: guild.members.cache.get(userId)?.displayName ?? `ID ${userId}`, tag: guild.members.cache.get(userId)?.user.username ?? '',
       avatar: guild.members.cache.get(userId)?.displayAvatarURL?.({ size: 64 }) ?? null, onServer: guild.members.cache.has(userId),
       activeCount: active(userId).length, timeout: guild.members.cache.get(userId)?.communicationDisabledUntilTimestamp > Date.now() ? guild.members.cache.get(userId).communicationDisabledUntilTimestamp : null,
-      case: w.case ?? null, reason: w.reason, paragraf: w.paragraf ?? null, by: w.byName, at: w.at, active: Date.now() - w.at < WARN_DAYS * 86_400_000,
+      case: w.case ?? null, reason: w.reason, paragraf: w.paragraf ?? null, paragrafUrl: paragrafUrl(w.paragraf), by: w.byName, at: w.at, active: Date.now() - w.at < WARN_DAYS * 86_400_000,
       evidence: w.evidence ? { ...w.evidence, channelName: guild.channels.cache.get(w.evidence.channel)?.name ?? null } : null,
     }))).sort((a, b) => b.at - a.at).slice(0, 500);
     return [200, { canEdit: canEditMod(me), rules, words: state.automodWords, warnings, warnDays: WARN_DAYS, antiRaid: state.antiRaid, raid: state.raid, antiSpam: state.antiSpam }];
@@ -243,12 +244,12 @@ export async function warn(member, reason, byName, byId = null, minTimeout = 0, 
   if (timeout && member.moderatable) await member.timeout(timeout * 60_000, `${count}. Verwarnung: ${reason}`).catch(console.error);
   const after = timeout ? `Du bist für **${minutes(timeout)}** stummgeschaltet.` : `Ab ${WARN_STEPS[0][0]} Verwarnungen gibt es einen Timeout.`;
   await member.send(card({
-    sections: [`### ${em('warnung')} Verwarnung auf dem Ayvo-Server\n${paragraf ? `**Verstoß gegen:** ${paragraf}\n` : ''}**Grund:** ${reason}\n\nDas ist deine ${count}. Verwarnung in den letzten ${WARN_DAYS} Tagen. ${after}`],
+    sections: [`### ${em('warnung')} Verwarnung auf dem Ayvo-Server\n${paragraf ? `**Verstoß gegen:** ${verweis(paragraf)}\n` : ''}**Grund:** ${reason}\n\nDas ist deine ${count}. Verwarnung in den letzten ${WARN_DAYS} Tagen. ${after}`],
     footer: `Bitte halte dich an die Regeln${gesetzUrl('/gesetzbuch') ? ` (${gesetzUrl('/strafen')})` : ''}. Fragen? Öffne ein Ticket im Support.`,
   })).catch(() => {}); // DMs geschlossen
   const log = member.guild.channels.cache.get(state.channels.modLog);
   await log?.send(card({
-    sections: [`### ${em('warnung')} Akte #${kase} · Verwarnung ${count}\n<@${member.id}> (@${member.user.username}) · ${reason}\n${paragraf ? `**Verstoß gegen:** ${paragraf}\n` : ''}von ${byName}` +
+    sections: [`### ${em('warnung')} Akte #${kase} · Verwarnung ${count}\n<@${member.id}> (@${member.user.username}) · ${reason}\n${paragraf ? `**Verstoß gegen:** ${verweis(paragraf)}\n` : ''}von ${byName}` +
       (evidence?.ai ? `\n**KI-Prüfung:** ${evidence.ai}` : '') +
       (evidence?.content ? `\n>>> ${evidence.content.slice(0, 500)}\n` : '') +
       (timeout ? `\n**Timeout ${minutes(timeout)}**${member.moderatable ? '' : ' nicht möglich (Rolle zu hoch)'}` : '')],
@@ -256,17 +257,18 @@ export async function warn(member, reason, byName, byId = null, minTimeout = 0, 
   return { count, timeout };
 }
 
-/** Vor automatischen Verwarnungen schaut die KI drüber. true = verwarnen. Ohne Schlüssel oder bei Fehlern wie bisher: verwarnen.
+/** Vor automatischen Verwarnungen schaut die KI drüber. Rückgabe: Kürzel des passenden Paragraphen = verwarnen, null = nicht.
+ *  Ohne Ayvo AI oder bei Fehlern wie bisher: verwarnen, mit dem Paragraphen der Regel (par).
  *  Sagt die KI nein, gibt es keine Verwarnung, aber eine Meldung in #team-moderation, damit das Team selbst entscheiden kann. */
-async function aiCheck(member, rule, evidence, channel, beforeId) {
+async function aiCheck(member, rule, evidence, channel, par, beforeId) {
   const context = channel ? await recentContext(channel, beforeId, member.id) : '';
-  const r = await reviewWarning({ rule, content: evidence.content, context }).catch((err) => { console.error('KI-Prüfung:', err.message); return null; });
-  if (!r) return true;
+  const r = await reviewWarning({ rule, content: evidence.content, context, vorschlag: vorschrift(par) }).catch((err) => { console.error('KI-Prüfung:', err.message); return null; });
+  if (!r) return par;
   if (r.reason) evidence.ai = r.reason;
-  if (r.warn) return true;
+  if (r.warn) return r.par ?? par;
   await modLog(member.guild, `KI-Prüfung: keine Verwarnung für ${member.displayName} (@${member.user.username})\n${rule}${r.reason ? `. ${r.reason}` : ''}` +
-    `${evidence.content ? `\n>>> ${evidence.content.slice(0, 500)}` : ''}\nFalls doch: /verwarnung geben`);
-  return false;
+    `${evidence.content ? `\n>>> ${evidence.content.slice(0, 500)}` : ''}\nFalls doch: /verwarnung geben, passend wäre ${verweis(vorschrift(r.par ?? par))}`);
+  return null;
 }
 // Die letzten Nachrichten im Kanal als Zusammenhang, ohne Namen (nur Team, Verfasser, Mitglied)
 async function recentContext(channel, beforeId, authorId) {
@@ -303,10 +305,11 @@ export async function onAutoMod(execution) {
   if (!member || member.user.bot) return;
   // Discord hat die Nachricht schon blockiert; die KI entscheidet nur, ob es dafür auch eine Verwarnung gibt
   const channel = execution.channelId ? execution.guild.channels.cache.get(execution.channelId) : null;
-  if (!(await aiCheck(member, `AutoMod: ${def.label}`, evidence, channel))) return;
+  const par = await aiCheck(member, `AutoMod: ${def.label}`, evidence, channel, def.par);
+  if (!par) return;
   evidence.chat = await chatExcerpt(execution.guild, execution.channelId, member.id, [],
     { name: member.displayName, avatar: member.displayAvatarURL({ size: 64 }), bot: false, text: evidence.content, files: 0, at: Date.now() });
-  await warn(member, `AutoMod: ${def.label}`, 'AutoMod', null, 0, evidence, def.par);
+  await warn(member, `AutoMod: ${def.label}`, 'AutoMod', null, 0, evidence, par);
 }
 
 // ---------- Teammitglieder ohne Grund markieren: 1. Mal Verwarnung, ab dem 2. Mal (in WARN_DAYS) zusätzlich Timeout ----------
@@ -317,15 +320,17 @@ export async function onTeamPing(msg) {
   const pinged = [...(msg.mentions.members?.values() ?? [])].filter((m) => m.id !== replied && m.id !== msg.author.id && !m.user.bot && isTeam(m));
   if (!pinged.length) return;
   const evidence = { content: msg.content.slice(0, 1000), channel: msg.channelId, url: msg.url, msgId: msg.id };
-  if (!(await aiCheck(msg.member, 'Teammitglied ohne Grund markiert', evidence, msg.channel, msg.id))) return; // Anliegen war berechtigt
+  const par = await aiCheck(msg.member, 'Teammitglied ohne Grund markiert', evidence, msg.channel, 'm_ping', msg.id);
+  if (!par) return; // Anliegen war berechtigt
   const since = Date.now() - WARN_DAYS * 86_400_000;
   const list = (state.teamPings[msg.author.id] = [...(state.teamPings[msg.author.id] ?? []).filter((at) => at > since), Date.now()]);
   save();
   const again = list.length >= 2;
-  const { timeout } = await warn(msg.member, 'Teammitglied ohne Grund markiert', 'Bot', null, again ? PING_TIMEOUT : 0, evidence, 'm_ping');
+  const { timeout } = await warn(msg.member, 'Teammitglied ohne Grund markiert', 'Bot', null, again ? PING_TIMEOUT : 0, evidence, par);
   await msg.reply({
     content: `${em('warnung')} Bitte markiere das Team nicht ohne Grund. Für Fragen öffne ein Ticket im Support. ` +
-      (timeout ? `Das war nicht das erste Mal: **${minutes(timeout)}** Timeout.` : 'Das ist eine Verwarnung, beim nächsten Mal gibt es einen Timeout.'),
+      (timeout ? `Das war nicht das erste Mal: **${minutes(timeout)}** Timeout.` : 'Das ist eine Verwarnung, beim nächsten Mal gibt es einen Timeout.') + ` Verstoß gegen ${verweis(vorschrift(par))}.`,
+    flags: MessageFlags.SuppressEmbeds,
     allowedMentions: { repliedUser: true, parse: [] },
   }).catch(() => {});
 }
@@ -346,7 +351,7 @@ async function teamWarn(i, member, par) {
   const folge = n >= MAX_WARN ? 'Das ist die dritte Verwarnung. Damit endet deine Zeit im Team endgültig, eine Wiederaufnahme ist ausgeschlossen.'
     : n === 2 ? 'Das ist die letzte deutliche Warnung. Die dritte Verwarnung führt zum endgültigen Ausschluss aus dem Team.' : 'Das ist eine offizielle Ermahnung. Die dritte Verwarnung führt zum endgültigen Ausschluss aus dem Team.';
   await member.send(card({
-    sections: [`### ${em('warnung')} ${n}. Team-Verwarnung\n**Verstoß gegen:** ${text}\n**Grund:** ${grund}\n\n${folge}`],
+    sections: [`### ${em('warnung')} ${n}. Team-Verwarnung\n**Verstoß gegen:** ${verweis(text)}\n**Grund:** ${grund}\n\n${folge}`],
     footer: 'Du siehst das anders? Melde dich bei der Leitung oder nutze die Teambeschwerde im Support.',
   })).catch(() => {});
   let ende = '';
@@ -360,18 +365,20 @@ async function teamWarn(i, member, par) {
     }
   }
   await i.guild.channels.cache.get(state.channels.managementChat)?.send(card({ sections: [
-    `### ${em('warnung')} ${n}. Team-Verwarnung für ${member.displayName}\n<@${member.id}> (@${member.user.username})\n**Verstoß gegen:** ${text}\n**Grund:** ${grund}\nvon ${i.member.displayName}${ende ? `\n\n${ende}` : ''}`] })).catch(console.error);
+    `### ${em('warnung')} ${n}. Team-Verwarnung für ${member.displayName}\n<@${member.id}> (@${member.user.username})\n**Verstoß gegen:** ${verweis(text)}\n**Grund:** ${grund}\nvon ${i.member.displayName}${ende ? `\n\n${ende}` : ''}`] })).catch(console.error);
   return i.editReply(`${em('erfolg')} ${member.displayName} hat jetzt ${n} von ${MAX_WARN} Team-Verwarnungen. ${ende}`.trim());
 }
+/** Neueste Zeilen, die zusammen in max Zeichen passen. Schneidet nie mitten in einem Link ab. */
+const kuerze = (lines, max) => { const out = []; let n = 0; for (const l of [...lines].reverse()) { if ((n += l.length + 1) > max) break; out.unshift(l); } return out.join('\n'); };
 export async function warnCommand(i) {
   const sub = i.options.getSubcommand();
   const user = i.options.getUser('user');
   if (sub === 'liste') {
     const all = state.warnings[user.id] ?? [];
     const now = active(user.id).length;
-    const lines = all.map((w, n) => `**${n + 1}.** ${day(w.at)} · ${w.paragraf ? `${w.paragraf}: ` : ''}${w.reason} · von ${w.byName}${Date.now() - w.at >= WARN_DAYS * 86_400_000 ? ' · abgelaufen' : ''}`);
+    const lines = all.map((w, n) => `**${n + 1}.** ${day(w.at)} · ${w.paragraf ? `${verweis(w.paragraf)}: ` : ''}${w.reason} · von ${w.byName}${Date.now() - w.at >= WARN_DAYS * 86_400_000 ? ' · abgelaufen' : ''}`);
     return i.reply({ ...card({ sections: [`### ${em('info')} Verwarnungen von <@${user.id}>\n${now} aktiv (letzte ${WARN_DAYS} Tage), ${all.length} insgesamt` +
-      (lines.length ? `\n\n${lines.slice(-20).join('\n').slice(0, 2400)}` : ''), ...(istLeitung(i.member) && teamAkte(user.id).warn.length ? [`### Team-Verwarnungen\n${teamAkte(user.id).warn.map((w, n) => `**${n + 1}.** ${day(w.at)} · ${w.grund} · von ${w.vonName}`).join('\n').slice(0, 1200)}`] : [])] }), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+      (lines.length ? `\n\n${kuerze(lines, 2400)}` : ''), ...(istLeitung(i.member) && teamAkte(user.id).warn.length ? [`### Team-Verwarnungen\n${kuerze(teamAkte(user.id).warn.map((w, n) => `**${n + 1}.** ${day(w.at)} · ${String(w.grund).replace(/^§ \d+ [^:]+(?=:)/, verweis)} · von ${w.vonName}`), 1200)}`] : [])] }), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
   }
   if (sub === 'entfernen') {
     const list = state.warnings[user.id] ?? [];

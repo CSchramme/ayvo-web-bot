@@ -1,5 +1,6 @@
 // Selbsttest ohne Discord-Verbindung: prüft config.js und baut alle Panels einmal komplett.
 // Aufruf: npm run check
+import 'data:text/javascript,process.env.SHOP_SECRET||="nur-fuer-tests"'; // KI-Hub: muss vor den Modulen stehen
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { CALLS, CATEGORIES, DUTIES, OWNER_ID, ROLES, STAFF, TICKET_TYPES } from '../src/config.js';
@@ -26,7 +27,7 @@ import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
 import { codeFor } from '../src/demoapp.js';
 import { publicStats } from '../src/discordstats.js';
-import { asStream, chatTier, fromAnthropic, fromGemini, modelList, pureJson, toAnthropic, toCandy, toCandyImage, toGemini } from '../src/aihub.js';
+import { asStream, chatTier, fromAnthropic, fromGemini, hubKey, modelList, pureJson, toAnthropic, toCandy, toCandyImage, toGemini } from '../src/aihub.js';
 import { _test as aiTools } from '../src/aitools.js';
 import { Mixer, down as meetDown, up as meetUp } from '../src/meet.js';
 import { NDA_SECTIONS, ndaPdf as betaNdaPdf, signNda, signedNda } from '../src/nda.js';
@@ -164,16 +165,16 @@ assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
 // Tickets: erst der Bot, das Team wird genau einmal gepingt, sobald er nicht weiterkommt
 {
   const T = await import('../src/tickets.js');
-  const { onTicketMessage, resumeBotTickets } = await import('../src/triage.js');
-  const before = { fetch: globalThis.fetch, key: process.env.SANDAI_API_KEY, support: state.channels.support, tickets: state.tickets, count: state.ticketCount };
-  process.env.SANDAI_API_KEY = 'test';
+  const { onTicketMessage, resumeBotTickets } = await import('../src/triage.js'), { seal } = await import('../src/mail.js');
+  const before = { fetch: globalThis.fetch, hub: state.aiHub.providers, support: state.channels.support, tickets: state.tickets, count: state.ticketCount };
+  state.aiHub.providers = { test: { enabled: true, type: 'openai', baseUrl: 'https://ki.test/v1', key: seal('x', hubKey), models: [{ id: 'test', up: 'test' }] } };
   state.channels.support = 'sup';
   state.tickets = {};
   let ai, asked = '', n = 0;
   globalThis.fetch = async (url, o) => {
     asked = JSON.parse(o.body).messages[0].content;
     if (ai instanceof Error) throw ai;
-    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(ai) } }] }) };
+    return { ok: true, status: 200, headers: new Headers(), text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(ai) } }] }) };
   };
   const threads = new Map();
   const chans = new Map([['sup', { permissionsFor: () => ({ has: () => false }), threads: { create: async ({ name }) => {
@@ -280,12 +281,40 @@ assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
     assert.deepEqual(await ticketMessages(null, '../state'), []);
   }
 
-  // Ohne KI-Schlüssel wie früher: sofort das Team
-  delete process.env.SANDAI_API_KEY;
+  // Automatische Verwarnung: Ayvo AI prüft und nennt den passenden Paragraphen, überall mit Link
+  {
+    const { onAutoMod, warnCommand } = await import('../src/automod.js'), { PARAGRAF, regelNr, verweis, vorschrift } = await import('../src/teamgesetz.js'), { gesetzUrl } = await import('../src/ui.js');
+    const alt = { secret: process.env.DISCORD_CLIENT_SECRET, url: process.env.PUBLIC_URL, gesetz: process.env.GESETZ_URL, warn: state.warnings['73'], seq: state.caseSeq, log: state.channels.modLog };
+    process.env.DISCORD_CLIENT_SECRET = 'x'; process.env.PUBLIC_URL = 'https://team.test'; process.env.GESETZ_URL = 'https://gesetz.test'; state.channels.modLog = 'mod'; delete state.warnings['73'];
+    const dm = [], log = [], g = { ...guild, channels: { cache: new Map([['mod', { send: async (x) => log.push(JSON.stringify(x)) }]]) }, members: { fetch: async () => null } };
+    const m = { id: '73', displayName: 'Kim', guild: g, moderatable: true, timeout: async () => {}, displayAvatarURL: () => null, roles: { cache: new Map() }, permissions: { has: () => false }, user: { bot: false, username: 'kim' }, send: async (x) => dm.push(JSON.stringify(x)) };
+    const lauf = (answer) => { ai = answer; return onAutoMod({ action: { type: 1 }, autoModerationRule: { name: 'Ayvo: Spam' }, guild: g, member: m, userId: '73', content: 'du Idiot' }); };
+    const link = (k) => `[${vorschrift(k)}](https://gesetz.test/gesetzbuch#p-${PARAGRAF[k]})`, letzte = () => state.warnings['73'].at(-1);
+    assert.ok(verweis(vorschrift('m_respekt')) === link('m_respekt') && gesetzUrl('/') === 'https://gesetz.test/');
+    await lauf({ verwarnen: true, paragraf: `§ ${PARAGRAF.m_respekt}`, grund: 'Beleidigung' });
+    assert.ok(asked.includes(`${PARAGRAF.m_respekt}: `) && !asked.includes(`\n${PARAGRAF.erlaubnis}: `), 'die KI kennt die Regeln für alle, nicht das Team-Recht');
+    assert.equal(letzte().paragraf, vorschrift('m_respekt'), 'die KI wählt den passenden Paragraphen');
+    assert.ok(dm.at(-1).includes(link('m_respekt')) && log.at(-1).includes(link('m_respekt')), 'Link in Direktnachricht und Akte');
+    for (const nr of [PARAGRAF.erlaubnis, 9999, 'x', null]) { assert.equal(regelNr(nr), null); await lauf({ verwarnen: true, paragraf: nr, grund: 'g' }); assert.equal(letzte().paragraf, vorschrift('m_spam'), 'sonst der Paragraph der Regel'); }
+    const n = state.warnings['73'].length;
+    await lauf({ verwarnen: false, paragraf: PARAGRAF.m_spam, grund: 'harmlos' });
+    assert.ok(state.warnings['73'].length === n && log.at(-1).includes('keine Verwarnung') && log.at(-1).includes(link('m_spam')));
+    const errors = console.error, warns = console.warn; console.error = console.warn = () => {};
+    await lauf(new Error('weg')); console.error = errors; console.warn = warns;
+    assert.ok(state.warnings['73'].length === n + 1 && letzte().paragraf === vorschrift('m_spam'), 'KI weg: wie bisher verwarnen');
+    let liste; await warnCommand({ options: { getSubcommand: () => 'liste', getUser: () => ({ id: '73', username: 'kim' }) }, member: { ...m, id: '1', guild: { ...g, ownerId: 'x' } }, reply: async (x) => { liste = JSON.stringify(x); } });
+    assert.ok(liste.includes(link('m_respekt')));
+    if (alt.warn) state.warnings['73'] = alt.warn; else delete state.warnings['73'];
+    state.caseSeq = alt.seq; state.channels.modLog = alt.log;
+    for (const [k, v] of [['DISCORD_CLIENT_SECRET', alt.secret], ['PUBLIC_URL', alt.url], ['GESETZ_URL', alt.gesetz]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+
+  // Ohne aktiven Anbieter wie früher: sofort das Team
+  state.aiHub.providers = {};
   assert.equal(pings(await open('general', ok)), 1, 'ohne KI sofort das Team');
 
   globalThis.fetch = before.fetch;
-  if (before.key !== undefined) process.env.SANDAI_API_KEY = before.key;
+  state.aiHub.providers = before.hub;
   state.channels.support = before.support; state.tickets = before.tickets; state.ticketCount = before.count;
 }
 
