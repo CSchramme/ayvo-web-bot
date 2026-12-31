@@ -46,6 +46,9 @@ export const teamPing = (keys) => {
 export const webUrl = (path) => (process.env.DISCORD_CLIENT_SECRET && process.env.PUBLIC_URL
   ? `${process.env.PUBLIC_URL.replace(/\/$/, '')}${path}` : null);
 
+/** Adresse auf der Gesetz-Seite: eigene Subdomain (GESETZ_URL), sonst im Team-Panel. */
+export const gesetzUrl = (path) => (webUrl('') === null ? null : `${(process.env.GESETZ_URL || process.env.PUBLIC_URL).trim().replace(/\/$/, '')}${path}`);
+
 export function button(customId, label, emoji, style = ButtonStyle.Secondary) {
   const b = new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
   if (state.emojis[full(emoji)]) b.setEmoji({ id: state.emojis[full(emoji)] });

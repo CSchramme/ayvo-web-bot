@@ -291,12 +291,17 @@ Mit eingeschaltetem Team-Panel führt der Button *Bewerbung* in #support zum For
 
 Positionen, Wartezeit, Rollen pro Position (`APPLY_ROLES`) und wer im Ticket gepingt wird (`APPLY_PING`) stehen in `src/config.js`. Kein zusätzlicher Redirect im Developer Portal nötig.
 
-## Gesetzbuch und Anträge
+## Gesetz: Gesetzbuch, Strafen, Formulare und Anträge
 
-Eine Seite mit drei Ansichten (`web/gesetz.html`), Anmeldung mit Discord. Mitglieder ohne Team-Rolle sehen nur das Zweite Buch (Regeln für alle auf dem Server), das Team sieht alles:
+Eigene Adresse `https://gesetz.ayvo-home.eu` (`GESETZ_URL`, Docker Compose setzt sie selbst). Die alten Links im Team-Panel gehen dorthin weiter; mit leerem `GESETZ_URL=` bleibt alles im Team-Panel. Nötig ist nur der Redirect `https://gesetz.ayvo-home.eu/auth/callback` im Discord Developer Portal.
+
+Eine Seite mit mehreren Ansichten (`web/gesetz.html`), Anmeldung mit Discord. Mitglieder ohne Team-Rolle sehen nur das Zweite Buch (Regeln für alle auf dem Server), das Team sieht alles:
 
 - `/gesetzbuch`: Ayvo Gesetzbuch (AyGB) mit Suche, Inhaltsübersicht und Strafrahmen. Text in `src/teamgesetz.js`; Nummern und Verweise (`{kürzel}`) vergibt der Bot, beim Einfügen eines Paragraphen verschiebt sich also alles richtig. Bei Änderungen die Fassung (`GESETZ`) anpassen und `/server update` ausführen.
-- `/antraege`: Antragsarten aus `src/antragskatalog.js` online ausfüllen. Daraus entsteht eine PDF mit Aktenzeichen (`401-0001/2026`: Antragsart, laufende Nummer, Jahr).
+- `/` (im Team-Panel `/recht`): Übersicht mit einer Suche über Paragraphen und Formulare und dem eigenen Stand.
+- `/strafen`: eigener Stand (Server und Team), Regeln für alle, Strafrahmen aller Vorschriften und für Moderation und Leitung das Strafregister (`src/strafen.js`). Team-Verwarnungen anderer sieht nur die Leitung.
+- `/formulare`: Vordrucke für alle (Nummern unter 100, `src/formulare.js`) und die Antragsarten aus `src/antragskatalog.js`, online oder als leere, am PC ausfüllbare PDF.
+- `/antraege`: Stand der eigenen Anträge und offene Entscheidungen. Aus jedem Antrag entsteht eine PDF mit Aktenzeichen (`401-0001/2026`: Antragsart, laufende Nummer, Jahr).
 - `/antragsarchiv`: alle Anträge, Suche nach Discord-Name, ID oder Aktenzeichen, auch „hat keinen Antrag gestellt“.
 
 Regeln in `src/antraege.js`: Es entscheidet die Leitung, im eigenen Bereich auch die Bereichsleitung, niemand über den eigenen Antrag. Die Antragsarten 401 bis 406 geben Rechte im Team-Panel; darüber entscheiden nur Founder und Discord Manager, der Bot setzt und entzieht das Recht selbst. Alle anderen Rechte richtet die zuständige Stelle nach der Genehmigung von Hand ein. Vertrauliche Anträge (900 bis 999) landen in #leitung statt in #team-anträge. Genehmigungen enden mit der Frist, einem Widerruf oder dem Ausscheiden. Nach 24 Monaten löscht der Bot abgeschlossene Anträge samt Beitrag.

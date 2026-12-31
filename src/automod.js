@@ -6,7 +6,7 @@ import {
 } from 'discord.js';
 import { PING_TIMEOUT, STAFF, WARN_DAYS, WARN_STEPS } from './config.js';
 import { isTeam } from './teamdata.js';
-import { card, em, ephemeral, save, state, webUrl } from './ui.js';
+import { card, em, ephemeral, gesetzUrl, save, state } from './ui.js';
 import { granted } from './access.js';
 import { reviewWarning } from './triage.js';
 import { announceLeave, leaveTeam } from './team.js';
@@ -244,7 +244,7 @@ export async function warn(member, reason, byName, byId = null, minTimeout = 0, 
   const after = timeout ? `Du bist für **${minutes(timeout)}** stummgeschaltet.` : `Ab ${WARN_STEPS[0][0]} Verwarnungen gibt es einen Timeout.`;
   await member.send(card({
     sections: [`### ${em('warnung')} Verwarnung auf dem Ayvo-Server\n${paragraf ? `**Verstoß gegen:** ${paragraf}\n` : ''}**Grund:** ${reason}\n\nDas ist deine ${count}. Verwarnung in den letzten ${WARN_DAYS} Tagen. ${after}`],
-    footer: `Bitte halte dich an die Regeln${webUrl('/gesetzbuch') ? ` (${webUrl('/gesetzbuch')})` : ''}. Fragen? Öffne ein Ticket im Support.`,
+    footer: `Bitte halte dich an die Regeln${gesetzUrl('/gesetzbuch') ? ` (${gesetzUrl('/strafen')})` : ''}. Fragen? Öffne ein Ticket im Support.`,
   })).catch(() => {}); // DMs geschlossen
   const log = member.guild.channels.cache.get(state.channels.modLog);
   await log?.send(card({
@@ -332,7 +332,7 @@ export async function onTeamPing(msg) {
 
 // ---------- /verwarnung geben | liste | entfernen (Moderation: "Mitglieder moderieren") ----------
 const day = (ms) => `<t:${Math.floor(ms / 1000)}:d>`;
-const istLeitung = (m) => m.id === m.guild.ownerId || m.permissions.has(PermissionFlagsBits.Administrator) || ['founder', 'coFounder', 'manager', 'management'].some((k) => m.roles.cache.has(state.roles[k]));
+export const istLeitung = (m) => m.id === m.guild.ownerId || m.permissions.has(PermissionFlagsBits.Administrator) || ['founder', 'coFounder', 'manager', 'management'].some((k) => m.roles.cache.has(state.roles[k]));
 /** Paragraphen zur Auswahl. Bei Mitgliedern ohne Team-Rolle nur die Regeln für alle. */
 export async function warnAutocomplete(i) {
   const id = i.options.get('user')?.value;

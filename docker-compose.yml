@@ -11,6 +11,7 @@ services:
       API_URL: ${API_URL-https://api.${DOMAIN}}
       WATCH_URL: ${WATCH_URL-https://watch.${DOMAIN}}   # Schwachstellen melden, Oberfläche im Repository ayvohome/ayvo-watch
       WEBSITES_URL: ${WEBSITES_URL-https://websites.${DOMAIN}}   # Panel für Shop, Website und Marketplace (src/websites.js)
+      GESETZ_URL: ${GESETZ_URL-https://gesetz.${DOMAIN}}   # Gesetzbuch, Strafen, Formulare und Anträge (web/gesetz.html)
     volumes:
       - ./data:/app/data
     networks: [default, stimme]

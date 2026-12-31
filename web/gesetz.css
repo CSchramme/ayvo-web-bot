@@ -120,6 +120,90 @@
 .gb-person strong { display: block; font-size: 19px; font-weight: 700; }
 .gb-person p { margin: 2px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
 
+/* ---------- Übersicht ---------- */
+.gb-start h1 { max-width: 14ch; }
+.gb-suche.gross { min-height: 64px; margin-top: 30px; padding: 0 24px; }
+.gb-suche.gross input { height: 62px; font-size: 18px; }
+.gb-stand { display: flex; flex-wrap: wrap; margin: 32px 0 14px; padding: 22px 8px; border-radius: 22px; background: var(--surface); }
+.gb-stand > div { flex: 1 1 150px; display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 4px 18px; }
+.gb-stand > div + div { border-left: 1px solid var(--line); }
+.gb-stand dd { margin: 0; font-size: 34px; font-weight: 750; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.gb-stand dt a { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -10px; color: var(--muted); font-size: 14.5px; text-decoration: none; }
+.gb-stand dt a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.gb-weg { text-decoration: none; }
+.kachel { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--k); color: var(--ink); }
+.gb-weg > .icon, .gb-katalog a > .icon { color: var(--dim); }
+.gb-mehr { margin: 4px 0 0; }
+.gb-mehr a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; font-size: 15px; font-weight: 600; text-underline-offset: 3px; }
+
+/* ---------- Strafen ---------- */
+.gb-abs { margin: -4px 0 18px; max-width: 62ch; color: var(--muted); font-size: 15.5px; line-height: 1.55; }
+.gb-leitern { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.gb-leiter { padding: 22px 24px 18px; border-radius: 22px; background: var(--surface); }
+.gb-leiter h3, .gb-h3 { margin: 0; font-size: 16px; font-weight: 650; }
+.gb-h3 { margin: 36px 0 6px; }
+.gb-leiter .zahl { min-height: 68px; margin: 8px 0 18px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.gb-leiter .zahl b { margin-right: 4px; color: var(--text); font-size: 34px; font-weight: 750; line-height: 1; letter-spacing: -0.03em; }
+.gb-leiter ol { display: grid; grid-template-columns: repeat(var(--max), minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.gb-leiter li { position: relative; padding-top: 18px; min-height: 46px; }
+.gb-leiter li::before { content: ""; position: absolute; inset: 0 0 auto; height: 12px; border-radius: 4px; background: var(--raise-2); }
+.gb-leiter li.an::before { background: var(--s); }
+.gb-leiter li span { display: block; width: max-content; max-width: 96px; margin-left: 50%; translate: -50%; color: var(--muted); font-size: 13px; line-height: 1.3; text-align: center; }
+.gb-leiter .eng li:last-child span { margin-left: auto; translate: none; }
+.gb-eintraege { margin: 14px 0 0; padding: 0; list-style: none; border-radius: 22px; background: var(--surface); overflow: hidden; }
+.gb-eintraege:empty { display: none; }
+.gb-eintraege li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 16px; padding: 16px 20px; }
+.gb-eintraege li + li { border-top: 1px solid var(--line); }
+.gb-eintraege strong { font-size: 15.5px; font-weight: 600; }
+.gb-eintraege p { margin: 3px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.gb-eintraege small { grid-column: 1; color: var(--muted); font-size: 13.5px; }
+.gb-eintraege .gb-chip { grid-column: 2; grid-row: 1; }
+.gb-eintraege .hinweis p { margin: 0; color: var(--muted); }
+.gb-eintraege .hinweis a { display: inline-block; padding: 11px 0; margin: -11px 0; color: var(--text); text-underline-offset: 3px; }
+.gb-katalog { margin: 0; padding: 0; list-style: none; border-radius: 22px; background: var(--surface); overflow: hidden; }
+.gb-katalog li + li { border-top: 1px solid var(--line); }
+.gb-katalog li.gb-leer { margin: 0; padding: 20px; }
+.gb-katalog a, .gb-kopfzeile { display: grid; grid-template-columns: 52px minmax(0, 1fr) 252px; align-items: center; gap: 12px; padding: 11px 20px; }
+.gb-katalog a { min-height: 60px; text-decoration: none; transition: background 0.15s; }
+.gb-katalog.kurz a { grid-template-columns: 52px minmax(0, 1fr) 18px; }
+.gb-katalog a:hover { background: var(--raise); }
+.gb-katalog a:focus-visible, .gb-pdf:focus-visible, .gb-stand a:focus-visible { outline-offset: -4px; border-radius: 22px; }
+.gb-katalog .nr { color: var(--muted); font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.gb-katalog strong { display: block; font-size: 15.5px; font-weight: 600; line-height: 1.35; }
+.gb-katalog small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.gb-katalog .gb-skala { gap: 4px; }
+.gb-katalog .gb-skala i { flex: 1; width: auto; height: 14px; border-radius: 4px; }
+.gb-kopfzeile { padding-block: 0 8px; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.gb-kopfzeile > span:first-child { grid-column: 1 / 3; }
+.gb-kopfzeile > span:last-child { display: flex; gap: 4px; }
+.gb-kopfzeile i { flex: 1; font-style: normal; text-align: center; }
+.gb-stufen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 32px; margin: 0; }
+.gb-stufen > div { display: grid; grid-template-columns: 60px minmax(0, 1fr); padding: 16px 0; }
+.gb-stufen dd { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
+.gb-stufen dd b { display: block; color: var(--text); font-size: 16px; }
+.gb-akte summary { padding-block: 10px; min-height: 72px; }
+.gb-akte summary .avatar { width: 40px; height: 40px; flex: none; }
+.gb-gruppe.gb-akte summary .wer { margin: 0; min-width: 0; color: var(--text); }
+.gb-akte .wer strong { display: block; font-size: 15.5px; font-weight: 600; overflow-wrap: anywhere; }
+.gb-akte .wer small { color: var(--muted); font-size: 13.5px; }
+.gb-gruppe.gb-akte summary .gb-chip { font-size: 13px; font-weight: 600; color: var(--ink); }
+.gb-akte .gb-eintraege { margin: 0; border-radius: 0; border-top: 1px solid var(--line); }
+.gb-ohne { display: block; border-radius: 50%; background: var(--raise-2); }
+
+/* ---------- Formulare ---------- */
+.gb-gruppe > ul, .gb-formliste { margin: 0; padding: 0; list-style: none; }
+.gb-formliste { border-radius: 22px; background: var(--surface); overflow: hidden; }
+.gb-formliste li:first-child .gb-art, .gb-formliste li:first-child > .gb-pdf { border-top: 0; }
+.gb-form a.gb-art { text-decoration: none; grid-template-columns: 44px minmax(0, 1fr) auto; }
+.gb-form a.gb-art .gb-pdf { min-width: 0; padding: 0; border: 0; }
+.gb-form.zwei { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.gb-form.zwei .gb-art { grid-template-columns: 44px minmax(0, 1fr); padding-right: 8px; }
+.gb-art > .gb-pdf { font-weight: 600; }
+.gb-pdf { display: inline-flex; align-items: center; gap: 7px; min-width: 76px; padding: 0 20px 0 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; transition: color 0.15s, background 0.15s; }
+.gb-pdf .icon { width: 17px; height: 17px; color: inherit; }
+a.gb-pdf:hover { color: var(--text); background: var(--raise); }
+.gb-titel .gb-knoepfe { margin-top: 24px; }
+
 /* ---------- Blatt: Antrag ausfüllen und ansehen ---------- */
 .gb-blatt { width: min(640px, calc(100vw - 32px)); max-height: min(860px, calc(100dvh - 48px)); padding: 0; border: 0; border-radius: 28px; background: var(--surface); color: var(--text); overflow: hidden auto; overscroll-behavior: contain; }
 .gb-blatt::backdrop { background: rgba(0, 0, 0, 0.62); }
@@ -165,17 +249,29 @@
   .gb-person .avatar { width: 48px; height: 48px; }
   .gb-person .btn { grid-column: 1 / -1; }
   .gb-daten > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .gb-weg { grid-template-columns: 40px minmax(0, 1fr) 18px; }
+  .gb-suche.gross { min-height: 58px; padding: 0 20px; } .gb-suche.gross input { height: 56px; font-size: 17px; }
+  .gb-stand { padding: 6px 20px; } .gb-stand > div { flex: 1 1 100%; flex-direction: row; justify-content: space-between; align-items: center; padding: 8px 0; }
+  .gb-stand > div + div { border-left: 0; border-top: 1px solid var(--line); } .gb-stand dd { font-size: 24px; } .gb-stand dt a { margin: 0; font-size: 15px; }
+  .gb-katalog a { grid-template-columns: 44px minmax(0, 1fr); padding: 13px 16px; } .gb-katalog.kurz a { grid-template-columns: 44px minmax(0, 1fr) 18px; }
+  .gb-katalog a > .gb-skala { grid-column: 2; } .gb-katalog .gb-skala i { height: 10px; }
+  .gb-kopfzeile { display: none; }
+  .gb-leiter { padding: 20px 18px 14px; } .gb-leiter .zahl { min-height: 0; }
+  .gb-eintraege li { grid-template-columns: minmax(0, 1fr); padding: 15px 16px; } .gb-eintraege .gb-chip { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 4px; }
+  .gb-form .gb-pdf > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .gb-pdf { min-width: 52px; padding: 0 16px 0 8px; justify-content: center; } .gb-form.zwei .gb-art { padding-right: 0; }
   .gb-blatt { width: 100%; max-width: none; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); margin: auto 0 0; border-radius: 28px 28px 0 0; }
   #blatt-inhalt { padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
   .gb-knoepfe .btn { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .gb-blatt[open] { animation: blatt 0.32s var(--ease); }
+  .gb-leiter li.an::before { transform-origin: left; animation: stufe 0.45s var(--ease) both; animation-delay: calc(var(--n) * 60ms); }
   .gb-skala i.an { transform-origin: left; animation: stufe 0.4s var(--ease) both; animation-delay: calc(var(--n) * 45ms); }
   @keyframes blatt { from { opacity: 0; transform: translateY(28px); } }
   @keyframes stufe { from { transform: scaleX(0); } }
 }
-@media (prefers-reduced-motion: reduce) { .gb-zeile, .gb-art, .gb-inhalt-klein summary::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gb-zeile, .gb-art, .gb-katalog a, .gb-pdf, .gb-inhalt-klein summary::after { transition: none; } }
 
 @media print {
   .topbar, .sidebar, .bottom-nav, .gb-suche, .gb-inhalt, .gb-inhalt-klein, #g-treffer { display: none !important; }

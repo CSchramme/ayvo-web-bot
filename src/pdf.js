@@ -1,6 +1,6 @@
 // Bewerbung als PDF im Ayvo-Design: Header-Grafik aus dem Logo-Stil, darunter die Angaben druckfreundlich auf Weiß.
 import { readFile } from 'node:fs/promises';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, StandardFonts, rgb } from 'pdf-lib';
 import { DEV_TASK } from './config.js';
 import { asset } from './ui.js';
 
@@ -413,5 +413,70 @@ export async function antragPdf(a) {
     const n = `Seite ${i + 1} von ${pages.length}`;
     p.drawText(n, { x: W - M - font.widthOfTextAtSize(n, 8), y: M - 22, size: 8, font, color: MUTED });
   });
+  return doc.save();
+}
+
+/**
+ * Leerer Vordruck, am PC ausfüllbar oder zum Ausdrucken (src/formulare.js).
+ * f: { nr, titel, unter, wohin, abschnitte: [[Überschrift, [[Feld, Zeilen]]]], stelle: Felder für die entscheidende Stelle }
+ */
+export async function formularPdf(f) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const form = doc.getForm(), GRUND = rgb(0.955, 0.96, 0.968), nr = String(f.nr).padStart(3, '0');
+  doc.setTitle(`Formular ${nr}: ${f.titel}`); doc.setAuthor('Ayvo'); doc.setCreator('Ayvo Antragsportal'); doc.setLanguage('de-DE');
+
+  let page, y, n = 0;
+  const newPage = () => { page = doc.addPage([W, H]); y = H - M; };
+  const need = (h) => { if (y - h < M + 24) newPage(); };
+  const text = (s, { f: schrift = font, size = 10, color = INK, lead = 1.5 } = {}) => { for (const line of wrap(s, schrift, size, W - 2 * M)) { need(size * lead); page.drawText(line, { x: M, y: y - size, size, font: schrift, color }); y -= size * lead; } };
+  const feld = (label, zeilen, x, w) => {
+    const hoch = zeilen === 1 ? 24 : zeilen * 14 + 10;
+    if (bold.widthOfTextAtSize(label, 8.5) > w) throw new Error(`Formular ${nr}: Feldname zu lang: ${label}`);
+    page.drawText(label, { x, y: y - 9, size: 8.5, font: bold, color: MUTED });
+    const t = form.createTextField(`f${++n}`);
+    if (zeilen > 1) t.enableMultiline();
+    t.addToPage(page, { x, y: y - 15 - hoch, width: w, height: hoch, font, textColor: INK, backgroundColor: GRUND, borderColor: LINE, borderWidth: 0.6 });
+    t.setFontSize(10.5); t.acroField.dict.set(PDFName.of('TU'), PDFHexString.fromText(label)); // Name fürs Vorlesen
+    return hoch + 25;
+  };
+  /** Zwei einzeilige Felder nebeneinander, alles andere über die ganze Breite. */
+  const felder = (list) => {
+    const halb = (W - 2 * M - 16) / 2, passt = ([label, z]) => z === 1 && bold.widthOfTextAtSize(label, 8.5) <= halb;
+    for (let i = 0; i < list.length; i++) {
+      const [a, b] = [list[i], list[i + 1]], paar = b && passt(a) && passt(b);
+      need((a[1] === 1 ? 24 : a[1] * 14 + 10) + 25);
+      const h = feld(a[0], a[1], M, paar ? halb : W - 2 * M);
+      if (paar) { feld(b[0], b[1], M + halb + 16, halb); i++; }
+      y -= h;
+    }
+  };
+  const kopf = (s, erstes) => { need(24 + (erstes[1] === 1 ? 24 : erstes[1] * 14 + 10) + 25); y -= 6; text(s, { f: bold, size: 12, lead: 1.7 }); y -= 2; };
+
+  newPage();
+  page.drawText('Ayvo', { x: M, y: y - 16, size: 16, font: bold, color: INK });
+  page.drawText('Antragsstelle', { x: M, y: y - 31, size: 10, font, color: MUTED });
+  [[`Formular ${nr}`, bold, INK], ['bitte vollständig ausfüllen', font, MUTED]].forEach(([s, schrift, color], i) => page.drawText(s, { x: W - M - schrift.widthOfTextAtSize(s, 10), y: y - 14 - i * 15, size: 10, font: schrift, color }));
+  y -= 46; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1.4, color: INK }); y -= 22;
+  text(f.titel, { f: bold, size: 17, lead: 1.3 });
+  text(f.unter, { color: MUTED });
+  y -= 6;
+  text(f.wohin, { size: 9.5 });
+  y -= 6;
+  f.abschnitte.forEach(([titel, list], i) => { kopf(`${i + 1}. ${titel}`, list[0]); felder(list); });
+  need(110); kopf(`${f.abschnitte.length + 1}. Erklärung`, ['', 1]); // Erklärung und Unterschrift bleiben zusammen
+  text('Meine Angaben sind vollständig und wahr.');
+  y -= 6; felder([['Ort und Datum', 1], ['Name oder Unterschrift', 1]]);
+  if (f.stelle) { kopf('Nur für die zuständige Stelle', f.stelle[0]); felder([...f.stelle, ['Datum', 1], ['Entschieden von', 1]]); }
+
+  const pages = doc.getPages();
+  pages.forEach((p, i) => {
+    p.drawLine({ start: { x: M, y: M - 6 }, end: { x: W - M, y: M - 6 }, thickness: 0.6, color: LINE });
+    p.drawText(`Formular ${nr}, internes Dokument von Ayvo, keine behördliche Urkunde`, { x: M, y: M - 22, size: 8, font, color: MUTED });
+    const s = `Seite ${i + 1} von ${pages.length}`;
+    p.drawText(s, { x: W - M - font.widthOfTextAtSize(s, 8), y: M - 22, size: 8, font, color: MUTED });
+  });
+  form.updateFieldAppearances(font);
   return doc.save();
 }

@@ -65,13 +65,14 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replac
 // Weitere Adressen, unter denen die Seite ebenfalls läuft (jede mit eigenem Login). Komma-getrennt in WEB_URLS.
 // Eigene Subdomains: DEV_URL (Entwickler-Dashboard) und DRIVE_URL (Drive) laufen hier mit, Startseite jeweils der passende Bereich.
 // BETA_URL: Beta-Portal für Beta-Tester (eigene Seite und eigener Login, nicht das Team-Panel). MAIL_URL: Webmail (src/mail.js). SHOP_URL: Shop (web/shop.html), PARTNER_URL: Partnerprogramm (web/partner.html), VERWALTUNG_URL: Verwaltung von Shop und Bestellungen (web/verwaltung.html, src/shop.js)
-const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['demo', process.env.DEMO_URL], ['meet', process.env.MEET_URL], ['ai', process.env.AI_URL], ['api', process.env.API_URL], ['verwaltung', process.env.VERWALTUNG_URL], ['partner', process.env.PARTNER_URL], ['watch', process.env.WATCH_URL], ['websites', process.env.WEBSITES_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
+const SUB = Object.fromEntries([['dev', process.env.DEV_URL], ['drive', process.env.DRIVE_URL], ['beta', process.env.BETA_URL], ['mail', process.env.MAIL_URL], ['shop', process.env.SHOP_URL], ['demo', process.env.DEMO_URL], ['meet', process.env.MEET_URL], ['ai', process.env.AI_URL], ['api', process.env.API_URL], ['verwaltung', process.env.VERWALTUNG_URL], ['partner', process.env.PARTNER_URL], ['watch', process.env.WATCH_URL], ['websites', process.env.WEBSITES_URL], ['gesetz', process.env.GESETZ_URL]].filter(([, u]) => u).map(([k, u]) => [k, u.trim().replace(/\/$/, '')]));
 const BASES = [...new Set([PUBLIC_URL, ...String(process.env.WEB_URLS ?? '').split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean), ...Object.values(SUB)])];
 const HOSTS = new Map(BASES.map((b) => [new URL(b).hostname, b]));
 const SECURE = PUBLIC_URL.startsWith('https://');
 // Die Hauptdomain ohne team. (z.B. ayvo-home.eu) zeigt die öffentliche Seite, bis es dort eine eigene Produktseite gibt
 const APEX = /^team\./.test(new URL(PUBLIC_URL).hostname) ? new URL(PUBLIC_URL).hostname.slice(5) : null;
 const SITE_FILES = { '/site.css': 'web/site/site.css', '/site.js': 'web/site/site.js', '/theme.js': 'web/site/theme.js', '/partner.css': 'web/site/partner.css', '/assets/logo.svg': 'assets/site/logo.svg', '/assets/logo-hell.svg': 'assets/site/logo-hell.svg', '/assets/geist.svg': 'assets/site/geist.svg', '/assets/favicon.svg': 'assets/site/favicon.svg' };
+const GESETZ_SEITEN = new Set(['/recht', '/gesetzbuch', '/strafen', '/formulare', '/antraege', '/antragsarchiv']);
 const APEX_FILES = [...Object.keys(SITE_FILES), '/logo.png', '/favicon.png', '/og.png', '/api/public', '/api/site/inhalte', '/api/community/stats', '/impressum', '/datenschutz', '/agb'];
 // Öffentliche Hauptadresse für Suchmaschinen (canonical, Sitemap, Vorschaubild)
 const SITE = APEX ? `https://${APEX}` : PUBLIC_URL;
@@ -138,7 +139,7 @@ const FILES = {
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/leiste.css': 'web/leiste.css', '/leiste.js': 'web/leiste.js', '/anmelden.js': 'web/anmelden.js', '/anmelden.css': 'web/anmelden.css', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', '/panel/ai': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
-  '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/stimme': 'web/stimme.html', '/stimme.js': 'web/stimme.js', '/stimme.css': 'web/stimme.css', '/gesetzbuch': 'web/gesetz.html', '/antraege': 'web/gesetz.html', '/antragsarchiv': 'web/gesetz.html', '/gesetz.js': 'web/gesetz.js', '/gesetz.css': 'web/gesetz.css', '/team.png': 'assets/headers/team.png',
+  '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/stimme': 'web/stimme.html', '/stimme.js': 'web/stimme.js', '/stimme.css': 'web/stimme.css', '/recht': 'web/gesetz.html', '/gesetzbuch': 'web/gesetz.html', '/strafen': 'web/gesetz.html', '/formulare': 'web/gesetz.html', '/antraege': 'web/gesetz.html', '/antragsarchiv': 'web/gesetz.html', '/gesetz.js': 'web/gesetz.js', '/gesetz.css': 'web/gesetz.css', '/team.png': 'assets/headers/team.png',
   '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/support': 'web/support.html', '/nda': 'web/nda.html', '/nda.js': 'web/nda.js', '/ai.js': 'web/ai.js', '/ai.css': 'web/ai.css', '/meet.js': 'web/meet.js', '/meet.css': 'web/meet.css', '/meet-worklet.js': 'web/meet-worklet.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/partner': 'web/partner.html', '/websites': 'web/websites.html', '/websites.css': 'web/websites.css', '/websites.js': 'web/websites.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/figtree.woff2': 'assets/fonts/figtree.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
@@ -364,7 +365,7 @@ async function stimmeAnfrage(req, res, path, guild) {
 }
 
 /** Gesetzbuch, Anträge und Archiv: gilt mit der Anmeldung fürs Panel oder für die Formulare. */
-async function antragAnfrage(req, res, path, guild) {
+async function antragAnfrage(req, res, path, guild, start) {
   let m = null;
   for (const id of sessionIds(req)) if (/^\d+$/.test(id)) m ??= await guild.members.fetch(id).catch(() => null);
   if (!m) return send(res, 401, { error: 'Bitte melde dich mit Discord an.' });
@@ -374,8 +375,9 @@ async function antragAnfrage(req, res, path, guild) {
     if (limited(`antrag:${m.id}`, 60, 600_000)) return send(res, 429, { error: 'Das waren viele Anfragen. Bitte warte ein paar Minuten.' });
     body = await jsonBody(req, 20_000);
   }
-  const team = path === '/api/antraege' && req.method === 'GET' ? (await allMembers(guild)).list ?? [...guild.members.cache.values()] : [];
+  const team = ['/api/antraege', '/api/strafen/register'].includes(path) && req.method === 'GET' ? (await allMembers(guild)).list ?? [...guild.members.cache.values()] : [];
   const [code, out] = await antragApi(m, req.method, path, body, team);
+  if (path === '/api/gesetzbuch' && code === 200) out.start = start;
   if (!out.pdf) return send(res, code, out);
   res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/pdf', 'Content-Length': out.pdf.length, 'Content-Disposition': `attachment; filename="${out.name}"`, 'Cache-Control': 'no-store' });
   res.end(Buffer.from(out.pdf));
@@ -616,6 +618,11 @@ export async function handle(req, res, client, guild) {
   const websitesHost = SUB.websites && host === new URL(SUB.websites).hostname;
   if (websitesHost && req.method === 'GET' && (path === '/' || path === '/anmeldung')) return file(res, 'web/websites.html');
   // Ayvo-Demo auf eigener Subdomain: nur die Demo-Datei, der Code kommt über die Team-Adresse (/zugang)
+  // Gesetz auf eigener Subdomain: Gesetzbuch, Strafen, Formulare und Anträge. Die alten Adressen im Team-Panel gehen dorthin weiter
+  const gesetzHost = SUB.gesetz && host === new URL(SUB.gesetz).hostname;
+  if (gesetzHost && req.method === 'GET' && path === '/') return file(res, 'web/gesetz.html');
+  if (gesetzHost && req.method === 'GET' && path === '/recht') return redirect(res, '/');
+  if (SUB.gesetz && !gesetzHost && req.method === 'GET' && GESETZ_SEITEN.has(path)) return redirect(res, `${SUB.gesetz}${path === '/recht' ? '/' : path}${url.search}`);
   const demoHost = SUB.demo && host === new URL(SUB.demo).hostname;
   if (demoHost && req.method === 'GET' && path === '/') {
     const html = demoHtml();
@@ -683,11 +690,11 @@ export async function handle(req, res, client, guild) {
       'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' });
     return res.end(await readFile(fileURLToPath(new URL('../web/ai.html', import.meta.url))));
   }
-  if ((betaHost || mailHost || shopHost || verwaltungHost || meetHost || aiHost || websitesHost || (SUB.watch && host === new URL(SUB.watch).hostname)) && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
+  if ((betaHost || mailHost || shopHost || verwaltungHost || meetHost || aiHost || websitesHost || gesetzHost || (SUB.watch && host === new URL(SUB.watch).hostname)) && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
   // Web-App (PWA): installierbar vom Handy-Startbildschirm, Name je Adresse (Team, Drive, Entwicklung, Mail, Beta)
   if (req.method === 'GET' && path === '/manifest.webmanifest') {
     const area = Object.entries(SUB).find(([, u]) => new URL(u).hostname === host)?.[0];
-    const [name, short] = { dev: ['Ayvo Entwicklung', 'Ayvo Dev'], drive: ['Ayvo Drive', 'Ayvo Drive'], beta: ['Ayvo Beta', 'Ayvo Beta'], mail: ['Ayvo Mail', 'Ayvo Mail'], shop: ['Ayvo Shop', 'Ayvo Shop'], verwaltung: ['Ayvo Verwaltung', 'Ayvo Verwaltung'], watch: ['Ayvo Watch', 'Ayvo Watch'], websites: ['Ayvo Panel', 'Ayvo Panel'] }[area] ?? ['Ayvo Team', 'Ayvo Team'];
+    const [name, short] = { dev: ['Ayvo Entwicklung', 'Ayvo Dev'], drive: ['Ayvo Drive', 'Ayvo Drive'], beta: ['Ayvo Beta', 'Ayvo Beta'], mail: ['Ayvo Mail', 'Ayvo Mail'], shop: ['Ayvo Shop', 'Ayvo Shop'], verwaltung: ['Ayvo Verwaltung', 'Ayvo Verwaltung'], watch: ['Ayvo Watch', 'Ayvo Watch'], websites: ['Ayvo Panel', 'Ayvo Panel'], gesetz: ['Ayvo Gesetz', 'Ayvo Gesetz'] }[area] ?? ['Ayvo Team', 'Ayvo Team'];
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(JSON.stringify({
       id: '/', name, short_name: short, start_url: '/', scope: '/', display: 'standalone', lang: 'de', background_color: '#000000', theme_color: '#000000',
@@ -705,7 +712,7 @@ export async function handle(req, res, client, guild) {
     return res.end(commandsHtml(guild));
   }
 
-  const homes = { a: '/bewerben', d: '/teamdaten', u: '/stimme', g: '/gesetzbuch', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', c: '/konto', s: websitesHost ? '/' : '/websites', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' };
+  const homes = { a: '/bewerben', d: '/teamdaten', u: '/stimme', g: gesetzHost ? '/' : '/recht', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', c: '/konto', s: websitesHost ? '/' : '/websites', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' };
   // Anmeldung mit E-Mail, Passwort und Code (src/konten.js), auf jeder Adresse. Nur fürs Team: Das Konto gehört zu einer Discord-ID mit Team-Rolle.
   if (req.method === 'GET' && path === '/auth/email') return file(res, 'web/anmelden.html');
   if (req.method === 'GET' && path === '/konto') return file(res, 'web/anmelden.html');
@@ -796,7 +803,7 @@ export async function handle(req, res, client, guild) {
       res.setHeader('Set-Cookie', [cookie(C.beta, newSession(`beta:${member.id}`), 30 * 86_400), cookie(C.oauth, '', 0)]);
       return redirect(res, next);
     }
-    if ((home !== '/' && !'mc'.includes(nonce[0])) || nonce[0] === 's') { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
+    if ((home !== '/' && !'mc'.includes(nonce[0])) || 'sg'.includes(nonce[0])) { // Formulare: eigene Sitzung, die nur die Formulare öffnet, nie das Panel
       if (!member) return redirect(res, `${home}?fehler=server`);
       res.setHeader('Set-Cookie', [cookie(C.apply, newSession(`apply:${member.id}`), 86_400), cookie(C.oauth, '', 0)]);
       return redirect(res, next);
@@ -942,7 +949,7 @@ export async function handle(req, res, client, guild) {
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
   if (path === '/api/teamdata') return teamDataApi(req, res, guild);
   if (path === '/api/stimme' || path === '/api/stimme/probe') return stimmeAnfrage(req, res, path.slice(11), guild);
-  if (path === '/api/gesetzbuch' || /^\/api\/antraege(\/|$)/.test(path)) return antragAnfrage(req, res, path, guild);
+  if (path === '/api/gesetzbuch' || /^\/api\/(antraege|strafen|formulare)(\/|$)/.test(path)) return antragAnfrage(req, res, path, guild, gesetzHost ? '/' : '/recht');
   if (path === '/api/beta') { // Beta-Portal: eigene Sitzung, Rolle wird bei jeder Anfrage neu geprüft
     const bs = readSession(cookies(req)[C.beta]);
     const tester = bs?.id?.startsWith('beta:') && (await guild.members.fetch(bs.id.slice(5)).catch(() => null));

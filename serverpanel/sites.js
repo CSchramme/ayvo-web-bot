@@ -12,6 +12,7 @@ export const DOMAINS = [
   { name: 'beta', label: 'Beta-Portal', service: 'ayvo-bot', color: 'pink' },
   { name: 'email', label: 'Webmail', service: 'ayvo-bot', color: 'orange' },
   { name: 'verwaltung', label: 'Verwaltung', service: 'ayvo-bot', color: 'blue' },
+  { name: 'gesetz', label: 'Gesetz', service: 'ayvo-bot', color: 'violet' },
   { name: 'partner', label: 'Partnerprogramm', service: 'ayvo-bot', color: 'yellow' },
   { name: 'demo', label: 'Demo der App', service: 'ayvo-bot', color: 'yellow' },
   { name: 'meet', label: 'Meet', service: 'ayvo-bot', color: 'green' },

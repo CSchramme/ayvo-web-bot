@@ -8,7 +8,7 @@ state.siteHints ??= {}; // Website -> { text, link, at }
 state.statusNotes ??= []; // [{ id, titel, stand, schritte: [{ zeit, text }] }], Aufbau wie meldungen.json in ayvohome/ayvo-status
 
 /** Websites mit Hinweis. Schlüssel wie die Subdomains in web.js. Shop, Marketplace und ayvo-home.eu haben eine eigene Hinweisleiste. */
-export const HINT_SITES = { partner: 'Partner', beta: 'Beta-Portal', ai: 'Ayvo AI', meet: 'Meet', api: 'API-Dokumentation', team: 'Team-Panel', drive: 'Drive', dev: 'Entwicklung', mail: 'Webmail', watch: 'Watch' };
+export const HINT_SITES = { partner: 'Partner', beta: 'Beta-Portal', ai: 'Ayvo AI', meet: 'Meet', api: 'API-Dokumentation', team: 'Team-Panel', drive: 'Drive', dev: 'Entwicklung', mail: 'Webmail', watch: 'Watch', gesetz: 'Gesetz' };
 const line = (v) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export const hint = (site) => { const h = Object.hasOwn(HINT_SITES, site) ? state.siteHints[site] : null; return h ? { text: h.text, link: h.link } : { text: '', link: '' }; };

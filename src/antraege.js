@@ -6,8 +6,10 @@ import { ARTEN, KATALOG } from './antragskatalog.js';
 import { MANAGER_ID, OWNER_ID } from './config.js';
 import { antragPdf } from './pdf.js';
 import { isTeam, teamRole } from './teamdata.js';
+import { formular, vordrucke } from './formulare.js';
+import { strafenApi } from './strafen.js';
 import { ANZAHL, GESETZ, gesetzDaten, PARAGRAF, STUFEN } from './teamgesetz.js';
-import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
+import { button, card, em, ephemeral, gesetzUrl, save, state, teamPing } from './ui.js';
 
 state.antraege ??= { nr: 0, liste: {} }; // laufende Nummer -> { az, art, user, name, tag, avatar, rolle, gegenstand, grund, bis, at, status, von, vonName, vonAt, bescheid, recht, msg, kanal }
 const TAG = 86_400_000;
@@ -58,7 +60,7 @@ function nimm(a) {
 }
 
 // ---------- Discord ----------
-const knopf = (label, path) => new ButtonBuilder().setLabel(label).setURL(webUrl(path)).setStyle(ButtonStyle.Link);
+const knopf = (label, path) => new ButtonBuilder().setLabel(label).setURL(gesetzUrl(path)).setStyle(ButtonStyle.Link);
 const md = (s, max) => { const t = escapeMarkdown(s); return t.length > max ? `${t.slice(0, max)} …` : t; };
 /** Oben in #team-anträge */
 export function antragPanel() {
@@ -67,7 +69,7 @@ export function antragPanel() {
     sections: [`## ${em('regeln')} Antragsstelle\nDu brauchst ein Recht, einen Zugang oder eine Ausnahme? Stell hier einen Antrag. Er bekommt ein Aktenzeichen, landet als PDF in diesem Kanal und die zuständige Stelle entscheidet.`,
       `**${ARTEN.size} Antragsarten** in ${KATALOG.length} Bereichen, dazu der formlose Antrag für alles andere.\nVertrauliche Anträge (Datenschutz und Persönliches) erscheinen hier nicht.`],
     footer: `Grundlage: §§ ${PARAGRAF.erlaubnis} bis ${PARAGRAF.aufbewahrung} ${GESETZ.kurz}`,
-    rows: webUrl('/') ? [new ActionRowBuilder().addComponents(knopf('Antrag stellen', '/antraege'), knopf('Archiv', '/antragsarchiv'), knopf('Gesetzbuch', '/gesetzbuch'))] : [],
+    rows: gesetzUrl('/') ? [new ActionRowBuilder().addComponents(knopf('Antrag stellen', '/formulare'), knopf('Archiv', '/antragsarchiv'), knopf('Gesetzbuch', '/gesetzbuch'))] : [],
   });
 }
 export const dateiname = (a) => `Antrag-${a.az.replace(/\W+/g, '-')}.pdf`;
@@ -76,7 +78,7 @@ async function antragKarte(a, ping = []) {
   const symbol = { offen: 'info', genehmigt: 'erfolg', zurueck: 'info' }[a.status] ?? 'fehler';
   const rows = new ActionRowBuilder();
   if (offen) rows.addComponents(button(`antrag:ja:${a.nr}`, 'Genehmigen', 'erfolg', ButtonStyle.Success), button(`antrag:nein:${a.nr}`, 'Ablehnen', 'fehler', ButtonStyle.Danger));
-  if (webUrl('/')) rows.addComponents(knopf('Im Archiv öffnen', `/antragsarchiv?nr=${a.nr}`));
+  if (gesetzUrl('/')) rows.addComponents(knopf('Im Archiv öffnen', `/antragsarchiv?nr=${a.nr}`));
   return card({
     sections: [
       `${ping.length ? `${teamPing(ping).text}\n` : ''}### Antrag auf ${art.titel}\n**Az. ${a.az}** von <@${a.user}>`,
@@ -212,16 +214,19 @@ export async function antragFormular(i, was, nr) {
 // ---------- Website ----------
 /** Rückgabe: [Status, Daten]. Eine PDF kommt als { pdf, name }. team: Liste aller Mitglieder für die Suche. */
 export async function antragApi(m, method, path, body, team = []) {
+  const druck = path.match(/^\/api\/formulare\/(\d{1,3})\/pdf$/);
+  if (druck) return method !== 'GET' ? [405, { error: 'Nicht erlaubt' }] : [...(await formular(Number(druck[1]), isTeamOderLeitung(m)).then((f) => (f ? [200, f] : [404, { error: 'Dieses Formular gibt es nicht.' }])))];
+  if (/^\/api\/strafen(\/|$)/.test(path)) return strafenApi(m, method, path, team, isTeamOderLeitung(m));
   if (!isTeamOderLeitung(m)) {
     if (path === '/api/gesetzbuch' && method === 'GET') { // Die Regeln für alle darf jedes Mitglied lesen, Anträge nicht
       const buecher = gesetzDaten(false);
-      return [200, { team: false, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }), id: m.id, gesetz: { ...GESETZ, anzahl: buecher[0].abschnitte.flatMap((s) => s.paragrafen).length, buecher, stufen: [] }, status: {}, katalog: [] }];
+      return [200, { team: false, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }), id: m.id, gesetz: { ...GESETZ, folgen: PARAGRAF.m_folgen, anzahl: buecher[0].abschnitte.flatMap((s) => s.paragrafen).length, buecher, stufen: [] }, status: {}, katalog: [], vordrucke: vordrucke(false) }];
     }
     return [403, { error: 'Diese Seite ist nur für Mitglieder des Ayvo Teams.', team: false }];
   }
   if (path === '/api/gesetzbuch' && method === 'GET') {
     return [200, {
-      team: true, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }), id: m.id, gesetz: { ...GESETZ, anzahl: ANZAHL, buecher: gesetzDaten(), stufen: STUFEN }, status: STATUS,
+      team: true, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }), id: m.id, gesetz: { ...GESETZ, folgen: PARAGRAF.m_folgen, anzahl: ANZAHL, buecher: gesetzDaten(), stufen: STUFEN }, status: STATUS, vordrucke: vordrucke(true),
       katalog: KATALOG.map((g) => ({ name: g.name, vertraulich: g.vertraulich, antraege: g.antraege.map(({ recht, ...a }) => ({ ...a, automatisch: !!recht })) })),
     }];
   }

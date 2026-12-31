@@ -3,7 +3,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { APPLY_EVERYONE, APPLY_REQUIREMENTS, ASK_NEXT, CONTACTS, DUTIES, GUILD_ID, LINKS, ROLES, TEAMS, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
 import { minutes } from './automod.js';
 import { PARAGRAF } from './teamgesetz.js';
-import { button, card, em, state, webUrl } from './ui.js';
+import { button, card, em, gesetzUrl, state, webUrl } from './ui.js';
 
 const ch = (k) => `<#${state.channels[k]}>`;
 const row = (...b) => new ActionRowBuilder().addComponents(...b);
@@ -40,7 +40,7 @@ export const rulesPanel = () => card({
   sections: [
     `## ${em('regeln')} Server-Regeln\nMit dem Beitritt akzeptierst du diese Regeln. Sie gelten in allen Kanälen, Threads und Sprachkanälen.`,
     RULES.map(([t, d, k], i) => `**${i + 1}. ${t}** (§ ${PARAGRAF[k]})\n${d}`).join('\n\n'),
-    `${em('warnung')} Die Regeln gelten für Mitglieder und Team gleich, die Paragraphen stehen im Ayvo Gesetzbuch${webUrl('/gesetzbuch') ? ` ([nachlesen](${webUrl('/gesetzbuch')}))` : ''}. Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.\n` +
+    `${em('warnung')} Die Regeln gelten für Mitglieder und Team gleich, die Paragraphen stehen im Ayvo Gesetzbuch${gesetzUrl('/gesetzbuch') ? ` ([nachlesen](${gesetzUrl('/gesetzbuch')}))` : ''}. Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.\n` +
     'AutoMod blockt Beleidigungen, Werbung für andere Server, Massen-Erwähnungen und Spam, jeder Block ist eine Verwarnung. ' +
     'Markiere das Team nicht ohne Grund, dafür gibt es den Support: beim ersten Mal gibt es eine Verwarnung, danach einen Timeout. ' +
     `Verwarnungen gelten ${WARN_DAYS} Tage: ${WARN_STEPS.map(([n, m]) => `ab ${n} gibt es ${minutes(m)} Timeout`).join(', ')}.`,
@@ -194,8 +194,8 @@ export function teamLinksPanel() {
     ['Wer macht was', webUrl('/befehle'), 'info', 'Zuständigkeiten und alle Bot-Befehle'],
     ['Teamdaten', webUrl('/teamdaten'), 'regeln', 'Deine Angaben fürs Team prüfen'],
     ['Eigene Stimme', webUrl('/stimme'), 'mikrofon', 'Text vorlesen, danach kann Ayvo mit deiner Stimme sprechen'],
-    ['Gesetzbuch', webUrl('/gesetzbuch'), 'regeln', 'Alle Paragraphen fürs Team, mit Suche'],
-    ['Antrag stellen', webUrl('/antraege'), 'regeln', 'Rechte, Zugänge und Ausnahmen beantragen, mit Archiv'],
+    ['Gesetz', gesetzUrl('/recht'), 'regeln', 'Gesetzbuch, Strafen und Formulare, mit Suche'],
+    ['Antrag stellen', gesetzUrl('/formulare'), 'regeln', 'Rechte, Zugänge und Ausnahmen beantragen, mit Archiv'],
     ['Bewerbungsformular', webUrl('/bewerben'), 'link', 'Für Leute, die ins Team wollen'],
   ].filter(([, url]) => url);
   if (!links.length) return null;

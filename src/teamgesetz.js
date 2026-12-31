@@ -2,7 +2,7 @@
 // Steht auf der Website unter /gesetzbuch und in Kurzform in #team-gesetzbuch (nach Änderungen /server update ausführen).
 // Paragraphen nummerieren sich von selbst. Verweise stehen als {kürzel} im Text, Kanäle als {#schlüssel} aus config.js.
 import { ACTIVITY, CATEGORIES, WARN_DAYS, WARN_STEPS } from './config.js';
-import { card, em, state, webUrl } from './ui.js';
+import { card, em, gesetzUrl, state } from './ui.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 
 export const GESETZ = { name: 'Ayvo Gesetzbuch', kurz: 'AyGB', fassung: '31. Dezember 2026' };
@@ -543,17 +543,17 @@ export function lawSections() {
 
 /** Karten für #team-gesetzbuch: Übersicht mit Link auf die Website. Ohne Website steht das ganze Gesetz im Kanal, passend geteilt (4000 Zeichen je Nachricht). */
 export function lawPanels() {
-  const url = webUrl('/gesetzbuch');
+  const url = gesetzUrl('/gesetzbuch');
   const intro = `## ${em('regeln')} ${GESETZ.name} (${GESETZ.kurz})\nDas Regelwerk für alle im Team, ${ANZAHL} Paragraphen in ${LAW.length} Büchern. Fassung vom ${GESETZ.fassung}.`;
   if (url) {
     let n = 0;
     const inhalt = LAW.map(([buch, secs], b) => { const von = n + 1; n += secs.reduce((sum, [, l]) => sum + l.length, 0); return `**${BUCH[b]} Buch:** ${buch} (§§ ${von} bis ${n})`; });
-    const link = (label, path) => new ButtonBuilder().setLabel(label).setURL(webUrl(path)).setStyle(ButtonStyle.Link);
+    const link = (label, path) => new ButtonBuilder().setLabel(label).setURL(gesetzUrl(path)).setStyle(ButtonStyle.Link);
     return [card({
       header: 'regeln',
       sections: [intro, inhalt.join('\n'), `### Maßnahmen\n${STUFEN.map(([name, text], i) => `**${ROEMISCH[i + 1]} ${name}:** ${text}`).join('\n')}`],
       footer: 'Interne Ordnung von Ayvo, kein staatliches Gesetz.',
-      rows: [new ActionRowBuilder().addComponents(link('Gesetzbuch lesen', '/gesetzbuch'), link('Antrag stellen', '/antraege'), link('Antragsarchiv', '/antragsarchiv'))],
+      rows: [new ActionRowBuilder().addComponents(link('Gesetzbuch lesen', '/gesetzbuch'), link('Strafen', '/strafen'), link('Antrag stellen', '/formulare'), link('Antragsarchiv', '/antragsarchiv'))],
     })];
   }
   const pages = [[intro]];

@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#000000">
-  <title>Ayvo Gesetzbuch</title>
+  <title>Ayvo Gesetz</title>
+  <meta name="description" content="Gesetzbuch, Strafen, Formulare und Anträge von Ayvo.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" href="/favicon.png">
   <script src="/leiste.js"></script>
   <link rel="stylesheet" href="/app.css">
@@ -13,14 +16,14 @@
   <link rel="stylesheet" href="/gesetz.css">
   <script src="/gesetz.js" defer></script>
 </head>
-<body>
+<body data-pille="Gesetz">
   <main id="login" class="login" hidden>
     <div class="login-card">
       <img class="login-mark" src="/logo.png" alt="">
       <h1 class="wordmark chrome">AYVO</h1>
-      <p class="eyebrow">Gesetzbuch</p>
+      <p class="eyebrow">Ayvo Gesetz</p>
       <p id="login-error" class="alert" role="alert" hidden></p>
-      <p class="lead">Die Regeln für alle auf dem Server und fürs Team, dazu Anträge und das Antragsarchiv. Melde dich dafür mit Discord an.</p>
+      <p class="lead">Gesetzbuch, Strafen, Formulare und Anträge an einem Ort. Melde dich dafür mit Discord an.</p>
       <a class="btn btn-primary btn-lg" href="/auth/login?ziel=gesetz"><span data-icon="login"></span>Mit Discord anmelden</a>
       <p class="fine">Mitglieder sehen die Regeln für alle, das Team sieht alles.<br><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
     </div>
@@ -29,7 +32,7 @@
   <div id="app" class="gb" hidden>
     <a class="gb-skip" href="#inhalt">Zum Inhalt</a>
     <header class="topbar">
-      <div class="brand"><span class="wordmark">AYVO</span><span class="brand-label">Gesetzbuch</span></div>
+      <div class="brand"><span class="wordmark">AYVO</span><span class="brand-label">Gesetz</span></div>
       <div class="me">
         <img id="me-avatar" class="avatar" alt="">
         <div class="me-text"><strong id="me-name"></strong><span id="me-tag"></span></div>
@@ -40,20 +43,37 @@
     <div class="shell">
       <aside class="sidebar">
         <nav class="side-nav" aria-label="Bereiche">
+          <a class="tab" href="/recht" data-view="start"><span data-icon="heim"></span>Übersicht</a>
           <div class="nav-group" data-dot="blue">
             <p class="nav-label">Recht</p>
             <a class="tab" href="/gesetzbuch" data-view="gesetz"><span data-icon="buch"></span>Gesetzbuch</a>
+            <a class="tab" href="/strafen" data-view="strafen"><span data-icon="waage"></span>Strafen</a>
           </div>
           <div class="nav-group" data-dot="green">
             <p class="nav-label">Antragsstelle</p>
-            <a class="tab" href="/antraege" data-view="antraege"><span data-icon="stift"></span>Anträge</a>
-            <a class="tab" href="/antragsarchiv" data-view="archiv"><span data-icon="archiv"></span>Archiv</a>
+            <a class="tab" href="/formulare" data-view="formulare"><span data-icon="formular"></span>Formulare</a>
+            <a class="tab" href="/antraege" data-view="antraege" data-team><span data-icon="stift"></span>Anträge</a>
+            <a class="tab" href="/antragsarchiv" data-view="archiv" data-team><span data-icon="archiv"></span>Archiv</a>
           </div>
-          <a class="nav-help" href="/panel"><span data-icon="pfeil"></span>Zum Team-Panel</a>
+          <a class="nav-help" href="/panel" data-team><span data-icon="pfeil"></span>Zum Team-Panel</a>
         </nav>
       </aside>
 
       <main id="inhalt" class="content gb-content" tabindex="-1">
+        <!-- Übersicht -->
+        <section id="v-start" class="gb-seite" hidden aria-labelledby="t-start">
+          <header class="gb-titel gb-start">
+            <h1 id="t-start">Was möchtest du nachschlagen?</h1>
+            <label class="gb-suche gross"><span data-icon="lupe"></span><input id="s-suche" type="search" placeholder="Zum Beispiel Spam oder Urlaub" aria-label="In Gesetzbuch und Formularen suchen" autocomplete="off"></label>
+            <p id="s-treffer" class="gb-nur-vorlesen" role="status"></p>
+          </header>
+          <div id="s-ergebnis" hidden></div>
+          <div id="s-ruhe">
+            <dl id="stand" class="gb-stand" aria-label="Dein Stand"></dl>
+            <ul id="wege" class="gb-liste"></ul>
+          </div>
+        </section>
+
         <!-- Gesetzbuch -->
         <section id="v-gesetz" class="gb-gesetz" hidden aria-labelledby="t-gesetz">
           <div class="gb-text">
@@ -69,17 +89,54 @@
           <aside class="gb-inhalt"><nav aria-label="Inhaltsübersicht"></nav></aside>
         </section>
 
+        <!-- Strafen -->
+        <section id="v-strafen" class="gb-seite" hidden aria-labelledby="t-strafen">
+          <header class="gb-titel">
+            <h1 id="t-strafen">Strafen</h1>
+            <p id="st-text"></p>
+          </header>
+          <section id="mein-stand" aria-labelledby="t-mein"><h2 id="t-mein">Dein Stand</h2><div class="gb-leitern"></div><ul class="gb-eintraege"></ul></section>
+          <section id="alle-regeln" aria-labelledby="t-alle"><h2 id="t-alle">Regeln für alle auf dem Server</h2><p class="gb-abs"></p><ul class="gb-katalog kurz"></ul></section>
+          <section id="team-regeln" aria-labelledby="t-teamstrafen" data-team>
+            <h2 id="t-teamstrafen">Strafrahmen fürs Team</h2>
+            <p class="gb-abs">Der Balken zeigt, welche Stufen bei einem Verstoß möglich sind. Entschieden wird im Einzelfall.</p>
+            <div class="gb-filter">
+              <label class="gb-suche"><span data-icon="lupe"></span><input id="st-suche" type="search" placeholder="Verstoß suchen, z. B. Zugangsdaten" aria-label="Verstoß suchen" autocomplete="off"></label>
+              <label class="field gb-status"><span class="gb-nur-vorlesen">Reihenfolge</span><select id="st-folge"><option value="nr">Nach Paragraph</option><option value="hart">Strengste zuerst</option></select></label>
+            </div>
+            <div class="gb-kopfzeile" aria-hidden="true"></div>
+            <ul id="st-katalog" class="gb-katalog"></ul>
+            <h3 class="gb-h3">Das bedeuten die Stufen</h3>
+            <dl id="st-stufen" class="gb-stufen"></dl>
+          </section>
+          <section id="register" aria-labelledby="t-register" hidden>
+            <h2 id="t-register">Strafregister</h2>
+            <p class="gb-abs"></p>
+            <label class="gb-suche"><span data-icon="lupe"></span><input id="r-suche" type="search" placeholder="Discord-Name oder ID" aria-label="Strafregister durchsuchen" autocomplete="off"></label>
+            <div id="r-liste"></div>
+          </section>
+        </section>
+
+        <!-- Formulare -->
+        <section id="v-formulare" class="gb-seite" hidden aria-labelledby="t-formulare">
+          <header class="gb-titel">
+            <h1 id="t-formulare">Formulare</h1>
+            <p id="f-text"></p>
+            <label class="gb-suche"><span data-icon="lupe"></span><input id="k-suche" type="search" placeholder="Worum geht es?" aria-label="Formular suchen" autocomplete="off"></label>
+          </header>
+          <div id="katalog"></div>
+        </section>
+
         <!-- Anträge -->
         <section id="v-antraege" class="gb-seite" hidden aria-labelledby="t-antraege">
           <header class="gb-titel">
             <h1 id="t-antraege">Anträge</h1>
-            <p>Du füllst den Antrag hier aus. Daraus entsteht eine PDF mit Aktenzeichen, die zuständige Stelle entscheidet.</p>
+            <p>Hier siehst du, wie es um deine Anträge steht. Aus jedem Antrag entsteht eine PDF mit Aktenzeichen, die zuständige Stelle entscheidet.</p>
+            <div class="gb-knoepfe"><a class="btn btn-primary" href="/formulare">Neuer Antrag</a><a class="btn" href="/antragsarchiv">Archiv ansehen</a></div>
           </header>
           <div id="zustaendig" hidden><h2>Wartet auf deine Entscheidung</h2><ul class="gb-liste"></ul></div>
           <div id="meine" hidden><h2>Meine Anträge</h2><ul class="gb-liste"></ul></div>
-          <h2 id="t-katalog">Neuer Antrag</h2>
-          <label class="gb-suche"><span data-icon="lupe"></span><input id="k-suche" type="search" placeholder="Wofür brauchst du eine Genehmigung?" aria-label="Antragsart suchen" autocomplete="off"></label>
-          <div id="katalog"></div>
+          <p id="keine" class="gb-leer" hidden>Du hast noch keinen Antrag gestellt. Such dir unter Formulare den passenden aus.</p>
         </section>
 
         <!-- Archiv -->

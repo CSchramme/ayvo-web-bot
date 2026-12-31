@@ -1132,7 +1132,7 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   } }; };
   const PW = 'korrekt pferd batterie', codeOf = () => /(\d{6})/.exec(mails.at(-1).subject)[1], wrong = (c) => (c === '000000' ? '111111' : '000000');
   // Nach der Anmeldung geht es zurück auf die Seite, von der man kam (Transkripte haben das eigene Zeichen t)
-  for (const [ziel, seite] of [['stimme', '/stimme'], ['gesetz', '/gesetzbuch'], ['teamdaten', '/teamdaten'], ['bewerben', '/bewerben']]) {
+  for (const [ziel, seite] of [['stimme', '/stimme'], ['gesetz', '/recht'], ['teamdaten', '/teamdaten'], ['bewerben', '/bewerben']]) {
     const url = `http://127.0.0.1:${srv.address().port}`, oauth = (await fetch(`${url}/auth/login?ziel=${ziel}`, { redirect: 'manual' })).headers;
     if (!oauth.get('location')?.startsWith('https://discord.com')) break; // Anmeldung hier nicht eingerichtet
     assert.equal((await fetch(`${url}/auth/callback`, { redirect: 'manual', headers: { Cookie: oauth.getSetCookie()[0].split(';')[0] } })).headers.get('location'), `${seite}?fehler=login`);
@@ -1430,6 +1430,30 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   const nrn = mitglied.gesetz.buecher[0].abschnitte.flatMap((s) => s.paragrafen); for (const x of JSON.stringify(nrn).matchAll(/§ (\d+)/g)) assert.ok(nrn.some((p) => p.nr === +x[1]), 'Verweis nur innerhalb des Buchs');
   assert.equal((await antragApi(fremd, 'GET', '/api/antraege'))[0], 403);
   const [, doc] = await antragApi(dev, 'GET', `/api/antraege/${repo.nr}/pdf`); assert.equal(Buffer.from(doc.pdf).subarray(0, 5).toString(), '%PDF-');
+  // Formulare: jede Nummer ergibt eine ausfüllbare PDF, Mitglieder bekommen nur die Vordrucke für alle
+  const { PDFDocument } = await import('pdf-lib'), { vordrucke } = await import('../src/formulare.js');
+  for (const nr of [...vordrucke(true).map((v) => v.nr), ...ARTEN.keys()]) {
+    const [c, f] = await antragApi(dev, 'GET', `/api/formulare/${nr}/pdf`); assert.ok(c === 200 && f.name === `Formular-${String(nr).padStart(3, '0')}.pdf`, `Formular ${nr}`);
+    if (nr < 10 || nr === 100) assert.ok((await PDFDocument.load(f.pdf)).getForm().getFields().length >= 5, `Formular ${nr} ist ausfüllbar`);
+  }
+  assert.ok([...ARTEN.keys()].every((nr) => nr >= 100) && vordrucke(true).every((v) => v.nr < 100 && v.paragraf), 'Nummern der Vordrucke und Antragsarten überschneiden sich nicht');
+  assert.deepEqual(mitglied.vordrucke.map((v) => v.nr), [1, 2, 3, 4]); assert.equal((await antragApi(fremd, 'GET', '/api/formulare/1/pdf'))[0], 200);
+  for (const nr of [5, 201, 999, 7]) assert.equal((await antragApi(fremd, 'GET', `/api/formulare/${nr}/pdf`))[0], 404, `Formular ${nr} nur fürs Team`);
+  // Strafen: jede Person sieht nur sich selbst und nicht, wer verwarnt hat. Das Register gehört Moderation und Leitung
+  {
+    const { strafenApi } = await import('../src/strafen.js'), { PermissionFlagsBits } = await import('discord.js'), altW = state.warnings, altT = state.teamAkte, J = Date.now(), WD = (await import('../src/config.js')).WARN_DAYS;
+    const p = (id, mod, rollen = []) => ({ id, displayName: `P${id}`, user: { username: `p${id}` }, displayAvatarURL: () => 'x', guild: { ownerId: '0' }, permissions: { has: (f) => mod && f === PermissionFlagsBits.ModerateMembers }, roles: { cache: new Map(rollen.map((r) => [r, 1])) } });
+    state.warnings = { 91: [{ at: J - (WD + 1) * DAY, reason: 'alt', byName: 'Geheim' }, { at: J - DAY, reason: 'neu', byName: 'Geheim', paragraf: '§ 11 Spam und Werbung' }], 92: [] };
+    state.teamAkte = { 91: { zeiten: [], warn: [{ grund: '§ 20 Umgang: laut geworden', von: '0', vonName: 'Geheim', at: J }] } };
+    const [c, ich] = strafenApi(p('91'), 'GET', '/api/strafen', [], true); assert.ok(c === 200 && !ich.register && !JSON.stringify(ich).includes('Geheim'));
+    assert.deepEqual([ich.server.map((w) => w.aktiv), ich.team[0].paragraf, ich.team[0].grund], [[true, false], '§ 20 Umgang', 'laut geworden']);
+    const gast = strafenApi(p('91'), 'GET', '/api/strafen', [], false)[1]; assert.ok(!gast.team.length && gast.maxTeam === null, 'ohne Team-Rolle keine Team-Akte');
+    assert.equal(strafenApi(p('91'), 'GET', '/api/strafen/register', [], true)[0], 403); assert.equal(strafenApi(p('93', true), 'GET', '/api/strafen/register', [], false)[0], 403);
+    const mod = strafenApi(p('93', true), 'GET', '/api/strafen/register', [p('91')], true)[1].personen, chefin = strafenApi(p('94', false, ['r-man']), 'GET', '/api/strafen/register', [], true)[1].personen;
+    assert.ok(mod.length === 1 && mod[0].name === 'P91' && mod[0].aktiv === 1 && !mod[0].team.length, 'Moderation sieht keine Team-Verwarnungen');
+    assert.ok(chefin[0].team.length === 1 && chefin[0].name === 'Nicht mehr auf dem Server'); assert.equal(strafenApi(p('94'), 'POST', '/api/strafen', [], true)[0], 405);
+    state.warnings = altW; state.teamAkte = altT;
+  }
   // Rücknahme, Ausscheiden, Aufbewahrung
   assert.match(await nimmZurueck(dev, rolle.nr, T), /gibt es nicht/); assert.equal((await nimmZurueck(sup, rolle.nr, T)).status, 'zurueck');
   const geht = await stelleAntrag(sup, b(405), T); await entscheide(chef, geht.nr, 'genehmigt', {}, T); assert.deepEqual(state.panelAccess[sup.id], ['updates']);
