@@ -6,9 +6,12 @@ import {
 } from 'discord.js';
 import { PING_TIMEOUT, STAFF, WARN_DAYS, WARN_STEPS } from './config.js';
 import { isTeam } from './teamdata.js';
-import { card, em, ephemeral, save, state } from './ui.js';
+import { card, em, ephemeral, save, state, webUrl } from './ui.js';
 import { granted } from './access.js';
 import { reviewWarning } from './triage.js';
+import { announceLeave, leaveTeam } from './team.js';
+import { MAX_WARN, teamAkte, teamEnde, teamVerwarnung, teamVerwarnungWeg } from './teamakte.js';
+import { vorschrift, vorschriften } from './teamgesetz.js';
 
 state.warnings ??= {}; // userId -> [{ reason, by, byName, at }]
 state.automodWords ??= []; // eigene gesperrte Wörter (Team-Panel)
@@ -16,15 +19,15 @@ state.automodOff ??= []; // Namen der Ayvo-Regeln, die im Team-Panel ausgeschalt
 
 // Regeln, die der Bot verwaltet. Am Namensanfang "Ayvo:" erkennt er sie wieder; andere AutoMod-Regeln bleiben unberührt.
 const RULES = [
-  { name: 'Ayvo: Beleidigungen', label: 'Beleidigung oder anstößige Wörter', triggerType: Trigger.KeywordPreset,
+  { name: 'Ayvo: Beleidigungen', label: 'Beleidigung oder anstößige Wörter', par: 'm_respekt', triggerType: Trigger.KeywordPreset,
     triggerMetadata: { presets: [Preset.Profanity, Preset.SexualContent, Preset.Slurs] } },
-  { name: 'Ayvo: Werbung', label: 'Einladung zu einem anderen Server', triggerType: Trigger.Keyword,
+  { name: 'Ayvo: Werbung', label: 'Einladung zu einem anderen Server', par: 'm_spam', triggerType: Trigger.Keyword,
     triggerMetadata: { regexPatterns: ['(?i)(discord\\.gg|discord(app)?\\.com/invite)/[a-z0-9-]+'] } },
-  { name: 'Ayvo: Massen-Erwähnungen', label: 'zu viele Erwähnungen', triggerType: Trigger.MentionSpam,
+  { name: 'Ayvo: Massen-Erwähnungen', label: 'zu viele Erwähnungen', par: 'm_spam', triggerType: Trigger.MentionSpam,
     triggerMetadata: { mentionTotalLimit: 5, mentionRaidProtectionEnabled: true } },
-  { name: 'Ayvo: Spam', label: 'Spam', triggerType: Trigger.Spam },
+  { name: 'Ayvo: Spam', label: 'Spam', par: 'm_spam', triggerType: Trigger.Spam },
   // Wörter pflegt das Team im Team-Panel. Ohne Wörter gibt es die Regel nicht (Discord verlangt mindestens eins).
-  { name: 'Ayvo: Eigene Wörter', label: 'gesperrtes Wort', triggerType: Trigger.Keyword, words: true },
+  { name: 'Ayvo: Eigene Wörter', label: 'gesperrtes Wort', par: 'm_inhalte', triggerType: Trigger.Keyword, words: true },
 ];
 
 /** Eine Ayvo-Regel in Discord anlegen, ändern oder (eigene Wörter, Liste leer) löschen. Team-Rollen sind ausgenommen. */
@@ -134,7 +137,7 @@ export async function onSpam(msg) {
   if (!(await aiCheck(msg.member, reason, evidence, msg.channel, hits[0].msg.id))) return; // kein Spam: Nachrichten bleiben stehen
   evidence.chat = await chatExcerpt(msg.guild, msg.channelId, msg.author.id, hits.map((m) => m.msg.id)); // vor dem Löschen sichern
   await Promise.all(hits.map((m) => m.msg.delete().catch(() => {})));
-  await warn(msg.member, reason, 'AutoMod', null, 0, evidence);
+  await warn(msg.member, reason, 'AutoMod', null, 0, evidence, 'm_spam');
 }
 
 // ---------- Honeypot #nicht-schreiben: Spam-Bots schreiben in jeden Kanal, Menschen lesen die Warnung ----------
@@ -167,7 +170,7 @@ export async function automodApi(method, action, body, guild, me) {
       userId, name: guild.members.cache.get(userId)?.displayName ?? `ID ${userId}`, tag: guild.members.cache.get(userId)?.user.username ?? '',
       avatar: guild.members.cache.get(userId)?.displayAvatarURL?.({ size: 64 }) ?? null, onServer: guild.members.cache.has(userId),
       activeCount: active(userId).length, timeout: guild.members.cache.get(userId)?.communicationDisabledUntilTimestamp > Date.now() ? guild.members.cache.get(userId).communicationDisabledUntilTimestamp : null,
-      case: w.case ?? null, reason: w.reason, by: w.byName, at: w.at, active: Date.now() - w.at < WARN_DAYS * 86_400_000,
+      case: w.case ?? null, reason: w.reason, paragraf: w.paragraf ?? null, by: w.byName, at: w.at, active: Date.now() - w.at < WARN_DAYS * 86_400_000,
       evidence: w.evidence ? { ...w.evidence, channelName: guild.channels.cache.get(w.evidence.channel)?.name ?? null } : null,
     }))).sort((a, b) => b.at - a.at).slice(0, 500);
     return [200, { canEdit: canEditMod(me), rules, words: state.automodWords, warnings, warnDays: WARN_DAYS, antiRaid: state.antiRaid, raid: state.raid, antiSpam: state.antiSpam }];
@@ -229,23 +232,23 @@ export const minutes = (m) => (m >= 1440 ? `${m / 1440} ${m === 1440 ? 'Tag' : '
 /** Verwarnung speichern, per DM mitteilen, protokollieren, ggf. Timeout. Rückgabe: { count, timeout } (timeout in Minuten oder 0). */
 // Akte: jede Verwarnung bekommt eine Nummer und, wenn vorhanden, den Beweis (Nachricht, Kanal, Treffer)
 state.caseSeq ??= 0;
-export async function warn(member, reason, byName, byId = null, minTimeout = 0, evidence = null) {
+export async function warn(member, reason, byName, byId = null, minTimeout = 0, evidence = null, par = null) { // par: Kürzel aus dem Gesetzbuch
   if (evidence?.channel && !evidence.chat) evidence.chat = await chatExcerpt(member.guild, evidence.channel, member.id, evidence.msgId ? [evidence.msgId] : []);
   const list = (state.warnings[member.id] ??= []);
-  const kase = ++state.caseSeq;
-  list.push({ case: kase, reason, by: byId, byName, at: Date.now(), ...(evidence ? { evidence } : {}) });
+  const kase = ++state.caseSeq, paragraf = vorschrift(par);
+  list.push({ case: kase, reason, by: byId, byName, at: Date.now(), ...(paragraf ? { paragraf } : {}), ...(evidence ? { evidence } : {}) });
   save();
   const count = active(member.id).length;
   const timeout = Math.max(WARN_STEPS.filter(([n]) => count >= n).at(-1)?.[1] ?? 0, minTimeout);
   if (timeout && member.moderatable) await member.timeout(timeout * 60_000, `${count}. Verwarnung: ${reason}`).catch(console.error);
   const after = timeout ? `Du bist für **${minutes(timeout)}** stummgeschaltet.` : `Ab ${WARN_STEPS[0][0]} Verwarnungen gibt es einen Timeout.`;
   await member.send(card({
-    sections: [`### ${em('warnung')} Verwarnung auf dem Ayvo-Server\n**Grund:** ${reason}\n\nDas ist deine ${count}. Verwarnung in den letzten ${WARN_DAYS} Tagen. ${after}`],
-    footer: 'Bitte halte dich an die Regeln. Fragen? Öffne ein Ticket im Support.',
+    sections: [`### ${em('warnung')} Verwarnung auf dem Ayvo-Server\n${paragraf ? `**Verstoß gegen:** ${paragraf}\n` : ''}**Grund:** ${reason}\n\nDas ist deine ${count}. Verwarnung in den letzten ${WARN_DAYS} Tagen. ${after}`],
+    footer: `Bitte halte dich an die Regeln${webUrl('/gesetzbuch') ? ` (${webUrl('/gesetzbuch')})` : ''}. Fragen? Öffne ein Ticket im Support.`,
   })).catch(() => {}); // DMs geschlossen
   const log = member.guild.channels.cache.get(state.channels.modLog);
   await log?.send(card({
-    sections: [`### ${em('warnung')} Akte #${kase} · Verwarnung ${count}\n<@${member.id}> (@${member.user.username}) · ${reason}\nvon ${byName}` +
+    sections: [`### ${em('warnung')} Akte #${kase} · Verwarnung ${count}\n<@${member.id}> (@${member.user.username}) · ${reason}\n${paragraf ? `**Verstoß gegen:** ${paragraf}\n` : ''}von ${byName}` +
       (evidence?.ai ? `\n**KI-Prüfung:** ${evidence.ai}` : '') +
       (evidence?.content ? `\n>>> ${evidence.content.slice(0, 500)}\n` : '') +
       (timeout ? `\n**Timeout ${minutes(timeout)}**${member.moderatable ? '' : ' nicht möglich (Rolle zu hoch)'}` : '')],
@@ -303,7 +306,7 @@ export async function onAutoMod(execution) {
   if (!(await aiCheck(member, `AutoMod: ${def.label}`, evidence, channel))) return;
   evidence.chat = await chatExcerpt(execution.guild, execution.channelId, member.id, [],
     { name: member.displayName, avatar: member.displayAvatarURL({ size: 64 }), bot: false, text: evidence.content, files: 0, at: Date.now() });
-  await warn(member, `AutoMod: ${def.label}`, 'AutoMod', null, 0, evidence);
+  await warn(member, `AutoMod: ${def.label}`, 'AutoMod', null, 0, evidence, def.par);
 }
 
 // ---------- Teammitglieder ohne Grund markieren: 1. Mal Verwarnung, ab dem 2. Mal (in WARN_DAYS) zusätzlich Timeout ----------
@@ -319,7 +322,7 @@ export async function onTeamPing(msg) {
   const list = (state.teamPings[msg.author.id] = [...(state.teamPings[msg.author.id] ?? []).filter((at) => at > since), Date.now()]);
   save();
   const again = list.length >= 2;
-  const { timeout } = await warn(msg.member, 'Teammitglied ohne Grund markiert', 'Bot', null, again ? PING_TIMEOUT : 0, evidence);
+  const { timeout } = await warn(msg.member, 'Teammitglied ohne Grund markiert', 'Bot', null, again ? PING_TIMEOUT : 0, evidence, 'm_ping');
   await msg.reply({
     content: `${em('warnung')} Bitte markiere das Team nicht ohne Grund. Für Fragen öffne ein Ticket im Support. ` +
       (timeout ? `Das war nicht das erste Mal: **${minutes(timeout)}** Timeout.` : 'Das ist eine Verwarnung, beim nächsten Mal gibt es einen Timeout.'),
@@ -329,15 +332,46 @@ export async function onTeamPing(msg) {
 
 // ---------- /verwarnung geben | liste | entfernen (Moderation: "Mitglieder moderieren") ----------
 const day = (ms) => `<t:${Math.floor(ms / 1000)}:d>`;
+const istLeitung = (m) => m.id === m.guild.ownerId || m.permissions.has(PermissionFlagsBits.Administrator) || ['founder', 'coFounder', 'manager', 'management'].some((k) => m.roles.cache.has(state.roles[k]));
+/** Paragraphen zur Auswahl. Bei Mitgliedern ohne Team-Rolle nur die Regeln für alle. */
+export async function warnAutocomplete(i) {
+  const id = i.options.get('user')?.value;
+  const member = id && (i.guild.members.cache.get(id) ?? await i.guild.members.fetch(id).catch(() => null));
+  await i.respond(vorschriften(i.options.getFocused(), !!member && isTeam(member)));
+}
+/** Team-Verwarnung nach dem Gesetzbuch: nur die Leitung. Die dritte nimmt sofort alle Team-Rollen. */
+async function teamWarn(i, member, par) {
+  const grund = i.options.getString('grund'), text = vorschrift(par);
+  const n = teamVerwarnung(member.id, `${text}: ${grund}`, i.user.id, i.member.displayName);
+  const folge = n >= MAX_WARN ? 'Das ist die dritte Verwarnung. Damit endet deine Zeit im Team endgültig, eine Wiederaufnahme ist ausgeschlossen.'
+    : n === 2 ? 'Das ist die letzte deutliche Warnung. Die dritte Verwarnung führt zum endgültigen Ausschluss aus dem Team.' : 'Das ist eine offizielle Ermahnung. Die dritte Verwarnung führt zum endgültigen Ausschluss aus dem Team.';
+  await member.send(card({
+    sections: [`### ${em('warnung')} ${n}. Team-Verwarnung\n**Verstoß gegen:** ${text}\n**Grund:** ${grund}\n\n${folge}`],
+    footer: 'Du siehst das anders? Melde dich bei der Leitung oder nutze die Teambeschwerde im Support.',
+  })).catch(() => {});
+  let ende = '';
+  if (n >= MAX_WARN) {
+    const res = await leaveTeam(i.member, member).catch((e) => e.message);
+    if (typeof res === 'string') ende = `Die Team-Rollen konnte der Bot nicht entfernen: ${res}`;
+    else {
+      ende = 'Alle Team-Rollen sind entfernt.';
+      teamEnde(member.id, 'Dritte Team-Verwarnung');
+      await announceLeave(i.guild, member, res.names, i.member.displayName).catch(console.error); // ohne Grund: #team-updates liest jeder
+    }
+  }
+  await i.guild.channels.cache.get(state.channels.managementChat)?.send(card({ sections: [
+    `### ${em('warnung')} ${n}. Team-Verwarnung für ${member.displayName}\n<@${member.id}> (@${member.user.username})\n**Verstoß gegen:** ${text}\n**Grund:** ${grund}\nvon ${i.member.displayName}${ende ? `\n\n${ende}` : ''}`] })).catch(console.error);
+  return i.editReply(`${em('erfolg')} ${member.displayName} hat jetzt ${n} von ${MAX_WARN} Team-Verwarnungen. ${ende}`.trim());
+}
 export async function warnCommand(i) {
   const sub = i.options.getSubcommand();
   const user = i.options.getUser('user');
   if (sub === 'liste') {
     const all = state.warnings[user.id] ?? [];
     const now = active(user.id).length;
-    const lines = all.map((w, n) => `**${n + 1}.** ${day(w.at)} · ${w.reason} · von ${w.byName}${Date.now() - w.at >= WARN_DAYS * 86_400_000 ? ' · abgelaufen' : ''}`);
+    const lines = all.map((w, n) => `**${n + 1}.** ${day(w.at)} · ${w.paragraf ? `${w.paragraf}: ` : ''}${w.reason} · von ${w.byName}${Date.now() - w.at >= WARN_DAYS * 86_400_000 ? ' · abgelaufen' : ''}`);
     return i.reply({ ...card({ sections: [`### ${em('info')} Verwarnungen von <@${user.id}>\n${now} aktiv (letzte ${WARN_DAYS} Tage), ${all.length} insgesamt` +
-      (lines.length ? `\n\n${lines.slice(-20).join('\n')}` : '')] }), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+      (lines.length ? `\n\n${lines.slice(-20).join('\n').slice(0, 2400)}` : ''), ...(istLeitung(i.member) && teamAkte(user.id).warn.length ? [`### Team-Verwarnungen\n${teamAkte(user.id).warn.map((w, n) => `**${n + 1}.** ${day(w.at)} · ${w.grund} · von ${w.vonName}`).join('\n').slice(0, 1200)}`] : [])] }), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
   }
   if (sub === 'entfernen') {
     const list = state.warnings[user.id] ?? [];
@@ -348,7 +382,14 @@ export async function warnCommand(i) {
     save();
     return i.reply(ephemeral(`${em('erfolg')} ${n ? `Verwarnung ${n}` : 'Alle Verwarnungen'} von ${user.username} entfernt.`));
   }
-  // geben
+  const team = sub.startsWith('team');
+  if (team && !istLeitung(i.member)) return i.reply(ephemeral(`${em('schloss')} Team-Verwarnungen gibt und entfernt nur die Leitung.`));
+  if (sub === 'team-entfernen') {
+    const n = i.options.getInteger('nummer');
+    if (user.id === i.user.id) return i.reply(ephemeral(`${em('fehler')} In eigener Sache geht das nicht.`));
+    return i.reply(ephemeral(teamVerwarnungWeg(user.id, n) ? `${em('erfolg')} Team-Verwarnung ${n} von ${user.username} entfernt. Entzogene Rollen kommen dadurch nicht zurück.` : `${em('fehler')} Diese Team-Verwarnung gibt es nicht. Siehe /verwarnung liste.`));
+  }
+  // geben, team
   const member = i.options.getMember('user');
   if (!member) return i.reply(ephemeral('Diese Person ist nicht auf dem Server.'));
   const owner = i.member.id === i.guild.ownerId || i.member.permissions.has(PermissionFlagsBits.Administrator);
@@ -356,8 +397,12 @@ export async function warnCommand(i) {
   if (!owner && member.roles.highest.position >= i.member.roles.highest.position) {
     return i.reply(ephemeral(`${em('fehler')} ${member.displayName} steht in der Hierarchie nicht unter dir.`));
   }
+  if (team && !isTeam(member)) return i.reply(ephemeral(`${em('fehler')} ${member.displayName} ist nicht im Team. Nimm dafür /verwarnung geben.`));
+  const par = i.options.getString('paragraf');
+  if (!vorschrift(par, isTeam(member))) return i.reply(ephemeral(`${em('fehler')} Bitte wähl den Paragraphen aus der Liste aus.${isTeam(member) ? '' : ' Für Mitglieder ohne Team-Rolle gelten nur die Regeln für alle.'}`));
   await i.deferReply({ flags: MessageFlags.Ephemeral });
+  if (team) return teamWarn(i, member, par);
   const proof = i.options.getString('beweis')?.trim();
-  const { count, timeout } = await warn(member, i.options.getString('grund'), i.member.displayName, i.user.id, 0, { ...(proof ? { content: proof } : {}), channel: i.channelId });
-  return i.editReply(`${em('erfolg')} ${member.displayName} verwarnt (${count}. aktive Verwarnung)${timeout ? `, Timeout ${minutes(timeout)}` : ''}.`);
+  const { count, timeout } = await warn(member, i.options.getString('grund'), i.member.displayName, i.user.id, 0, { ...(proof ? { content: proof } : {}), channel: i.channelId }, par);
+  return i.editReply(`${em('erfolg')} ${member.displayName} verwarnt (${count}. aktive Verwarnung, ${vorschrift(par)})${timeout ? `, Timeout ${minutes(timeout)}` : ''}.`);
 }

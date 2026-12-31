@@ -2,6 +2,7 @@
 import { ChannelType, escapeMarkdown, PermissionFlagsBits as P } from 'discord.js';
 import { ASSIGNABLE, OWNER_ID, RESTRICTED_GRANTS, STAFF, TEAMS, TEAM_KEYS } from './config.js';
 import { dropTeamData, nickOf, syncNick } from './teamdata.js';
+import { akteAufraeumen, imTeam, teamEnde } from './teamakte.js';
 import { noteTrainee } from './trainees.js';
 import { card, em, state } from './ui.js';
 
@@ -100,6 +101,9 @@ export async function syncTeamRole(member) {
   if (!id || member.user.bot) return;
   noteTrainee(member);
   const should = TEAM_KEYS.some((k) => member.roles.cache.has(state.roles[k]));
+  // Team-Akte: Wer die Rolle „Ayvo Team“ schon hat, war vorher dabei, dann ist der Beginn nur aus den Teamdaten bekannt
+  if (should) imTeam(member.id, TEAM_KEYS.filter((k) => member.roles.cache.has(state.roles[k])).map((k) => nameOf(member.guild, k) ?? k), member.roles.cache.has(id) ? state.teamData[member.id]?.since ?? null : Date.now());
+  else teamEnde(member.id);
   const first = nickOf(state.teamData[member.id]);
   if (!should) { // Teamdaten (und den Vornamen als Nickname) nur, solange jemand im Team ist
     if (first && member.nickname === first && member.manageable) await member.setNickname(null, 'Nicht mehr im Team').catch(console.error);
@@ -116,6 +120,7 @@ export async function syncTeam(guild) {
   const full = await guild.members.list({ limit: 1000 }).catch(() => null);
   const list = full ?? guild.members.cache;
   for (const m of list.values()) await syncTeamRole(m).catch(console.error);
+  akteAufraeumen(full && full.size < 1000 ? full : null);
   // Wer den Server verlassen hat, taucht in der Liste nicht mehr auf: Teamdaten löschen (nur mit vollständiger Liste).
   if (full && full.size < 1000) for (const id of new Set([...Object.keys(state.teamData ?? {}), ...Object.keys(state.stimmen ?? {})])) if (!full.has(id)) dropTeamData(id);
 }
@@ -149,6 +154,7 @@ export async function announceTeam(guild, member, key, { before = [], up = false
  * Ohne byName: Die Person hat den Server verlassen (dann ohne Erwähnung, der Name ginge ins Leere).
  */
 export async function announceLeave(guild, member, names, byName, reason) {
+  if (names.length) teamEnde(member.id, byName ? reason : 'Nicht mehr auf dem Server');
   const channel = guild.channels.cache.get(state.channels.teamUpdates);
   if (!channel || !names.length) return null;
   const who = byName ? `<@${member.id}>` : `**${escapeMarkdown(member.displayName ?? member.user.username)}**`;

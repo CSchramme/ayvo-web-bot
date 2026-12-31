@@ -91,7 +91,7 @@ export async function applicationPdf(a) {
   rule(26);
 
   // Freitexte
-  for (const [title, body] of [['Über mich', a.about], ['Erfahrung', a.experience], ['Motivation', a.motivation]]) {
+  for (const [title, body] of [['Über mich', a.about], ['Erfahrung', a.experience], ['Motivation', a.motivation], ['Vorgeschichte', a.vorgeschichte]]) {
     if (!clean(body)) continue;
     need(60);
     text(title.toUpperCase(), { f: bold, size: 9.5, color: MUTED, lead: 1.6 });
@@ -338,6 +338,80 @@ export async function ndaPdf(p = {}) {
     pg.drawText(`Ayvo  ·  Geheimhaltungsvereinbarung${who ? ` für ${who}` : ''}  ·  Fassung Dezember 2026`, { x: M, y: M - 22, size: 8, font, color: MUTED });
     const n = `Seite ${i + 1} von ${pages.length}`;
     pg.drawText(n, { x: W - M - font.widthOfTextAtSize(n, 8), y: M - 22, size: 8, font, color: MUTED });
+  });
+  return doc.save();
+}
+
+/**
+ * Antrag und Bescheid als amtlich aufgebautes Schreiben (src/antraege.js).
+ * a: { az, titel, gruppe, paragraf, kurz, form, widerspruch, name, tag, user, rolle, gegenstand, grund, wunschBis, at, status, statusText, vonName, vonAt, bis, bescheid }
+ */
+export async function antragPdf(a) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const known = new Set(font.getCharacterSet());
+  const clean = (s) => [...String(s ?? '').normalize('NFC').replace(/\r/g, '')].filter((c) => c === '\n' || known.has(c.codePointAt(0))).join('').trim();
+  const tag = (t) => new Date(t).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'long' });
+  const wer = clean(a.name) || clean(a.tag);
+  doc.setTitle(`Antrag ${a.az}`); doc.setSubject(clean(a.titel)); doc.setAuthor(wer); doc.setCreator('Ayvo Antragsportal'); doc.setCreationDate(new Date(a.at));
+
+  let page, y;
+  const newPage = () => { page = doc.addPage([W, H]); y = H - M; };
+  const need = (h) => { if (y - h < M + 24) newPage(); };
+  const text = (s, { f = font, size = 10.5, color = INK, lead = 1.5, x = M } = {}) => {
+    for (const line of wrap(clean(s), f, size, W - M - x)) { need(size * lead); page.drawText(line, { x, y: y - size, size, font: f, color }); y -= size * lead; }
+  };
+  const kopf = (s) => { need(54); y -= 12; text(s, { f: bold, size: 11.5, lead: 1.7 }); };
+  const felder = (rows) => {
+    for (const [label, value] of rows) {
+      const lines = wrap(clean(value) || 'keine Angabe', font, 10, W - 2 * M - 150);
+      const h = lines.length * 14 + 8; need(h);
+      page.drawText(label, { x: M, y: y - 14, size: 9, font: bold, color: MUTED });
+      lines.forEach((l, i) => page.drawText(l, { x: M + 150, y: y - 14 - i * 14, size: 10, font, color: INK }));
+      y -= h; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: LINE });
+    }
+  };
+
+  // Briefkopf: links die Stelle, rechts Aktenzeichen und Datum
+  newPage();
+  page.drawText('Ayvo Team', { x: M, y: y - 16, size: 16, font: bold, color: INK });
+  page.drawText('Antragsstelle', { x: M, y: y - 31, size: 10, font, color: MUTED });
+  [[`Az. ${a.az}`, bold, INK], [tag(a.at), font, MUTED]].forEach(([s, f, color], i) => page.drawText(s, { x: W - M - f.widthOfTextAtSize(s, 10), y: y - 14 - i * 15, size: 10, font: f, color }));
+  y -= 46; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1.4, color: INK }); y -= 26;
+
+  text(`Antrag auf ${clean(a.titel)}`, { f: bold, size: 17, lead: 1.3 });
+  text(`nach § ${a.paragraf} ${a.kurz}, Bereich ${clean(a.gruppe)}`, { size: 10, color: MUTED });
+  kopf('1. Antragstellende Person');
+  felder([['Name', a.name], ['Discord', `@${a.tag}`], ['Discord-ID', a.user], ['Rolle im Team', a.rolle]]);
+  kopf('2. Gegenstand des Antrags');
+  text(a.gegenstand);
+  y -= 4;
+  felder([['Gewünschte Dauer', a.wunschBis ? `bis ${tag(a.wunschBis)}` : 'unbefristet']]);
+  kopf('3. Begründung');
+  text(a.grund);
+  kopf('4. Erklärung');
+  text('Die antragstellende Person hat bestätigt, dass ihre Angaben vollständig und wahr sind.');
+  text(`Dieser Antrag wurde elektronisch gestellt und ist nach § ${a.form} ${a.kurz} ohne Unterschrift gültig.`, { color: MUTED, size: 9.5 });
+
+  if (a.status !== 'offen') {
+    need(190); y -= 18;
+    page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1.4, color: INK }); y -= 20;
+    text(a.vonName ? 'Bescheid' : 'Vermerk', { f: bold, size: 17, lead: 1.4 });
+    felder([
+      ['Entscheidung', a.statusText], ...(a.vonName ? [['Entschieden von', a.vonName]] : []), ...(a.vonAt ? [['Datum', tag(a.vonAt)]] : []),
+      ...(['genehmigt', 'abgelaufen'].includes(a.status) ? [['Geltungsdauer', a.bis ? `bis ${tag(a.bis)}` : 'unbefristet']] : []),
+    ]);
+    if (clean(a.bescheid)) { kopf(['genehmigt', 'abgelaufen'].includes(a.status) ? 'Auflagen und Hinweise' : 'Begründung'); text(a.bescheid); }
+    if (['abgelehnt', 'widerrufen'].includes(a.status)) { kopf('Rechtsbehelf'); text(`Gegen diesen Bescheid kann innerhalb von 14 Tagen Widerspruch eingelegt werden (§ ${a.widerspruch} ${a.kurz}). Er wird im Antragsportal mit der Antragsart 959 erhoben.`); }
+  }
+
+  const pages = doc.getPages();
+  pages.forEach((p, i) => {
+    p.drawLine({ start: { x: M, y: M - 6 }, end: { x: W - M, y: M - 6 }, thickness: 0.6, color: LINE });
+    p.drawText(`Az. ${a.az}  ·  internes Dokument des Ayvo Teams, keine behördliche Urkunde`, { x: M, y: M - 22, size: 8, font, color: MUTED });
+    const n = `Seite ${i + 1} von ${pages.length}`;
+    p.drawText(n, { x: W - M - font.widthOfTextAtSize(n, 8), y: M - 22, size: 8, font, color: MUTED });
   });
   return doc.save();
 }

@@ -78,7 +78,7 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
-| Team | #team-info (Abläufe und Link-Knöpfe, nur der Bot), #team-gesetzbuch (Regelwerk fürs Team in Paragraphen, Text in `src/teamgesetz.js`, nur der Bot), #team-liste (wer wofür zuständig ist, hält der Bot aktuell), #team-docs (Links und Anleitungen), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat (auch Partner), Team-Besprechung (Voice) |
+| Team | #team-info (Abläufe und Link-Knöpfe, nur der Bot), #team-gesetzbuch (Übersicht und Link zum Gesetzbuch, Text in `src/teamgesetz.js`, nur der Bot), #team-anträge (eingereichte Anträge mit PDF und Bescheid, nur der Bot), #team-liste (wer wofür zuständig ist, hält der Bot aktuell), #team-docs (Links und Anleitungen), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat (auch Partner), Team-Besprechung (Voice) |
 | Leitung | Nur Founder, Discord Manager, Management und die Leitungen: #leitung (Chat, Meldungen zur Testphase), #management (ohne die Team-Leitungen), #team-bewerbungen, #team-beschwerden (nur Founder, Discord Manager, Management), #team-beta-anfragen |
 | Protokolle | Ganzes Team liest, nur Bot und Discord schreiben: #team-ticket-log, #team-moderation, #team-hinweise |
 
@@ -290,6 +290,18 @@ Mit eingeschaltetem Team-Panel führt der Button *Bewerbung* in #support zum For
 9. **Einzelne Personen freigeben:** Wer keine Leitungsrolle hat, aber trotzdem alle Bewerbungen sehen und die PDFs herunterladen soll, kommt mit seiner Discord-ID in `APPLY_VIEWERS` (`src/config.js`). Nach `/server update` sieht die Person #team-bewerbungen. Online braucht sie kein `/server update`: Sie meldet sich im Team-Panel an und sieht dort nur den Reiter *Bewerbungen* (Online ansehen, PDF), sonst nichts aus dem Panel. Wer nicht auf dem Server ist, wird übersprungen.
 
 Positionen, Wartezeit, Rollen pro Position (`APPLY_ROLES`) und wer im Ticket gepingt wird (`APPLY_PING`) stehen in `src/config.js`. Kein zusätzlicher Redirect im Developer Portal nötig.
+
+## Gesetzbuch und Anträge
+
+Eine Seite mit drei Ansichten (`web/gesetz.html`), Anmeldung mit Discord. Mitglieder ohne Team-Rolle sehen nur das Zweite Buch (Regeln für alle auf dem Server), das Team sieht alles:
+
+- `/gesetzbuch`: Ayvo Gesetzbuch (AyGB) mit Suche, Inhaltsübersicht und Strafrahmen. Text in `src/teamgesetz.js`; Nummern und Verweise (`{kürzel}`) vergibt der Bot, beim Einfügen eines Paragraphen verschiebt sich also alles richtig. Bei Änderungen die Fassung (`GESETZ`) anpassen und `/server update` ausführen.
+- `/antraege`: Antragsarten aus `src/antragskatalog.js` online ausfüllen. Daraus entsteht eine PDF mit Aktenzeichen (`401-0001/2026`: Antragsart, laufende Nummer, Jahr).
+- `/antragsarchiv`: alle Anträge, Suche nach Discord-Name, ID oder Aktenzeichen, auch „hat keinen Antrag gestellt“.
+
+Regeln in `src/antraege.js`: Es entscheidet die Leitung, im eigenen Bereich auch die Bereichsleitung, niemand über den eigenen Antrag. Die Antragsarten 401 bis 406 geben Rechte im Team-Panel; darüber entscheiden nur Founder und Discord Manager, der Bot setzt und entzieht das Recht selbst. Alle anderen Rechte richtet die zuständige Stelle nach der Genehmigung von Hand ein. Vertrauliche Anträge (900 bis 999) landen in #leitung statt in #team-anträge. Genehmigungen enden mit der Frist, einem Widerruf oder dem Ausscheiden. Nach 24 Monaten löscht der Bot abgeschlossene Anträge samt Beitrag.
+
+**Verwarnungen und Team-Akte** (`src/teamakte.js`): Bei `/verwarnung geben` und `/verwarnung team` wählt man den verletzten Paragraphen aus, bei Mitgliedern nur aus dem Zweiten Buch. Er steht in DM, Protokoll, Liste und Akte; automatische Verwarnungen setzen ihn selbst. Team-Verwarnungen gibt nur die Leitung, sie zählen getrennt von den Server-Verwarnungen und laufen nicht ab. Die dritte entfernt sofort alle Team-Rollen. Der Bot merkt sich Zeiten im Team samt Rollen und Grund und zeigt das bei jeder Bewerbung (Karte, PDF, Webseite, Panel) als Vorgeschichte, nie im Ticket mit dem Bewerber. Frühere Abschiede liest er einmalig aus #team-updates nach.
 
 ## Teamdaten
 

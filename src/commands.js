@@ -61,8 +61,16 @@ export const COMMANDS = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers).setContexts(InteractionContextType.Guild)
     .addSubcommand((s) => s.setName('geben').setDescription('Jemanden verwarnen (per DM mitgeteilt, ab 3 aktiven gibt es einen Timeout)')
       .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true))
+      .addStringOption((o) => o.setName('paragraf').setDescription('Gegen welchen Paragraphen wurde verstoßen? Nummer oder Wort tippen').setRequired(true).setAutocomplete(true))
       .addStringOption((o) => o.setName('grund').setDescription('Steht in der DM und im Protokoll').setRequired(true).setMaxLength(300))
       .addStringOption((o) => o.setName('beweis').setDescription('Optional: Nachrichten-Link oder Text, kommt in die Akte').setMaxLength(1000)))
+    .addSubcommand((s) => s.setName('team').setDescription('Leitung: Team-Verwarnung geben. Die dritte entfernt sofort alle Team-Rollen')
+      .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true))
+      .addStringOption((o) => o.setName('paragraf').setDescription('Gegen welchen Paragraphen wurde verstoßen? Nummer oder Wort tippen').setRequired(true).setAutocomplete(true))
+      .addStringOption((o) => o.setName('grund').setDescription('Steht in der DM und in der Team-Akte').setRequired(true).setMaxLength(300)))
+    .addSubcommand((s) => s.setName('team-entfernen').setDescription('Leitung: eine Team-Verwarnung zurücknehmen')
+      .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true))
+      .addIntegerOption((o) => o.setName('nummer').setDescription('Nummer aus /verwarnung liste').setRequired(true).setMinValue(1)))
     .addSubcommand((s) => s.setName('liste').setDescription('Verwarnungen einer Person ansehen (nur für dich sichtbar)')
       .addUserOption((o) => o.setName('user').setDescription('Wer?').setRequired(true)))
     .addSubcommand((s) => s.setName('entfernen').setDescription('Eine oder alle Verwarnungen einer Person entfernen')
@@ -174,7 +182,7 @@ export const HELP = [
     'wieder-da': 'Beendet die Abmeldung vorzeitig, mit Hinweis in #team-chat. Neue Tickets bekommst du wieder, sobald du etwas schreibst.',
   }],
   ['Moderation', 'Moderation, Leitungen, Management (Recht „Mitglieder moderieren“)', 'In jedem Kanal, die Antwort siehst nur du', {
-    verwarnung: 'Die Person bekommt eine DM mit dem Grund, #team-moderation ein Protokoll. AutoMod verwarnt automatisch, ebenso wer das Team ohne Grund markiert (ab dem zweiten Mal mit Timeout). Verwarnungen gelten 30 Tage, ab 3 aktiven gibt es automatisch einen Timeout (1 Stunde, ab 5 ein Tag, ab 7 eine Woche).',
+    verwarnung: 'Du wählst den Paragraphen aus dem Gesetzbuch, gegen den verstoßen wurde. Team-Verwarnungen (/verwarnung team) gibt nur die Leitung, die dritte führt zum endgültigen Ausschluss. Die Person bekommt eine DM mit dem Grund, #team-moderation ein Protokoll. AutoMod verwarnt automatisch, ebenso wer das Team ohne Grund markiert (ab dem zweiten Mal mit Timeout). Verwarnungen gelten 30 Tage, ab 3 aktiven gibt es automatisch einen Timeout (1 Stunde, ab 5 ein Tag, ab 7 eine Woche).',
   }],
   ['Beiträge', 'Founder, Discord Manager, Management, Developer (Recht „@everyone erwähnen“)', 'In jedem Kanal, es öffnet sich ein Formular', {
     ankuendigung: 'Erscheint im Ayvo-Design in #ankündigungen. Mit ping:True wird die Rolle Ankündigungen erwähnt.',

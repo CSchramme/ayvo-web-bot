@@ -15,6 +15,7 @@ import { canDriveAdmin, canFile, driveApi, driveUpload, sendFile, sharedFile, st
 import { canLegal, contactEmail, legalApi, legalUpload, sendLegal, setContactEmail } from './legal.js';
 import { isTeam } from './teamdata.js';
 import { applicationPdf, ndaPdf } from './pdf.js';
+import { vorgeschichte } from './teamakte.js';
 import { APPLY_POSITIONS, APPLY_VIBE, APPLY_VIEWERS, ASSIGNABLE, GUILD_ID, MANAGER_ID, OWNER_ID, ROLES, TEAM_KEYS as TEAM, TICKET_TYPES, CONTACTS, DUTIES } from './config.js';
 import { CL, POINT_EMOJIS, UPDATE_TARGETS, changelogCard, postChangelog } from './posts.js';
 import { runSetup } from './setup.js';
@@ -29,6 +30,7 @@ import { discordStats, publicStats } from './discordstats.js';
 import { askSetup, forgot, kontoApi, login, loginCode, mustChangeFor, provisionApi, reset, revOf, revOk, tidyLogins } from './konten.js';
 import { asStream, authorize, completeFor, generateImage, hubAdmin, modelList, record, touch } from './aihub.js';
 import { speak, speechAdmin, speechInfo } from './speech.js';
+import { antragApi } from './antraege.js';
 import { MAX_AUFNAHME, stimmeApi } from './stimmen.js';
 import { codePaket } from './codepaket.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
@@ -104,10 +106,10 @@ const cookie = (name, value, maxAgeSec) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${SECURE ? '; Secure' : ''}`;
 
 // Ziele der Anmeldung: erstes Zeichen im state, gilt für Discord und E-Mail
-const GOALS = { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i', watch: 'w', websites: 's', konto: 'c', stimme: 't' };
+const GOALS = { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i', watch: 'w', websites: 's', konto: 'c', stimme: 'u', gesetz: 'g' };
 /** Cookies nach der Anmeldung. Formulare und eigene Seiten bekommen eine Sitzung, die das Panel nicht öffnet. */
 const grant = (goal, id, k) => goal === 'e' ? cookie(C.beta, newSession(`beta:${id}`, Date.now(), 7, k), 30 * 86_400)
-  : 'advnqiwst'.includes(goal) ? cookie(C.apply, newSession(`apply:${id}`, Date.now(), 7, k), 86_400)
+  : 'advnqiwsug'.includes(goal) ? cookie(C.apply, newSession(`apply:${id}`, Date.now(), 7, k), 86_400)
   : cookie(C.session, newSession(id, Date.now(), 7, k), 7 * 86_400);
 
 // ---------- Antworten ----------
@@ -136,7 +138,7 @@ const FILES = {
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/leiste.css': 'web/leiste.css', '/leiste.js': 'web/leiste.js', '/anmelden.js': 'web/anmelden.js', '/anmelden.css': 'web/anmelden.css', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', '/panel/ai': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
-  '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/stimme': 'web/stimme.html', '/stimme.js': 'web/stimme.js', '/stimme.css': 'web/stimme.css', '/team.png': 'assets/headers/team.png',
+  '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/stimme': 'web/stimme.html', '/stimme.js': 'web/stimme.js', '/stimme.css': 'web/stimme.css', '/gesetzbuch': 'web/gesetz.html', '/antraege': 'web/gesetz.html', '/antragsarchiv': 'web/gesetz.html', '/gesetz.js': 'web/gesetz.js', '/gesetz.css': 'web/gesetz.css', '/team.png': 'assets/headers/team.png',
   '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/support': 'web/support.html', '/nda': 'web/nda.html', '/nda.js': 'web/nda.js', '/ai.js': 'web/ai.js', '/ai.css': 'web/ai.css', '/meet.js': 'web/meet.js', '/meet.css': 'web/meet.css', '/meet-worklet.js': 'web/meet-worklet.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/partner': 'web/partner.html', '/websites': 'web/websites.html', '/websites.css': 'web/websites.css', '/websites.js': 'web/websites.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/figtree.woff2': 'assets/fonts/figtree.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
@@ -277,7 +279,7 @@ function ticketApplication(id, me) {
   const a = Object.values(applicationDocs()).find((x) => x.thread === id);
   if (!a) return null;
   const { num, name, age, position, hours, github, vibe, about, experience, motivation, status } = a;
-  return { num, name, age, position, hours, github: github || null, vibe: vibe || null, about, experience, motivation, status, task: devTaskOf(a.thread) };
+  return { num, name, age, position, hours, github: github || null, vibe: vibe || null, about, experience, motivation, status, vorgeschichte: vorgeschichte(a.userId), task: devTaskOf(a.thread) };
 }
 
 /** Wen man in einer Panel-Antwort markieren kann: zuerst wer im Ticket ist (Ersteller zuerst), dann das übrige Team. */
@@ -359,6 +361,24 @@ async function stimmeAnfrage(req, res, path, guild) {
   if (!Buffer.isBuffer(out)) return send(res, code, out);
   res.writeHead(code, { ...HEADERS, 'Content-Type': 'audio/mpeg', 'Content-Length': out.length, 'Cache-Control': 'no-store' });
   res.end(out);
+}
+
+/** Gesetzbuch, Anträge und Archiv: gilt mit der Anmeldung fürs Panel oder für die Formulare. */
+async function antragAnfrage(req, res, path, guild) {
+  let m = null;
+  for (const id of sessionIds(req)) if (/^\d+$/.test(id)) m ??= await guild.members.fetch(id).catch(() => null);
+  if (!m) return send(res, 401, { error: 'Bitte melde dich mit Discord an.' });
+  let body = null;
+  if (req.method === 'POST') {
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    if (limited(`antrag:${m.id}`, 60, 600_000)) return send(res, 429, { error: 'Das waren viele Anfragen. Bitte warte ein paar Minuten.' });
+    body = await jsonBody(req, 20_000);
+  }
+  const team = path === '/api/antraege' && req.method === 'GET' ? (await allMembers(guild)).list ?? [...guild.members.cache.values()] : [];
+  const [code, out] = await antragApi(m, req.method, path, body, team);
+  if (!out.pdf) return send(res, code, out);
+  res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/pdf', 'Content-Length': out.pdf.length, 'Content-Disposition': `attachment; filename="${out.name}"`, 'Cache-Control': 'no-store' });
+  res.end(Buffer.from(out.pdf));
 }
 
 async function applyApi(req, res, path, guild) {
@@ -464,7 +484,7 @@ function applicationHtml(a) {
 <div class="app-actions"><a class="btn" href="/bewerbung/${a.num}?pdf"><span data-icon="download"></span>PDF herunterladen</a>` +
     (a.thread ? `<a class="btn" href="https://discord.com/channels/${GUILD_ID}/${a.thread}" rel="noopener noreferrer"><span data-icon="message"></span>Ticket in Discord</a>` : '') + `</div>
 <dl class="duties">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-${block('Über mich', a.about)}${block('Erfahrung', a.experience)}${block('Motivation', a.motivation)}`);
+${block('Vorgeschichte', vorgeschichte(a.userId))}${block('Über mich', a.about)}${block('Erfahrung', a.experience)}${block('Motivation', a.motivation)}`);
 }
 
 async function applicationsPage(req, res, url, guild, num) {
@@ -490,7 +510,7 @@ async function applicationsPage(req, res, url, guild, num) {
   if (!a) return plainPage(res, 404, 'Diese Bewerbung ist nicht (mehr) online. Das PDF liegt in #team-bewerbungen.');
   if (url.searchParams.has('pdf')) {
     res.writeHead(200, { ...head, 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="Bewerbung-${String(a.num).padStart(4, '0')}.pdf"` });
-    return res.end(Buffer.from(await applicationPdf(a)));
+    return res.end(Buffer.from(await applicationPdf({ ...a, vorgeschichte: vorgeschichte(a.userId) })));
   }
   res.writeHead(200, { ...head, 'Content-Type': 'text/html; charset=utf-8' });
   return res.end(applicationHtml(a));
@@ -685,7 +705,7 @@ export async function handle(req, res, client, guild) {
     return res.end(commandsHtml(guild));
   }
 
-  const homes = { a: '/bewerben', d: '/teamdaten', t: '/stimme', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', c: '/konto', s: websitesHost ? '/' : '/websites', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' };
+  const homes = { a: '/bewerben', d: '/teamdaten', u: '/stimme', g: '/gesetzbuch', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', c: '/konto', s: websitesHost ? '/' : '/websites', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' };
   // Anmeldung mit E-Mail, Passwort und Code (src/konten.js), auf jeder Adresse. Nur fürs Team: Das Konto gehört zu einer Discord-ID mit Team-Rolle.
   if (req.method === 'GET' && path === '/auth/email') return file(res, 'web/anmelden.html');
   if (req.method === 'GET' && path === '/konto') return file(res, 'web/anmelden.html');
@@ -922,6 +942,7 @@ export async function handle(req, res, client, guild) {
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
   if (path === '/api/teamdata') return teamDataApi(req, res, guild);
   if (path === '/api/stimme' || path === '/api/stimme/probe') return stimmeAnfrage(req, res, path.slice(11), guild);
+  if (path === '/api/gesetzbuch' || /^\/api\/antraege(\/|$)/.test(path)) return antragAnfrage(req, res, path, guild);
   if (path === '/api/beta') { // Beta-Portal: eigene Sitzung, Rolle wird bei jeder Anfrage neu geprüft
     const bs = readSession(cookies(req)[C.beta]);
     const tester = bs?.id?.startsWith('beta:') && (await guild.members.fetch(bs.id.slice(5)).catch(() => null));

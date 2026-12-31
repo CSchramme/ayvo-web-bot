@@ -16,7 +16,6 @@ import { PRE, aufraeumen, stimmeApi } from '../src/stimmen.js';
 import { keepUnmuted } from '../src/voice.js';
 import { hosts, officeCommand, syncOffices } from '../src/office.js';
 import { ticketMessages, transcriptHtml } from '../src/transcript.js';
-import { LAW, lawPanels, lawSections } from '../src/teamgesetz.js';
 import { activityButton, activityCommand, activityTick, parseDays } from '../src/aktivcheck.js';
 import { submitTeamForm, teamForm } from '../src/teamform.js';
 import { canDecide, validateApplication } from '../src/apply.js';
@@ -1123,7 +1122,7 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   const kept = st.logins['777'], mails = []; delete st.logins['777']; K._setDeliver(async (m) => { mails.push(m); });
   let team = true;
   const person = { id: '777', displayName: 'Test', displayAvatarURL: () => '', roles: { cache: new Map() }, permissions: { has: () => team }, guild: { channels: { cache: new Map() } } };
-  const srv = createServer((q, r) => handle(q, r, {}, { members: { fetch: async (id) => (id === '777' ? person : null), cache: new Map() } }).catch((e) => { r.writeHead(500); r.end(e.stack); }));
+  const srv = createServer((q, r) => handle(q, r, { user: { id: '1' } }, { members: { fetch: async (id) => (id === '777' ? person : null), cache: new Map() } }).catch((e) => { r.writeHead(500); r.end(e.stack); }));
   await new Promise((r) => { srv.listen(0, '127.0.0.1', r); });
   let ip = 1;
   const client = () => { const jar = {}; return { jar, go: async (path, body) => {
@@ -1132,6 +1131,12 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
     return [r.status, await r.json().catch(() => null)];
   } }; };
   const PW = 'korrekt pferd batterie', codeOf = () => /(\d{6})/.exec(mails.at(-1).subject)[1], wrong = (c) => (c === '000000' ? '111111' : '000000');
+  // Nach der Anmeldung geht es zurück auf die Seite, von der man kam (Transkripte haben das eigene Zeichen t)
+  for (const [ziel, seite] of [['stimme', '/stimme'], ['gesetz', '/gesetzbuch'], ['teamdaten', '/teamdaten'], ['bewerben', '/bewerben']]) {
+    const url = `http://127.0.0.1:${srv.address().port}`, oauth = (await fetch(`${url}/auth/login?ziel=${ziel}`, { redirect: 'manual' })).headers;
+    if (!oauth.get('location')?.startsWith('https://discord.com')) break; // Anmeldung hier nicht eingerichtet
+    assert.equal((await fetch(`${url}/auth/callback`, { redirect: 'manual', headers: { Cookie: oauth.getSetCookie()[0].split(';')[0] } })).headers.get('location'), `${seite}?fehler=login`);
+  }
   const a = client(), name = (await import('../src/web.js')).newSession('777');
   assert.equal((await a.go('/api/konto'))[0], 401);
   const sessionName = 'ayvo_session'; for (const n of [sessionName, `__Host-${sessionName}`]) a.jar[n] = name;
@@ -1357,17 +1362,123 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   assert.ok(info.length <= 4000, `#team-info ist zu lang: ${info.length} Zeichen`);
 }
 
-// Team-Gesetzbuch: Paragraphen lückenlos, Verweise richtig, jede Seite passt in eine Discord-Nachricht. Veltron heißt überall Partner
+// Ayvo Gesetzbuch: Paragraphen lückenlos, Verweise richtig, Strafrahmen gültig, jede Seite passt in eine Discord-Nachricht. Veltron heißt überall Partner
 {
   state.channels.support ??= 'support'; // ein Test weiter oben entfernt ihn
+  const { ANZAHL, gesetzDaten, LAW, lawPanels, lawSections, STUFEN } = await import('../src/teamgesetz.js');
+  const alt = [state.channels.teamNews, state.channels.rules, state.channels.teamRequests, process.env.PUBLIC_URL];
+  Object.assign(state.channels, { teamNews: '1', rules: '2', teamRequests: '3' });
   const all = lawSections().join('\n');
-  const count = LAW().flatMap(([, l]) => l).length;
-  assert.deepEqual([...all.matchAll(/^\*\*§ (\d+) /gm)].map((x) => +x[1]), Array.from({ length: count }, (_, i) => i + 1));
+  assert.deepEqual([...all.matchAll(/^\*\*§ (\d+) /gm)].map((x) => +x[1]), Array.from({ length: ANZAHL }, (_, i) => i + 1));
   const nr = (t) => all.match(new RegExp(`§ (\\d+) ${t}`))[1];
-  assert.ok(all.includes(`§ ${nr('Zweitaccounts')} Absatz 2 und § ${nr('Aktivitäts-Check')} Absatz 3 bleiben unberührt`) && !/[{}]|undefined/.test(all));
-  for (const p of lawPanels()) assert.ok(p.components[0].toJSON().components.map((c) => c.content ?? '').join('').length <= 4000, 'Seite zu lang');
+  assert.ok(all.includes(`§ ${nr('Zweitaccounts')} Absatz 3 und § ${nr('Aktivitäts-Check')} Absatz 3 bleiben unberührt`) && !/[{}]|undefined/.test(all));
+  assert.ok(!/\{#?\w+\}|undefined|<#/.test(JSON.stringify(gesetzDaten())), 'Website bekommt Kanalnamen und keine offenen Verweise');
+  for (const p of LAW.flatMap(([, s]) => s.flatMap(([, l]) => l))) assert.ok(!p[3] || (p[3][0] >= 1 && p[3][0] <= p[3][1] && p[3][1] <= STUFEN.length), `Strafrahmen von ${p[0]}`);
+  const groesse = () => { for (const p of lawPanels()) assert.ok(p.components[0].toJSON().components.map((c) => c.content ?? '').join('').length <= 4000, 'Seite zu lang'); return lawPanels().length; };
+  const geheim = process.env.DISCORD_CLIENT_SECRET;
+  process.env.DISCORD_CLIENT_SECRET = 'x'; process.env.PUBLIC_URL = 'https://team.example'; assert.equal(groesse(), 1, 'mit Website nur die Übersicht');
+  delete process.env.DISCORD_CLIENT_SECRET; assert.ok(groesse() > 3, 'ohne Website steht das ganze Gesetz im Kanal');
+  if (geheim === undefined) delete process.env.DISCORD_CLIENT_SECRET; else process.env.DISCORD_CLIENT_SECRET = geheim;
+  if (alt[3] === undefined) delete process.env.PUBLIC_URL; else process.env.PUBLIC_URL = alt[3];
+  for (const [i, k] of ['teamNews', 'rules', 'teamRequests'].entries()) if (alt[i] === undefined) delete state.channels[k]; else state.channels[k] = alt[i];
   const names = [...ROLES.map((r) => r.name), ...CATEGORIES.flatMap((c) => [c.name, ...c.channels.flatMap((x) => [x.name, x.topic ?? ''])])];
   assert.ok(!names.some((x) => /veltron/i.test(x)) && new Set(ROLES.map((r) => r.name)).size === ROLES.length, 'kein Veltron mehr, Rollennamen eindeutig');
+}
+
+// Anträge: Zuständigkeit, Befangenheit, Vertraulichkeit, Panel-Rechte kommen und gehen, Fristen, Archiv und PDF
+{
+  const { antragApi, antragTakt, entscheide, frist, nimmZurueck, stelleAntrag } = await import('../src/antraege.js');
+  const { ARTEN, KATALOG } = await import('../src/antragskatalog.js'), { AREAS } = await import('../src/access.js'), { MANAGER_ID: CHEF } = await import('../src/config.js');
+  assert.equal(ARTEN.size, KATALOG.flatMap((g) => g.antraege).length, 'Antragsnummern sind eindeutig');
+  for (const a of ARTEN.values()) assert.ok(a.paragraf && (!a.recht || AREAS[a.recht]), `Antrag ${a.nr}: Rechtsgrundlage und Recht gibt es`);
+  const alt = { ...state.roles }, altK = { ...state.channels }, altP = state.panelAccess, altA = state.antraege, post = [], dm = [], edits = [], DAY = 86_400_000, T = Date.UTC(2027, 0, 10, 12);
+  Object.assign(state.roles, { support: 'r-sup', devLead: 'r-dev', management: 'r-man', manager: 'r-mgr' }); Object.assign(state.channels, { teamRequests: 'k-team', managementChat: 'k-man' }); state.panelAccess = {}; state.antraege = { nr: 0, liste: {} };
+  const da = new Map(), nachrichten = new Map();
+  const kanal = (id) => ({ id, send: async (p) => { const m = { id: `m${post.push([id, p])}`, edit: async (x) => edits.push(x), delete: async () => nachrichten.delete(m.id) }; nachrichten.set(m.id, m); return m; }, messages: { fetch: async (x) => { if (!nachrichten.has(x)) throw Object.assign(new Error('weg'), { code: 10008 }); return nachrichten.get(x); } } });
+  const guild = { channels: { cache: new Map([['k-team', kanal('k-team')], ['k-man', kanal('k-man')]]) }, roles: { cache: new Map() }, client: { users: { fetch: async (id) => ({ send: async (p) => dm.push([id, p]) }) } },
+    members: { fetch: async (id) => { if (!da.has(id)) throw Object.assign(new Error('weg'), { code: 10007 }); return da.get(id); } } };
+  const person = (id, ...rollen) => { const m = { id, guild, displayName: `Name ${id.slice(-1)}`, user: { username: `user${id.slice(-1)}`, bot: false }, displayAvatarURL: () => '/x.png', roles: { cache: new Map(rollen.map((r) => [r, {}])) }, permissions: { has: () => false } }; da.set(id, m); return m; };
+  const sup = person('11111111111111111', 'r-sup'), dev = person('22222222222222222', 'r-dev'), man = person('33333333333333333', 'r-man'), chef = person(CHEF, 'r-mgr'), fremd = person('44444444444444444');
+  const b = (art, x = {}) => ({ art, gegenstand: 'Kanal #setups', grund: 'Ich räume dort regelmäßig alte Beiträge auf.', wahr: true, ...x });
+
+  assert.match(await stelleAntrag(fremd, b(201)), /nur Mitglieder/); assert.match(await stelleAntrag(sup, b(1)), /gibt es nicht/); assert.match(await stelleAntrag(sup, b(201, { grund: 'kurz' })), /begründe/); assert.match(await stelleAntrag(sup, b(201, { wahr: false })), /bestätige/);
+  assert.match(await stelleAntrag(sup, b(201, { bis: '2020-01-01' })), /Zukunft/); assert.deepEqual([frist('', T), frist('2027-02-31', T), frist('2027-02-30', T), frist('morgen', T)], ['', null, null, null]);
+  assert.equal(state.antraege.nr, 0, 'ungültige Anträge bekommen kein Aktenzeichen');
+  const eins = await stelleAntrag(sup, b(401, { bis: '2027-01-20' }), T);
+  assert.equal(eins.az, '401-0001/2027'); assert.equal(post[0][0], 'k-team'); assert.ok(post[0][1].files.some((f) => /^Antrag-401-0001-2027\.pdf$/.test(f.name)), 'PDF hängt am Beitrag');
+  assert.match(await stelleAntrag(sup, b(401), T), /schon gestellt/);
+  // Panel-Rechte: nur Founder und Discord Manager, nie in eigener Sache, Recht kommt sofort und geht mit der Frist
+  assert.match(await entscheide(man, 1, 'genehmigt', {}, T), /nur Founder/); assert.match(await entscheide(sup, 1, 'genehmigt', {}, T), /eigenen Antrag/); assert.match(await entscheide(chef, 1, 'abgelehnt', {}, T), /begründe/);
+  assert.equal((await entscheide(chef, 1, 'genehmigt', { grund: 'Nur Lesen' }, T)).status, 'genehmigt'); assert.deepEqual(state.panelAccess[sup.id], ['support']); assert.ok(dm.at(-1)[0] === sup.id && edits.length === 1);
+  assert.match(await entscheide(chef, 1, 'abgelehnt', { grund: 'doch nicht' }, T), /schon entschieden/);
+  const lang = await stelleAntrag(sup, b(401, { gegenstand: 'Dauerhaft' }), T); await entscheide(chef, lang.nr, 'genehmigt', {}, T);
+  await antragTakt(guild, T + 11 * DAY); assert.deepEqual([eins.status, state.panelAccess[sup.id]], ['abgelaufen', ['support']], 'zweite Genehmigung trägt das Recht weiter');
+  await entscheide(chef, lang.nr, 'widerrufen', { grund: 'Nicht mehr nötig' }, T); assert.equal(state.panelAccess[sup.id], undefined, 'Widerruf nimmt das Recht');
+  state.panelAccess[dev.id] = ['dev']; const hatte = await stelleAntrag(dev, b(406), T); await entscheide(chef, hatte.nr, 'genehmigt', {}, T); await entscheide(chef, hatte.nr, 'widerrufen', { grund: 'Aufgeräumt' }, T); assert.deepEqual(state.panelAccess[dev.id], ['dev'], 'von Hand vergebene Rechte bleiben');
+  // Bereichsleitung entscheidet im eigenen Bereich, sonst nicht
+  const repo = await stelleAntrag(sup, b(501), T), rolle = await stelleAntrag(sup, b(301), T);
+  assert.match(await entscheide(dev, rolle.nr, 'genehmigt', {}, T), /nicht zuständig/); assert.equal((await entscheide(dev, repo.nr, 'abgelehnt', { grund: 'Bitte erst einarbeiten' }, T)).vonName, dev.displayName);
+  // Vertraulich: nicht im Team-Kanal, für andere unsichtbar
+  const still = await stelleAntrag(sup, b(951), T); assert.equal(post.at(-1)[0], 'k-man');
+  const sicht = async (m) => (await antragApi(m, 'GET', '/api/antraege', null, [...da.values()]))[1].antraege.some((a) => a.nr === still.nr);
+  assert.deepEqual([await sicht(sup), await sicht(dev), await sicht(man)], [true, false, true]);
+  assert.equal((await antragApi(dev, 'GET', `/api/antraege/${still.nr}`))[0], 404); assert.equal((await antragApi(dev, 'GET', `/api/antraege/${still.nr}/pdf`))[0], 404); assert.match(await entscheide(dev, still.nr, 'genehmigt', {}, T), /gibt es nicht/);
+  const [, archiv] = await antragApi(dev, 'GET', '/api/antraege', null, [...da.values()]);
+  assert.deepEqual(archiv.team.map((x) => x.id).sort(), [sup, dev, man, chef].map((x) => x.id).sort(), 'Archiv kennt auch Leute ohne Antrag'); assert.ok(!/räume dort/.test(JSON.stringify(archiv)), 'Liste ohne Begründungen');
+  const [cm, mitglied] = await antragApi(fremd, 'GET', '/api/gesetzbuch'); // Mitglieder lesen nur die Regeln für alle
+  assert.ok(cm === 200 && mitglied.team === false && mitglied.gesetz.buecher.length === 1 && !mitglied.katalog.length && !/Shiggy|Drive/.test(JSON.stringify(mitglied)));
+  const nrn = mitglied.gesetz.buecher[0].abschnitte.flatMap((s) => s.paragrafen); for (const x of JSON.stringify(nrn).matchAll(/§ (\d+)/g)) assert.ok(nrn.some((p) => p.nr === +x[1]), 'Verweis nur innerhalb des Buchs');
+  assert.equal((await antragApi(fremd, 'GET', '/api/antraege'))[0], 403);
+  const [, doc] = await antragApi(dev, 'GET', `/api/antraege/${repo.nr}/pdf`); assert.equal(Buffer.from(doc.pdf).subarray(0, 5).toString(), '%PDF-');
+  // Rücknahme, Ausscheiden, Aufbewahrung
+  assert.match(await nimmZurueck(dev, rolle.nr, T), /gibt es nicht/); assert.equal((await nimmZurueck(sup, rolle.nr, T)).status, 'zurueck');
+  const geht = await stelleAntrag(sup, b(405), T); await entscheide(chef, geht.nr, 'genehmigt', {}, T); assert.deepEqual(state.panelAccess[sup.id], ['updates']);
+  da.delete(sup.id); await antragTakt(guild, T + DAY); assert.ok(geht.status === 'abgelaufen' && !state.panelAccess[sup.id] && still.status === 'zurueck', 'mit dem Ausscheiden erlischt alles');
+  const vorher = nachrichten.size; await antragTakt(guild, T + 800 * DAY); assert.ok(!Object.keys(state.antraege.liste).length && vorher > 0 && !nachrichten.size, 'nach 24 Monaten samt Beitrag gelöscht');
+  for (const k of Object.keys(state.roles)) delete state.roles[k]; Object.assign(state.roles, alt); for (const k of Object.keys(state.channels)) delete state.channels[k]; Object.assign(state.channels, altK); state.panelAccess = altP; state.antraege = altA;
+}
+
+// Verwarnungen mit Paragraph, Team-Verwarnungen (die dritte beendet die Mitarbeit) und Vorgeschichte in Bewerbungen
+{
+  const { RULES } = await import('../src/content.js');
+  const T = await import('../src/teamakte.js'), { vorschrift, vorschriften } = await import('../src/teamgesetz.js'), { warnAutocomplete, warnCommand } = await import('../src/automod.js'), { applicationPdf } = await import('../src/pdf.js'), { announceLeave, syncTeamRole } = await import('../src/team.js');
+  const alt = { ...state.roles }, altK = { ...state.channels }, altA = state.teamAkte, altW = state.warnings, DAY = 86_400_000;
+  Object.assign(state.roles, { team: 'r-team', support: 'r-sup', management: 'r-man' }); Object.assign(state.channels, { modLog: 'k-log', managementChat: 'k-man', teamUpdates: 'k-up' }); state.teamAkte = {}; state.warnings = {};
+  const post = [], dm = [], kanal = (id) => ({ id, send: async (p) => post.push([id, JSON.stringify(p.components.map((c) => c.toJSON()))]) });
+  const guild = { id: 'g', ownerId: 'chef', channels: { cache: new Map(['k-log', 'k-man', 'k-up'].map((k) => [k, kanal(k)])) }, roles: { cache: new Map([['r-team', 'Ayvo Team', 1], ['r-sup', 'Support', 2], ['r-man', 'Management', 9]].map(([id, name, position]) => [id, { id, name, position, editable: true }])) }, members: { cache: new Map() } };
+  const person = (id, ...rollen) => { const m = { id, guild, displayName: `N${id}`, nickname: null, manageable: true, moderatable: true, user: { id, username: `u${id}`, tag: `u${id}`, bot: false }, permissions: { has: () => id === 'chef' }, send: async (p) => dm.push(JSON.stringify(p.components.map((c) => c.toJSON()))), timeout: async () => {}, setNickname: async () => {} };
+    m.roles = { cache: new Map(rollen.map((r) => [r, guild.roles.cache.get(r)])), highest: { position: Math.max(0, ...rollen.map((r) => guild.roles.cache.get(r).position)) }, add: async (r) => { for (const x of [r].flat()) m.roles.cache.set(x.id ?? x, {}); return m; }, remove: async (r) => { for (const x of [r].flat()) m.roles.cache.delete(x.id ?? x); return m; } }; guild.members.cache.set(id, m); return m; };
+  const chef = person('chef', 'r-man'), man = person('m1', 'r-man'), sup = person('s1', 'r-sup'), user = person('u1');
+  const cmd = async (wer, sub, ziel, o = {}) => { let out = ''; const say = async (x) => { out = typeof x === 'string' ? x : x.content ?? JSON.stringify(x.components.map((c) => c.toJSON())); };
+    await warnCommand({ guild, member: wer, user: wer.user, channelId: 'c', options: { getSubcommand: () => sub, getUser: () => ziel.user, getMember: () => ziel, getString: (k) => o[k] ?? null, getInteger: () => o.nummer ?? null }, reply: say, deferReply: async () => {}, editReply: say }); return out; };
+  // Auswahl: höchstens 25, Mitglieder nur die Regeln für alle, im Team alle
+  const wahl = async (id, q) => { let r; await warnAutocomplete({ guild, options: { get: () => ({ value: id }), getFocused: () => q }, respond: async (x) => { r = x; } }); return r; };
+  await syncTeamRole(sup);
+  assert.ok((await wahl('u1', '')).every((x) => x.value.startsWith('m_')) && (await wahl('u1', 'pingen')).length === 0 && (await wahl('s1', 'pingen')).length === 1 && (await wahl('s1', '')).length === 25);
+  for (const x of vorschriften('', true)) assert.ok(x.name.length <= 100 && vorschrift(x.value));
+  for (const [t, , k] of RULES) assert.ok(vorschrift(k, false), `Regel ${t} steht im Gesetzbuch`);
+  assert.match(await cmd(chef, 'geben', user, { paragraf: 'pingen', grund: 'x' }), /aus der Liste/); assert.match(await cmd(chef, 'geben', user, { paragraf: 'quatsch', grund: 'x' }), /aus der Liste/); assert.equal(state.warnings.u1, undefined);
+  assert.match(await cmd(chef, 'geben', user, { paragraf: 'm_spam', grund: 'Werbung im Chat' }), /Spam und Werbung/);
+  assert.ok(/§ \d+ Spam und Werbung/.test(state.warnings.u1[0].paragraf) && dm.at(-1).includes(state.warnings.u1[0].paragraf) && post.at(-1)[1].includes(state.warnings.u1[0].paragraf), 'Paragraph in Akte, DM und Protokoll');
+  assert.match(await cmd(chef, 'geben', sup, { paragraf: 'm_respekt', grund: 'Ton' }), /Respekt/, 'gleiche Regeln fürs Team'); assert.match(await cmd(chef, 'liste', user), /Spam und Werbung/);
+  // Team-Verwarnungen
+  const tw = { paragraf: 'pingen', grund: 'Ständig gepingt' };
+  assert.match(await cmd(sup, 'team', man, tw), /nur die Leitung/); assert.match(await cmd(chef, 'team', user, tw), /nicht im Team/);
+  await cmd(chef, 'team', sup, tw); assert.match(dm.at(-1), /offizielle Ermahnung/); await cmd(chef, 'team', sup, tw); assert.match(dm.at(-1), /letzte deutliche Warnung/); assert.ok(sup.roles.cache.has('r-sup'));
+  assert.match(await cmd(chef, 'team-entfernen', sup, { nummer: 2 }), /entfernt/); await cmd(chef, 'team', sup, tw);
+  assert.match(await cmd(chef, 'team', sup, tw), /3 von 3.*Rollen sind entfernt/); assert.ok(!sup.roles.cache.has('r-sup') && !sup.roles.cache.has('r-team') && T.teamAkte('s1').raus);
+  assert.ok(!post.filter(([k]) => k === 'k-up').some(([, x]) => /gepingt|Verwarnung/.test(x)), 'Grund nicht öffentlich'); assert.ok(post.some(([k, x]) => k === 'k-man' && /gepingt/.test(x)));
+  // Vorgeschichte
+  const v = T.vorgeschichte('s1'); assert.match(v, /Bereits im Team: Ja\n- Support, .*Grund: Dritte Team-Verwarnung\nTeam-Verwarnungen: 3\n[^]*Ständig gepingt[^]*Server-Verwarnungen: 1, davon 1 aktiv[^]*keine Wiederaufnahme/);
+  assert.match(T.vorgeschichte('neu'), /Nein.*\nTeam-Verwarnungen: keine\nServer-Verwarnungen: keine$/); assert.equal(state.teamAkte.neu, undefined);
+  const doc = { num: 1, name: 'Sam', tag: 'sam', userId: 's1', age: 20, position: 'Support', hours: 'abends', about: 'a', experience: 'b', motivation: 'c', at: Date.now() };
+  assert.ok((await applicationPdf({ ...doc, vorgeschichte: v })).length > (await applicationPdf(doc)).length);
+  // normaler Abschied, alte Meldungen, Aufräumen
+  user.roles.cache.set('r-sup', {}); await syncTeamRole(user); user.roles.cache.delete('r-sup'); await syncTeamRole(user); await announceLeave(guild, user, ['Support'], 'Nchef', 'Keine Zeit'); assert.match(T.vorgeschichte('u1'), /Ja\n- Support, .*Grund: Keine Zeit/);
+  const at = Date.now() - 90 * DAY, text = post.findLast(([k]) => k === 'k-up')[1].match(/## [^"]*/)[0].replaceAll('\\n', '\n').replace('<@u1>', '<@12345678901234567>'), x = T.leseAbschied(text, at);
+  assert.deepEqual(x, { id: '12345678901234567', at, grund: 'Keine Zeit', rollen: ['Support'] }); T.nachtragen([x, x]); assert.equal(T.teamAkte(x.id).zeiten.length, 1); assert.equal(T.leseAbschied('Willkommen', at), null);
+  T.akteAufraeumen(null, Date.now() + 740 * DAY); assert.deepEqual(Object.keys(state.teamAkte), ['s1'], 'nur der endgültige Ausschluss bleibt');
+  for (const k of Object.keys(state.roles)) delete state.roles[k]; Object.assign(state.roles, alt); for (const k of Object.keys(state.channels)) delete state.channels[k]; Object.assign(state.channels, altK); state.teamAkte = altA; state.warnings = altW;
 }
 
 // Rollen zusammenlegen: alle behalten Zugang, gelöscht wird erst, wenn jeder die neue Rolle hat

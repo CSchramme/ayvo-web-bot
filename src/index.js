@@ -9,6 +9,7 @@ import { trackInteraction, trackMessage, trackRoleChange, trackVoice } from './b
 import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
 import { manageSuggestion, onSuggestion, setSuggestionStatus, suggestionToTask, voteSuggestion } from './suggestions.js';
+import { abschiedeNachtragen, teamEnde } from './teamakte.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
 import { openTeamForm, submitTeamForm } from './teamform.js';
 import { backfillDots, blockMessage, claimTicket, closeCommand, closeTicket, createTicket, humanTicket, keepTicket, mayWrite, noteActivity, onTicketActivity, openTicket, sweepTickets, ticketCommand } from './tickets.js';
@@ -23,7 +24,7 @@ import { startWeb } from './web.js';
 import { decideApplication } from './apply.js';
 import { dropTeamData, teamDataCommand } from './teamdata.js';
 import { aufraeumen } from './stimmen.js';
-import { onAutoMod, onHoneypot, onJoinRaid, onSpam, onTeamPing, warnCommand } from './automod.js';
+import { onAutoMod, onHoneypot, onJoinRaid, onSpam, onTeamPing, warnAutocomplete, warnCommand } from './automod.js';
 import { onCount, quickLinks, tbCommand, websiteCommand } from './extras.js';
 import { checkTrainees } from './trainees.js';
 import { woranCommand } from './devboard.js';
@@ -31,6 +32,7 @@ import { activityButton, activityCommand, startActivity } from './aktivcheck.js'
 import { awayCommand } from './away.js';
 import { backfillApplications, onTicketMessage, resumeBotTickets } from './triage.js';
 import { securityCommand, startSecurityScan } from './secscan.js';
+import { antragFormular, antragKnopf, startAntraege } from './antraege.js';
 import { startStatusTrigger } from './statusmessung.js';
 import { betaAutocomplete, betaButton, betaCommand, submitBeta } from './beta.js';
 import { finishDue, giveawayAutocomplete, giveawayCommand, giveawayJoin } from './giveaway.js';
@@ -77,6 +79,7 @@ client.once(Events.ClientReady, async () => {
   console.log('Slash-Commands registriert.');
   await resumeVoice(guild);
   startVoiceTime(guild);
+  abschiedeNachtragen(guild).catch(console.error); // einmalig: frühere Abschiede in die Team-Akte
   syncTeam(guild).catch(console.error);
   startInbox(client); // Online-Support: Antworten der Kunden aus dem Postfach holen
   backfillDots(client).catch(console.error); // Statuspunkt an alten offenen Tickets nachziehen
@@ -93,6 +96,7 @@ client.once(Events.ClientReady, async () => {
   setInterval(() => sweepTickets(client).catch(console.error), 30_000); // fertige Tickets löschen
   aufraeumen(); setInterval(aufraeumen, 600_000); // zurückgezogene Stimmen, falls der Sprachdienst beim Löschen nicht lief
   startActivity(guild); // Aktivitäts-Check fürs Team, Termin über /aktivcheck
+  startAntraege(guild); // Fristen und Aufbewahrung der Anträge
   startWeb(client);
   startSecurityScan(guild); // eigene Pakete, Websites und Rechte prüfen, Neues in #security-news
   startStatusTrigger(); // Messung für status.<domain> alle 5 Minuten bei GitHub anstoßen
@@ -113,6 +117,7 @@ client.on(Events.GuildMemberAdd, (m) => { if (m.guild.id === GUILD_ID) { onJoinR
 client.on(Events.GuildMemberRemove, (m) => {
   if (m.guild.id !== GUILD_ID) return;
   dropTeamData(m.id);
+  teamEnde(m.id, 'Nicht mehr auf dem Server');
   refreshPeoplePanels(m.guild); // Büro und Listen
   goodbye(m).catch(console.error);
   // Rollen kennt der Bot nur, wenn das Mitglied im Cache war (Server Members Intent)
@@ -292,6 +297,7 @@ client.on(Events.InteractionCreate, async (i) => {
         return await i.respond(quickLinks().filter((l) => l.label.toLowerCase().includes(q)).map((l) => ({ name: l.label, value: l.label })).slice(0, 25));
       }
       if (i.commandName === 'beta') return await betaAutocomplete(i);
+      if (i.commandName === 'verwarnung') return await warnAutocomplete(i);
       return i.commandName === 'giveaway' ? await giveawayAutocomplete(i) : await i.respond([]);
     }
     if (i.isChatInputCommand()) {
@@ -343,12 +349,14 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'giveaway') return await giveawayJoin(i, arg);
       if (scope === 'activity') return await activityButton(i, arg);
       if (scope === 'beta') return await betaButton(i, action, arg);
+      if (scope === 'antrag') return await antragKnopf(i, action, arg);
     }
     if (i.isUserSelectMenu() && scope === 'beta') return await betaButton(i, action, arg);
     if (i.isStringSelectMenu() && scope === 'office') return await officePick(i);
     if (i.isButton() && scope === 'office') return await officeDecide(i, action === 'accept', arg);
     if (i.isModalSubmit()) {
       if (scope === 'ticket') return await createTicket(i, arg);
+      if (scope === 'antrag') return await antragFormular(i, action, arg);
       if (scope === 'beta') return await submitBeta(i);
       if (scope === 'announce') return await postAnnouncement(i, action === '1');
       if (scope === 'changelog') return await changelogCommand(i, action === '1');

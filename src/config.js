@@ -246,6 +246,8 @@ export const CATEGORIES = [
       perms: { everyone: { deny: WRITE } } },
     { key: 'teamLaw', emoji: '⚖️', name: 'team-gesetzbuch', topic: 'Das Regelwerk fürs Team in Paragraphen. Gilt für alle im Team. Nur der Bot schreibt hier.',
       perms: { everyone: { deny: WRITE } } },
+    { key: 'teamRequests', emoji: '🗂️', name: 'team-anträge', topic: 'Anträge auf Rechte, Zugänge und Ausnahmen. Stellen über den Knopf ganz oben, die zuständige Stelle entscheidet hier. Nur der Bot schreibt.',
+      perms: { everyone: { deny: WRITE } } },
     // Wer im Team wofür zuständig ist, mit Namen (früher oben in #team-info). Der Bot hält die Liste aktuell.
     { key: 'teamList', emoji: '👥', name: 'team-liste', topic: 'Wer im Team wofür zuständig ist und an wen sich Mitglieder wenden. Der Bot hält die Liste aktuell.',
       perms: { everyone: { deny: WRITE } } },

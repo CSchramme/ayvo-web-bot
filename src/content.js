@@ -2,6 +2,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { APPLY_EVERYONE, APPLY_REQUIREMENTS, ASK_NEXT, CONTACTS, DUTIES, GUILD_ID, LINKS, ROLES, TEAMS, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
 import { minutes } from './automod.js';
+import { PARAGRAF } from './teamgesetz.js';
 import { button, card, em, state, webUrl } from './ui.js';
 
 const ch = (k) => `<#${state.channels[k]}>`;
@@ -25,21 +26,21 @@ export const welcomePanel = () => card({
 });
 
 export const RULES = [
-  ['Respekt', 'Behandle alle respektvoll. Beleidigungen, Diskriminierung, Belästigung und Hassrede sind verboten.'],
-  ['Kein Spam', 'Keine Werbung, Eigenwerbung, Massen-Pings oder Kettennachrichten ohne Freigabe durch das Team.'],
-  ['Passende Kanäle', 'Nutze jeden Kanal für seinen Zweck. Persönliche Supportanfragen gehören in ein Ticket.'],
-  ['Angemessene Inhalte', 'Keine NSFW-, gewaltverherrlichenden oder illegalen Inhalte, auch nicht als Link.'],
-  ['Privatsphäre und Sicherheit', 'Teile keine persönlichen Daten, weder deine noch fremde. Das gilt besonders für Passwörter, Tokens, API-Schlüssel und Netzwerkdaten deines Smart Homes.'],
-  ['Team-Anweisungen', 'Folge den Anweisungen von Moderation und Team. Fragen zu einer Entscheidung klärst du per Ticket, nicht im Chat.'],
-  ['Discord-Richtlinien', 'Es gelten die [Community-Richtlinien](https://discord.com/guidelines) und [Nutzungsbedingungen](https://discord.com/terms) von Discord.'],
+  ['Respekt', 'Behandle alle respektvoll. Beleidigungen, Diskriminierung, Belästigung und Hassrede sind verboten.', 'm_respekt'],
+  ['Kein Spam', 'Keine Werbung, Eigenwerbung, Massen-Pings oder Kettennachrichten ohne Freigabe durch das Team.', 'm_spam'],
+  ['Passende Kanäle', 'Nutze jeden Kanal für seinen Zweck. Persönliche Supportanfragen gehören in ein Ticket.', 'm_kanal'],
+  ['Angemessene Inhalte', 'Keine NSFW-, gewaltverherrlichenden oder illegalen Inhalte, auch nicht als Link.', 'm_inhalte'],
+  ['Privatsphäre und Sicherheit', 'Teile keine persönlichen Daten, weder deine noch fremde. Das gilt besonders für Passwörter, Tokens, API-Schlüssel und Netzwerkdaten deines Smart Homes.', 'm_daten'],
+  ['Team-Anweisungen', 'Folge den Anweisungen von Moderation und Team. Fragen zu einer Entscheidung klärst du per Ticket, nicht im Chat.', 'm_weisung'],
+  ['Discord-Richtlinien', 'Es gelten die [Community-Richtlinien](https://discord.com/guidelines) und [Nutzungsbedingungen](https://discord.com/terms) von Discord.', 'm_discord'],
 ];
 
 export const rulesPanel = () => card({
   header: 'regeln',
   sections: [
     `## ${em('regeln')} Server-Regeln\nMit dem Beitritt akzeptierst du diese Regeln. Sie gelten in allen Kanälen, Threads und Sprachkanälen.`,
-    RULES.map(([t, d], i) => `**${i + 1}. ${t}**\n${d}`).join('\n\n'),
-    `${em('warnung')} Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.\n` +
+    RULES.map(([t, d, k], i) => `**${i + 1}. ${t}** (§ ${PARAGRAF[k]})\n${d}`).join('\n\n'),
+    `${em('warnung')} Die Regeln gelten für Mitglieder und Team gleich, die Paragraphen stehen im Ayvo Gesetzbuch${webUrl('/gesetzbuch') ? ` ([nachlesen](${webUrl('/gesetzbuch')}))` : ''}. Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.\n` +
     'AutoMod blockt Beleidigungen, Werbung für andere Server, Massen-Erwähnungen und Spam, jeder Block ist eine Verwarnung. ' +
     'Markiere das Team nicht ohne Grund, dafür gibt es den Support: beim ersten Mal gibt es eine Verwarnung, danach einen Timeout. ' +
     `Verwarnungen gelten ${WARN_DAYS} Tage: ${WARN_STEPS.map(([n, m]) => `ab ${n} gibt es ${minutes(m)} Timeout`).join(', ')}.`,
@@ -169,7 +170,7 @@ export function teamInfoPanel() {
       `- \`/ankuendigung\` und \`/changelog\` posten im Ayvo-Design in ${ch('news')} und ${ch('changelog')}. Updates schreiben Founder, Discord Manager und Management auch im Team-Panel unter Updates.`,
       `### ${em('schloss')} Vertraulich\n` +
       'Tickets, Bewerbungen und alles aus dem Team-Bereich bleiben im Team. Frag nie nach Passwörtern oder Zugangsdaten und gib keine persönlichen Daten weiter.\n' +
-      `Alle Regeln fürs Team stehen in ${ch('teamLaw')}.`,
+      `Alle Regeln fürs Team stehen in ${ch('teamLaw')}. Rechte und Ausnahmen beantragst du in ${ch('teamRequests')}.`,
     ],
     footer: `Ayvo Team · Fragen? Einfach in ${ch('teamChat')} melden.`,
     rows: [panel, apply].some(Boolean) ? [row(...[
@@ -193,6 +194,8 @@ export function teamLinksPanel() {
     ['Wer macht was', webUrl('/befehle'), 'info', 'Zuständigkeiten und alle Bot-Befehle'],
     ['Teamdaten', webUrl('/teamdaten'), 'regeln', 'Deine Angaben fürs Team prüfen'],
     ['Eigene Stimme', webUrl('/stimme'), 'mikrofon', 'Text vorlesen, danach kann Ayvo mit deiner Stimme sprechen'],
+    ['Gesetzbuch', webUrl('/gesetzbuch'), 'regeln', 'Alle Paragraphen fürs Team, mit Suche'],
+    ['Antrag stellen', webUrl('/antraege'), 'regeln', 'Rechte, Zugänge und Ausnahmen beantragen, mit Archiv'],
     ['Bewerbungsformular', webUrl('/bewerben'), 'link', 'Für Leute, die ins Team wollen'],
   ].filter(([, url]) => url);
   if (!links.length) return null;

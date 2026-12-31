@@ -7,6 +7,7 @@ import {
 import { CATEGORIES, MANAGER_ID, OWNER_ID, REMOVED_CHANNELS, ROLES } from './config.js';
 import { refreshSuggestions } from './suggestions.js';
 import { lawPanels } from './teamgesetz.js';
+import { antragPanel } from './antraege.js';
 import { askPanel, dutiesPanel, faqPanel, honeypotPanel, linksPanel, rolesPanel, rulesPanel, supportPanel, teamInfoPanel, teamLinksPanel, welcomePanel } from './content.js';
 import { ensureAutoMod } from './automod.js';
 import { receptionPanel, syncOffices } from './office.js';
@@ -280,6 +281,8 @@ export async function runSetup(guild, { wipe = false } = {}) {
     await get('teamLaw').messages.delete(state.messages[`teamLaw${n}`]).catch(() => {});
     delete state.messages[`teamLaw${n}`];
   }
+  await upsert(get('teamRequests'), 'teamRequests', antragPanel());
+  await get('teamRequests').messages.pin(state.messages.teamRequests).catch(() => {}); // neue Anträge schieben die Karte nach oben
   const links = teamLinksPanel();
   if (links) {
     await upsert(get('teamInfo'), 'teamLinks', links); // ganz unten in #team-info

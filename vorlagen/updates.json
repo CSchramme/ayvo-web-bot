@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-gesetzbuch-antraege-2026-12-31",
+    "title": "Team-Update: Ayvo Gesetzbuch und Anträge",
+    "version": "Team-Update 31.12.2026",
+    "new": "**Ayvo Gesetzbuch**: Alle Regeln in 88 Paragraphen, mit Suche und Strafrahmen, auf team.ayvo-home.eu/gesetzbuch. Das Zweite Buch gilt für alle auf dem Server\n**Verwarnungen**: Bei jeder Verwarnung steht jetzt der Paragraph dabei. Die dritte Team-Verwarnung führt zum endgültigen Ausschluss\n**Anträge**: Rechte, Zugänge und Ausnahmen beantragst du online. Daraus entsteht eine PDF mit Aktenzeichen, den Bescheid bekommst du per DM\n**Archiv**: Du siehst, wer welchen Antrag gestellt hat und wie entschieden wurde. Vertrauliche Anträge sehen nur du und die Leitung",
+    "improved": "",
+    "fixed": "Nach der Anmeldung auf der Aufnahmeseite für Stimmen landest du wieder auf der richtigen Seite",
+    "removed": ""
+  },
+  {
     "id": "team-ayvo-code-2026-12-31",
     "title": "Team-Update: Ayvo Code fürs Terminal",
     "version": "Team-Update 31.12.2026",

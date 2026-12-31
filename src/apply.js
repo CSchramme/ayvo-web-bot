@@ -6,6 +6,7 @@ import { postDevTask } from './devtask.js';
 import { triageTicket } from './triage.js';
 import { applicationPdf } from './pdf.js';
 import { announceTeam, setTeamRole } from './team.js';
+import { vorgeschichte } from './teamakte.js';
 import { seedTeamData } from './teamdata.js';
 import { keepClosed, openThread, openTicketFor } from './tickets.js';
 import { button, card, em, save, state, webUrl } from './ui.js';
@@ -91,7 +92,8 @@ export async function submitApplication(guild, member, body) {
   state.applicationDocs[a.num] = { ...a, status: 'offen' };
   save();
   try {
-    const pdf = await applicationPdf(a);
+    const akte = vorgeschichte(member.id); // nur für die Leitung, nie ins Ticket
+    const pdf = await applicationPdf({ ...a, vorgeschichte: akte });
     const e = (s) => escapeMarkdown(String(s));
     const thread = await applicationTicket(guild, member, a).catch((err) => { console.error(err); return null; });
     state.applications[member.id].thread = state.applicationDocs[a.num].thread = thread?.id;
@@ -103,7 +105,7 @@ export async function submitApplication(guild, member, body) {
       sections: [`### ${em('community')} Bewerbung #${a.num}: ${e(a.position)}\n` +
         `**Von:** <@${member.id}> (@${e(a.tag)})\n**Name:** ${e(a.name)}\n**Alter:** ${a.age}\n**Verfügbarkeit:** ${e(a.hours)}` +
         (a.github ? `\n**GitHub:** ${a.github}\n**Vibe Coding:** ${e(a.vibe)}` : '') +
-        (thread ? `\n**Ticket:** ${thread}` : '')],
+        (thread ? `\n**Ticket:** ${thread}` : ''), `### Vorgeschichte\n${akte.split('\n').map((z) => (z.startsWith('- ') ? `- ${e(z.slice(2))}` : `**${e(z)}**`)).join('\n').slice(0, 2400)}`],
       attachments: [{ name: `Bewerbung-${String(a.num).padStart(4, '0')}-${slug(a.name)}.pdf`, data: pdf }],
       footer: `Eingegangen <t:${Math.floor(a.at / 1000)}:F> über das Bewerbungsformular`,
       rows: [new ActionRowBuilder().addComponents(
