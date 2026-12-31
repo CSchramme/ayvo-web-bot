@@ -50,6 +50,20 @@ export async function mergeRole(guild, from, to, notes) {
   save();
 }
 
+/** Rollen in die Reihenfolge aus config.js bringen. Getauscht wird nur auf Plätzen, die unsere Rollen schon haben: Fremde Rollen (Büros, andere Bots, Booster)
+ *  behalten ihren Platz, und nichts landet auf oder über der Bot-Rolle. Mit frischen Daten von Discord, nicht aus dem Zwischenspeicher. */
+export async function ordneRollen(guild) {
+  const alle = [...(await guild.roles.fetch()).values()], ich = await guild.members.fetchMe({ force: true }), oben = ich.roles.highest;
+  const hoeher = (a, b) => b.position - a.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1); // gleicher Platz: die ältere Rolle steht höher, wie bei Discord
+  const unter = alle.filter((r) => r.id !== guild.id && r.id !== oben.id && hoeher(oben, r) < 0).sort(hoeher), da = new Map(unter.map((r) => [r.id, r]));
+  const soll = [...new Set(ROLES.map((r) => state.roles[r.key]))].filter((id) => da.has(id)), unsere = new Set(soll);
+  let n = 0;
+  const plan = unter.map((r) => (unsere.has(r.id) ? da.get(soll[n++]) : r)).map((role, i) => ({ role, position: Math.max(1, oben.position - 1 - i) }));
+  const neu = plan.filter((x) => x.role.position !== x.position);
+  if (plan.some((x, i) => x.role.id !== unter[i].id) && neu.length) await guild.roles.setPositions(neu);
+  return { bot: oben.name, drueber: ROLES.filter((r) => state.roles[r.key] && !da.has(state.roles[r.key])).map((r) => r.name) };
+}
+
 export async function runSetup(guild, { wipe = false } = {}) {
   const notes = [];
   if (process.env.PUBLIC_URL_ERROR) notes.push(`PUBLIC_URL „${process.env.PUBLIC_URL_ERROR}“ ist keine gültige Adresse, darum fehlen die Website-Buttons. In .env z.B. PUBLIC_URL=https://team.ayvo-home.eu eintragen und den Bot neu starten.`);
@@ -102,7 +116,6 @@ export async function runSetup(guild, { wipe = false } = {}) {
   // 2. Rollen anlegen/aktualisieren und in Reihenfolge bringen
   step('Rollen');
   await guild.roles.fetch();
-  const roles = [];
   // Verlaufsfarben und Rollen-Icons gibt es nur auf Servern, die Discord dafür freigeschaltet hat (Boosts).
   const gradients = guild.features.includes(GuildFeature.EnhancedRoleColors);
   const icons = guild.features.includes(GuildFeature.RoleIcons);
@@ -114,7 +127,6 @@ export async function runSetup(guild, { wipe = false } = {}) {
     if (existing && !existing.editable) { // steht über (oder auf) der Bot-Rolle: unverändert lassen statt abzubrechen
       blocked.push(existing.name);
       state.roles[r.key] = existing.id;
-      roles.push(existing);
       continue;
     }
     const colors = { primaryColor: r.color, ...(gradients ? { secondaryColor: r.color2 ?? null } : {}) };
@@ -122,21 +134,16 @@ export async function runSetup(guild, { wipe = false } = {}) {
     const data = { name: r.name, colors, hoist: !!r.hoist, permissions: r.perms, mentionable: false, ...icon, reason: REASON };
     const role = existing ? await existing.edit(data) : await guild.roles.create(data);
     state.roles[r.key] = role.id;
-    roles.push(role);
   }
   save();
   if (!gradients || !icons) notes.push('Rollen sind einfarbig und ohne Icon: Verlaufsfarben und Rollen-Icons schaltet Discord erst mit Server-Boosts frei. Danach /server update ausführen.');
   await guild.roles.everyone.setPermissions([], REASON); // Nicht freigeschaltete sehen nur, was Kanäle explizit erlauben
   if (blocked.length) {
-    notes.push(`Die Bot-Rolle „${me.name}“ steht nicht ganz oben: ${blocked.map((n) => `„${n}“`).join(', ')} liegt darüber und wurde nicht angepasst, die Reihenfolge auch nicht. ` +
+    notes.push(`Die Bot-Rolle „${me.name}“ steht nicht ganz oben: ${blocked.map((n) => `„${n}“`).join(', ')} liegt darüber und wurde nicht angepasst. ` +
       `Ziehe „${me.name}“ in Servereinstellungen > Rollen ganz nach oben und führe /server update erneut aus.`);
-  } else {
-    try { // direkt unter der Bot-Rolle, in der Reihenfolge aus config.js
-      await guild.roles.setPositions(roles.map((role, i) => ({ role, position: Math.max(1, me.position - 1 - i) })));
-    } catch (err) {
-      notes.push(`Rollen-Reihenfolge nicht gesetzt (${err.message}). Ziehe „${me.name}“ in Servereinstellungen > Rollen ganz nach oben und führe /server update erneut aus.`);
-    }
   }
+  const reihe = await ordneRollen(guild).catch((err) => ({ err }));
+  if (reihe.err) notes.push(`Discord hat das Sortieren der Rollen abgelehnt (${reihe.err.message}, Code ${reihe.err.code ?? 'keiner'}). Alles andere ist eingerichtet.`);
   const owner = await guild.members.fetch(OWNER_ID).catch(() => null);
   if (owner) await owner.roles.add([state.roles.founder, state.roles.member], REASON).catch((e) => notes.push(`Founder-Rollen nicht vergeben: ${e.message}`));
   else notes.push(`Der Founder (${OWNER_ID}) ist noch nicht auf dem Server. /setup erneut ausführen, sobald er beigetreten ist.`);
@@ -305,5 +312,6 @@ export async function runSetup(guild, { wipe = false } = {}) {
   }
 
   step('fertig');
+  for (const n of notes) console.warn(`[setup] Hinweis: ${n}`); // auch ins Protokoll, die Antwort auf Discord sieht nur, wer den Befehl ausführt
   return notes;
 }

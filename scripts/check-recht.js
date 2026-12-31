@@ -20,6 +20,7 @@ import { strafenApi } from '../src/strafen.js';
 import { vorschriften } from '../src/teamgesetz.js';
 import { state } from '../src/ui.js';
 import { wahlenApi, wahlTakt } from '../src/wahlen.js';
+import { ordneRollen } from '../src/setup.js';
 import { mitVersion } from '../src/web.js';
 import { startZuhause, zuhauseAktion, zuhauseVoice } from '../src/zuhause.js';
 
@@ -133,6 +134,20 @@ const token = ['ghp', 'aB3dE5gH7jK9mN1pQ3rS5tU7vW9xY1zA3bC5'].join('_');
   await geh(lea, 'h1'); await geh(tim, 'k-start'); assert.ok(tim.voice.channelId === 'h1' && n === 1, 'wer schon ein Zuhause hat, kommt dorthin zurück'); await geh(tim, null); assert.ok(G.channels.cache.has('h1'), 'solange jemand da ist, bleibt es'); await geh(lea, null); assert.ok(!G.channels.cache.has('h1') && !Object.keys(state.zuhause).length, 'leer verschwindet es');
   G.channels.cache.get('k-start').members.set('3', mo); mo.voice.channelId = 'k-start'; state.zuhause.weg = { owner: '9' }; await startZuhause(G); assert.ok(mo.voice.channelId === 'h2' && !state.zuhause.weg, 'nach einem Neustart');
   for (let x = 0; x < 9; x++) { await geh(lea, 'k-start'); if (lea.voice.channelId) await geh(lea, null); } assert.equal(n, 7, 'höchstens fünf neue Kanäle in zehn Minuten');
+}
+// ---------- Rollen sortieren ----------
+{
+  const alt = state.roles; state.roles = Object.fromEntries(ROLES.map((r, i) => [r.key, String(1000 + i)]));
+  const lauf = async (reihe, botId = '1') => { // reihe: Rollen-IDs von oben nach unten
+    const rollen = new Collection(reihe.map((id, i) => [id, { id, name: id, position: reihe.length - i }])); rollen.set('g', { id: 'g', name: '@everyone', position: 0 }); let gesendet = null;
+    const out = await ordneRollen({ id: 'g', roles: { fetch: async () => rollen, setPositions: async (x) => { gesendet = x; for (const y of x) y.role.position = y.position; } }, members: { fetchMe: async () => ({ roles: { highest: rollen.get(botId) } }) } });
+    return { ...out, gesendet, reihe: [...rollen.values()].filter((r) => r.id !== 'g').sort((a, b) => b.position - a.position).map((r) => r.id) };
+  };
+  const soll = ROLES.map((r) => state.roles[r.key]), id = (k) => state.roles[k], alteReihe = [...soll.filter((x) => ![id('modLead'), id('moderator')].includes(x))]; alteReihe.splice(alteReihe.indexOf(id('securityLead')) + 2, 0, id('modLead'), id('moderator'));
+  const mitFremden = ['1', '2', ...alteReihe.slice(0, 10), '3', ...alteReihe.slice(10), '4'], r = await lauf(mitFremden);
+  assert.deepEqual(r.reihe.filter((x) => x.length === 4), soll, 'unsere Rollen stehen in der Reihenfolge aus config.js'); for (const f of ['1', '2', '3', '4']) assert.equal(r.reihe.indexOf(f), mitFremden.indexOf(f), 'fremde Rollen behalten ihren Platz');
+  assert.ok(r.gesendet.every((x) => x.role.id.length === 4 && x.position < mitFremden.length) && !r.drueber.length); assert.equal((await lauf(r.reihe)).gesendet, null, 'stimmt es schon, wird nichts gesendet');
+  const d = await lauf([id('founder'), '1', ...soll.slice(1).reverse()]); assert.deepEqual([d.drueber, d.reihe], [['Founder'], [id('founder'), '1', ...soll.slice(1)]], 'liegt eine Rolle darüber, werden die anderen trotzdem sortiert'); state.roles = alt;
 }
 { const p = (k) => ROLES.findIndex((r) => r.key === k); assert.ok(p('modLead') < p('moderator') && p('moderator') < p('devLead'), 'Moderation steht über der Entwicklung'); }
 for (const k of Object.keys(state)) if (!(k in alt)) delete state[k]; Object.assign(state, alt); if (KI !== undefined) process.env.GROQ_API_KEY = KI;
