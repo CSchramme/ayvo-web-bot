@@ -254,17 +254,17 @@ export function startSecurityScan(guild) {
   setInterval(due, 15 * 60_000).unref();
 }
 
-/** /sicherheit pruefen | offen */
+/** /sicherheit prüfen | offen */
 export async function securityCommand(i) {
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   if (!canSecurity(i.member)) return i.editReply(`${em('schloss')} Das ist nur für Cyber Security und die Gründer.`);
   const missed = () => (state.secscan.skipped.length ? `\nNicht prüfbar: ${state.secscan.skipped.join(', ')}.` : '');
-  if (i.options.getSubcommand() === 'pruefen') {
+  if (i.options.getSubcommand() === 'prüfen') {
     const r = await securityScan(i.guild);
     return i.editReply(`${em('erfolg')} Geprüft: ${r.fresh} neu, ${r.gone} behoben, ${r.open} offen.${r.fresh ? ` Die neuen stehen in <#${state.channels.securityNews}>.` : ''}${missed()}`.slice(0, 2000));
   }
   const list = sorted(Object.values(state.secscan.open));
-  if (!state.secscan.at) return i.editReply(`${em('info')} Es lief noch keine Prüfung. Starte eine mit \`/sicherheit pruefen\`.`);
+  if (!state.secscan.at) return i.editReply(`${em('info')} Es lief noch keine Prüfung. Starte eine mit \`/sicherheit prüfen\`.`);
   const { text, rest } = pack(grouped(list));
   const { flags, ...v } = card({ sections: [`## ${em('schloss')} Offene Funde: ${list.length}\nZuletzt geprüft <t:${Math.floor(state.secscan.at / 1000)}:R>.${missed()}`, ...(text ? [text + (rest ? `\n\nund ${rest} weitere mit niedrigerer Stufe` : '')] : [])] });
   return i.editReply({ ...v, flags: MessageFlags.IsComponentsV2 });

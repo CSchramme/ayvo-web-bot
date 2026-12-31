@@ -11,6 +11,8 @@ export const TASK_AREAS = ['App', 'Website', 'Cloud', 'Home Assistant', 'Discord
 export const GUILD_ID = '1579506402114670612';
 
 // ---------- Rechte-Bausteine ----------
+// Erkennungszeichen der Rolle „Ayvo Team“, damit Discord Team-Befehle nur dem Team anzeigt (src/commands.js). Ohne Soundboard-Recht hat es keine Wirkung.
+export const TEAM_MARK = P.UseExternalSounds;
 const BASE = [ // normale Mitglieder (ohne Nickname ändern: das Team heißt mit Vornamen, siehe Teamdaten)
   P.ViewChannel, P.ReadMessageHistory, P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads,
   P.EmbedLinks, P.AttachFiles, P.AddReactions, P.UseExternalEmojis, P.UseExternalStickers,
@@ -45,6 +47,9 @@ export const ROLES = [
   { key: 'social',       name: 'Social Media Leitung', color: 0xF472B6, color2: 0xDB2777, hoist: true, icon: 'ankuendigung', perms: [...BASE, P.MentionEveryone, P.ManageEvents, P.CreateEvents] },
   // id: von Hand angelegte Rolle übernehmen; Team der Social Media Leitung
   { key: 'socialTeam',   id: '1581303463281950831', name: 'Social Media', color: 0xF9A8D4, color2: 0xBE185D, hoist: true, icon: 'ankuendigung', perms: BASE },
+  // Moderation steht über der Entwicklung: So gelten Verwarnungen, Timeouts und Kicks auch für Devs (Discord erlaubt sie nur gegenüber niedrigeren Rollen)
+  { key: 'modLead',      name: 'Moderations-Leitung', color: 0xFB7185, color2: 0xE11D48, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
+  { key: 'moderator',    name: 'Moderator',          color: 0xF43F5E, color2: 0xBE123C, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'devLead',      name: 'Lead Developer',     color: 0x5EEAD4, color2: 0x0D9488, hoist: true, icon: 'chip', perms: DEV },
   { key: 'developer',    name: 'Developer',          color: 0x2DD4BF, color2: 0x0F766E, hoist: true, icon: 'chip', perms: DEV },
   // id: von Hand angelegte Rolle übernehmen statt eine neue anzulegen
@@ -56,14 +61,12 @@ export const ROLES = [
   { key: 'security',     name: 'Cyber Security',     color: 0x67E8F9, color2: 0x0891B2, hoist: true, icon: 'schloss', perms: BASE },
   // Beobachtung: offen sichtbare Rolle. Wer sie trägt, dessen Aktivität protokolliert der Bot für den Discord Manager (siehe src/beobachtung.js). Vergabe nur über dessen Dashboard, nie über die Team-Rollenvergabe (manual).
   { key: 'observe',      name: 'Beobachtung',        color: 0x9CA3AF, color2: 0x6B7280, icon: 'schloss', manual: true, perms: [] },
-  { key: 'modLead',      name: 'Moderations-Leitung', color: 0xFB7185, color2: 0xE11D48, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
-  { key: 'moderator',    name: 'Moderator',          color: 0xF43F5E, color2: 0xBE123C, hoist: true, icon: 'sicherheit', perms: [...BASE, ...MOD] },
   { key: 'supportLead',  name: 'Support-Leitung',    color: 0x86EFAC, color2: 0x16A34A, hoist: true, icon: 'support', perms: [...BASE, P.MoveMembers, P.MuteMembers] },
   { key: 'support',      name: 'Support',            color: 0x4ADE80, color2: 0x15803D, hoist: true, icon: 'support', perms: BASE },
   { key: 'supportTrial', name: 'Support Trainee',    color: 0x9BCFB0, color2: 0x5E9E78, hoist: true, icon: 'support', perms: BASE },
   // Bekommt jedes Teammitglied automatisch (Founder und alle Team-Rollen), wird nie von Hand vergeben.
   // Chrom-Silber: färbt @Ayvo Team-Erwähnungen. Der Name im Chat zeigt die Farbe der höchsten Rolle (Support, Moderator ...).
-  { key: 'team',         name: 'Ayvo Team',          color: 0xC9D1DC, color2: 0x7C8796, auto: true, perms: [] },
+  { key: 'team',         name: 'Ayvo Team',          color: 0xC9D1DC, color2: 0x7C8796, auto: true, perms: [TEAM_MARK] },
   { key: 'bots',         name: 'Bots',               color: 0x8B95A5, color2: 0x4B5563, hoist: true, icon: 'automation', perms: [] },
   { key: 'partner',      name: 'Partner',            color: 0xFCD34D, color2: 0xD97706, hoist: true, icon: 'link', perms: [] },
   { key: 'og',           name: 'OG',                 color: 0xFDBA74, color2: 0xEA580C, icon: 'erfolg', perms: [] },
@@ -164,10 +167,14 @@ export const OFFICE = ['founder', 'coFounder', 'manager', 'social', 'devLead'];
 export const SECURITY_SEE = ['founder', 'coFounder', 'securityLead', 'security']; // Kategorie Security, bewusst ohne Management
 // Zusätzlich zum Discord Manager dürfen Träger dieser (von Hand angelegten) Rollen das Beobachtungs-Dashboard sehen. Reine Discord-Rollen-IDs.
 export const OBSERVE_SEE = ['1579547796690837647'];
+/** Eingereichte Formulare (#team-fälle, Gesetz-Seite unter Fälle): wer sie sieht und entscheidet */
+export const CASE_SEE = ['founder', 'coFounder', 'manager', 'management', 'modLead', 'moderator'];
+/** Kategorie Entwicklung und Dev-Dateien */
+export const DEV_SEE = ['founder', 'coFounder', 'manager', 'management', 'botWeb', 'devLead', 'developer', 'devTrial'];
 export const ROBOT_SEE = ['founder', 'coFounder', 'manager', 'management', 'robotLead', 'robotTeam'];
 // Kategorie Leitung: wer sie sieht
 export const LEADERSHIP = ['founder', 'coFounder', 'manager', 'management', 'botWeb', 'social', 'devLead', 'modLead', 'supportLead'];
-// /call im Ticket: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
+// /call: wen das Team dazuholen kann und wofür. Der Text steht so in der Auswahl (höchstens 100 Zeichen).
 export const CALLS = [
   ['manager', 'Discord Manager: Server, Rollen, Bot und Discord-Probleme'],
   ['founder', 'Founder: Geschäftliches, Partnerschaften, letzte Entscheidung'],
@@ -184,7 +191,7 @@ export const CALLS = [
 // perms: { everyone | <rollen-key>: { allow: [...], deny: [...] } }. Kanal-Rechte ergänzen die der Kategorie.
 // @everyone (nicht freigeschaltet) sieht nur #willkommen und #regeln. Alles andere kommt über "Mitglied".
 const staffSee = Object.fromEntries(STAFF.map((k) => [k, { allow: [P.ViewChannel] }]));
-// Wer in den Info-Kanälen selbst schreiben darf (Bot-Befehle wie /ankuendigung posten unabhängig davon über den Bot).
+// Wer in den Info-Kanälen selbst schreiben darf (Bot-Befehle wie /ankündigung posten unabhängig davon über den Bot).
 const writers = (...keys) => Object.fromEntries(keys.map((k) => [k, { allow: [P.SendMessages] }]));
 const posters = writers('manager', 'management', 'social', 'devLead', 'developer');
 // Bühnen-Moderation (Discord: Kanäle verwalten + Stummschalten + Verschieben): darf Leute auf die Bühne holen und runternehmen.
@@ -204,11 +211,14 @@ export const CATEGORIES = [
     { key: 'welcome', emoji: '👋', name: 'willkommen', topic: 'Willkommen bei Ayvo. Hier findest du alles Wichtige auf einen Blick.', perms: { everyone: { allow: READ } } },
     { key: 'joins', emoji: '🚪', name: 'kommen-und-gehen', topic: 'Wer neu dazukommt und wer uns verlässt. Nur der Bot schreibt hier.' },
     { key: 'rules', emoji: '📜', name: 'regeln', topic: 'Die Regeln des Servers. Einmal bestätigen, dann ist alles freigeschaltet.', perms: { everyone: { allow: READ } } },
+    // Der volle Wortlaut der Regeln für alle (Zweites Buch, src/teamgesetz.js). #regeln bleibt mit Kurzfassung und Knopf, Discord verlangt den Kanal für Community-Server.
+    { key: 'law', emoji: '⚖️', name: 'gesetzbuch', topic: 'Das Gesetzbuch für alle auf dem Server, mit allen Paragraphen. Nur der Bot schreibt hier.', perms: { everyone: { allow: READ } } },
     { key: 'links', emoji: '🔗', name: 'wichtige-links', topic: 'Alle wichtigen Links rund um Ayvo. Nur das Team schreibt hier.' },
     { key: 'faq', emoji: '❓', name: 'faq', topic: 'Häufige Fragen: Hilfe, Vorschläge, Beta und wie du ins Team kommst. Nur der Bot schreibt hier.' },
     { key: 'news', emoji: '📢', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: writers('manager', 'management', 'social') },
     { key: 'changelog', emoji: '🔄', name: 'updates', announcement: true, topic: 'Neue Ayvo-Versionen und Änderungen. Nur das Team schreibt hier.', perms: posters },
     { key: 'teamUpdates', emoji: '🎉', name: 'team-updates', announcement: true, topic: 'Neu im Team und Beförderungen. Nur das Team schreibt hier.', perms: writers('manager', 'management') },
+    { key: 'elections', emoji: '🗳️', name: 'wahlen', topic: 'Freie Stellen, Kandidaturen und Wahlergebnisse. Gewählt wird geheim auf der Website. Nur der Bot schreibt hier.' },
     { key: 'giveaways', emoji: '🎁', name: 'giveaways', topic: 'Gewinnspiele: per Button mitmachen, der Bot lost aus. Nur das Team startet Giveaways.', perms: writers('manager', 'management', 'social') },
     { key: 'roles', emoji: '🔔', name: 'rollen', topic: 'Benachrichtigungen auswählen. Einfach per Button an- und abmelden.' },
   ] },
@@ -219,6 +229,8 @@ export const CATEGORIES = [
     { key: 'ideas', emoji: '💡', name: 'vorschläge', topic: 'Ideen und Wünsche für Ayvo. Einfach schreiben: Der Bot macht daraus eine Abstimmung, diskutiert wird im Thread.' },
     { key: 'offtopic', emoji: '🎲', name: 'off-topic', topic: 'Alles, was nicht zu Ayvo gehört. Alle schreiben hier.' },
     { key: 'lounge', emoji: '☕', name: 'Lounge', voice: true },
+    // Wer hier beitritt, bekommt einen eigenen Kanal „Zu Hause von …“ (src/zuhause.js)
+    { key: 'homeCreate', emoji: '➕', name: 'Zuhause erstellen', voice: true, perms: { everyone: { deny: [P.Speak, P.Stream, P.SendMessages, P.UseSoundboard] } } },
     // Bühne: Das Team spricht, alle anderen hören zu und melden sich per Hand heben. Braucht Community (setzt /setup).
     { key: 'stage', emoji: '🎤', name: 'Bühne', stage: true, perms: stageMods },
     // Wer 15 Minuten still in einem Sprachkanal sitzt, landet hier (Servereinstellung AFK).
@@ -248,6 +260,8 @@ export const CATEGORIES = [
       perms: { everyone: { deny: WRITE } } },
     { key: 'teamRequests', emoji: '🗂️', name: 'team-anträge', topic: 'Anträge auf Rechte, Zugänge und Ausnahmen. Stellen über den Knopf ganz oben, die zuständige Stelle entscheidet hier. Nur der Bot schreibt.',
       perms: { everyone: { deny: WRITE } } },
+    { key: 'lawCases', emoji: '🚨', name: 'team-fälle', topic: 'Eingereichte Formulare: Einsprüche, Meldungen und Auskünfte mit Vorprüfung durch Ayvo AI. Entschieden wird auf der Website. Nur Moderation und Leitung.',
+      perms: { everyone: { deny: WRITE }, ...Object.fromEntries(STAFF.filter((k) => !CASE_SEE.includes(k)).map((k) => [k, { deny: [P.ViewChannel] }])) } },
     // Wer im Team wofür zuständig ist, mit Namen (früher oben in #team-info). Der Bot hält die Liste aktuell.
     { key: 'teamList', emoji: '👥', name: 'team-liste', topic: 'Wer im Team wofür zuständig ist und an wen sich Mitglieder wenden. Der Bot hält die Liste aktuell.',
       perms: { everyone: { deny: WRITE } } },
@@ -270,6 +284,14 @@ export const CATEGORIES = [
       perms: { everyone: { deny: WRITE }, robotTeam: { deny: [P.ViewChannel] } } },
     { key: 'robotVoice', emoji: '🔊', name: 'Robotik-Besprechung', voice: true },
     { key: 'robotLab', emoji: '🔧', name: 'Robotik-Werkstatt', voice: true },
+  ] },
+  // Entwicklung: Austausch, Dateien und Besprechung. Große Dateien liegen auf der Website (src/devdateien.js), hier landet der Link.
+  { key: 'catDev', name: 'Entwicklung', perms: { everyone: { deny: [P.ViewChannel] }, ...Object.fromEntries(DEV_SEE.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [
+    { key: 'devInfo', emoji: '📌', name: 'dev-infos', topic: 'Ziele, Absprachen und Wichtiges für die Entwicklung. Lead Developer und Leitung schreiben hier.', perms: { everyone: { deny: WRITE }, ...writers('founder', 'coFounder', 'manager', 'management', 'botWeb', 'devLead') } },
+    { key: 'devChat', emoji: '💻', name: 'dev-chat', topic: 'Austausch in der Entwicklung. Der Bot prüft Nachrichten und Dateien auf Passwörter und Schlüssel.' },
+    { key: 'devHelp', emoji: '🧩', name: 'dev-hilfe', topic: 'Du hängst fest oder brauchst ein zweites Paar Augen? Frag hier, am besten mit Code und Fehlermeldung.' },
+    { key: 'devFiles', emoji: '📦', name: 'dev-dateien', topic: 'Geteilte Dateien mit Prüfergebnis. Hochladen bis 2 GB über den Knopf ganz oben. Nur der Bot schreibt hier.', perms: { everyone: { deny: WRITE } } },
+    { key: 'devVoice', emoji: '🔊', name: 'Dev-Besprechung', voice: true },
   ] },
   // Cyber Security: nur das Security-Team und die Gründer. Bewerbungen dafür nimmt nur der Inhaber oder der Security Lead an (APPLY_ROUTES).
   { key: 'catSecurity', name: 'Cyber Security', perms: { everyone: { deny: [P.ViewChannel] }, ...Object.fromEntries(SECURITY_SEE.map((k) => [k, { allow: [P.ViewChannel] }])) }, channels: [

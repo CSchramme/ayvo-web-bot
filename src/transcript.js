@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Collection, cleanContent } from 'discord.js';
 import { TICKET_TYPES } from './config.js';
+import { state } from './ui.js';
 
 // Discord-Markup als reinen Text aufbereiten (Panel setzt ihn nur als Text, das Transkript escaped ihn).
 // Eigene Emojis bleiben als <:name:id> stehen, Panel und Transkript zeigen sie als Bild.
@@ -43,9 +44,12 @@ export function saveMessages(id, msgs) {
   writeFileSync(`${file}.part`, JSON.stringify(list));
   renameSync(`${file}.part`, file); // erst ganz geschrieben zählt
 }
-/** Nachrichten eines Tickets: aus dem Thread oder, wenn er gelöscht ist, aus dem gesicherten Verlauf (gleicher Aufbau wie bei Discord). */
+/** Nachrichten eines Tickets: aus dem Thread oder, wenn er gelöscht ist, aus dem gesicherten Verlauf (gleicher Aufbau wie bei Discord).
+ *  Wurde das Ticket mit /reopen in einem neuen Thread fortgesetzt (t.alt), steht der frühere Verlauf davor. */
 export async function ticketMessages(thread, id, max) {
-  if (thread) return allMessages(thread, max);
+  return [...(state.tickets[id]?.alt ?? []).flatMap(savedMessages), ...(thread ? await allMessages(thread, max) : savedMessages(id))];
+}
+function savedMessages(id) {
   let list;
   try { list = JSON.parse(readFileSync(fileOf(id), 'utf8')); } catch { return []; }
   return list.map((m) => ({

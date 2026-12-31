@@ -16,6 +16,7 @@
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
     "@discordjs/voice": "^0.19.2",
+    "@resvg/resvg-js": "^2.6.2",
     "discord.js": "^14.28.1",
     "imapflow": "^2.12.2",
     "libsodium-wrappers": "^0.7.16",
@@ -24,9 +25,6 @@
     "opusscript": "^0.0.8",
     "pdf-lib": "^1.17.1",
     "ws": "^8.23.2"
-  },
-  "devDependencies": {
-    "@resvg/resvg-js": "^2.6.2"
   },
   "main": "src/index.js"
 }

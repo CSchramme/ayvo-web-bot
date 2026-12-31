@@ -70,6 +70,10 @@ Kurze, klare Sätze schreiben. Keine Passwörter oder internen Links eintragen. 
 - Frage: Ist gerade etwas ausgefallen?
   Antwort: Den Stand der Dienste zeigt https://status.ayvo-home.eu.
 - Fragen zu Verwarnung, Timeout oder Bann: nichts dazu entscheiden, das Team rufen.
+- Eigener Sprachkanal: im Bereich Community dem Sprachkanal „Zuhause erstellen“ beitreten. Der Bot legt „Zu Hause von …“ an und holt dich hinein. Im Chat des Kanals kannst du ihn abschließen, Plätze begrenzen, Leute einladen oder rauswerfen. Ist er leer, verschwindet er.
+- Einspruch gegen eine Strafe oder etwas melden: Formular auf gesetz.ayvo-home.eu/formulare laden, ausfüllen und unter gesetz.ayvo-home.eu/einreichen hochladen. Es bekommt eine Fallnummer, ein Mensch entscheidet, die Antwort kommt per Direktnachricht.
+- Eigene Strafen und Regeln nachlesen: gesetz.ayvo-home.eu/strafen und gesetz.ayvo-home.eu/gesetzbuch, Anmeldung mit Discord.
+- Wahlen: Laufende Wahlen stehen auf gesetz.ayvo-home.eu/wahlen und in #wahlen. Kandidieren und wählen kann, wer bei der Ausschreibung schon auf dem Server war und zur genannten Gruppe gehört. Die Stimme ist geheim, Zwischenstände gibt es nicht.
 
 ## Partnerschaft für Creator
 - Infos stehen auf https://partner.ayvo-home.eu. Die Teilnahme ist kostenlos, ohne feste Followerzahl und ohne feste Zahl an Beiträgen.

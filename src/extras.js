@@ -1,9 +1,9 @@
-// Kleine Befehle und Kanäle aus den Vorschlägen: /tb (Teambesprechung), /website (Links schnell posten), #zählen.
+// Kleine Befehle und Kanäle aus den Vorschlägen: /besprechung (Teambesprechung), /website (Links schnell posten), #zählen.
 import { GuildScheduledEventEntityType as EntityType, GuildScheduledEventPrivacyLevel as Privacy, MessageFlags } from 'discord.js';
 import { LINKS } from './config.js';
 import { card, em, ephemeral, save, state, webUrl } from './ui.js';
 
-// ---------- /tb datum uhrzeit [thema]: Termin in #team-news mit Ping an das Team, dazu ein Discord-Event im Kanal Team-Besprechung ----------
+// ---------- /besprechung datum uhrzeit [thema]: Termin in #team-news mit Ping an das Team, dazu ein Discord-Event im Kanal Team-Besprechung ----------
 /** "12.12." / "12.12.2026" und "19:00" / "19 Uhr" -> Zeitpunkt in deutscher Zeit (Sommer-/Winterzeit richtig), sonst null. */
 export function parseMeeting(date, time, now = new Date()) {
   const d = String(date).trim().match(/^(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?$/);
@@ -60,7 +60,7 @@ export async function websiteCommand(i) {
   if (!links.length) return i.reply(ephemeral('Es sind noch keine Links eingetragen (LINKS in config.js).'));
   const pick = i.options.getString('link');
   const list = pick ? links.filter((l) => l.label === pick) : links;
-  const user = i.options.getUser('user');
+  const user = i.options.getUser('person');
   return i.reply(card({
     sections: [`### ${em('link')} ${pick ? list[0]?.label ?? 'Link' : 'Wichtige Links'}${user ? ` für <@${user.id}>` : ''}\n` +
       list.map((l) => `**[${l.label}](${l.url})**${l.text ? ` · ${l.text}` : ''}`).join('\n')],

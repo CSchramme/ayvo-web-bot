@@ -178,7 +178,7 @@ assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
   };
   const threads = new Map();
   const chans = new Map([['sup', { permissionsFor: () => ({ has: () => false }), threads: { create: async ({ name }) => {
-    const th = { id: `t${++n}`, name, out: [], members: { add: async () => {} }, setName: async () => {}, sendTyping: async () => {}, toString: () => '<#t>',
+    const th = { id: `t${++n}`, name, out: [], members: { add: async () => {} }, setName: async () => {}, sendTyping: async () => {}, toString: () => '<#t>', url: 'https://discord.test/t',
       send: async (m) => { th.out.push(m); }, messages: { fetch: async () => ({ first: () => th.last }) } };
     threads.set(th.id, th);
     return th;
@@ -236,7 +236,7 @@ assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
   {
     const h = await open('general', ok), id = h.id, tk = state.tickets[id];
     h.members.cache = new Map(); h.members.fetch = async () => new Map([['bot', 1], ['91', 1]]);
-    const m = (x, admin = false, lead = false) => ({ ...user, id: x, displayName: `P${x}`, user: { ...user.user, bot: false }, permissions: { has: (p) => admin || (lead && p === P.ManageGuild) }, guild: { ...guild, members: { fetch: async (y) => m(y) } } });
+    const m = (x, admin = false, lead = false) => ({ ...user, send: async () => {}, id: x, displayName: `P${x}`, user: { ...user.user, bot: false }, permissions: { has: (p) => admin || (lead && p === P.ManageGuild) }, guild: { ...guild, members: { fetch: async (y) => m(y) } } });
     assert.ok(T.mayWrite(tk, m('2', false, true)), 'Management schreibt in jedem Ticket');
     const client = { user: { id: 'bot' }, channels: { fetch: async (x) => threads.get(x) ?? null } };
     assert.deepEqual([T.mayWrite(tk, m('71')), T.mayWrite(tk, m('80')), T.mayWrite(tk, m('1', true))], [true, false, true], 'offen: nur Ersteller und Administrator');
@@ -279,6 +279,31 @@ assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
     assert.ok(kept.length === 1 && kept[0].createdTimestamp === 5 && kept[0].saved.startsWith('Hallo Welt') && kept[0].saved.includes('bild.png'));
     assert.ok(transcriptHtml(tk, kept).includes('Hallo Welt') && transcriptHtml(tk, kept).includes('Anna'), 'Transkript auch nach dem Löschen');
     assert.deepEqual(await ticketMessages(null, '../state'), []);
+
+    // /reopen: nach dem Löschen ein neuer Thread mit derselben Nummer, der alte Verlauf bleibt
+    threads.delete(id); state.channels.ticketLog = 'tlog'; chans.set('tlog', { send: async () => {} });
+    const staff = { ...m('80'), permissions: { has: () => true }, permissionsIn: () => ({ has: () => true }) }, before = JSON.stringify(state.tickets[id]);
+    assert.match((await T.reopen(client, id, m('99')))[0], /nur die Person/, 'Fremde öffnen nichts wieder');
+    tk.closedAt = Date.now() - 31 * 86_400_000; assert.match((await T.reopen(client, id, m('71')))[0], /30 Tagen/);
+    Object.assign(tk, JSON.parse(before), { closedAt: Date.now() });
+    for (const [k, x] of Object.entries(state.tickets)) if (k !== id && x.user === '71') x.closedAt ??= 1; // sonst hat Mia noch ein offenes Ticket
+    const [err, neu] = await T.reopen(client, id, staff, 'Doch nicht fertig');
+    assert.ok(!err && neu.id !== id && !state.tickets[id] && state.tickets[neu.id].num === tk.num && !state.tickets[neu.id].closedAt && !state.tickets[neu.id].closeReason);
+    assert.ok(T.ticketId(id) === neu.id && cards(neu).includes('Doch nicht fertig') && pings(neu) === 1, 'alte Links gehen weiter, das Team erfährt es');
+    neu.messages = h.messages; assert.equal((await ticketMessages(neu, neu.id)).length, 2, 'früherer und neuer Verlauf');
+    assert.match((await T.reopen(client, id, staff))[0], /noch offen/);
+    // Thread noch da: derselbe geht wieder auf und wird nicht gelöscht
+    Object.assign(state.tickets[neu.id], { closedAt: Date.now(), deleteAt: 1 }); let edited; neu.edit = async (x) => { edited = x; };
+    const again = await T.reopen(client, neu.id, m('71'));
+    assert.ok(again[1] === neu && edited.archived === false && edited.locked === false && !state.tickets[neu.id].deleteAt);
+    // /call außerhalb von Tickets: im Kanal erwähnt nur, wer ihn sieht, die anderen per DM
+    const said = [], dms = [], boss = (x) => ({ ...m(x), send: async (c) => dms.push(JSON.stringify(c)), roles: { cache: new Map([['rl', 1]]) } }), bosses = new Map([['60', boss('60')], ['61', boss('61')]]);
+    state.roles.manager = 'rl'; const cg = { ...guild, roles: { cache: new Map([['rl', { id: 'rl', name: 'Discord Manager' }]]) }, members: { list: async () => bosses } };
+    const ort = { name: 'allgemein', permissionsFor: (x) => ({ has: () => x.id === '60' }), send: async (x) => said.push(x) };
+    assert.equal((await T.callHere(ort, { ...m('80'), guild: cg }, 'manager', 'Streit'))[0], null);
+    assert.ok(said.length === 1 && said[0].allowedMentions.users.join() === '60' && said[0].content.includes('Streit') && dms.length === 1 && dms[0].includes('Streit'));
+    assert.match((await T.callHere(ort, { ...m('80'), guild: cg }, 'manager'))[0], /gerade erst gerufen/);
+    delete state.roles.manager; delete state.channels.ticketLog;
   }
 
   // Automatische Verwarnung: Ayvo AI prüft und nennt den passenden Paragraphen, überall mit Link
@@ -374,7 +399,7 @@ const writable = (role) => CATEGORIES.flatMap((cat) => cat.channels.filter((c) =
   .filter((c) => { const ow = merged(cat.perms, c.perms); const keys = [role, 'member', 'team']; return can(keys, ow, P.ViewChannel) && can(keys, ow, P.SendMessages); })
   .map((c) => c.key));
 for (const role of ['support', 'supportTrial', 'devTrial', 'moderator']) {
-  assert.deepEqual(writable(role), ['honeypot', 'general', 'counting', 'setups', 'ideas', 'offtopic', 'betaFeedback', 'teamChat'], `${role} schreibt zu viel`);
+  assert.deepEqual(writable(role), ['honeypot', 'general', 'counting', 'setups', 'ideas', 'offtopic', 'betaFeedback', 'teamChat', ...(role === 'devTrial' ? ['devChat', 'devHelp'] : [])], `${role} schreibt zu viel`);
 }
 
 // Drive als WebDAV, so wie der Windows-Explorer fragt: leer anlegen, Inhalt schreiben, Ordner, Umbenennen, Verschieben, Kopieren, Löschen
@@ -1047,10 +1072,10 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
     options: { getSubcommand: () => sub, getMember: () => o.user, getUser: () => o.user?.user, getRole: () => o.role, getString: () => o.name } }); return out; };
   state.offices['1'] = {}; await Promise.all([syncOffices(guild), syncOffices(guild)]);
   assert.ok(channels.size === 3 && roles.size === 5, 'zwei Läufe gleichzeitig legen nichts doppelt an');
-  assert.match(await run(tom, 'create', { user: tom, role: roles.get('r-sup') }), /können nur/);
+  assert.match(await run(tom, 'anlegen', { user: tom, role: roles.get('r-sup') }), /können nur/);
   assert.match(await run(tom, 'umbenennen', { name: 'x' }), /kein eigenes Büro/);
-  assert.match(await run(lead, 'create', { user: tom, role: roles.get('g') }), /geht nicht/);
-  assert.match(await run(lead, 'create', { user: tom, role: roles.get('r-sup') }), /hat jetzt das Büro/);
+  assert.match(await run(lead, 'anlegen', { user: tom, role: roles.get('g') }), /geht nicht/);
+  assert.match(await run(lead, 'anlegen', { user: tom, role: roles.get('r-sup') }), /hat jetzt das Büro/);
   assert.deepEqual(hosts(guild).map((h) => h.member.id), ['1', '3'], 'nur die eine Person, nicht alle mit der Rolle');
   const o = state.offices['3'], room = channels.get(o.channel);
   assert.ok(room.permissionOverwrites.cache.get(o.role).allow.includes('Connect') && room.permissionOverwrites.cache.get('g').deny.includes('Connect') && channels.get('desk').permissionOverwrites.cache.has('3'));
@@ -1394,22 +1419,27 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
 // Ayvo Gesetzbuch: Paragraphen lückenlos, Verweise richtig, Strafrahmen gültig, jede Seite passt in eine Discord-Nachricht. Veltron heißt überall Partner
 {
   state.channels.support ??= 'support'; // ein Test weiter oben entfernt ihn
-  const { ANZAHL, gesetzDaten, LAW, lawPanels, lawSections, STUFEN } = await import('../src/teamgesetz.js');
-  const alt = [state.channels.teamNews, state.channels.rules, state.channels.teamRequests, process.env.PUBLIC_URL];
-  Object.assign(state.channels, { teamNews: '1', rules: '2', teamRequests: '3' });
+  const { ANZAHL, gesetzDaten, LAW, lawPanels, lawSections, PARAGRAF, publicLawPanels, STUFEN } = await import('../src/teamgesetz.js');
+  const alt = [state.channels.teamNews, state.channels.rules, state.channels.teamRequests, process.env.PUBLIC_URL, state.channels.law];
+  Object.assign(state.channels, { teamNews: '1', rules: '2', teamRequests: '3', law: '4' });
   const all = lawSections().join('\n');
   assert.deepEqual([...all.matchAll(/^\*\*§ (\d+) /gm)].map((x) => +x[1]), Array.from({ length: ANZAHL }, (_, i) => i + 1));
   const nr = (t) => all.match(new RegExp(`§ (\\d+) ${t}`))[1];
   assert.ok(all.includes(`§ ${nr('Zweitaccounts')} Absatz 3 und § ${nr('Aktivitäts-Check')} Absatz 3 bleiben unberührt`) && !/[{}]|undefined/.test(all));
   assert.ok(!/\{#?\w+\}|undefined|<#/.test(JSON.stringify(gesetzDaten())), 'Website bekommt Kanalnamen und keine offenen Verweise');
   for (const p of LAW.flatMap(([, s]) => s.flatMap(([, l]) => l))) assert.ok(!p[3] || (p[3][0] >= 1 && p[3][0] <= p[3][1] && p[3][1] <= STUFEN.length), `Strafrahmen von ${p[0]}`);
-  const groesse = () => { for (const p of lawPanels()) assert.ok(p.components[0].toJSON().components.map((c) => c.content ?? '').join('').length <= 4000, 'Seite zu lang'); return lawPanels().length; };
+  { // #gesetzbuch für alle: nur die Regeln für alle, im Wortlaut, keine Team-Paragraphen
+    const alle = JSON.stringify(publicLawPanels().map((p) => p.components[0].toJSON()));
+    assert.ok(alle.includes(`§ ${PARAGRAF.m_respekt} Respekt`) && alle.includes(`§ ${PARAGRAF.m_folgen} Folgen`) && !alle.includes('Zweitaccounts') && !/undefined|\{#?\w+\}/.test(alle.replace(/"/g, '')));
+    assert.equal(PARAGRAF.m_respekt, 10, 'Nummern bleiben stehen: neue Paragraphen kommen ans Ende');
+  }
+  const groesse = () => { for (const p of [...lawPanels(), ...publicLawPanels()]) assert.ok(p.components[0].toJSON().components.map((c) => c.content ?? '').join('').length <= 4000, 'Seite zu lang'); return lawPanels().length; };
   const geheim = process.env.DISCORD_CLIENT_SECRET;
   process.env.DISCORD_CLIENT_SECRET = 'x'; process.env.PUBLIC_URL = 'https://team.example'; assert.equal(groesse(), 1, 'mit Website nur die Übersicht');
   delete process.env.DISCORD_CLIENT_SECRET; assert.ok(groesse() > 3, 'ohne Website steht das ganze Gesetz im Kanal');
   if (geheim === undefined) delete process.env.DISCORD_CLIENT_SECRET; else process.env.DISCORD_CLIENT_SECRET = geheim;
   if (alt[3] === undefined) delete process.env.PUBLIC_URL; else process.env.PUBLIC_URL = alt[3];
-  for (const [i, k] of ['teamNews', 'rules', 'teamRequests'].entries()) if (alt[i] === undefined) delete state.channels[k]; else state.channels[k] = alt[i];
+  for (const [i, k] of [[0, 'teamNews'], [1, 'rules'], [2, 'teamRequests'], [4, 'law']]) if (alt[i] === undefined) delete state.channels[k]; else state.channels[k] = alt[i];
   const names = [...ROLES.map((r) => r.name), ...CATEGORIES.flatMap((c) => [c.name, ...c.channels.flatMap((x) => [x.name, x.topic ?? ''])])];
   assert.ok(!names.some((x) => /veltron/i.test(x)) && new Set(ROLES.map((r) => r.name)).size === ROLES.length, 'kein Veltron mehr, Rollennamen eindeutig');
 }
@@ -1455,8 +1485,8 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   const [, archiv] = await antragApi(dev, 'GET', '/api/antraege', null, [...da.values()]);
   assert.deepEqual(archiv.team.map((x) => x.id).sort(), [sup, dev, man, chef].map((x) => x.id).sort(), 'Archiv kennt auch Leute ohne Antrag'); assert.ok(!/räume dort/.test(JSON.stringify(archiv)), 'Liste ohne Begründungen');
   const [cm, mitglied] = await antragApi(fremd, 'GET', '/api/gesetzbuch'); // Mitglieder lesen nur die Regeln für alle
-  assert.ok(cm === 200 && mitglied.team === false && mitglied.gesetz.buecher.length === 1 && !mitglied.katalog.length && !/Shiggy|Drive/.test(JSON.stringify(mitglied)));
-  const nrn = mitglied.gesetz.buecher[0].abschnitte.flatMap((s) => s.paragrafen); for (const x of JSON.stringify(nrn).matchAll(/§ (\d+)/g)) assert.ok(nrn.some((p) => p.nr === +x[1]), 'Verweis nur innerhalb des Buchs');
+  assert.ok(cm === 200 && mitglied.team === false && mitglied.gesetz.buecher.length === 2 && !mitglied.katalog.length && !/Shiggy|Drive/.test(JSON.stringify(mitglied)));
+  const nrn = mitglied.gesetz.buecher.flatMap((b) => b.abschnitte.flatMap((s) => s.paragrafen)); for (const x of JSON.stringify(nrn).matchAll(/§ (\d+)/g)) assert.ok(nrn.some((p) => p.nr === +x[1]), 'Verweis nur innerhalb des Buchs');
   assert.equal((await antragApi(fremd, 'GET', '/api/antraege'))[0], 403);
   const [, doc] = await antragApi(dev, 'GET', `/api/antraege/${repo.nr}/pdf`); assert.equal(Buffer.from(doc.pdf).subarray(0, 5).toString(), '%PDF-');
   // Formulare: jede Nummer ergibt eine ausfüllbare PDF, Mitglieder bekommen nur die Vordrucke für alle
@@ -1474,13 +1504,13 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
     const p = (id, mod, rollen = []) => ({ id, displayName: `P${id}`, user: { username: `p${id}` }, displayAvatarURL: () => 'x', guild: { ownerId: '0' }, permissions: { has: (f) => mod && f === PermissionFlagsBits.ModerateMembers }, roles: { cache: new Map(rollen.map((r) => [r, 1])) } });
     state.warnings = { 91: [{ at: J - (WD + 1) * DAY, reason: 'alt', byName: 'Geheim' }, { at: J - DAY, reason: 'neu', byName: 'Geheim', paragraf: '§ 11 Spam und Werbung' }], 92: [] };
     state.teamAkte = { 91: { zeiten: [], warn: [{ grund: '§ 20 Umgang: laut geworden', von: '0', vonName: 'Geheim', at: J }] } };
-    const [c, ich] = strafenApi(p('91'), 'GET', '/api/strafen', [], true); assert.ok(c === 200 && !ich.register && !JSON.stringify(ich).includes('Geheim'));
+    const [c, ich] = await strafenApi(p('91'), 'GET', '/api/strafen', [], true); assert.ok(c === 200 && !ich.register && !JSON.stringify(ich).includes('Geheim'));
     assert.deepEqual([ich.server.map((w) => w.aktiv), ich.team[0].paragraf, ich.team[0].grund], [[true, false], '§ 20 Umgang', 'laut geworden']);
-    const gast = strafenApi(p('91'), 'GET', '/api/strafen', [], false)[1]; assert.ok(!gast.team.length && gast.maxTeam === null, 'ohne Team-Rolle keine Team-Akte');
-    assert.equal(strafenApi(p('91'), 'GET', '/api/strafen/register', [], true)[0], 403); assert.equal(strafenApi(p('93', true), 'GET', '/api/strafen/register', [], false)[0], 403);
-    const mod = strafenApi(p('93', true), 'GET', '/api/strafen/register', [p('91')], true)[1].personen, chefin = strafenApi(p('94', false, ['r-man']), 'GET', '/api/strafen/register', [], true)[1].personen;
+    const gast = (await strafenApi(p('91'), 'GET', '/api/strafen', [], false))[1]; assert.ok(!gast.team.length && gast.maxTeam === null, 'ohne Team-Rolle keine Team-Akte');
+    assert.equal((await strafenApi(p('91'), 'GET', '/api/strafen/register', [], true))[0], 403); assert.equal((await strafenApi(p('93', true), 'GET', '/api/strafen/register', [], false))[0], 403);
+    const mod = (await strafenApi(p('93', true), 'GET', '/api/strafen/register', [p('91')], true))[1].personen, chefin = (await strafenApi(p('94', false, ['r-man']), 'GET', '/api/strafen/register', [], true))[1].personen;
     assert.ok(mod.length === 1 && mod[0].name === 'P91' && mod[0].aktiv === 1 && !mod[0].team.length, 'Moderation sieht keine Team-Verwarnungen');
-    assert.ok(chefin[0].team.length === 1 && chefin[0].name === 'Nicht mehr auf dem Server'); assert.equal(strafenApi(p('94'), 'POST', '/api/strafen', [], true)[0], 405);
+    assert.ok(chefin[0].team.length === 1 && chefin[0].name === 'Nicht mehr auf dem Server'); assert.equal((await strafenApi(p('94'), 'POST', '/api/strafen', [], true))[0], 405);
     state.warnings = altW; state.teamAkte = altT;
   }
   // Rücknahme, Ausscheiden, Aufbewahrung
@@ -1507,7 +1537,7 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   // Auswahl: höchstens 25, Mitglieder nur die Regeln für alle, im Team alle
   const wahl = async (id, q) => { let r; await warnAutocomplete({ guild, options: { get: () => ({ value: id }), getFocused: () => q }, respond: async (x) => { r = x; } }); return r; };
   await syncTeamRole(sup);
-  assert.ok((await wahl('u1', '')).every((x) => x.value.startsWith('m_')) && (await wahl('u1', 'pingen')).length === 0 && (await wahl('s1', 'pingen')).length === 1 && (await wahl('s1', '')).length === 25);
+  assert.ok((await wahl('u1', '')).every((x) => x.value.startsWith('m_') || x.value === 'geheim') && (await wahl('u1', 'pingen')).length === 0 && (await wahl('s1', 'pingen')).length === 1 && (await wahl('s1', '')).length === 25);
   for (const x of vorschriften('', true)) assert.ok(x.name.length <= 100 && vorschrift(x.value));
   for (const [t, , k] of RULES) assert.ok(vorschrift(k, false), `Regel ${t} steht im Gesetzbuch`);
   assert.match(await cmd(chef, 'geben', user, { paragraf: 'pingen', grund: 'x' }), /aus der Liste/); assert.match(await cmd(chef, 'geben', user, { paragraf: 'quatsch', grund: 'x' }), /aus der Liste/); assert.equal(state.warnings.u1, undefined);
@@ -1658,5 +1688,7 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   assert.match(await why({ stage: 2 }, true), /50000 bis 65535/);
   assert.match(await why({ stage: 3 }), /Verschlüsselung/);
 }
+
+await import('./check-recht.js'); // Wahlen, Fälle, Strafen, Dateien der Entwicklung: läuft auch einzeln
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

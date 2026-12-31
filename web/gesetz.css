@@ -278,3 +278,148 @@ a.gb-pdf:hover { color: var(--text); background: var(--raise); }
   :root { --bg: #fff; --text: #000; --text-2: #000; --muted: #444; --line: #ccc; }
   #app > .shell { padding: 0 !important; } .gb-p { break-inside: avoid; }
 }
+
+/* ---------- Wahlen (web/wahlen.js) ----------
+   Eigene Sprache des Bereichs: Violett = Wahl läuft, Grün = gewählt. Farbe trägt nur, wer gewählt ist, alle anderen Balken bleiben grau. */
+.gb-chip[data-s="blau"] { background: var(--blue); color: var(--ink); }
+.gb-frage { display: grid; gap: 20px; }
+.gb-blatt fieldset.field { display: grid; gap: 8px; font-size: 14.5px; }
+.gb-blatt .field select { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 14px; background-color: var(--bg); color: var(--text); font-size: 16px; }
+.gb-zwei { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.wa-karten { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; margin: 32px 0 0; padding: 0; list-style: none; }
+.wa-karten:empty { display: none; }
+.wa-karte { display: grid; gap: 10px; min-height: 212px; padding: 24px; border-radius: 28px; background: var(--violet); color: var(--ink); text-decoration: none; align-content: space-between; transition: scale 0.25s var(--ease); }
+.wa-karte[data-s="kandidatur"] { background: var(--blue); }
+.wa-karte:hover { scale: 1.012; }
+.wa-karte strong { font-size: clamp(28px, 4vw, 38px); font-weight: 750; line-height: 1.05; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.wa-kopf, .wa-fuss { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; }
+.wa-los { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--ink); color: #fff; }
+.wa-alt .avatar { width: 40px; height: 40px; }
+.wa-zurueck { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -12px 0 8px; color: var(--muted); font-size: 15px; font-weight: 600; text-decoration: none; }
+.wa-zurueck:hover { color: var(--text); }
+.gb-titel .wa-text { color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
+#w-detail > .gb-knoepfe { margin-top: 28px; }
+.wa-ablauf { display: flex; gap: 6px; margin: 32px 0 0; padding: 0; list-style: none; }
+.wa-ablauf li { flex: 1; min-width: 0; padding-top: 14px; border-top: 4px solid var(--raise-2); color: var(--muted); font-size: 14px; line-height: 1.4; }
+.wa-ablauf li b { display: block; font-size: 15.5px; font-weight: 650; }
+.wa-ablauf li.fertig { border-color: var(--edge); }
+.wa-ablauf li.jetzt { border-color: var(--violet); }
+.wa-ablauf li.jetzt b { color: var(--text); }
+.wa-leute { display: grid; gap: 12px; }
+.wa-leute > .wa-person { padding: 20px 22px; border-radius: 22px; background: var(--surface); }
+.wa-person { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 16px; align-items: start; }
+.wa-person .avatar { width: 52px; height: 52px; }
+.wa-person strong, .wa-enthalten strong { display: block; font-size: 18px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.wa-person em, .wa-reihe em { margin-left: 8px; padding: 2px 9px; border-radius: 999px; background: var(--raise-2); font-size: 13px; font-style: normal; font-weight: 600; }
+.wa-person p, .wa-enthalten p { margin: 4px 0 0; color: var(--text-2); font-size: 15.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.wa-klein { min-height: 44px; margin: 6px 0 -10px; padding: 0; border: 0; background: none; color: var(--danger); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.wa-klein:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Stimmzettel: helles Papier in beiden Ansichten, wie aus der Wahlkabine */
+.wa-zettel { --papier: #f4f1fb; --strich: #d9d2ec; margin: 36px 0 0; padding: 30px; border: 0; border-radius: 28px; background: var(--papier); color: var(--ink); display: grid; gap: 10px; }
+.wa-zettelkopf { padding-bottom: 14px; }
+.gb .wa-zettel h2 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+.wa-zettelkopf p { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; margin: 8px 0 0; font-size: 15px; color: #4b4659; }
+.wa-wahl { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 18px; margin: 0; padding: 18px; border: 0; border-radius: 20px; background: #fff; cursor: pointer; }
+.wa-wahl:has(input:checked) { box-shadow: inset 0 0 0 3px var(--ink); }
+.wa-wahl:has(input:focus-visible) { outline: 3px solid #5b3fd0; outline-offset: 2px; }
+.wa-wahl > input { position: absolute; opacity: 0; width: 44px; height: 44px; margin: 18px; cursor: pointer; }
+.wa-wahl > i { display: grid; place-items: center; width: 44px; height: 44px; border: 2.5px solid var(--ink); border-radius: 50%; }
+.wa-wahl > input[type="checkbox"] + i { border-radius: 12px; }
+.wa-wahl > i .icon { width: 28px; height: 28px; stroke-width: 2.6; stroke-dasharray: 34; stroke-dashoffset: 34; }
+.wa-wahl > input:checked + i .icon { stroke-dashoffset: 0; }
+.wa-wahl p { color: #3c384a; }
+.wa-wahl .wa-person em { background: var(--strich); }
+.wa-wahl.jn { grid-template-columns: minmax(0, 1fr) auto; align-items: center; cursor: default; }
+.wa-jn { display: flex; gap: 8px; }
+.wa-jn label { position: relative; cursor: pointer; }
+.wa-jn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.wa-jn span { display: grid; place-items: center; min-width: 78px; min-height: 48px; border-radius: 999px; border: 2px solid var(--strich); font-size: 16px; font-weight: 650; }
+.wa-jn input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+.wa-jn input:focus-visible + span { outline: 3px solid #5b3fd0; outline-offset: 2px; }
+.gb .wa-zettel .btn { justify-self: start; margin-top: 12px; background: var(--ink); border-color: var(--ink); color: #fff; }
+.wa-zettel .alert { margin: 8px 0 0; background: #ffd9d1; color: var(--ink); }
+.wa-urne { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 18px; align-items: center; margin-top: 36px; padding: 24px; border-radius: 28px; background: var(--surface); }
+.wa-urne .kachel { width: 52px; height: 52px; border-radius: 16px; } .wa-urne .kachel .icon { width: 26px; height: 26px; }
+.wa-urne strong { font-size: 20px; font-weight: 700; } .wa-urne p { margin: 4px 0 0; color: var(--text-2); font-size: 15.5px; line-height: 1.55; }
+/* Auswertung */
+.wa-sieger { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; gap: 26px; margin-top: 36px; padding: 32px; border-radius: 32px; background: var(--green); color: var(--ink); }
+.wa-sieger .avatar { width: 112px; height: 112px; background: #fff; }
+.wa-sieger p { margin: 0; font-size: 17px; font-weight: 600; }
+.gb .wa-sieger h2 { margin: 2px 0 0; font-size: clamp(30px, 5vw, 48px); font-weight: 750; line-height: 1.05; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.wa-sieger > b { font-size: clamp(38px, 7vw, 72px); font-weight: 750; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.wa-sieger.mehrere { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.wa-sieger ul { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0; padding: 0; list-style: none; }
+.wa-sieger li { display: flex; align-items: center; gap: 14px; } .wa-sieger li .avatar { width: 60px; height: 60px; } .gb .wa-sieger li h2 { font-size: 28px; margin: 0; }
+.wa-sieger.keiner { grid-template-columns: minmax(0, 1fr) auto; background: var(--yellow); } .gb .wa-sieger.keiner h2 { font-size: clamp(24px, 3.6vw, 34px); }
+.wa-sieger .btn { background: var(--ink); border-color: var(--ink); color: #fff; }
+.wa-sieger + .wa-sieger { margin-top: 14px; }
+.wa-balken { margin-top: 14px; padding: 26px 32px 14px; border-radius: 32px; background: var(--surface); }
+.gb .wa-balken h2 { margin: 0 0 20px; }
+.wa-balken ol { display: grid; gap: 24px; margin: 0; padding: 0; list-style: none; }
+.wa-balken li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 4px 18px; }
+.wa-balken li > .avatar { grid-row: 1 / 3; width: 48px; height: 48px; align-self: center; }
+.wa-reihe { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 14px; }
+.wa-reihe strong { font-size: 17.5px; font-weight: 650; overflow-wrap: anywhere; }
+.wa-reihe span { color: var(--muted); font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.wa-reihe b { min-width: 74px; font-size: 21px; font-weight: 750; text-align: right; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wa-spur { height: 12px; border-radius: 6px; background: var(--raise-2); overflow: hidden; }
+.wa-spur i { display: block; width: var(--w); height: 100%; border-radius: 6px; background: var(--edge); }
+.wa-balken li.an .wa-spur i { background: var(--green); }
+.wa-balken details { margin-top: 18px; } .wa-balken summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer; }
+.wa-tabelle { overflow-x: auto; padding-bottom: 12px; } .wa-tabelle table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.wa-tabelle th, .wa-tabelle td { padding: 10px 8px 10px 0; border-top: 1px solid var(--line); text-align: right; font-weight: 500; } .wa-tabelle th:first-child { text-align: left; overflow-wrap: anywhere; } .wa-tabelle thead th { border: 0; color: var(--muted); font-size: 14px; }
+.wa-werte { display: flex; flex-wrap: wrap; margin: 14px 0 0; padding: 24px 14px; border-radius: 32px; background: var(--surface); }
+.wa-werte > div { flex: 1 1 150px; padding: 4px 18px; } .wa-werte > div + div { border-left: 1px solid var(--line); }
+.wa-werte dd { margin: 0; font-size: 38px; font-weight: 750; line-height: 1.1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; } .wa-werte dt { margin-top: 4px; color: var(--muted); font-size: 14.5px; }
+.wa-folge { display: flex; gap: 10px; align-items: flex-start; margin: 20px 4px 0; font-size: 16px; line-height: 1.5; } .wa-folge .icon { margin-top: 3px; color: var(--green-text); }
+.gb-entscheid.wa-leitung { margin-top: 20px; background: var(--surface); border-radius: 28px; padding: 24px; } .gb-entscheid p { margin: 0; font-size: 15px; line-height: 1.5; }
+
+/* ---------- Fälle (web/faelle.js) ---------- */
+.fa-hoch { display: grid; gap: 18px; margin-top: 30px; padding: 26px; border-radius: 28px; background: var(--surface); }
+.fa-ablage { position: relative; display: grid; justify-items: center; gap: 4px; padding: 38px 20px; border: 2px dashed var(--edge); border-radius: 20px; text-align: center; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.fa-ablage:hover, .fa-ablage.drueber { background: var(--raise); border-color: var(--text); }
+.fa-ablage:has(input:focus-visible) { outline: 2px solid var(--chrome); outline-offset: 3px; }
+.fa-ablage input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.fa-ablage .icon { width: 30px; height: 30px; margin-bottom: 8px; }
+.fa-ablage strong { font-size: 18px; font-weight: 650; } .fa-ablage small { color: var(--muted); font-size: 14.5px; }
+.fa-datei, .st-person { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 20px; background: var(--raise); }
+.fa-datei .kachel, .st-person .avatar { width: 44px; height: 44px; } .fa-datei strong, .st-person strong { display: block; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; color: var(--text); } .fa-datei small, .gb-blatt .st-person small { color: var(--muted); font-size: 14px; }
+.fa-datei .zu, .st-person .zu { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; border-radius: 50%; background: var(--raise-2); cursor: pointer; }
+.fa-hoch .field { font-size: 14.5px; color: var(--text); } .fa-hoch select { width: 100%; height: 50px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 14px; background-color: var(--bg); color: var(--text); font-size: 16px; }
+.fa-hoch .check { min-height: 44px; font-size: 15px; gap: 12px; } .fa-hoch .alert { margin: 0; }
+.gb progress { appearance: none; width: 100%; height: 10px; border: 0; border-radius: 5px; overflow: hidden; background: var(--raise-2); }
+.gb progress::-webkit-progress-bar { background: var(--raise-2); } .gb progress::-webkit-progress-value { background: var(--green); border-radius: 5px; transition: width 0.2s; } .gb progress::-moz-progress-bar { background: var(--green); }
+.fa-ki { display: grid; gap: 10px; padding: 20px; border-radius: 20px; background: var(--blue); color: var(--ink); font-size: 15.5px; line-height: 1.55; }
+.fa-ki h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; } .fa-ki p, .fa-ki ul { margin: 0; } .fa-ki ul { padding-left: 20px; } .fa-ki small { font-size: 14px; }
+.fa-ki .fa-eilt { justify-self: start; padding: 4px 12px; border-radius: 999px; background: var(--danger-bg); font-weight: 650; }
+.fa-hinweise { margin: 0; padding: 14px 18px 14px 36px; border-radius: 16px; background: var(--raise); font-size: 15px; line-height: 1.5; }
+.fa-original { display: grid; gap: 12px; } .fa-original h3, .fa-bescheid h3 { margin: 0; font-size: 17px; } .fa-original img { width: 100%; max-height: 420px; object-fit: contain; border-radius: 16px; background: var(--bg); } .fa-original small { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.gb-blatt .fa-felder { margin: 0; background: var(--raise); } .fa-felder dl { padding: 0 20px 10px; } .fa-felder .gb-daten > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.fa-bescheid { display: grid; gap: 6px; padding: 20px; border-radius: 20px; background: var(--raise); font-size: 15.5px; line-height: 1.55; } .fa-bescheid[data-s="genehmigt"] { background: var(--green); color: var(--ink); } .fa-bescheid[data-s="abgelehnt"] { background: var(--danger-bg); color: var(--ink); } .fa-bescheid p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.fa-verlauf { display: grid; gap: 14px; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--line-strong); list-style: none; font-size: 15px; } .fa-verlauf small { display: block; color: var(--muted); font-size: 14px; } .fa-verlauf p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+/* Strafe aussprechen */
+.st-arten { display: flex; flex-wrap: wrap; gap: 8px; } .st-arten label { position: relative; cursor: pointer; } .gb-blatt .st-arten input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+.st-arten span { display: grid; place-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--raise); font-size: 15px; font-weight: 600; } .st-arten input:checked + span { background: var(--chrome); color: var(--on-chrome); } .st-arten input:focus-visible + span { outline: 2px solid var(--chrome); outline-offset: 2px; }
+.gb-blatt .gb-personen button { background: var(--raise); } .gb-blatt .gb-personen:not(:empty) { margin: 4px 0 0; } .st-folge { margin: 0; font-size: 15px; }
+.gb-eintraege .wa-klein { grid-column: 1 / -1; margin: 0 0 -8px; }
+
+@media (max-width: 640px) {
+  .gb-zwei { grid-template-columns: minmax(0, 1fr); }
+  .wa-ablauf { flex-direction: column; gap: 0; } .wa-ablauf li { padding: 6px 0 14px 18px; border-top: 0; border-left: 4px solid var(--raise-2); }
+  .wa-zettel { margin-inline: -6px; padding: 22px 14px 18px; border-radius: 26px; } .wa-zettelkopf { padding: 0 6px 8px; } .gb .wa-zettel .btn { justify-self: stretch; }
+  .wa-wahl { padding: 14px; gap: 14px; } .wa-wahl > input { margin: 14px; } .wa-person { grid-template-columns: 40px minmax(0, 1fr); gap: 12px; } .wa-person .avatar { width: 40px; height: 40px; }
+  .wa-wahl.jn { grid-template-columns: minmax(0, 1fr); } .wa-jn label { flex: 1; }
+  .wa-sieger { grid-template-columns: 72px minmax(0, 1fr); gap: 16px; padding: 22px 20px; } .wa-sieger .avatar { width: 72px; height: 72px; } .wa-sieger > b { grid-column: 1 / -1; font-size: 60px; } .wa-sieger.keiner { grid-template-columns: minmax(0, 1fr); }
+  .wa-balken { padding: 22px 18px 10px; } .wa-balken li { grid-template-columns: 40px minmax(0, 1fr); gap: 6px 14px; } .wa-balken li > .avatar { width: 40px; height: 40px; } .wa-reihe { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; } .wa-reihe span { grid-column: 1; grid-row: 2; } .wa-reihe b { grid-row: 1 / 3; align-self: center; }
+  .wa-werte { padding: 8px 20px; } .wa-werte > div { flex: 1 1 100%; display: flex; align-items: baseline; justify-content: space-between; flex-direction: row-reverse; padding: 10px 0; } .wa-werte > div + div { border-left: 0; border-top: 1px solid var(--line); } .wa-werte dd { font-size: 26px; } .wa-werte dt { margin: 0; font-size: 15px; }
+  .fa-hoch { padding: 18px; } .wa-urne { padding: 20px 18px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wa-wahl > i .icon { transition: stroke-dashoffset 0.28s var(--ease); }
+  .wa-spur i { transform-origin: left; animation: stufe 0.9s var(--ease) both; animation-delay: calc(var(--n) * 140ms); }
+  .wa-sieger { animation: sieger 0.7s var(--ease) both; }
+  .wa-sieger .avatar { animation: gesicht 0.8s 0.15s var(--ease) both; }
+  @keyframes sieger { from { opacity: 0; transform: scale(0.96); } }
+  @keyframes gesicht { from { transform: scale(0.6); } }
+}
+@media (prefers-reduced-motion: reduce) { .wa-karte { transition: none; } .wa-karte:hover { scale: none; } }

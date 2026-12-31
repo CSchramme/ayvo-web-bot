@@ -1,5 +1,23 @@
 [
   {
+    "id": "gesetz-wahlen-zuhause-2026-12-31",
+    "title": "Update: Wahlen, Gesetzbuch und eigene Sprachkanäle",
+    "version": "Update 31.12.2026",
+    "new": "**Wahlen**: Wird eine Stelle frei, kannst du dich auf gesetz.ayvo-home.eu/wahlen aufstellen lassen und geheim abstimmen. Das Ergebnis kommt als Auswertung hierher und auf die Website\n**Gesetzbuch**: Die Regeln für alle stehen jetzt in einem eigenen Kanal, mit Paragraphen\n**Formulare hochladen**: Einspruch oder Meldung ausfüllen, hochladen, Fallnummer bekommen. Entscheiden tut immer ein Mensch\n**Eigener Sprachkanal**: Geh in „Zuhause erstellen“, dann bekommst du deinen Kanal „Zu Hause von …“. Du kannst ihn abschließen, Plätze begrenzen und Leute einladen",
+    "improved": "Bei jeder Strafe siehst du Paragraph und Grund, deine eigenen findest du auf gesetz.ayvo-home.eu/strafen",
+    "fixed": "",
+    "removed": ""
+  },
+  {
+    "id": "team-strafen-faelle-dev-2026-12-31",
+    "title": "Team-Update: Strafen, Fälle und Dev-Abteilung",
+    "version": "Team-Update 31.12.2026",
+    "new": "**Strafen mit Paragraph**: /timeout, /kick, /bann, /timeout-aufheben, /entbannen und /nachrichten-löschen. Dasselbe geht auf der Gesetz-Seite unter Strafen. Bitte nicht mehr über Rechtsklick strafen, sonst fehlen Paragraph und Akte\n**Fälle**: Hochgeladene Formulare landen in #team-fälle, Ayvo AI fasst sie zusammen, ihr entscheidet\n**Dev-Abteilung**: Eigene Kanäle und Dateien bis 2 GB. Jede Datei wird auf Passwörter und Schlüssel geprüft, bevor sie sich teilen lässt\n**Tickets**: Geschlossene Tickets öffnest du mit /reopen wieder, /call geht in jedem Kanal",
+    "improved": "Die Moderation steht in der Rollenliste jetzt über der Entwicklung",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-gesetzbuch-antraege-2026-12-31",
     "title": "Team-Update: Ayvo Gesetzbuch und Anträge",
     "version": "Team-Update 31.12.2026",

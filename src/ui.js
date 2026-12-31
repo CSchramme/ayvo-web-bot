@@ -19,7 +19,12 @@ export function save() {
   mkdirSync(DIR, { recursive: true });
   const tmp = new URL('state.json.tmp', DIR);
   writeFileSync(tmp, JSON.stringify(state, null, 2));
-  renameSync(tmp, FILE); // atomar: ein Absturz beim Schreiben zerstört die Datei nicht
+  for (let n = 0; ; n++) { // atomar: ein Absturz beim Schreiben zerstört die Datei nicht
+    try { renameSync(tmp, FILE); return; } catch (e) { // Windows: der Virenscanner hält die Datei manchmal einen Moment fest
+      if (n >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
 }
 
 // ---------- Emojis ----------
@@ -52,6 +57,13 @@ export const gesetzUrl = (path) => (webUrl('') === null ? null : `${(process.env
 export function button(customId, label, emoji, style = ButtonStyle.Secondary) {
   const b = new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
   if (state.emojis[full(emoji)]) b.setEmoji({ id: state.emojis[full(emoji)] });
+  return b;
+}
+
+/** Knopf mit Link, wahlweise mit Ayvo-Emoji. */
+export function linkKnopf(label, url, emoji) {
+  const b = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(url);
+  if (emoji && state.emojis[full(emoji)]) b.setEmoji({ id: state.emojis[full(emoji)] });
   return b;
 }
 

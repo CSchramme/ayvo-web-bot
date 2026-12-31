@@ -1,6 +1,7 @@
 // Antragsstelle: Anträge stellen, entscheiden und im Archiv nachschlagen (Website /antraege und /antragsarchiv, Kanal #team-anträge).
 // Grundlage ist das Fünfte Buch in teamgesetz.js, die Antragsarten stehen in antragskatalog.js.
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, ModalBuilder, TextInputStyle } from 'discord.js';
+import { ActionRowBuilder, ButtonStyle, escapeMarkdown, ModalBuilder, TextInputStyle } from 'discord.js';
+import { rm } from 'node:fs/promises';
 import { AREAS, setAccess } from './access.js';
 import { ARTEN, KATALOG } from './antragskatalog.js';
 import { MANAGER_ID, OWNER_ID } from './config.js';
@@ -9,7 +10,7 @@ import { isTeam, teamRole } from './teamdata.js';
 import { formular, vordrucke } from './formulare.js';
 import { strafenApi } from './strafen.js';
 import { ANZAHL, GESETZ, gesetzDaten, PARAGRAF, STUFEN } from './teamgesetz.js';
-import { button, card, em, ephemeral, gesetzUrl, save, state, teamPing } from './ui.js';
+import { button, card, em, ephemeral, gesetzUrl, linkKnopf, save, state, teamPing } from './ui.js';
 
 state.antraege ??= { nr: 0, liste: {} }; // laufende Nummer -> { az, art, user, name, tag, avatar, rolle, gegenstand, grund, bis, at, status, von, vonName, vonAt, bescheid, recht, msg, kanal }
 const TAG = 86_400_000;
@@ -19,7 +20,7 @@ export const STATUS = { offen: 'Eingereicht', genehmigt: 'Genehmigt', abgelehnt:
 const liste = () => state.antraege.liste;
 const artVon = (a) => ARTEN.get(a.art);
 const hat = (m, keys) => keys.some((k) => state.roles[k] && m.roles.cache.has(state.roles[k]));
-const leitet = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || hat(m, LEITUNG);
+export const leitet = (m) => [OWNER_ID, MANAGER_ID].includes(m.id) || hat(m, LEITUNG);
 /** Zuständig nach dem Gesetzbuch. Rechte im Panel vergeben nur Founder und Discord Manager, wie im Bereich Rechte. */
 const zustaendig = (m, art) => (art.recht ? [OWNER_ID, MANAGER_ID].includes(m.id) : leitet(m) || hat(m, art.leitung));
 const darfEntscheiden = (m, a) => isTeamOderLeitung(m) && a.user !== m.id && zustaendig(m, artVon(a));
@@ -39,7 +40,7 @@ export function frist(v, now = Date.now()) {
 const zeile = (a) => ({ nr: a.nr, az: a.az, art: a.art, titel: artVon(a).titel, gruppe: artVon(a).gruppe, vertraulich: artVon(a).vertraulich, status: a.status, at: a.at, bis: a.bis || null, user: a.user, name: a.name, tag: a.tag, avatar: a.avatar });
 const ansicht = (m, a) => ({
   ...zeile(a), rolle: a.rolle, paragraf: artVon(a).paragraf, gegenstand: a.gegenstand, grund: a.grund, wunschBis: a.wunschBis || null, vonName: a.vonName ?? null, vonAt: a.vonAt ?? null, bescheid: a.bescheid ?? '',
-  recht: artVon(a).recht ? AREAS[artVon(a).recht] : null, meiner: a.user === m.id,
+  recht: artVon(a).recht ? AREAS[artVon(a).recht] : null, meiner: a.user === m.id, original: a.original ? { name: a.original.name, typ: a.original.typ } : null,
   darf: { entscheiden: a.status === 'offen' && darfEntscheiden(m, a), widerrufen: a.status === 'genehmigt' && darfEntscheiden(m, a), zurueck: a.status === 'offen' && a.user === m.id },
 });
 
@@ -60,16 +61,16 @@ function nimm(a) {
 }
 
 // ---------- Discord ----------
-const knopf = (label, path) => new ButtonBuilder().setLabel(label).setURL(gesetzUrl(path)).setStyle(ButtonStyle.Link);
+const knopf = (label, path, emoji) => linkKnopf(label, gesetzUrl(path), emoji);
 const md = (s, max) => { const t = escapeMarkdown(s); return t.length > max ? `${t.slice(0, max)} …` : t; };
 /** Oben in #team-anträge */
 export function antragPanel() {
   return card({
     header: 'team',
-    sections: [`## ${em('regeln')} Antragsstelle\nDu brauchst ein Recht, einen Zugang oder eine Ausnahme? Stell hier einen Antrag. Er bekommt ein Aktenzeichen, landet als PDF in diesem Kanal und die zuständige Stelle entscheidet.`,
+    sections: [`## ${em('antrag')} Antragsstelle\nDu brauchst ein Recht, einen Zugang oder eine Ausnahme? Stell hier einen Antrag. Er bekommt ein Aktenzeichen, landet als PDF in diesem Kanal und die zuständige Stelle entscheidet.`,
       `**${ARTEN.size} Antragsarten** in ${KATALOG.length} Bereichen, dazu der formlose Antrag für alles andere.\nVertrauliche Anträge (Datenschutz und Persönliches) erscheinen hier nicht.`],
     footer: `Grundlage: §§ ${PARAGRAF.erlaubnis} bis ${PARAGRAF.aufbewahrung} ${GESETZ.kurz}`,
-    rows: gesetzUrl('/') ? [new ActionRowBuilder().addComponents(knopf('Antrag stellen', '/formulare'), knopf('Archiv', '/antragsarchiv'), knopf('Gesetzbuch', '/gesetzbuch'))] : [],
+    rows: gesetzUrl('/') ? [new ActionRowBuilder().addComponents(knopf('Antrag stellen', '/formulare', 'antrag'), knopf('Archiv', '/antragsarchiv', 'archiv'), knopf('Gesetzbuch', '/gesetzbuch', 'gesetzbuch'))] : [],
   });
 }
 export const dateiname = (a) => `Antrag-${a.az.replace(/\W+/g, '-')}.pdf`;
@@ -78,11 +79,11 @@ async function antragKarte(a, ping = []) {
   const symbol = { offen: 'info', genehmigt: 'erfolg', zurueck: 'info' }[a.status] ?? 'fehler';
   const rows = new ActionRowBuilder();
   if (offen) rows.addComponents(button(`antrag:ja:${a.nr}`, 'Genehmigen', 'erfolg', ButtonStyle.Success), button(`antrag:nein:${a.nr}`, 'Ablehnen', 'fehler', ButtonStyle.Danger));
-  if (gesetzUrl('/')) rows.addComponents(knopf('Im Archiv öffnen', `/antragsarchiv?nr=${a.nr}`));
+  if (gesetzUrl('/')) rows.addComponents(knopf('Im Archiv öffnen', `/antragsarchiv?nr=${a.nr}`, 'archiv'));
   return card({
     sections: [
-      `${ping.length ? `${teamPing(ping).text}\n` : ''}### Antrag auf ${art.titel}\n**Az. ${a.az}** von <@${a.user}>`,
-      `**Gegenstand**\n${md(a.gegenstand, 400)}\n\n**Begründung**\n${md(a.grund, 1200)}\n\n**Gewünscht bis:** ${a.wunschBis ? datum(a.wunschBis) : 'unbefristet'}`,
+      `${ping.length ? `${teamPing(ping).text}\n` : ''}### ${em('antrag')} Antrag auf ${art.titel}\n**Az. ${a.az}** von <@${a.user}>`,
+      `**Gegenstand**\n${md(a.gegenstand, 400)}\n\n**Begründung**\n${md(a.grund, 1200)}\n\n${em('frist')} **Gewünscht bis:** ${a.wunschBis ? datum(a.wunschBis) : 'unbefristet'}`,
       `${em(symbol)} **${STATUS[a.status]}**${a.vonAt && a.vonName ? ` von ${escapeMarkdown(a.vonName)} am ${datum(a.vonAt)}` : ''}${a.status === 'genehmigt' ? `, ${a.bis ? `gültig bis ${datum(a.bis)}` : 'unbefristet'}` : ''}${a.bescheid ? `\n${md(a.bescheid, 900)}` : ''}`,
     ],
     footer: `Rechtsgrundlage: § ${art.paragraf} ${GESETZ.kurz}`,
@@ -108,7 +109,7 @@ async function erneuere(guild, a) {
 async function stelleZu(guild, a) {
   const user = await guild.client.users.fetch(a.user);
   await user.send(card({
-    sections: [`### Bescheid zu Az. ${a.az}\nDein Antrag auf ${artVon(a).titel}: **${STATUS[a.status]}**${a.status === 'genehmigt' ? ` (${a.bis ? `gültig bis ${datum(a.bis)}` : 'unbefristet'})` : ''}${a.bescheid ? `\n\n${md(a.bescheid, 1500)}` : ''}`],
+    sections: [`### ${em('urteil')} Bescheid zu Az. ${a.az}\nDein Antrag auf ${artVon(a).titel}: **${STATUS[a.status]}**${a.status === 'genehmigt' ? ` (${a.bis ? `gültig bis ${datum(a.bis)}` : 'unbefristet'})` : ''}${a.bescheid ? `\n\n${md(a.bescheid, 1500)}` : ''}`],
     footer: ['abgelehnt', 'widerrufen'].includes(a.status) ? `Widerspruch ist innerhalb von 14 Tagen möglich (§ ${PARAGRAF.widerspruch} ${GESETZ.kurz}), Antragsart 959.` : undefined,
     attachments: [{ name: dateiname(a), data: await pdf(a) }],
   }));
@@ -137,6 +138,13 @@ export async function stelleAntrag(m, b, now = Date.now()) {
   save();
   await still(melde(m.guild, a), 'Bekanntgabe');
   return a;
+}
+/** Ausgefüllte PDF wird zum Antrag (faelle.js). felder: [Beschriftung, Wert]. Das Original bleibt beim Antrag. */
+export async function antragAusDatei(m, art, felder, original, now = Date.now()) {
+  const wert = (anfang) => felder.find(([l]) => l.startsWith(anfang))?.[1] ?? '', dauer = wert('Gewünschte Dauer');
+  const r = await stelleAntrag(m, { art, gegenstand: wert('Worum geht es genau?').replace(/\s+/g, ' ').slice(0, 300), grund: `${wert('Wofür brauchst du das')}${dauer ? `\n\nGewünschte Dauer laut Formular: ${dauer}` : ''}`, bis: '', wahr: true }, now);
+  if (typeof r !== 'string') { r.original = original; save(); }
+  return r;
 }
 /** was: genehmigt, abgelehnt oder widerrufen. bis: JJJJ-MM-TT, '' (unbefristet) oder undefined (wie gewünscht). */
 export async function entscheide(m, nr, was, { grund = '', bis } = {}, now = Date.now()) {
@@ -184,6 +192,7 @@ export async function antragTakt(guild, now = Date.now()) {
     } else if (now - Math.max(a.at, a.vonAt ?? 0, a.endeAt ?? 0) > AUFBEWAHREN) {
       const msg = a.msg && await guild.channels.cache.get(a.kanal)?.messages.fetch(a.msg).catch((e) => (e.code === 10008 ? null : e));
       if (msg instanceof Error || (msg && !(await msg.delete().then(() => true, () => false)))) continue; // Karte mit PDF muss auch weg, sonst beim nächsten Mal
+      if (a.original) await rm(new URL(`../data/faelle/${a.original.id}`, import.meta.url), { force: true });
       delete liste()[a.nr]; save();
     }
   }
@@ -216,11 +225,11 @@ export async function antragFormular(i, was, nr) {
 export async function antragApi(m, method, path, body, team = []) {
   const druck = path.match(/^\/api\/formulare\/(\d{1,3})\/pdf$/);
   if (druck) return method !== 'GET' ? [405, { error: 'Nicht erlaubt' }] : [...(await formular(Number(druck[1]), isTeamOderLeitung(m)).then((f) => (f ? [200, f] : [404, { error: 'Dieses Formular gibt es nicht.' }])))];
-  if (/^\/api\/strafen(\/|$)/.test(path)) return strafenApi(m, method, path, team, isTeamOderLeitung(m));
+  if (/^\/api\/strafen(\/|$)/.test(path)) return strafenApi(m, method, path, team, isTeamOderLeitung(m), body);
   if (!isTeamOderLeitung(m)) {
     if (path === '/api/gesetzbuch' && method === 'GET') { // Die Regeln für alle darf jedes Mitglied lesen, Anträge nicht
       const buecher = gesetzDaten(false);
-      return [200, { team: false, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }), id: m.id, gesetz: { ...GESETZ, folgen: PARAGRAF.m_folgen, anzahl: buecher[0].abschnitte.flatMap((s) => s.paragrafen).length, buecher, stufen: [] }, status: {}, katalog: [], vordrucke: vordrucke(false) }];
+      return [200, { team: false, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }), id: m.id, gesetz: { ...GESETZ, folgen: PARAGRAF.m_folgen, anzahl: buecher.flatMap((b) => b.abschnitte.flatMap((s) => s.paragrafen)).length, buecher, stufen: [] }, status: {}, katalog: [], vordrucke: vordrucke(false) }];
     }
     return [403, { error: 'Diese Seite ist nur für Mitglieder des Ayvo Teams.', team: false }];
   }
@@ -240,11 +249,12 @@ export async function antragApi(m, method, path, body, team = []) {
     if (method === 'POST') { const r = await stelleAntrag(m, body); return typeof r === 'string' ? [400, { error: r }] : [200, ansicht(m, r)]; }
     return [405, { error: 'Nicht erlaubt' }];
   }
-  const p = path.match(/^\/api\/antraege\/(\d{1,7})(?:\/(pdf|entscheidung|zurueck))?$/);
+  const p = path.match(/^\/api\/antraege\/(\d{1,7})(?:\/(pdf|original|entscheidung|zurueck))?$/);
   const a = p && liste()[p[1]];
   if (!a || !sieht(m, a)) return [404, { error: 'Diesen Antrag gibt es nicht.' }];
   if (!p[2] && method === 'GET') return [200, ansicht(m, a)];
   if (p[2] === 'pdf' && method === 'GET') return [200, { pdf: await pdf(a), name: dateiname(a) }];
+  if (p[2] === 'original') return method === 'GET' && a.original ? [200, { original: a.original }] : [404, { error: 'Zu diesem Antrag gibt es kein Original.' }];
   if (method !== 'POST' || !p[2] || p[2] === 'pdf') return [405, { error: 'Nicht erlaubt' }];
   const r = p[2] === 'zurueck' ? await nimmZurueck(m, a.nr) : await entscheide(m, a.nr, String(body?.was), { grund: body?.grund, bis: typeof body?.bis === 'string' ? body.bis : undefined });
   return typeof r === 'string' ? [400, { error: r }] : [200, ansicht(m, r)];

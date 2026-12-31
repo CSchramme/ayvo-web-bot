@@ -79,7 +79,7 @@ SQL
 fi
 
 sag "Projekte, Einstellungen und Daten packen (/opt)"
-packe "$ZIEL/opt.tar.gz" "$LOCKER" -C "${WURZEL:-/}" --exclude=opt/containerd --exclude=opt/ayvo/data/hub-antworten opt
+packe "$ZIEL/opt.tar.gz" "$LOCKER" -C "${WURZEL:-/}" --exclude=opt/containerd --exclude=opt/ayvo/data/hub-antworten --exclude=opt/ayvo/data/devdateien opt
 [ ${#EXTRA[@]} = 0 ] || packe "$ZIEL/weitere-ordner.tar.gz" "$LOCKER" -C "${WURZEL:-/}" "${EXTRA[@]}"
 
 sag "Docker-Volumes packen"

@@ -1,5 +1,5 @@
 // Giveaways in #giveaways: /giveaway start postet eine Karte mit Teilnehmen-Button, der Bot lost zum Ende selbst aus
-// (auch nach einem Neustart, die Daten stehen in state). /giveaway beenden lost früher aus, /giveaway stoppen bricht ohne Gewinner ab, /giveaway reroll zieht Ersatzgewinner.
+// (auch nach einem Neustart, die Daten stehen in state). /giveaway beenden lost früher aus, /giveaway stoppen bricht ohne Gewinner ab, /giveaway nachziehen zieht Ersatzgewinner.
 import { randomInt } from 'node:crypto';
 import { ActionRowBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
 import { levelOf } from './levels.js';
@@ -158,7 +158,7 @@ export async function giveawayCommand(i) {
         : await rerollGiveaway(i.client, id, i.options.getInteger('anzahl'));
   if (r.error) return i.editReply(`${em('info')} ${r.error}`);
   const done = { start: () => `Giveaway läuft in ${r.channel}, Auslosung ${ts(state.giveaways[r.id].endsAt, 'R')}.`, beenden: () => 'Ausgelost.',
-    stoppen: () => 'Giveaway gestoppt, niemand wurde gezogen.', reroll: () => `Neu gezogen: ${r.picked.map((u) => `<@${u}>`).join(', ')}` };
+    stoppen: () => 'Giveaway gestoppt, niemand wurde gezogen.', nachziehen: () => `Neu gezogen: ${r.picked.map((u) => `<@${u}>`).join(', ')}` };
   return i.editReply(`${em('erfolg')} ${done[sub]()}`);
 }
 
@@ -182,9 +182,9 @@ export async function giveawayApi(method, id, action, body, guild, me) {
   return r.error ? [400, { error: r.error }] : [200, { ok: true }];
 }
 
-/** Auswahlliste für /giveaway beenden und stoppen (laufende) und reroll (beendete, nicht gestoppte). */
+/** Auswahlliste für /giveaway beenden und stoppen (laufende) und nachziehen (beendete, nicht gestoppte). */
 export async function giveawayAutocomplete(i) {
-  const ended = i.options.getSubcommand() === 'reroll';
+  const ended = i.options.getSubcommand() === 'nachziehen';
   const q = i.options.getFocused().toLowerCase();
   const list = Object.entries(state.giveaways).filter(([, g]) => g.ended === ended && !g.cancelled && g.prize.toLowerCase().includes(q))
     .sort(([, a], [, b]) => b.endsAt - a.endsAt).slice(0, 25)

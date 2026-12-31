@@ -1,4 +1,4 @@
-// Ankündigung und Changelog im Ayvo-Design. Gemeinsam für /ankuendigung, /changelog und den Reiter Updates im Team-Panel.
+// Ankündigung und Changelog im Ayvo-Design. Gemeinsam für /ankündigung, /changelog und den Reiter Updates im Team-Panel.
 import { ChannelType } from 'discord.js';
 import { card, em, save, state } from './ui.js';
 

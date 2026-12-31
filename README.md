@@ -45,7 +45,7 @@ Von oben nach unten. Eine Rolle kann nur Mitglieder mit *tieferen* Rollen moderi
 | **Management** | Leitung | Server, Rollen, Kanäle, Webhooks, Emojis und Events verwalten, volle Moderation, @everyone |
 | **Social Media Leitung** | Social Media und Außenauftritt | Mitgliedsrechte, @everyone, Events, darf in #ankündigungen, #updates und #beta-infos posten, gehört zum Team (sieht den Team-Bereich, bekommt Ayvo Team) |
 | **Lead Developer** | Leitung Entwicklung | wie Developer, vergibt im Team-Panel Developer und Dev Trainee |
-| **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #updates und #beta-infos posten (#ankündigungen über `/ankuendigung`), sieht im Panel nur Fehler- und Technik-Tickets |
+| **Developer** | Entwickler-Team | Mitgliedsrechte, @everyone, Events, darf in #updates und #beta-infos posten (#ankündigungen über `/ankündigung`), sieht im Panel nur Fehler- und Technik-Tickets |
 | **Dev Trainee** | neue Entwickler in der Einarbeitung (bestehende Rolle, per ID in `config.js` übernommen) | Mitgliedsrechte, sieht im Panel nur Fehler- und Technik-Tickets, keine Posts in Ankündigungskanälen, keine Bewerbungen. Angenommene Developer-Bewerbungen bekommen diese Rolle |
 | **Security Lead** | Leitung Cyber Security | schreibt in #security-news, entscheidet als einzige Rolle neben dem Inhaber (`OWNER_ID`) über Bewerbungen für Cyber Security (#security-bewerbungen) und vergibt die Rolle. Ernannt wird der Security Lead über Bot und Panel nur vom Inhaber |
 | **Cyber Security** | Sicherheit von Server, Bot, Websites und App | Mitgliedsrechte, bewusst ohne Admin- oder Bann-Rechte. Sieht #team-moderation und #team-app-webhooks, im Panel nur Fehler- und Technik-Tickets, über `/call` im Ticket rufbar. Angelegt wird die Rolle auf Discord mit `/server update` |
@@ -75,10 +75,11 @@ Einheitliches Schema: vor jedem Namen ein Emoji und ein senkrechter Strich (z.B.
 | Kategorie | Kanäle |
 |---|---|
 | Information | #willkommen, #kommen-und-gehen, #regeln, #wichtige-links, #ankündigungen, #updates, #team-updates, #rollen (nur lesen) |
-| Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
+| Community | #allgemein, #setups, #vorschläge, #off-topic, Lounge (Voice), Zuhause erstellen (Voice: Wer beitritt, bekommt einen eigenen Kanal „Zu Hause von …“, siehe `src/zuhause.js`), Bühne (Stage: Team spricht, alle hören zu, Mitreden per Hand heben), AFK (Voice) |
 | Support | #support (Ticket-Panel, Mitglieder schreiben nur in ihrem Ticket-Thread), Warteraum (Voice, nur zuhören) |
 | Beta | #beta-infos, #beta-feedback (Beta-Tester und Team) |
 | Team | #team-info (Abläufe und Link-Knöpfe, nur der Bot), #team-gesetzbuch (Übersicht und Link zum Gesetzbuch, Text in `src/teamgesetz.js`, nur der Bot), #team-anträge (eingereichte Anträge mit PDF und Bescheid, nur der Bot), #team-liste (wer wofür zuständig ist, hält der Bot aktuell), #team-docs (Links und Anleitungen), #team-news (Neuigkeiten und neue Aufgaben, Founder, Leitungen und Management schreiben), #team-chat (auch Partner), Team-Besprechung (Voice) |
+| Entwicklung | Nur die Entwicklung und die Leitung: #dev-infos, #dev-chat, #dev-hilfe, #dev-dateien (nur der Bot), Dev-Besprechung (Voice) |
 | Leitung | Nur Founder, Discord Manager, Management und die Leitungen: #leitung (Chat, Meldungen zur Testphase), #management (ohne die Team-Leitungen), #team-bewerbungen, #team-beschwerden (nur Founder, Discord Manager, Management), #team-beta-anfragen |
 | Protokolle | Ganzes Team liest, nur Bot und Discord schreiben: #team-ticket-log, #team-moderation, #team-hinweise |
 
@@ -112,19 +113,22 @@ In #wichtige-links postet der Bot eine Karte mit Buttons: *Ticket eröffnen*, *R
 
 **Wo die KI schreibt:** Einstufung und Zusammenfassung nur in #team-ticket-log (sieht nur das Team). Im Ticket selbst beantwortet sie das Anliegen, wenn die Lösung im Handbuch oder im Server-Wissen steht, oder fragt nach fehlenden Infos (Version, Gerät, Fehlermeldung), ohne Zeiten zu versprechen und ohne die Dringlichkeit zu nennen. Sie ist als automatische Antwort gekennzeichnet und erwähnt niemanden. In Bewerbungs-Tickets schreibt die KI nichts. Die KI kennt den Server: öffentliche Kanäle mit Beschreibung, Ticket-Kategorien, Rollen zum Abonnieren, Befehle für alle, Bewerben und die Regeln. Das baut der Bot aus `src/config.js` und den Regeln zusammen, neue Kanäle kennt sie also automatisch. Team-, Büro- und Beta-Kanäle bekommt sie nicht mit. Nennt sie einen Kanal wie #vorschläge, wird er im Ticket anklickbar.
 
-Befehle im Ticket-Thread (nur Support-Team):
+**Sichtbarkeit der Befehle:** Discord zeigt Team-Befehle nur Leuten mit der Rolle *Ayvo Team*. Als Erkennungszeichen dient deren Recht *Externe Sounds verwenden* (`TEAM_MARK` in `src/config.js`), das ohne Soundboard-Recht nichts bewirkt. Der Bot setzt es beim Start selbst. Klappt das nicht, bleiben die Befehle für alle sichtbar, damit niemand ohne dasteht.
+
+Befehle für Tickets (Support-Team):
 
 - `/claim`: Ticket übernehmen (wie der Button)
 - `/unclaim`: Übernahme zurückgeben. Darf, wer das Ticket hat, oder das Management.
 - **Schreiben im Ticket:** nur wer es eröffnet, übernommen (oder zugewiesen bekommen) hat oder mit `/add` bzw. `/call` dazugeholt wurde, dazu Administratoren und das Management (Recht *Server verwalten*) immer. Private Threads kennen in Discord keine Schreibrechte pro Person, deshalb löscht der Bot andere Nachrichten sofort und schickt der Person ihren Text mit Hinweis per DM. Auch das Antwortfeld im Team-Panel ist dann gesperrt. `/add` kann nur nutzen, wer selbst schreiben darf. Wer beim ersten Start mit dieser Regel schon in einem offenen Ticket war, darf dort weiter schreiben (`mayWrite` in `src/tickets.js`, Stand in `state.tickets[…].added`)
-- `/add user`: holt jemanden zusätzlich ins Ticket (z.B. einen Freund der Person oder jemanden aus dem Team), mit Erwähnung im Thread. Nicht für Bots und nur in offenen Tickets.
-- `/zuweisen user`: gibt das Ticket an ein Teammitglied (Erwähnung, wird dem Thread hinzugefügt). Erlaubt sind nur Teammitglieder, die in den letzten 30 Minuten etwas geschrieben haben, in Discord oder als Antwort im Team-Panel. Weitergeben darf, wer das Ticket hat, oder das Management. Im Team-Panel geht das über die Auswahl *Zuweisen* im Ticket
+- `/add person`: holt jemanden zusätzlich ins Ticket (z.B. einen Freund der Person oder jemanden aus dem Team), mit Erwähnung im Thread. Nicht für Bots und nur in offenen Tickets.
+- `/assign person`: gibt das Ticket an ein Teammitglied (Erwähnung, wird dem Thread hinzugefügt). Erlaubt sind nur Teammitglieder, die in den letzten 30 Minuten etwas geschrieben haben, in Discord oder als Antwort im Team-Panel. Weitergeben darf, wer das Ticket hat, oder das Management. Im Team-Panel geht das über die Auswahl *Zuweisen* im Ticket
 - **Automatisch:** Sobald ein Ticket das Team braucht (außer Bewerbungen), weist der Bot es selbst zu: an die aktive Person mit den wenigsten offenen Tickets, die die Kategorie sehen darf. Dann wird nur sie erwähnt statt der ganzen Support-Rolle. Ist niemand aktiv, pingt der Bot wie bisher die Rollen
-- **Abwesenheit:** Mit `/abwesend bis:20.12.` (optional `ab:15.12.` und `grund:…`) meldet sich jemand aus dem Team ab. In der Zeit teilt der Bot keine Tickets zu, und die Person zählt weder bei `/zuweisen`, im Panel noch beim Sprach-Support als aktiv. `/wieder-da` beendet das vorzeitig, sonst endet es am bis-Tag um Mitternacht. Beides steht kurz in #team-chat; gespeichert in `state.away`. Im Team-Panel unter Team zeigt die Karte **Abwesend**, wer gerade oder demnächst weg ist (bis wann, Grund), und die Mitgliederliste markiert diese Personen. Founder, Discord Manager und Discord-Administratoren können dort auch andere abmelden (Mitglied, ab, bis, Grund) und mit „Wieder da“ zurückholen; der Hinweis in #team-chat nennt dann, wer es eingetragen hat.
+- **Abwesenheit:** Mit `/abwesend bis:20.12.` (optional `ab:15.12.` und `grund:…`) meldet sich jemand aus dem Team ab. In der Zeit teilt der Bot keine Tickets zu, und die Person zählt weder bei `/assign`, im Panel noch beim Sprach-Support als aktiv. `/wieder-da` beendet das vorzeitig, sonst endet es am bis-Tag um Mitternacht. Beides steht kurz in #team-chat; gespeichert in `state.away`. Im Team-Panel unter Team zeigt die Karte **Abwesend**, wer gerade oder demnächst weg ist (bis wann, Grund), und die Mitgliederliste markiert diese Personen. Founder, Discord Manager und Discord-Administratoren können dort auch andere abmelden (Mitglied, ab, bis, Grund) und mit „Wieder da“ zurückholen; der Hinweis in #team-chat nennt dann, wer es eingetragen hat.
 - **Aktivitäts-Check:** Jeden Montag um 00:02 Uhr (deutsche Zeit) fragt der Bot in #team-news, wer noch dabei ist, und erwähnt alle Gefragten einzeln. 3 Tage Zeit für den Knopf „Ich bin aktiv“, er zählt für alle laufenden Checks. Einmal verpasst: DM. Zweimal hintereinander: alle Team-Rollen weg, mit Post in #team-updates. Wer sich meldet, fängt wieder bei null an. Abgemeldete werden nicht gefragt, auch wenn sie sich erst während der Frist abmelden. Inhaber, Founder, Co-Founder und Discord Manager entfernt der Bot nie. Das Ergebnis steht in #leitung. War der Bot zur Frist aus, gibt es einen Tag Aufschub. Mit `/aktivcheck` (Recht „Rollen verwalten“) sieht die Leitung den nächsten Termin und ändert `tage:Mo, Do`, `uhrzeit:00:02` und `frist:3`. Laufende Checks behalten ihre Frist, ein heute schon vergangener Termin wird nicht nachgeholt. Standard und Anzahl: `ACTIVITY` in `src/config.js`, Stand in `state.activity`
 - `/close [grund]`: schließt das Ticket sofort, Transkript per DM und ins Ticket-Log. Der Grund steht in Abschlussnachricht, Log und DM. Auch die Person, die das Ticket eröffnet hat, darf es
-- `/close-request [grund]`: fragt die Person mit Erwähnung, ob ihr Anliegen erledigt ist. Buttons „Ja, schließen“ und „Nein, offen lassen“ (nur die Person selbst oder das Team). Im Team-Panel gibt es dafür im Ticket den Knopf „Erledigt?“
-- `/call rolle:…`: ruft Discord Manager, Founder, Management, Social Media, Lead Developer, Moderations- oder Support-Leitung ins Ticket (fügt alle mit der Rolle dem Thread hinzu und pingt sie, höchstens 10 Personen). In der Auswahl steht, wer wofür da ist. Je Rolle höchstens alle 10 Minuten. Liste und Texte: `CALLS` in `src/config.js`
+- `/close fragen:True [grund]`: fragt die Person mit Erwähnung, ob ihr Anliegen erledigt ist. Buttons „Ja, schließen“ und „Nein, offen lassen“ (nur die Person selbst oder das Team). Im Team-Panel gibt es dafür im Ticket den Knopf „Erledigt?“
+- `/reopen [ticket] [grund]`: öffnet ein geschlossenes Ticket wieder, in jedem Kanal nutzbar, mit Auswahlliste und Suche. Innerhalb der ersten 5 Minuten geht derselbe Thread wieder auf. Danach ist er gelöscht: Dann macht ein neuer Thread mit derselben Nummer weiter, der frühere Verlauf steht im Transkript und im Team-Panel, alte Transkript-Links führen weiter dorthin (`state.ticketAlias`). Das Team darf immer, wer das Ticket eröffnet hat, 30 Tage lang. Denselben Knopf gibt es im Ticket-Log und in der DM
+- `/call rolle:… [grund]`: ruft Discord Manager, Founder, Management, Social Media, Lead Developer, Moderations- oder Support-Leitung ins Ticket (fügt alle mit der Rolle dem Thread hinzu und pingt sie, höchstens 10 Personen). In der Auswahl steht, wer wofür da ist. Geht auch außerhalb von Tickets: Wer den Kanal sieht, wird dort erwähnt, alle anderen bekommen eine DM. Je Rolle höchstens alle 10 Minuten. Liste und Texte: `CALLS` in `src/config.js`
 
 Pro Person ist ein Ticket gleichzeitig offen. Eröffnen, Übernehmen, Freigeben, Manager-Ruf und Schließen werden in #team-ticket-log protokolliert.
 
@@ -191,7 +195,7 @@ In #team-beschwerden: **Antworten** schickt eine Antwort per DM an die Person (s
 
 ## Büro (Rezeption)
 
-Die Kategorie **Büro** steht ganz unten unter *Team* und ist nur für das Team sichtbar. Darüber kann das Team Gespräche mit allen anfragen, die ein Büro haben: Founder, Co-Founder, Discord Manager, Social Media Leitung und Lead Developer (`OFFICE` in `src/config.js`), dazu einzelne Personen über `/büro create`. Die Büro-Räume legt der Bot selbst an, man muss nichts vorbereiten:
+Die Kategorie **Büro** steht ganz unten unter *Team* und ist nur für das Team sichtbar. Darüber kann das Team Gespräche mit allen anfragen, die ein Büro haben: Founder, Co-Founder, Discord Manager, Social Media Leitung und Lead Developer (`OFFICE` in `src/config.js`), dazu einzelne Personen über `/büro anlegen`. Die Büro-Räume legt der Bot selbst an, man muss nichts vorbereiten:
 
 1. Man geht in den **Büro-Warteraum** und wählt in **#rezeption** aus, zu wem man möchte. Zur Auswahl stehen nur Personen mit Büro, jede einmal, auch mit mehreren Rollen (dahinter stehen ihre Rollen).
 2. Die gewählte Person bekommt in **#büro-anfragen** einen Ping mit **Annehmen** und **Ablehnen**. Nur sie kann entscheiden.
@@ -200,7 +204,7 @@ Die Kategorie **Büro** steht ganz unten unter *Team* und ist nur für das Team 
 
 **Zugangsrolle:** Zu jedem Büro legt der Bot eine Rolle ohne eigene Rechte an. Wer sie hat, kommt jederzeit hinein. Die Person mit dem Büro nutzt `/büro umbenennen`, `/büro vergeben`, `/büro entziehen` und `/büro zugang` (wer hat Zutritt).
 
-**Büro für einzelne Personen:** `/büro create user rolle` (Gründer, Discord Manager, Management) gibt genau dieser Person ein Büro, solange sie die Rolle hat. Andere mit dieser Rolle bekommen keins. Verliert sie die Rolle, löscht der Bot Raum und Zugangsrolle, bekommt sie die Rolle zurück, entstehen beide neu (die Zugänge muss sie dann neu vergeben). `/büro delete` hebt die Bindung auf. Gespeichert in `state.officeBinds`.
+**Büro für einzelne Personen:** `/büro anlegen person rolle` (Gründer, Discord Manager, Management) gibt genau dieser Person ein Büro, solange sie die Rolle hat. Andere mit dieser Rolle bekommen keins. Verliert sie die Rolle, löscht der Bot Raum und Zugangsrolle, bekommt sie die Rolle zurück, entstehen beide neu (die Zugänge muss sie dann neu vergeben). `/büro löschen` hebt die Bindung auf. Gespeichert in `state.officeBinds`.
 
 Die Büros legt `/server update` an. Danach gleicht der Bot sie von selbst ab, wenn sich Rollen ändern, und nach jedem Start: neue Person mit Büro-Rolle bekommt ein Büro, wer die Rolle verliert, dessen Büro wird gelöscht, der Kanalname folgt dem Anzeigenamen. Genauso aktualisiert er die Auswahl in #rezeption und die Zuständigkeiten in #team-info (wer welche Rolle hat). Dafür braucht er den *Server Members Intent*.
 
@@ -261,7 +265,7 @@ Ohne `DISCORD_CLIENT_SECRET` bleibt das Panel aus, der Bot läuft normal. Für d
 
 Für Founder, Discord Manager, Management und Developer (alle mit dem Recht *@everyone erwähnen*):
 
-- `/ankuendigung ping:True|False`: Formular mit Titel und Text, Post in #ankündigungen.
+- `/ankündigung ping:True|False`: Formular mit Titel und Text, Post in #ankündigungen.
 - `/changelog ping:True|False`: Formular mit Version und den Abschnitten *Neu*, *Verbessert*, *Behoben*, *Entfernt*, ein Punkt pro Zeile. Post in #updates.
 - **Team-Panel, Reiter *Updates*** (nur Founder, Discord Manager und Management, also wer *Rollen verwalten* darf): dasselbe Formular im Browser, mit Vorschau, optionalem Ping auf @Updates und einer Liste der zuletzt veröffentlichten Updates (auch die per `/changelog`). Der Bot postet im selben Design, im Fuß steht der Name der Person. Erst der zweite Klick veröffentlicht.
 
@@ -291,7 +295,7 @@ Mit eingeschaltetem Team-Panel führt der Button *Bewerbung* in #support zum For
 
 Positionen, Wartezeit, Rollen pro Position (`APPLY_ROLES`) und wer im Ticket gepingt wird (`APPLY_PING`) stehen in `src/config.js`. Kein zusätzlicher Redirect im Developer Portal nötig.
 
-## Gesetz: Gesetzbuch, Strafen, Formulare und Anträge
+## Gesetz: Gesetzbuch, Strafen, Formulare, Fälle und Wahlen
 
 Eigene Adresse `https://gesetz.ayvo-home.eu` (`GESETZ_URL`, Docker Compose setzt sie selbst). Die alten Links im Team-Panel gehen dorthin weiter; mit leerem `GESETZ_URL=` bleibt alles im Team-Panel. Nötig ist nur der Redirect `https://gesetz.ayvo-home.eu/auth/callback` im Discord Developer Portal.
 
@@ -305,6 +309,18 @@ Eine Seite mit mehreren Ansichten (`web/gesetz.html`), Anmeldung mit Discord. Mi
 - `/antragsarchiv`: alle Anträge, Suche nach Discord-Name, ID oder Aktenzeichen, auch „hat keinen Antrag gestellt“.
 
 Regeln in `src/antraege.js`: Es entscheidet die Leitung, im eigenen Bereich auch die Bereichsleitung, niemand über den eigenen Antrag. Die Antragsarten 401 bis 406 geben Rechte im Team-Panel; darüber entscheiden nur Founder und Discord Manager, der Bot setzt und entzieht das Recht selbst. Alle anderen Rechte richtet die zuständige Stelle nach der Genehmigung von Hand ein. Vertrauliche Anträge (900 bis 999) landen in #leitung statt in #team-anträge. Genehmigungen enden mit der Frist, einem Widerruf oder dem Ausscheiden. Nach 24 Monaten löscht der Bot abgeschlossene Anträge samt Beitrag.
+
+**Zwei Gesetzbücher auf Discord:** #gesetzbuch zeigt allen die Bücher, die für alle gelten, #team-gesetzbuch dem Team das ganze Gesetz.
+
+**Ausgefüllte Formulare** (`src/faelle.js`, Seite `/einreichen`): PDF, JPG oder PNG bis 10 MB. Das Original bleibt unverändert unter `data/`, die Angaben liest ein eigener Arbeiter mit Zeit- und Speichergrenze (`src/arbeiter/`). Jede Einreichung bekommt eine Fallnummer (`F-0001/2026`) und eine Karte in #team-fälle, Vertrauliches (Beschwerde, Auskunft) geht nur an die Leitung. Ayvo AI fasst zusammen und nennt den Paragraphen, entscheiden tut immer ein Mensch, der nicht selbst betroffen ist. Formulare ab Nummer 100 werden zu normalen Anträgen. Aufbewahrung 24 Monate.
+
+**Strafen** (`src/massnahmen.js`): `/verwarnung geben`, `/timeout`, `/kick`, `/bann`, `/timeout-aufheben`, `/entbannen` und `/nachrichten-löschen`, die Strafen alle mit Paragraph und Grund, oder auf der Seite `/strafen` über „Strafe aussprechen“. Es gelten dieselben Discord-Rechte und die Rollen-Reihenfolge. Wer über Rechtsklick auf Discord straft, umgeht Paragraph und Akte.
+
+**Wahlen** (`src/wahlen.js`, Seite `/wahlen`): Die Leitung schreibt aus, danach Kandidatur, Abstimmung und Ergebnis mit Bild in #wahlen. Wer wen gewählt hat, wird nie gespeichert, Zwischenstände sieht niemand. Unter drei Stimmen bleibt das Ergebnis geheim. Gleichstand: Stichwahl, danach Los. Höchstens so viele Kandidaturen wie Plätze: Ja oder Nein pro Person.
+
+**Dateien der Entwicklung** (`src/devdateien.js`, Seite `/dateien`, Karten in #dev-dateien): bis 2 GB je Datei in Stücken, zusammen höchstens `DEV_DATEIEN_GB` (Standard 20), 5 GB auf der Platte bleiben immer frei. Jede Datei wird auf Zugänge geprüft (`src/geheimnisse.js`, auch in ZIP, TAR und GZ). Mit Fund ist Teilen gesperrt, bis Lead Developer oder Leitung mit Grund freigeben, nie die eigene Datei (außer Founder und Discord Manager). Nicht im Backup, Ablauf nach 7, 30 oder 90 Tagen. In den Dev-Kanälen löscht der Bot Nachrichten und Anhänge mit eindeutigen Schlüsseln.
+
+Tests für das alles: `node scripts/check-recht.js` (läuft in `check.js` mit).
 
 **Verwarnungen und Team-Akte** (`src/teamakte.js`): Bei `/verwarnung geben` und `/verwarnung team` wählt man den verletzten Paragraphen aus, bei Mitgliedern nur aus dem Zweiten Buch. Er steht in DM, Protokoll, Liste und Akte; automatische Verwarnungen setzen ihn selbst. Team-Verwarnungen gibt nur die Leitung, sie zählen getrennt von den Server-Verwarnungen und laufen nicht ab. Die dritte entfernt sofort alle Team-Rollen. Der Bot merkt sich Zeiten im Team samt Rollen und Grund und zeigt das bei jeder Bewerbung (Karte, PDF, Webseite, Panel) als Vorgeschichte, nie im Ticket mit dem Bewerber. Frühere Abschiede liest er einmalig aus #team-updates nach.
 
@@ -429,7 +445,7 @@ Kanal #giveaways (Information, nach `/server update`). Starten dürfen Founder, 
 - Am Ende lost der Bot selbst aus, auch wenn er zwischendurch neu gestartet wurde. Gezogen wird nur, wer noch auf dem Server ist. Die Karte zeigt danach die Gewinner, darunter kommt eine Gratulation mit Erwähnung.
 - `/giveaway beenden giveaway`: jetzt auslosen (Auswahlliste der laufenden Giveaways).
 - `/giveaway stoppen giveaway`: abbrechen, ohne Auslosung und ohne Gewinner (z.B. bei einem Fehler im Preis).
-- `/giveaway reroll giveaway [anzahl]`: neue Gewinner ziehen, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen.
+- `/giveaway nachziehen giveaway [anzahl]`: neue Gewinner ziehen, z.B. wenn sich jemand nicht meldet. Wer schon gewonnen hat, wird nicht nochmal gezogen.
 - `mindestlevel` (optional): nur wer mindestens dieses Level hat (XP aus `/level`), darf mitmachen. Die Karte zeigt die Bedingung, wer darunter liegt, bekommt eine Erklärung.
 - **Im Team-Panel** unter *Funktionen → Giveaways* (`/panel/giveaways`): neues Giveaway starten (Preis, Dauer, Gewinner, Mindest-Level, Beschreibung) und alle Giveaways mit Teilnehmerzahl und Gewinnern sehen, dazu *Auslosen*, *Stoppen* und *Reroll*. Gleiche Rechte wie beim Befehl.
 
@@ -441,7 +457,7 @@ Der Bot prüft das eigene System nach dem Start und dann alle 6 Stunden und post
 - **Websites:** alle Adressen aus der `.env` und aus `SECURITY_URLS`: Zertifikat, HTTPS, Schutz-Header und ob Dateien wie `.env` oder `.git` versehentlich öffentlich sind.
 - **Einstellungen:** ob Schlüssel in der `.env` lang genug sind. Der Wert steht nie in der Meldung.
 - **Discord:** gefährliche Rechte bei @everyone, fremde Rollen mit Administrator, 2FA für die Moderation, versehentlich öffentliche interne Kanäle.
-- `/sicherheit pruefen` startet sofort, `/sicherheit offen` zeigt alles, was noch offen ist (Cyber Security und die Gründer).
+- `/sicherheit prüfen` startet sofort, `/sicherheit offen` zeigt alles, was noch offen ist (Cyber Security und die Gründer).
 - Der Check liest nur und ändert nichts. Er findet bekannte Lücken und falsche Einstellungen, keine Denkfehler im eigenen Code. Dafür braucht es weiter Menschen und Code-Reviews.
 
 ## Beta-Tester werden

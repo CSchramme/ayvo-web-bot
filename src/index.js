@@ -3,7 +3,7 @@ import {
   ActionRowBuilder, ButtonStyle, Client, Events, GatewayIntentBits,
   MessageFlags, ModalBuilder, Partials, TextInputStyle,
 } from 'discord.js';
-import { COMMANDS } from './commands.js';
+import { COMMANDS, TEAM_SEES } from './commands.js';
 import { GUILD_ID, MANAGER_ID, OWNER_ID, ROLES } from './config.js';
 import { trackInteraction, trackMessage, trackRoleChange, trackVoice } from './beobachtung.js';
 import { runSetup } from './setup.js';
@@ -12,7 +12,7 @@ import { manageSuggestion, onSuggestion, setSuggestionStatus, suggestionToTask, 
 import { abschiedeNachtragen, teamEnde } from './teamakte.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
 import { openTeamForm, submitTeamForm } from './teamform.js';
-import { backfillDots, blockMessage, claimTicket, closeCommand, closeTicket, createTicket, humanTicket, keepTicket, mayWrite, noteActivity, onTicketActivity, openTicket, sweepTickets, ticketCommand } from './tickets.js';
+import { backfillDots, blockMessage, claimTicket, closeCommand, closeTicket, createTicket, humanTicket, keepTicket, mayWrite, noteActivity, onTicketActivity, openTicket, reopenAutocomplete, reopenButton, reopenCommand, sweepTickets, ticketCommand } from './tickets.js';
 import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
 import { acceptCall, keepUnmuted, onVoiceState, resumeVoice } from './voice.js';
 import { protokollCommand } from './protokoll.js';
@@ -33,6 +33,11 @@ import { awayCommand } from './away.js';
 import { aiReady, backfillApplications, onTicketMessage, resumeBotTickets } from './triage.js';
 import { securityCommand, startSecurityScan } from './secscan.js';
 import { antragFormular, antragKnopf, startAntraege } from './antraege.js';
+import { onDevNachricht, startDateien } from './devdateien.js';
+import { startFaelle } from './faelle.js';
+import { startZuhause, zuhauseAktion, zuhauseVoice } from './zuhause.js';
+import { bannAutocomplete, STRAF_BEFEHLE, strafCommand } from './massnahmen.js';
+import { startWahlen, wahlenCommand } from './wahlen.js';
 import { startStatusTrigger } from './statusmessung.js';
 import { betaAutocomplete, betaButton, betaCommand, submitBeta } from './beta.js';
 import { finishDue, giveawayAutocomplete, giveawayCommand, giveawayJoin } from './giveaway.js';
@@ -64,6 +69,15 @@ const client = new Client({
 });
 client.rest.on('rateLimited', (d) => console.log(`[discord] Rate-Limit ${d.method} ${d.route}: ${Math.ceil(d.retryAfter / 1000)} s warten`));
 
+/** Befehle anmelden. Team-Befehle sieht nur, wer das Erkennungszeichen der Rolle „Ayvo Team“ hat (TEAM_SEES). Lässt es sich nicht setzen, bleiben sie für alle sichtbar. */
+async function registerCommands(guild) {
+  const role = guild.roles.cache.get(state.roles.team);
+  const marked = !!role && (role.permissions.has(TEAM_SEES) || await role.setPermissions(role.permissions.add(TEAM_SEES), 'Team-Befehle nur dem Team anzeigen').then(() => true, (e) => { console.warn(`Team-Befehle bleiben für alle sichtbar: ${e.message}`); return false; }));
+  const officeGuests = Object.keys(state.officeBinds ?? {}).some((id) => !guild.members.cache.get(id)?.roles.cache.has(role?.id)); // eigenes Büro ohne Team-Rolle
+  const mark = String(TEAM_SEES);
+  await guild.commands.set(COMMANDS.map((c) => c.toJSON()).map((c) => (c.default_member_permissions === mark && (!marked || (c.name === 'büro' && officeGuests)) ? { ...c, default_member_permissions: null } : c)));
+}
+
 client.once(Events.ClientReady, async () => {
   console.log(`Online als ${client.user.tag}`);
   console.log(aiReady() ? "KI-Vorprüfung: an (Ayvo AI)" : "KI-Vorprüfung: aus, Ayvo AI hat keinen aktiven Anbieter (Verwaltung, KI-Hub)");
@@ -74,7 +88,7 @@ client.once(Events.ClientReady, async () => {
     return;
   }
   keepUnmuted(guild.voiceStates.cache.get(MANAGER_ID)).catch((e) => console.error('[stumm]', e.message)); // während eines Neustarts stummgeschaltet
-  await guild.commands.set(COMMANDS);
+  await registerCommands(guild);
   await syncEmojis(guild);
   console.log('Slash-Commands registriert.');
   await resumeVoice(guild);
@@ -97,6 +111,10 @@ client.once(Events.ClientReady, async () => {
   aufraeumen(); setInterval(aufraeumen, 600_000); // zurückgezogene Stimmen, falls der Sprachdienst beim Löschen nicht lief
   startActivity(guild); // Aktivitäts-Check fürs Team, Termin über /aktivcheck
   startAntraege(guild); // Fristen und Aufbewahrung der Anträge
+  startFaelle(guild); // eingereichte Formulare: Vorprüfung nachholen, Aufbewahrung
+  startWahlen(guild); // Kandidatur, Abstimmung, Auswertung
+  startZuhause(guild).catch((e) => console.error('[zuhause]', e.message)); // leere eigene Sprachkanäle aufräumen
+  startDateien(guild); // Dateien der Entwicklung: Ablauf, Prüfung nach einem Neustart fortsetzen
   startWeb(client);
   startSecurityScan(guild); // eigene Pakete, Websites und Rechte prüfen, Neues in #security-news
   startStatusTrigger(); // Messung für status.<domain> alle 5 Minuten bei GitHub anstoßen
@@ -109,6 +127,7 @@ client.on(Events.VoiceStateUpdate, (oldS, newS) => {
   onVoiceState(oldS, newS).catch(console.error);
   onVoiceTime(oldS, newS);
   officeVoice(oldS, newS).catch(console.error);
+  zuhauseVoice(oldS, newS).catch((e) => console.error('[zuhause]', e.message));
   onMeetVoice(oldS, newS).catch(console.error);
 });
 
@@ -147,6 +166,7 @@ client.on(Events.MessageCreate, (msg) => {
 });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onTeamPing(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onSpam(msg).catch(console.error); });
+client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onDevNachricht(msg).catch(console.error); });
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID) onHoneypot(msg).catch(console.error); });
 // Wer im Team schreibt, gilt 30 Minuten als aktiv und bekommt Tickets zugewiesen
 client.on(Events.MessageCreate, (msg) => { if (msg.guildId === GUILD_ID && msg.member) noteActivity(msg.member); });
@@ -191,7 +211,7 @@ function changelogCommand(i, ping) {
 
 async function postTeamNews(i) {
   const sub = i.options.getSubcommand();
-  const member = i.options.getMember('user');
+  const member = i.options.getMember('person');
   if (!member) return i.reply(ephemeral('Diese Person ist nicht auf dem Server.'));
   if (sub === 'formular') return openTeamForm(i, member);
   await i.deferReply({ flags: MessageFlags.Ephemeral });
@@ -204,7 +224,7 @@ async function postTeamNews(i) {
     return done(`${member.displayName} ist nicht mehr im Team.`,
       await announceLeave(i.guild, member, res.names, i.member.displayName, reason));
   }
-  const role = i.options.getRole('role');
+  const role = i.options.getRole('rolle');
   const key = Object.keys(state.roles).find((k) => state.roles[k] === role.id);
   const add = sub === 'vergeben';
   const res = key ? await setTeamRole(i.member, member, key, add) : 'Diese Rolle gehört nicht zur Ayvo-Struktur.';
@@ -273,6 +293,7 @@ async function finishSetup(i, wipe) {
   try {
     const notes = await runSetup(i.guild, { wipe });
     await syncTeam(i.guild).catch(console.error); // "Ayvo Team" kann gerade erst entstanden sein
+    await registerCommands(i.guild).catch(console.error);
     report = `${em('erfolg')} Setup abgeschlossen.` + (notes.length ? `\n\n**Hinweise:**\n${notes.map((n) => `- ${n}`).join('\n')}` : '');
   } catch (err) {
     console.error(err);
@@ -289,15 +310,19 @@ async function finishSetup(i, wipe) {
 
 // ---------- Routing ----------
 client.on(Events.InteractionCreate, async (i) => {
-  if (i.guildId !== GUILD_ID) return;
+  // In einer DM vom Bot geht nur der Knopf „Wieder öffnen“
+  const dm = !i.guildId && i.isButton() && i.customId.startsWith('ticket:reopen:');
+  if (i.guildId !== GUILD_ID && !dm) return;
   try {
     if (i.isAutocomplete()) {
-      if (i.commandName === 'website') {
+      if (i.commandName === 'reopen') return await reopenAutocomplete(i);
+      if (i.commandName === 'links') {
         const q = String(i.options.getFocused()).toLowerCase();
         return await i.respond(quickLinks().filter((l) => l.label.toLowerCase().includes(q)).map((l) => ({ name: l.label, value: l.label })).slice(0, 25));
       }
       if (i.commandName === 'beta') return await betaAutocomplete(i);
-      if (i.commandName === 'verwarnung') return await warnAutocomplete(i);
+      if (i.commandName === 'entbannen') return await bannAutocomplete(i);
+      if (i.commandName === 'verwarnung' || STRAF_BEFEHLE.includes(i.commandName)) return await warnAutocomplete(i);
       return i.commandName === 'giveaway' ? await giveawayAutocomplete(i) : await i.respond([]);
     }
     if (i.isChatInputCommand()) {
@@ -306,6 +331,8 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'teamupdate') return await postTeamNews(i);
       if (i.commandName === 'teamdaten') return await teamDataCommand(i);
       if (i.commandName === 'verwarnung') return await warnCommand(i);
+      if (STRAF_BEFEHLE.includes(i.commandName)) return await strafCommand(i);
+      if (i.commandName === 'wahlen') return await wahlenCommand(i);
       if (['level', 'rangliste'].includes(i.commandName)) return await levelCommand(i);
       if (i.commandName === 'woran') return await woranCommand(i);
       if (i.commandName === 'aktivcheck') return await activityCommand(i);
@@ -314,16 +341,17 @@ client.on(Events.InteractionCreate, async (i) => {
       if (i.commandName === 'giveaway') return await giveawayCommand(i);
       if (i.commandName === 'beta') return await betaCommand(i);
       if (i.commandName === 'sicherheit') return await securityCommand(i);
-      if (i.commandName === 'tb') return await tbCommand(i);
+      if (i.commandName === 'besprechung') return await tbCommand(i);
       if (i.commandName === 'protokoll') return await protokollCommand(i);
       if (i.commandName === 'demozugang') return await demoCommand(i);
       if (i.commandName === 'büro') return await officeCommand(i);
       if (i.commandName === 'meeting') return await meetCommand(i);
-      if (i.commandName === 'website') return await websiteCommand(i);
-      if (['claim', 'unclaim', 'call', 'zuweisen', 'add'].includes(i.commandName)) return await ticketCommand(i);
-      if (['close', 'close-request'].includes(i.commandName)) return await closeCommand(i);
+      if (i.commandName === 'links') return await websiteCommand(i);
+      if (['claim', 'unclaim', 'call', 'assign', 'add'].includes(i.commandName)) return await ticketCommand(i);
+      if (i.commandName === 'close') return await closeCommand(i);
+      if (i.commandName === 'reopen') return await reopenCommand(i);
       const ping = i.options.getBoolean('ping') ?? false;
-      if (i.commandName === 'ankuendigung') return await i.showModal(announceModal(ping));
+      if (i.commandName === 'ankündigung') return await i.showModal(announceModal(ping));
       if (i.commandName === 'changelog') return await i.showModal(changelogModal(ping));
       return;
     }
@@ -333,6 +361,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'rules') return await acceptRules(i);
       if (scope === 'role') return await toggleRole(i, action);
       if (scope === 'ticket' && action === 'open') return await openTicket(i, arg);
+      if (scope === 'ticket' && action === 'reopen') return await reopenButton(i, arg, client.guilds.cache.get(GUILD_ID));
       if (scope === 'ticket' && action === 'claim') return await claimTicket(i);
       if (scope === 'ticket' && action === 'close') return await closeTicket(i);
       if (scope === 'ticket' && action === 'human') return await humanTicket(i);
@@ -351,6 +380,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (scope === 'beta') return await betaButton(i, action, arg);
       if (scope === 'antrag') return await antragKnopf(i, action, arg);
     }
+    if (i.isMessageComponent() && scope === 'zuhause') return await zuhauseAktion(i, action);
     if (i.isUserSelectMenu() && scope === 'beta') return await betaButton(i, action, arg);
     if (i.isStringSelectMenu() && scope === 'office') return await officePick(i);
     if (i.isButton() && scope === 'office') return await officeDecide(i, action === 'accept', arg);

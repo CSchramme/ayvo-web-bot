@@ -62,7 +62,7 @@ export const linkChannels = (text) => publicChannels().filter((c) => state.chann
 const clip = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 /** Eine Frage an Ayvo AI, Antwort als JSON-Objekt. Fällt ein Anbieter aus, übernimmt im Hub der nächste. Wirft mit verständlicher Meldung. */
-async function ask(system, user) {
+export async function ask(system, user) {
   let timer;
   const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('Ayvo AI hat nicht rechtzeitig geantwortet.')), 45_000); });
   try {

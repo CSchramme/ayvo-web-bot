@@ -3,7 +3,7 @@
 // Jede dieser Personen hat ein festes Büro (Sprachkanal "Büro · Name"): das Team sieht es, betreten kann es nur die Person.
 // Annehmen gibt dem Besuch Zutritt und holt ihn hinein. Wer das Büro wieder verlässt, verliert den Zutritt.
 // Zu jedem Büro gehört eine Zugangsrolle: Wer sie hat, kommt jederzeit hinein. Die Person mit dem Büro benennt und verteilt sie selbst (/büro).
-// Mit /büro create bekommt eine einzelne Person ein Büro, solange sie eine bestimmte Rolle hat. Andere mit dieser Rolle bekommen keins.
+// Mit /büro anlegen bekommt eine einzelne Person ein Büro, solange sie eine bestimmte Rolle hat. Andere mit dieser Rolle bekommen keins.
 import { ActionRowBuilder, ButtonStyle, ChannelType, MessageFlags, PermissionFlagsBits, StringSelectMenuBuilder, escapeMarkdown } from 'discord.js';
 import { OFFICE, ROLES } from './config.js';
 import { askPanel, dutiesPanel } from './content.js';
@@ -11,7 +11,7 @@ import { button, card, em, ephemeral, save, state, upsert } from './ui.js';
 
 state.offices ??= {}; // Personen-ID -> { channel, role }: Sprachkanal und Zugangsrolle des Büros
 for (const [id, o] of Object.entries(state.offices)) if (typeof o === 'string') state.offices[id] = { channel: o }; // früher nur die Kanal-ID
-state.officeBinds ??= {}; // Personen-ID -> Rollen-ID aus /büro create: Büro nur, solange die Person diese Rolle hat
+state.officeBinds ??= {}; // Personen-ID -> Rollen-ID aus /büro anlegen: Büro nur, solange die Person diese Rolle hat
 const requests = new Map(); // Besucher-ID -> { host, msg } (nur im Speicher: nach einem Neustart neu auswählen)
 const ch = (k) => `<#${state.channels[k]}>`;
 const roleName = (k) => ROLES.find((r) => r.key === k)?.name ?? k;
@@ -157,7 +157,7 @@ async function sync(guild) {
       office.channel = (await guild.channels.create({ name, type: ChannelType.GuildVoice, parent: parent.id, permissionOverwrites: ow, reason: `Festes Büro für ${member.user.tag}` })).id;
       save();
     }
-    // Büro über /büro create: die Person muss #büro-anfragen sehen, um Besuch anzunehmen (die Leitungsrollen sehen den Kanal schon)
+    // Büro über /büro anlegen: die Person muss #büro-anfragen sehen, um Besuch anzunehmen (die Leitungsrollen sehen den Kanal schon)
     if (desk && !officeRole(member) && !desk.permissionOverwrites.cache.has(id)) {
       await desk.permissionOverwrites.edit(member.user, { ViewChannel: true, ReadMessageHistory: true }, { reason: 'Hat ein Büro' }).catch(console.error);
     }
@@ -167,16 +167,16 @@ async function sync(guild) {
 // ---------- /büro ----------
 const isLead = (m) => m.permissions.has(PermissionFlagsBits.ManageGuild); // Gründer, Discord Manager, Management
 const plainName = (s) => s.normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().toLowerCase(); // ohne unsichtbare Zeichen vergleichen
-/** create und delete: Leitung. umbenennen, vergeben, entziehen, zugang: wer selbst ein Büro hat, nur für das eigene. */
+/** anlegen und löschen: Leitung. umbenennen, vergeben, entziehen, zugang: wer selbst ein Büro hat, nur für das eigene. */
 export async function officeCommand(i) {
-  const sub = i.options.getSubcommand(), guild = i.guild, target = i.options.getMember('user'), user = i.options.getUser('user');
+  const sub = i.options.getSubcommand(), guild = i.guild, target = i.options.getMember('person'), user = i.options.getUser('person');
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   const say = (icon, text) => i.editReply({ content: `${em(icon)} ${text}`, allowedMentions: { parse: [] } });
   const accessIds = Object.values(state.offices).map((o) => o.role);
-  if (['create', 'delete'].includes(sub)) {
+  if (['anlegen', 'löschen'].includes(sub)) {
     if (!isLead(i.member)) return say('schloss', 'Büros anlegen und entfernen können nur Gründer, Discord Manager und Management.');
-    if (sub === 'delete') {
-      if (!state.officeBinds[user.id]) return say('info', `<@${user.id}> hat kein Büro aus \`/büro create\`. Büros der Leitung hängen an deren Rolle.`);
+    if (sub === 'löschen') {
+      if (!state.officeBinds[user.id]) return say('info', `<@${user.id}> hat kein Büro aus \`/büro anlegen\`. Büros der Leitung hängen an deren Rolle.`);
       delete state.officeBinds[user.id];
       save();
       await syncOffices(guild);

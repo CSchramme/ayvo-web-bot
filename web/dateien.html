@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#000000">
+  <title>Dateien, Ayvo Entwicklung</title>
+  <meta name="description" content="Dateien der Entwicklung prüfen und teilen.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" href="/favicon.png">
+  <script src="/leiste.js"></script>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/leiste.css">
+  <link rel="stylesheet" href="/gesetz.css">
+  <link rel="stylesheet" href="/dateien.css">
+  <script src="/dateien.js" defer></script>
+</head>
+<body data-pille="Dev">
+  <main id="login" class="login" hidden>
+    <div class="login-card">
+      <img class="login-mark" src="/logo.png" alt="">
+      <h1 class="wordmark chrome">AYVO</h1>
+      <p class="eyebrow">Dateien der Entwicklung</p>
+      <p id="login-error" class="alert" role="alert" hidden></p>
+      <p class="lead">Hochladen, auf Zugänge prüfen lassen und teilen. Melde dich dafür mit Discord an.</p>
+      <a class="btn btn-primary btn-lg" href="/auth/login?ziel=dateien"><span data-icon="login"></span>Mit Discord anmelden</a>
+      <p class="fine">Für die Entwicklung und die Leitung.<br><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
+    </div>
+  </main>
+
+  <div id="app" class="gb" hidden>
+    <a class="gb-skip" href="#inhalt">Zum Inhalt</a>
+    <header class="topbar">
+      <div class="brand"><span class="wordmark">AYVO</span><span class="brand-label">Dateien</span></div>
+      <div class="me">
+        <img id="me-avatar" class="avatar" alt="">
+        <div class="me-text"><strong id="me-name"></strong><span id="me-tag"></span></div>
+        <button id="ansicht" class="icon-btn" type="button" aria-label="Hell / Dunkel" title="Hell / Dunkel"><span data-icon="sonne"></span></button>
+        <button id="logout" class="icon-btn" type="button" aria-label="Abmelden" title="Abmelden"><span data-icon="logout"></span></button>
+      </div>
+    </header>
+    <div class="shell">
+      <aside class="sidebar">
+        <nav class="side-nav" aria-label="Bereiche">
+          <div class="nav-group" data-dot="green">
+            <p class="nav-label">Dateien</p>
+            <button class="tab" type="button" data-filter="alle" aria-pressed="true"><span data-icon="datei"></span>Alle</button>
+            <button class="tab" type="button" data-filter="meine" aria-pressed="false"><span data-icon="person"></span>Von mir</button>
+            <button class="tab" type="button" data-filter="fund" aria-pressed="false"><span data-icon="schluessel"></span>Mit Fund</button>
+          </div>
+          <a class="nav-help" href="/panel/entwicklung"><span data-icon="pfeil"></span>Zu den Aufgaben</a>
+        </nav>
+      </aside>
+
+      <main id="inhalt" class="content gb-content" tabindex="-1">
+        <section class="gb-seite" aria-labelledby="t-dateien">
+          <header class="gb-titel">
+            <h1 id="t-dateien">Dateien</h1>
+            <p>Jede Datei wird auf Passwörter, API-Schlüssel und andere Zugänge geprüft, auch in ZIP- und TAR-Archiven. Ist nichts drin, teilst du sie mit einem Link.</p>
+          </header>
+          <form id="hoch" class="fa-hoch">
+            <label id="ablage" class="fa-ablage"><input id="wahl" type="file" multiple><span data-icon="hoch"></span><strong>Dateien wählen oder hierher ziehen</strong><small>Bis 2 GB je Datei, alle Arten</small></label>
+            <div class="gb-zwei">
+              <label class="field"><span>Notiz</span><input id="notiz" maxlength="300" autocomplete="off" placeholder="Freiwillig, zum Beispiel Build vom Freitag"></label>
+              <label class="field"><span>Automatisch löschen</span><select id="tage"><option value="7">Nach 7 Tagen</option><option value="30" selected>Nach 30 Tagen</option><option value="90">Nach 90 Tagen</option></select></label>
+            </div>
+            <ul id="uploads" class="da-uploads" aria-live="polite"></ul>
+          </form>
+          <div class="da-kopf"><h2 id="t-liste">Alle Dateien</h2><p id="platz"></p></div>
+          <div class="da-filter" role="group" aria-label="Anzeigen"><button type="button" data-filter="alle" aria-pressed="true">Alle</button><button type="button" data-filter="meine" aria-pressed="false">Von mir</button><button type="button" data-filter="fund" aria-pressed="false">Mit Fund</button></div>
+          <label class="gb-suche da-suche"><span data-icon="lupe"></span><input id="suche" type="search" placeholder="Name, Person oder Notiz" aria-label="Dateien suchen" autocomplete="off"></label>
+          <ul id="liste" class="gb-liste"></ul>
+          <p id="leer" class="gb-leer" hidden></p>
+        </section>
+        <p id="fehler" class="alert" role="alert" hidden></p>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="blatt" class="gb-blatt" aria-labelledby="blatt-titel"><div id="blatt-inhalt"></div></dialog>
+  <p id="meldung" class="toast" role="status" hidden></p>
+</body>
+</html>

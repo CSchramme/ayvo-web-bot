@@ -1,13 +1,14 @@
 // Ayvo Gesetzbuch (AyGB): das Regelwerk fürs Team, aufgebaut wie ein deutsches Gesetz (Buch, Abschnitt, Paragraph, Absatz, Nummer).
-// Steht auf der Website unter /gesetzbuch und in Kurzform in #team-gesetzbuch (nach Änderungen /server update ausführen).
+// Zwei Gesetzbücher: das Zweite Buch gilt für alle und steht im Wortlaut in #gesetzbuch, das ganze Gesetz gilt fürs Team (Website /gesetzbuch, Übersicht in #team-gesetzbuch).
+// Nach Änderungen /server update ausführen. Neue Paragraphen hinten anfügen: Verwarnungen und Links nennen die Nummer.
 // Paragraphen nummerieren sich von selbst. Verweise stehen als {kürzel} im Text, Kanäle als {#schlüssel} aus config.js.
 import { ACTIVITY, CATEGORIES, WARN_DAYS, WARN_STEPS } from './config.js';
-import { card, em, gesetzUrl, state } from './ui.js';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import { card, em, gesetzUrl, linkKnopf, state } from './ui.js';
+import { ActionRowBuilder } from 'discord.js';
 
 export const GESETZ = { name: 'Ayvo Gesetzbuch', kurz: 'AyGB', fassung: '31. Dezember 2026' };
 const ORD = ['Erster', 'Zweiter', 'Dritter', 'Vierter', 'Fünfter', 'Sechster', 'Siebter', 'Achter', 'Neunter', 'Zehnter'];
-const BUCH = ['Erstes', 'Zweites', 'Drittes', 'Viertes', 'Fünftes', 'Sechstes', 'Siebtes'];
+const BUCH = ['Erstes', 'Zweites', 'Drittes', 'Viertes', 'Fünftes', 'Sechstes', 'Siebtes', 'Achtes'];
 const dauer = (m) => (m >= 1440 ? `${m / 1440} ${m === 1440 ? 'Tag' : 'Tage'}` : `${m / 60} ${m === 60 ? 'Stunde' : 'Stunden'}`);
 export const ROEMISCH = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 
@@ -29,7 +30,7 @@ export const LAW = [
         'Dieses Gesetzbuch gilt für alle Mitglieder des Ayvo Teams, vom Trainee bis zum Founder.',
         'Das Zweite Buch gilt für alle auf dem Discord-Server, mit und ohne Team-Rolle.',
         'Es gilt überall, wo Mitglieder in ihrer Eigenschaft als Teammitglied auftreten, insbesondere auf dem Discord-Server, im Team-Panel, in den Repositories und auf den Social-Media-Konten von Ayvo.',
-        'Die Server-Regeln in {#rules} gelten daneben weiter.',
+        'Der Wortlaut des Zweiten Buchs steht für alle in {#law}, die Kurzfassung in {#rules}.',
       ]],
       ['Kenntnis der Regeln', [
         'Jedes Teammitglied ist verpflichtet, dieses Gesetzbuch zu kennen und einzuhalten.',
@@ -274,7 +275,7 @@ export const LAW = [
       ], 'bearbeitung', [1, 4]],
       ['Übernahme', [
         'Wer ein Ticket übernimmt, kümmert sich darum, bis es erledigt ist.',
-        'Wer das nicht mehr kann, gibt es mit `/unclaim` frei oder mit `/zuweisen` weiter.',
+        'Wer das nicht mehr kann, gibt es mit `/unclaim` frei oder mit `/assign` weiter.',
       ], 'uebernahme', [1, 3]],
       ['Abschluss', [
         'Ist ein Ticket erledigt, wird es geschlossen. Der Bot löscht es kurz danach in Discord.',
@@ -489,27 +490,68 @@ export const LAW = [
       ]],
     ]],
   ]],
+  // Auch dieses Buch sehen alle: Verweise nur innerhalb des Buchs
+  ['Wahlen und eingereichte Formulare', [
+    ['Wahlen', [
+      ['Wahl auf eine freie Stelle', [
+        'Die Leitung kann eine freie Stelle durch Wahl besetzen. Die Ausschreibung nennt die Stelle, die Fristen und wer wählen und kandidieren darf.',
+        'Wählen und kandidieren kann nur, wer bei der Ausschreibung schon auf dem Server war.',
+      ], 'wahl'],
+      ['Kandidatur', [
+        'Wer kandidiert, stellt sich auf der Wahlseite mit einem eigenen Text vor. Bis zum Beginn der Abstimmung lässt sich die Kandidatur ändern oder zurückziehen.',
+        'Die Leitung darf eine Kandidatur nur aus einem sachlichen Grund ablehnen und muss ihn nennen.',
+      ], 'kandidatur'],
+      ['Freie und geheime Wahl', [
+        'Die Wahl ist frei, gleich und geheim. Jede Person stimmt einmal ab, die Stimme lässt sich danach nicht mehr ändern.',
+        'Wer abgestimmt hat und wie viele Stimmen eine Kandidatur hat, wird getrennt gespeichert. Welche Stimme von wem kam, wird nicht festgehalten.',
+        'Zwischenstände gibt es bis zum Ende der Wahl für niemanden, auch nicht für die Leitung.',
+        'Druck, Stimmenkauf und das Abstimmen mit Zweitaccounts sind verboten.',
+      ], 'geheim', [2, 5]],
+      ['Ergebnis', [
+        'Gewählt ist, wer die meisten Stimmen hat. Gibt es nur eine Kandidatur, müssen die Ja-Stimmen überwiegen.',
+        'Bei Gleichstand an der Spitze folgt eine Stichwahl. Endet auch sie gleich, entscheidet das Los.',
+        'Eine Wahl mit weniger als drei abgegebenen Stimmen ist ungültig. Ihr Ergebnis wird nicht veröffentlicht, weil sich sonst einzelne Stimmen erraten ließen.',
+        'Die Leitung überträgt die Stelle innerhalb von sieben Tagen. Davon absehen darf sie nur aus wichtigem Grund, den sie nennt.',
+      ], 'wahlergebnis'],
+    ]],
+    ['Eingereichte Formulare', [
+      ['Einreichung', [
+        'Ausgefüllte Formulare können auf der Gesetz-Seite hochgeladen werden. Das Original bleibt unverändert bei der Akte.',
+        'Jede Einreichung bekommt ein Aktenzeichen. Über sie entscheidet ein Mensch, der an der Sache nicht beteiligt ist, und begründet die Entscheidung.',
+        'Einreichungen werden 24 Monate nach ihrem Abschluss gelöscht.',
+      ], 'einreichung'],
+      ['Vorprüfung durch Ayvo AI', [
+        'Ayvo AI fasst ein Formular zusammen, nennt den passenden Paragraphen und weist auf fehlende Angaben hin. Sie entscheidet nicht.',
+        'Beschwerden, Auskünfte zu eigenen Daten und Protokolle von Anhörungen liest Ayvo AI nur, wenn die einreichende Person zustimmt.',
+      ], 'vorpruefung'],
+    ]],
+  ]],
 ];
 
 // Kürzel -> Paragraphennummer
 export const PARAGRAF = {};
 { let n = 0; for (const [, secs] of LAW) for (const [, list] of secs) for (const p of list) { n++; if (p[2]) PARAGRAF[p[2]] = n; } }
 export const ANZAHL = LAW.flatMap(([, s]) => s.flatMap(([, l]) => l)).length;
-/** Vorschriften, gegen die man verstoßen kann: für Mitglieder das Zweite Buch, im Team zusätzlich alle mit Strafrahmen. */
+/** Vorschriften, gegen die man verstoßen kann: für Mitglieder das Zweite und Achte Buch, im Team zusätzlich alle mit Strafrahmen. */
 const VORSCHRIFTEN = LAW.flatMap(([, secs], b) => secs.flatMap(([, list]) => list.filter((p) => p[2] && (p[3] || (b === 1 && !['m_gleich', 'm_folgen'].includes(p[2]))))
-  .map((p) => ({ key: p[2], team: b !== 1, text: `§ ${PARAGRAF[p[2]]} ${p[0]}` }))));
+  .map((p) => ({ key: p[2], team: b !== 1 && b !== 7, text: `§ ${PARAGRAF[p[2]]} ${p[0]}` }))));
 export const vorschrift = (key, team = true) => VORSCHRIFTEN.find((v) => v.key === key && (team || !v.team))?.text ?? null;
 /** Auswahl für Discord (höchstens 25): Suche nach Nummer oder Wort. */
-export function vorschriften(suche, team) {
+export function vorschriften(suche, team, max = 25) { // Discord zeigt höchstens 25
   const q = String(suche ?? '').toLowerCase().replace('§', '').trim();
   const nr = /^\d+$/.test(q);
-  return VORSCHRIFTEN.filter((v) => (team || !v.team) && (!q || (nr ? v.text.startsWith(`§ ${q}`) : v.text.toLowerCase().includes(q)))).slice(0, 25).map((v) => ({ name: v.text.slice(0, 100), value: v.key }));
+  return VORSCHRIFTEN.filter((v) => (team || !v.team) && (!q || (nr ? v.text.startsWith(`§ ${q}`) : v.text.toLowerCase().includes(q)))).slice(0, max).map((v) => ({ name: v.text.slice(0, 100), value: v.key }));
 }
 /** Regeln für alle als Text für die KI-Prüfung: Nummer, Überschrift und Wortlaut. */
 export const regelText = () => LAW[1][1].flatMap(([, list]) => list).filter((p) => vorschrift(p[2], false))
   .map((p) => `${PARAGRAF[p[2]]}: ${p[0]}. ${p[1].map((x) => fuelle(Array.isArray(x) ? [x[0], ...(x[1] ?? [])].join(' ') : x)).join(' ')}`).join('\n');
 /** Paragraphennummer -> Kürzel, nur Regeln für alle. */
 export const regelNr = (nr) => VORSCHRIFTEN.find((v) => !v.team && PARAGRAF[v.key] === Number(nr))?.key ?? null;
+/** Nummer -> „§ 12 Titel“, null, wenn es den Paragraphen nicht gibt. */
+const TITEL = LAW.flatMap(([, secs]) => secs.flatMap(([, list]) => list.map((p) => p[0])));
+export const paragrafTitel = (nr) => (TITEL[nr - 1] ? `§ ${nr} ${TITEL[nr - 1]}` : null);
+/** Alle übrigen Paragraphen mit Nummer und Überschrift, für die KI. */
+export const titelListe = () => TITEL.map((t, i) => (regelNr(i + 1) ? null : `${i + 1}: ${t}`)).filter(Boolean).join('\n');
 /** „§ 10 Respekt“ -> Link auf genau diesen Paragraphen (Discord-Markdown). Ohne Website bleibt der Text, wie er ist. */
 export const paragrafUrl = (text) => { const nr = String(text ?? '').match(/^§ (\d+)/)?.[1]; return nr ? gesetzUrl(`/gesetzbuch#p-${nr}`) : null; };
 export const verweis = (text) => { const url = paragrafUrl(text); return url ? `[${text}](${url})` : text; };
@@ -524,7 +566,7 @@ export const fuelle = (s, discord = false) => s.replace(/\{(#?)(\w+)\}/g, (_, ka
 export const rahmen = (s) => (s ? `Stufe ${ROEMISCH[s[0]]}${s[1] > s[0] ? ` bis ${ROEMISCH[s[1]]}` : ''}` : null);
 
 /** Das Gesetz als Daten für die Website. */
-export function gesetzDaten(team = true) { // ohne Team-Rolle nur das Zweite Buch
+export function gesetzDaten(team = true) { // ohne Team-Rolle nur das Zweite und das Achte Buch
   let n = 0;
   const alle = LAW.map(([buch, secs], b) => ({
     ord: `${BUCH[b]} Buch`, titel: buch,
@@ -536,38 +578,51 @@ export function gesetzDaten(team = true) { // ohne Team-Rolle nur das Zweite Buc
       })),
     })),
   }));
-  return team ? alle : [alle[1]];
+  return team ? alle : [alle[1], alle[7]];
 }
 
-/** Jeder Abschnitt als fertiger Textblock für Discord. */
-export function lawSections() {
+/** Jeder Abschnitt als fertiger Textblock für Discord. nur: nur diese Bücher (0 = Erstes Buch). */
+export function lawSections(nur = null) {
   let n = 0;
-  return LAW.flatMap(([buch, secs], b) => secs.map(([titel, list], a) => `${a ? '' : `## ${BUCH[b]} Buch: ${buch}\n`}### ${ORD[a]} Abschnitt: ${titel}\n` + list.map(([kopf, absaetze, , strafe]) => `**§ ${++n} ${kopf}**\n` +
+  return LAW.map(([buch, secs], b) => secs.map(([titel, list], a) => `${a ? '' : `## ${BUCH[b]} Buch: ${buch}\n`}### ${ORD[a]} Abschnitt: ${titel}\n` + list.map(([kopf, absaetze, , strafe]) => `**§ ${++n} ${kopf}**\n` +
     absaetze.map((p, i) => {
       const [text, items] = Array.isArray(p) ? p : [p];
       return `${absaetze.length > 1 ? `(${i + 1}) ` : ''}${fuelle(text, true)}${items ? `\n${items.map((x, k) => `${k + 1}. ${fuelle(x, true)}`).join('\n')}` : ''}`;
-    }).join('\n') + (strafe ? `\n-# Strafrahmen: ${rahmen(strafe)}` : '')).join('\n\n')));
+    }).join('\n') + (strafe ? `\n-# Strafrahmen: ${rahmen(strafe)}` : '')).join('\n\n'))).filter((_, b) => !nur || nur.includes(b)).flat();
+}
+
+const link = (label, path, emoji) => linkKnopf(label, gesetzUrl(path), emoji);
+/** Textblöcke auf Karten verteilen (höchstens 4000 Zeichen je Nachricht, Fußzeile eingerechnet). */
+function seiten(blocks, header, fuss, rows = []) {
+  const pages = [[]];
+  for (const s of blocks) {
+    if (pages.at(-1).length && [...pages.at(-1), s].join('').length > 3800) pages.push([]);
+    pages.at(-1).push(s);
+  }
+  return pages.map((sections, i) => card({ header: i ? undefined : header, sections, footer: [pages.length > 1 ? `Seite ${i + 1} von ${pages.length}` : '', i === pages.length - 1 ? fuss : ''].filter(Boolean).join(', ') || undefined, rows: i === pages.length - 1 ? rows : [] }));
+}
+/** Karten für #gesetzbuch: das Gesetz für alle im Wortlaut, dazu die Links auf die Website. */
+export function publicLawPanels() {
+  const von = PARAGRAF.m_respekt, bis = PARAGRAF.m_folgen, web = gesetzUrl('/');
+  const blocks = [`## ${em('gesetzbuch')} Ayvo Gesetzbuch für alle\nDiese Paragraphen gelten für jede Person auf dem Server, mit und ohne Team-Rolle. Fassung vom ${GESETZ.fassung}.\n\n` +
+    `${em('paragraf')} **§§ ${von} bis ${bis}** Regeln und Folgen, hier im Wortlaut\n${em('wahl')} **§§ ${PARAGRAF.wahl} bis ${PARAGRAF.vorpruefung}** Wahlen und eingereichte Formulare, auf der Website\n${em('gesetz')} Fürs Team gilt zusätzlich ein eigenes Gesetzbuch mit strengeren Pflichten.`,
+  ...lawSections([1]).map((s) => s.replace(/^## .*\n### .*? Abschnitt: /, '### ').replace(/^### .*? Abschnitt: /, '### '))];
+  return seiten(blocks, 'gesetzbuch', 'Interne Ordnung von Ayvo, kein staatliches Gesetz.', web ? [new ActionRowBuilder().addComponents(link('Gesetzbuch', '/gesetzbuch', 'gesetzbuch'), link('Dein Stand', '/strafen', 'gesetz'), link('Formular einreichen', '/einreichen', 'formular'), link('Wahlen', '/wahlen', 'wahl'))] : []);
 }
 
 /** Karten für #team-gesetzbuch: Übersicht mit Link auf die Website. Ohne Website steht das ganze Gesetz im Kanal, passend geteilt (4000 Zeichen je Nachricht). */
 export function lawPanels() {
   const url = gesetzUrl('/gesetzbuch');
-  const intro = `## ${em('regeln')} ${GESETZ.name} (${GESETZ.kurz})\nDas Regelwerk für alle im Team, ${ANZAHL} Paragraphen in ${LAW.length} Büchern. Fassung vom ${GESETZ.fassung}.`;
+  const intro = `## ${em('gesetzbuch')} ${GESETZ.name} (${GESETZ.kurz}) fürs Team\nDas ganze Regelwerk für alle im Team, ${ANZAHL} Paragraphen in ${LAW.length} Büchern. Fassung vom ${GESETZ.fassung}.`;
   if (url) {
     let n = 0;
-    const inhalt = LAW.map(([buch, secs], b) => { const von = n + 1; n += secs.reduce((sum, [, l]) => sum + l.length, 0); return `**${BUCH[b]} Buch:** ${buch} (§§ ${von} bis ${n})`; });
-    const link = (label, path) => new ButtonBuilder().setLabel(label).setURL(gesetzUrl(path)).setStyle(ButtonStyle.Link);
+    const inhalt = LAW.map(([buch, secs], b) => { const von = n + 1; n += secs.reduce((sum, [, l]) => sum + l.length, 0); return `${em('paragraf')} **${BUCH[b]} Buch:** ${buch} (§§ ${von} bis ${n})`; });
     return [card({
-      header: 'regeln',
-      sections: [intro, inhalt.join('\n'), `### Maßnahmen\n${STUFEN.map(([name, text], i) => `**${ROEMISCH[i + 1]} ${name}:** ${text}`).join('\n')}`],
+      header: 'gesetzbuch',
+      sections: [intro, inhalt.join('\n'), `### ${em('urteil')} Maßnahmen\n${STUFEN.map(([name, text], i) => `**${ROEMISCH[i + 1]} ${name}:** ${text}`).join('\n')}`],
       footer: 'Interne Ordnung von Ayvo, kein staatliches Gesetz.',
-      rows: [new ActionRowBuilder().addComponents(link('Gesetzbuch lesen', '/gesetzbuch'), link('Strafen', '/strafen'), link('Antrag stellen', '/formulare'), link('Antragsarchiv', '/antragsarchiv'))],
+      rows: [new ActionRowBuilder().addComponents(link('Gesetzbuch lesen', '/gesetzbuch', 'gesetzbuch'), link('Strafen', '/strafen', 'gesetz'), link('Antrag stellen', '/formulare', 'antrag'), link('Archiv', '/antragsarchiv', 'archiv'), link('Wahlen', '/wahlen', 'wahl'))],
     })];
   }
-  const pages = [[intro]];
-  for (const s of lawSections()) {
-    if ([...pages.at(-1), s].join('').length > 3800) pages.push([]);
-    pages.at(-1).push(s);
-  }
-  return pages.map((sections, i) => card({ header: i ? undefined : 'regeln', sections, footer: pages.length > 1 ? `Seite ${i + 1} von ${pages.length}` : undefined }));
+  return seiten([intro, ...lawSections()], 'gesetzbuch');
 }

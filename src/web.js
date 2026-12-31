@@ -11,6 +11,9 @@ import { canGiveaway, giveawayApi } from './giveaway.js';
 import { automodApi, canMod } from './automod.js';
 import { AREAS, anyGrant, botChannelsOf, granted, setAccess } from './access.js';
 import { botWritable, canBotWrite, canMessages, messagesApi } from './messages.js';
+import { dateienApi, dateiStueck, geteilteDatei, sendeDatei } from './devdateien.js';
+import { faelleApi, MAX_FORMULAR, originalVon } from './faelle.js';
+import { wahlenApi } from './wahlen.js';
 import { canDriveAdmin, canFile, driveApi, driveUpload, sendFile, sharedFile, storageApi } from './drive.js';
 import { canLegal, contactEmail, legalApi, legalUpload, sendLegal, setContactEmail } from './legal.js';
 import { isTeam } from './teamdata.js';
@@ -22,7 +25,7 @@ import { runSetup } from './setup.js';
 import { adminSetTeamData, requestTeamData, saveTeamData, syncNick, teamDataCsv, teamDataRows, teamDataView } from './teamdata.js';
 import { announceLeave, announceTeam, grantable, setTeamRole } from './team.js';
 import { awayList, endAway, setAway } from './away.js';
-import { activeTeam, assign, claim, close, closeRequest, isStaff, mayWrite, openWebThread, ownerLastAt, reply, ticketScope, unclaim, visible, writeHint } from './tickets.js';
+import { ticketId, activeTeam, assign, claim, close, closeRequest, isStaff, mayWrite, openWebThread, ownerLastAt, reply, ticketScope, unclaim, visible, writeHint } from './tickets.js';
 import { submit as submitSupport } from './websupport.js';
 import { aiReady, ayvoChat, ayvoImage } from './aihub.js';
 import { aiApi } from './ayvoai.js';
@@ -72,7 +75,7 @@ const SECURE = PUBLIC_URL.startsWith('https://');
 // Die Hauptdomain ohne team. (z.B. ayvo-home.eu) zeigt die öffentliche Seite, bis es dort eine eigene Produktseite gibt
 const APEX = /^team\./.test(new URL(PUBLIC_URL).hostname) ? new URL(PUBLIC_URL).hostname.slice(5) : null;
 const SITE_FILES = { '/site.css': 'web/site/site.css', '/site.js': 'web/site/site.js', '/theme.js': 'web/site/theme.js', '/partner.css': 'web/site/partner.css', '/assets/logo.svg': 'assets/site/logo.svg', '/assets/logo-hell.svg': 'assets/site/logo-hell.svg', '/assets/geist.svg': 'assets/site/geist.svg', '/assets/favicon.svg': 'assets/site/favicon.svg' };
-const GESETZ_SEITEN = new Set(['/recht', '/gesetzbuch', '/strafen', '/formulare', '/antraege', '/antragsarchiv']);
+const GESETZ_SEITEN = new Set(['/recht', '/gesetzbuch', '/strafen', '/formulare', '/antraege', '/antragsarchiv', '/einreichen', '/wahlen']);
 const APEX_FILES = [...Object.keys(SITE_FILES), '/logo.png', '/favicon.png', '/og.png', '/api/public', '/api/site/inhalte', '/api/community/stats', '/impressum', '/datenschutz', '/agb'];
 // Öffentliche Hauptadresse für Suchmaschinen (canonical, Sitemap, Vorschaubild)
 const SITE = APEX ? `https://${APEX}` : PUBLIC_URL;
@@ -107,10 +110,10 @@ const cookie = (name, value, maxAgeSec) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${SECURE ? '; Secure' : ''}`;
 
 // Ziele der Anmeldung: erstes Zeichen im state, gilt für Discord und E-Mail
-const GOALS = { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i', watch: 'w', websites: 's', konto: 'c', stimme: 'u', gesetz: 'g' };
+const GOALS = { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i', watch: 'w', websites: 's', konto: 'c', stimme: 'u', gesetz: 'g', dateien: 'f' };
 /** Cookies nach der Anmeldung. Formulare und eigene Seiten bekommen eine Sitzung, die das Panel nicht öffnet. */
 const grant = (goal, id, k) => goal === 'e' ? cookie(C.beta, newSession(`beta:${id}`, Date.now(), 7, k), 30 * 86_400)
-  : 'advnqiwsug'.includes(goal) ? cookie(C.apply, newSession(`apply:${id}`, Date.now(), 7, k), 86_400)
+  : 'advnqiwsugf'.includes(goal) ? cookie(C.apply, newSession(`apply:${id}`, Date.now(), 7, k), 86_400)
   : cookie(C.session, newSession(id, Date.now(), 7, k), 7 * 86_400);
 
 // ---------- Antworten ----------
@@ -139,7 +142,7 @@ const FILES = {
   '/panel': 'web/index.html', '/app.css': 'web/app.css', '/leiste.css': 'web/leiste.css', '/leiste.js': 'web/leiste.js', '/anmelden.js': 'web/anmelden.js', '/anmelden.css': 'web/anmelden.css', '/app.js': 'web/app.js',
   '/panel/team': 'web/index.html', '/panel/teamdaten': 'web/index.html', '/panel/updates': 'web/index.html', '/panel/entwicklung': 'web/index.html', '/panel/bewerbungen': 'web/index.html', '/panel/giveaways': 'web/index.html', '/panel/automod': 'web/index.html', '/panel/rechte': 'web/index.html', '/panel/akten': 'web/index.html', '/panel/nachrichten': 'web/index.html', '/panel/drive': 'web/index.html', '/panel/speicher': 'web/index.html', '/panel/rechtliches': 'web/index.html', '/panel/app': 'web/index.html', '/panel/beta': 'web/index.html', '/panel/ai': 'web/index.html', // eigene Links je Reiter
   '/bewerben': 'web/apply.html', '/apply.js': 'web/apply.js', '/bewerbung.png': 'assets/headers/bewerbung.png',
-  '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/stimme': 'web/stimme.html', '/stimme.js': 'web/stimme.js', '/stimme.css': 'web/stimme.css', '/recht': 'web/gesetz.html', '/gesetzbuch': 'web/gesetz.html', '/strafen': 'web/gesetz.html', '/formulare': 'web/gesetz.html', '/antraege': 'web/gesetz.html', '/antragsarchiv': 'web/gesetz.html', '/gesetz.js': 'web/gesetz.js', '/gesetz.css': 'web/gesetz.css', '/team.png': 'assets/headers/team.png',
+  '/teamdaten': 'web/teamdata.html', '/teamdata.js': 'web/teamdata.js', '/stimme': 'web/stimme.html', '/stimme.js': 'web/stimme.js', '/stimme.css': 'web/stimme.css', '/recht': 'web/gesetz.html', '/gesetzbuch': 'web/gesetz.html', '/strafen': 'web/gesetz.html', '/formulare': 'web/gesetz.html', '/antraege': 'web/gesetz.html', '/antragsarchiv': 'web/gesetz.html', '/einreichen': 'web/gesetz.html', '/wahlen': 'web/gesetz.html', '/dateien': 'web/dateien.html', '/dateien.js': 'web/dateien.js', '/dateien.css': 'web/dateien.css', '/gesetz.js': 'web/gesetz.js', '/gesetz.css': 'web/gesetz.css', '/wahlen.js': 'web/wahlen.js', '/faelle.js': 'web/faelle.js', '/team.png': 'assets/headers/team.png',
   '/beta': 'web/beta.html', '/beta.js': 'web/beta.js', '/shop': 'web/shop.html', '/shop.css': 'web/shop.css', '/shop.js': 'web/shop.js', '/shop3d.js': 'web/shop3d.js', '/support': 'web/support.html', '/nda': 'web/nda.html', '/nda.js': 'web/nda.js', '/ai.js': 'web/ai.js', '/ai.css': 'web/ai.css', '/meet.js': 'web/meet.js', '/meet.css': 'web/meet.css', '/meet-worklet.js': 'web/meet-worklet.js', '/zugang': 'web/zugang.html', '/zugang.js': 'web/zugang.js', '/partner': 'web/partner.html', '/websites': 'web/websites.html', '/websites.css': 'web/websites.css', '/websites.js': 'web/websites.js', '/verwaltung': 'web/verwaltung.html', '/verwaltung.css': 'web/verwaltung.css', '/verwaltung.js': 'web/verwaltung.js', '/mail': 'web/mail.html', '/mail.js': 'web/mail.js', '/notify.js': 'web/notify.js', '/impressum': 'web/impressum.html', '/datenschutz': 'web/datenschutz.html', '/agb': 'web/agb.html',
   '/logo.png': 'assets/mark.png', '/ayvo-standard.woff2': 'assets/fonts/ayvo-standard.woff2', '/figtree.woff2': 'assets/fonts/figtree.woff2', '/favicon.png': 'assets/emojis/ayvo.png', '/og.png': 'assets/banner.png',
   '/icon-192.png': 'assets/pwa/icon-192.png', '/icon-512.png': 'assets/pwa/icon-512.png', '/maskable-512.png': 'assets/pwa/maskable-512.png', '/apple-touch-icon.png': 'assets/pwa/apple-touch-icon.png',
@@ -369,18 +372,48 @@ async function antragAnfrage(req, res, path, guild, start) {
   let m = null;
   for (const id of sessionIds(req)) if (/^\d+$/.test(id)) m ??= await guild.members.fetch(id).catch(() => null);
   if (!m) return send(res, 401, { error: 'Bitte melde dich mit Discord an.' });
-  let body = null;
-  if (req.method === 'POST') {
+  let body = null, hochladen = null;
+  if (req.method === 'POST' && path === '/api/faelle') { // ausgefülltes Formular, roh im Body. Eigener Kopf statt Formulardaten: fremde Seiten können ihn nicht mitschicken
+    if (!req.headers['x-datei']) return send(res, 400, { error: 'Dateiname fehlt.' });
+    if (limited(`fall:${m.id}`, 20, 3_600_000)) return send(res, 429, { error: 'Das waren viele Formulare. Bitte warte eine Stunde.' });
+    if (Number(req.headers['content-length']) > MAX_FORMULAR) return send(res, 413, { error: 'Das Formular darf höchstens 10 MB groß sein.' });
+    const ja = (k) => (req.headers[k] ? req.headers[k] === 'ja' : undefined); let dateiname = 'Formular'; try { dateiname = decodeURIComponent(String(req.headers['x-datei'])); } catch { /* Name bleibt allgemein */ }
+    hochladen = { daten: await rawBody(req, MAX_FORMULAR), dateiname, ki: ja('x-ki'), kiVertraulich: ja('x-ki-vertraulich'), formular: req.headers['x-formular'] };
+  } else if (req.method === 'POST') {
     if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
     if (limited(`antrag:${m.id}`, 60, 600_000)) return send(res, 429, { error: 'Das waren viele Anfragen. Bitte warte ein paar Minuten.' });
     body = await jsonBody(req, 20_000);
   }
-  const team = ['/api/antraege', '/api/strafen/register'].includes(path) && req.method === 'GET' ? (await allMembers(guild)).list ?? [...guild.members.cache.values()] : [];
-  const [code, out] = await antragApi(m, req.method, path, body, team);
+  const team = ['/api/antraege', '/api/strafen/register', '/api/strafen/aussprechen'].includes(path) && req.method === 'GET' ? (await allMembers(guild)).list ?? [...guild.members.cache.values()] : [];
+  let [code, out] = path.startsWith('/api/faelle') ? await faelleApi(m, req.method, path, body, hochladen) : path.startsWith('/api/wahlen') ? await wahlenApi(m, req.method, path, body) : await antragApi(m, req.method, path, body, team);
+  if (out.original?.id) out = await originalVon(out.original);
+  if (out.datei instanceof Uint8Array) { // Original ansehen: Typ kommt aus der Prüfung beim Hochladen, nie vom Dateinamen
+    res.writeHead(200, { ...HEADERS, 'Content-Type': out.typ, 'Content-Length': out.datei.length, 'Cache-Control': 'private, no-store', 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(out.name)}` });
+    return res.end(out.datei);
+  }
   if (path === '/api/gesetzbuch' && code === 200) out.start = start;
   if (!out.pdf) return send(res, code, out);
   res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/pdf', 'Content-Length': out.pdf.length, 'Content-Disposition': `attachment; filename="${out.name}"`, 'Cache-Control': 'no-store' });
   res.end(Buffer.from(out.pdf));
+}
+
+/** Dateien der Entwicklung (src/devdateien.js): dieselbe Anmeldung wie Panel und Formulare. */
+async function dateienAnfrage(req, res, path, guild) {
+  let m = null;
+  for (const id of sessionIds(req)) if (/^\d+$/.test(id)) m ??= await guild.members.fetch(id).catch(() => null);
+  if (!m) return send(res, 401, { error: 'Bitte melde dich mit Discord an.' });
+  if (path === '/api/dateien/hochladen') {
+    if (req.method !== 'POST' || !req.headers['x-total']) return send(res, 400, { error: 'Datei fehlt.' }); // eigener Kopf: fremde Seiten können nichts hochladen
+    return send(res, ...(await dateiStueck(req, m, guild)));
+  }
+  let body = null;
+  if (req.method === 'POST') {
+    if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'JSON erwartet' });
+    if (limited(`dateien:${m.id}`, 120, 600_000)) return send(res, 429, { error: 'Das waren viele Anfragen. Bitte warte ein paar Minuten.' });
+    body = await jsonBody(req, 4000);
+  }
+  const [code, out] = await dateienApi(m, guild, req.method, path, body);
+  return out.senden ? sendeDatei(res, HEADERS, out.senden) : send(res, code, out);
 }
 
 async function applyApi(req, res, path, guild) {
@@ -434,6 +467,7 @@ function sessionIds(req) {
 }
 
 async function transcriptPage(req, res, url, client, guild, id) {
+  id = ticketId(id); // mit /reopen in einem neuen Thread fortgesetzt
   const t = state.tickets[id];
   if (!t) return plainPage(res, 404, 'Dieses Ticket gibt es nicht.');
   const ids = sessionIds(req);
@@ -555,10 +589,10 @@ export function commandsHtml(guild) {
 <nav class="legal-toc" aria-label="Bereiche"><a href="#zustaendig">Zuständig</a><a href="#kontakt">Kontakt</a>${HELP.map(([t]) => `<a href="#${esc(t.toLowerCase())}">${esc(t)}</a>`).join('')}<a href="#fragen">Fragen</a></nav>
 ${duties}
 <h2 class="cmd-title" id="befehle">Bot-Befehle</h2>
-<p class="section-lead">Tippe im Discord <code>/</code> und den Namen. Discord zeigt dir nur die Befehle, die du nutzen darfst. Mitglieder brauchen nur /level und /rangliste: Regeln, Rollen, Support und Teambeschwerde laufen über Buttons in den Kanälen.</p>
+<p class="section-lead">Tippe im Discord <code>/</code> und den Namen. Discord zeigt dir nur die Befehle, die du nutzen darfst. Mitglieder brauchen nur /level und /rangliste, im eigenen Ticket /close und danach /reopen: Regeln, Rollen, Support und Teambeschwerde laufen über Buttons in den Kanälen.</p>
 ${groups}
 <section class="cmd-group" id="fragen"><h2>Häufige Fragen</h2>
-<article class="cmd"><h3>Ich sehe einen Befehl nicht.</h3><p>Dann fehlt dir das Recht dafür. Ticket-Befehle erscheinen überall, funktionieren aber nur im Ticket-Thread und nur fürs Team.</p></article>
+<article class="cmd"><h3>Ich sehe einen Befehl nicht.</h3><p>Dann fehlt dir das Recht dafür. Team-Befehle zeigt Discord nur dem Team an. /claim, /unclaim, /assign, /add und /close gehen nur im Ticket, /reopen und /call in jedem Kanal.</p></article>
 <article class="cmd"><h3>Der Befehl antwortet „nicht verfügbar“.</h3><p>Manche Befehle prüft der Bot zusätzlich, etwa /setup und /server. Melde dich beim Discord Manager.</p></article>
 <article class="cmd"><h3>Wo geht das ohne Discord?</h3><p>Tickets, Team-Rollen, Teamdaten und Updates gibt es auch im <a href="/">Team-Panel</a>.</p></article>
 </section></main>
@@ -712,7 +746,7 @@ export async function handle(req, res, client, guild) {
     return res.end(commandsHtml(guild));
   }
 
-  const homes = { a: '/bewerben', d: '/teamdaten', u: '/stimme', g: gesetzHost ? '/' : '/recht', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', c: '/konto', s: websitesHost ? '/' : '/websites', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' };
+  const homes = { a: '/bewerben', d: '/teamdaten', u: '/stimme', g: gesetzHost ? '/' : '/recht', f: '/dateien', v: '/zugang', n: '/nda', q: '/anmeldung', i: '/anmeldung', w: '/anmeldung', c: '/konto', s: websitesHost ? '/' : '/websites', e: betaHost ? '/' : '/beta', m: mailHost ? '/' : '/mail' };
   // Anmeldung mit E-Mail, Passwort und Code (src/konten.js), auf jeder Adresse. Nur fürs Team: Das Konto gehört zu einer Discord-ID mit Team-Rolle.
   if (req.method === 'GET' && path === '/auth/email') return file(res, 'web/anmelden.html');
   if (req.method === 'GET' && path === '/konto') return file(res, 'web/anmelden.html');
@@ -949,7 +983,8 @@ export async function handle(req, res, client, guild) {
   if (path === '/api/apply' || path === '/api/apply/me') return applyApi(req, res, path, guild);
   if (path === '/api/teamdata') return teamDataApi(req, res, guild);
   if (path === '/api/stimme' || path === '/api/stimme/probe') return stimmeAnfrage(req, res, path.slice(11), guild);
-  if (path === '/api/gesetzbuch' || /^\/api\/(antraege|strafen|formulare)(\/|$)/.test(path)) return antragAnfrage(req, res, path, guild, gesetzHost ? '/' : '/recht');
+  if (path === '/api/gesetzbuch' || /^\/api\/(antraege|strafen|formulare|faelle|wahlen)(\/|$)/.test(path)) return antragAnfrage(req, res, path, guild, gesetzHost ? '/' : '/recht');
+  if (/^\/api\/dateien(\/|$)/.test(path)) return dateienAnfrage(req, res, path, guild);
   if (path === '/api/beta') { // Beta-Portal: eigene Sitzung, Rolle wird bei jeder Anfrage neu geprüft
     const bs = readSession(cookies(req)[C.beta]);
     const tester = bs?.id?.startsWith('beta:') && (await guild.members.fetch(bs.id.slice(5)).catch(() => null));
@@ -1013,6 +1048,8 @@ export async function handle(req, res, client, guild) {
   // Dauerhaft freigegebene Drive-Datei: lädt ohne Anmeldung
   const dm = path.match(/^\/d\/([\w-]{20,30})$/);
   if (req.method === 'GET' && dm) { const fid = sharedFile(dm[1]); return fid ? sendFile(res, HEADERS, fid) : send(res, 404, { error: 'Diese Freigabe gibt es nicht mehr.' }); }
+  const fm0 = path.match(/^\/f\/([\w-]{32})$/); // geteilte Datei der Entwicklung (src/devdateien.js)
+  if (req.method === 'GET' && fm0) { const id = geteilteDatei(fm0[1]); return id ? sendeDatei(res, HEADERS, id) : send(res, 404, { error: 'Dieser Link ist abgelaufen oder wurde zurückgenommen.' }); }
   if (!path.startsWith('/api/')) return send(res, 404, { error: 'Nicht gefunden' });
 
   // Ab hier nur fürs Team. Die Rolle wird bei jeder Anfrage neu geprüft: Wer sie verliert, verliert sofort den Zugang.

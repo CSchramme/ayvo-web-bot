@@ -7,7 +7,7 @@ import { mailClosed, mailReply } from './websupport.js';
 import { APPLY_PING, CALLS, DEV_ROLES, DEV_TICKET_TYPES, STAFF, TICKET_PING, TICKET_TYPES } from './config.js';
 import { withEmojis } from './posts.js';
 import { awayNow } from './away.js';
-import { allMessages, saveMessages, transcriptHtml, transcriptName } from './transcript.js';
+import { allMessages, saveMessages, ticketMessages, transcriptHtml, transcriptName } from './transcript.js';
 import { text } from './messages.js';
 import { aiReady, noteTeamReply, triageTicket } from './triage.js';
 import { button, card, em, ephemeral, save, state, teamPing, webUrl } from './ui.js';
@@ -358,7 +358,7 @@ von <@${member.id}> · <#${id}>`] }));
   return null;
 }
 
-/** Ticket an ein aktives Teammitglied geben (/zuweisen, Team-Panel). Weitergeben darf, wer es hat, oder das Management. */
+/** Ticket an ein aktives Teammitglied geben (/assign, Team-Panel). Weitergeben darf, wer es hat, oder das Management. */
 export async function assign(client, id, actor, targetId) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
@@ -403,25 +403,55 @@ export async function unclaim(client, id, member) {
   return null;
 }
 
-/** /call: holt alle mit der Rolle `key` (siehe CALLS) in den Thread und pingt sie. Je Rolle höchstens alle 10 Minuten. */
-export async function callRole(client, id, member, key) {
+/** Bis zu zehn Personen mit der Rolle `key`, ohne die rufende. Braucht den "Server Members Intent" für alle, sonst nur die, die der Bot kennt. */
+async function peopleWith(member, role) {
+  const all = await member.guild.members.list({ limit: 1000 }).catch(() => member.guild.members.cache);
+  return [...all.values()].filter((m) => !m.user.bot && m.id !== member.id && m.roles.cache.has(role.id)).slice(0, 10);
+}
+const CALL_PAUSE = 10 * 60_000;
+const calledAt = new Map(); // Rolle -> letzter Ruf außerhalb von Tickets (nur im Speicher)
+/** /call außerhalb von Tickets: wer den Kanal sieht, wird dort erwähnt, alle anderen bekommen eine DM mit Link. Rückgabe: [Fehler, Hinweis]. */
+export async function callHere(channel, member, key, grund = null) {
+  const role = member.guild.roles.cache.get(state.roles[key]);
+  if (!CALLS.some(([k]) => k === key) || !role) return ['Diese Rolle gibt es nicht.'];
+  if (Date.now() - (calledAt.get(key) ?? 0) < CALL_PAUSE) return [`${role.name} wurde gerade erst gerufen. Bitte warte ein paar Minuten.`];
+  const people = await peopleWith(member, role);
+  if (!people.length) return [`Außer dir hat niemand die Rolle ${role.name}.`];
+  calledAt.set(key, Date.now());
+  const here = people.filter((m) => channel.permissionsFor(m)?.has(PermissionFlagsBits.ViewChannel)), away = people.filter((m) => !here.includes(m));
+  const why = grund ? `\n**Worum es geht:** ${escapeMarkdown(grund)}` : '';
+  if (here.length) {
+    if (channel.isThread?.()) for (const m of here) await channel.members.add(m.id).catch(() => {});
+    await channel.send({
+      content: `${em('warnung')} ${here.map((m) => `<@${m.id}>`).join(' ')}, ihr werdet hier als **${role.name}** gebraucht. Gerufen von **${member.displayName}**.${why}`,
+      allowedMentions: { users: here.map((m) => m.id) },
+    });
+  }
+  let sent = 0;
+  for (const m of away) sent += await m.send(card({
+    sections: [`### ${em('warnung')} Du wirst als ${role.name} gebraucht\n**${member.displayName}** (<@${member.id}>) ruft dich aus **#${channel.name}**. Den Kanal siehst du nicht, melde dich bitte direkt.${why}`],
+  })).then(() => 1, () => 0);
+  if (!here.length && !sent) { calledAt.delete(key); return [`Niemand mit der Rolle ${role.name} ist hier oder per DM erreichbar.`]; }
+  return [null, `Gerufen: ${here.length ? `${here.length} hier im Kanal` : ''}${here.length && sent ? ', ' : ''}${sent ? `${sent} per DM` : ''}.`];
+}
+
+/** /call im Ticket: holt alle mit der Rolle `key` (siehe CALLS) in den Thread und pingt sie. Je Rolle höchstens alle 10 Minuten. */
+export async function callRole(client, id, member, key, grund = null) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
   const role = member.guild.roles.cache.get(state.roles[key]);
   if (!CALLS.some(([k]) => k === key) || !role) return 'Diese Rolle gibt es nicht.';
   t.called ??= {};
-  if (Date.now() - (t.called[key] ?? 0) < 10 * 60_000) return `${role.name} wurde gerade erst gerufen. Bitte warte ein paar Minuten.`;
+  if (Date.now() - (t.called[key] ?? 0) < CALL_PAUSE) return `${role.name} wurde gerade erst gerufen. Bitte warte ein paar Minuten.`;
   const thread = await threadOf(client, id);
   if (!thread) return 'Der Ticket-Thread existiert nicht mehr.';
-  // Braucht den "Server Members Intent" für alle Mitglieder, sonst nur die, die der Bot kennt.
-  const all = await member.guild.members.list({ limit: 1000 }).catch(() => member.guild.members.cache);
-  const ids = [...all.values()].filter((m) => !m.user.bot && m.id !== member.id && m.roles.cache.has(role.id)).slice(0, 10).map((m) => m.id);
+  const ids = (await peopleWith(member, role)).map((m) => m.id);
   if (!ids.length) return `Außer dir hat niemand die Rolle ${role.name}.`;
   t.called[key] = Date.now();
   noteAdded(t, ids);
   for (const uid of ids) await thread.members.add(uid).catch(() => {}); // privater Thread: sonst sehen sie ihn nicht in ihrer Liste
   await thread.send({
-    content: `${em('warnung')} ${ids.map((uid) => `<@${uid}>`).join(' ')}, ihr werdet als **${role.name}** in diesem Ticket gebraucht. Gerufen von **${member.displayName}**.`,
+    content: `${em('warnung')} ${ids.map((uid) => `<@${uid}>`).join(' ')}, ihr werdet als **${role.name}** in diesem Ticket gebraucht. Gerufen von **${member.displayName}**.${grund ? `\n**Worum es geht:** ${escapeMarkdown(grund)}` : ''}`,
     allowedMentions: { users: ids },
   });
   log(member.guild, card({ sections: [`### ${em('warnung')} ${role.name} gerufen\nTicket #${t.num} · von <@${member.id}> · <#${id}>`] }));
@@ -448,6 +478,7 @@ export async function sweepTickets(client) {
       try {
         const thread = await client.channels.fetch(id);
         saveMessages(id, await allMessages(thread));
+        if (!t.deleteAt) continue; // gerade mit /reopen wieder geöffnet
         await thread.delete(`Ticket ${t.num} ist fertig`);
         delete t.deleteAt;
       } catch (e) {
@@ -471,14 +502,15 @@ export async function close(client, id, member, reason = null) {
     sections: [`### ${em('schloss')} Ticket geschlossen
 Geschlossen von <@${member.id}>.${why}
 Danke, dass du dich an den Ayvo Support gewandt hast. ` +
-      `Neue Fragen? Öffne jederzeit ein neues Ticket in <#${state.channels.support}>.\n-# Der Bot löscht dieses Ticket gleich.${t.web ? '' : ' Den Verlauf bekommst du per DM.'}`],
+      `Neue Fragen? Öffne jederzeit ein neues Ticket in <#${state.channels.support}>.\n-# Der Bot löscht dieses Ticket gleich.${t.web ? '' : ' Den Verlauf bekommst du per DM. Doch noch nicht erledigt? Mit /reopen geht es weiter.'}`],
   }));
   // Transkript vor dem Archivieren: ins Ticket-Log und per DM an den Ersteller
-  const file = thread && await allMessages(thread).then((msgs) => ({ name: transcriptName(t), data: transcriptHtml(t, msgs) }))
+  const file = thread && await ticketMessages(thread, id).then((msgs) => ({ name: transcriptName(t), data: transcriptHtml(t, msgs) }))
     .catch((err) => { console.error('Transkript:', err); return null; });
   // Link zum Transkript auf der Website (Login mit Discord: Team und die Person, die das Ticket eröffnet hat)
   const web = webUrl(`/transkript/${id}`);
-  const view = (label) => (web && file ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(web))] : []);
+  const again = t.type === 'beta' ? [] : [button(`ticket:reopen:${id}`, 'Wieder öffnen', 'ticket')]; // Beta-Gespräche öffnet /beta schreiben
+  const view = (label) => { const row = [...(web && file ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(web)] : []), ...again]; return row.length ? [new ActionRowBuilder().addComponents(...row)] : []; };
   log(member.guild, card({
     rows: view('Transkript ansehen'),
     sections: [`### ${em('schloss')} Ticket #${t.num} geschlossen
@@ -494,8 +526,107 @@ Im Anhang findest du den kompletten Verlauf zum Nachlesen. Neue Fragen? Öffne j
       rows: view('Im Browser ansehen'),
     })).catch(() => {}); // DMs geschlossen: dann eben nicht
   }
-  await thread?.edit({ name: dotName(thread.name, 'done'), locked: true, archived: true, reason: `Ticket ${t.num} geschlossen` });
+  // Wer in diesem Moment /reopen genutzt hat, behält einen offenen Thread
+  if (t.closedAt) await thread?.edit({ name: dotName(thread.name, 'done'), locked: true, archived: true, reason: `Ticket ${t.num} geschlossen` });
   return null;
+}
+
+// ---------- /reopen: geschlossenes Ticket weiterführen ----------
+const REOPEN_DAYS = 30; // so lange kann die Person ihr eigenes Ticket wieder öffnen, das Team immer
+export const ticketId = (id) => state.ticketAlias?.[id] ?? id; // alte Links führen zum fortgesetzten Ticket
+const reopening = new Set();
+const mayReopen = (t, m) => t.type !== 'beta' && !!t.closedAt && ((isStaff(m) && visible(ticketScope(m), t)) || (t.user === m.id && Date.now() - t.closedAt < REOPEN_DAYS * 86_400_000));
+
+/** Ticket wieder öffnen. Gibt es den Thread noch, geht er wieder auf, sonst macht ein neuer Thread mit derselben Nummer und dem alten Verlauf weiter.
+ *  Rückgabe: [Fehler] oder [null, Thread]. */
+export async function reopen(client, id, member, grund = null) {
+  id = ticketId(id);
+  const t = state.tickets[id];
+  if (!t) return ['Dieses Ticket gibt es nicht.'];
+  if (!t.closedAt) return ['Dieses Ticket ist noch offen.'];
+  if (t.type === 'beta') return ['Ein Beta-Gespräch öffnest du mit /beta schreiben wieder.'];
+  if (!mayReopen(t, member)) return [t.user === member.id ? `Das Ticket ist seit über ${REOPEN_DAYS} Tagen geschlossen. Bitte öffne ein neues in <#${state.channels.support}>.` : 'Wieder öffnen kann nur die Person, die das Ticket eröffnet hat, oder das Support-Team.'];
+  if (reopening.has(id)) return ['Das Ticket wird gerade wieder geöffnet.'];
+  reopening.add(id);
+  try {
+    const guild = member.guild, owner = t.web ? null : await guild.members.fetch(t.user).catch(() => null);
+    if (!t.web && !owner) return [`${t.userName ?? 'Die Person'} ist nicht mehr auf dem Server.`];
+    if (!t.web) {
+      const other = await openTicketOf(client, t.user);
+      if (other) return [`${t.user === member.id ? 'Du hast' : `${t.userName} hat`} schon ein offenes Ticket: <#${other.id}>`];
+    }
+    const before = { closedAt: t.closedAt, closedBy: t.closedBy, closedByName: t.closedByName, closeReason: t.closeReason, deleteAt: t.deleteAt };
+    for (const k of Object.keys(before)) delete t[k]; // zuerst: sonst löscht der Bot den Thread nebenher
+    delete t.bot; // ab jetzt kümmert sich das Team
+    if (t.claimedBy && !await guild.members.fetch(t.claimedBy).then((m) => isStaff(m), () => false)) { delete t.claimedBy; delete t.claimedByName; delete t.claimedAt; }
+    let thread = await threadOf(client, id);
+    try {
+      if (thread) await thread.edit({ archived: false, locked: false, reason: `Ticket ${t.num} wieder geöffnet von ${member.user.tag}` });
+      else {
+        const support = guild.channels.cache.get(state.channels.support);
+        thread = await support.threads.create({
+          name: dotName(`${t.num} · ${TICKET_TYPES[t.type]?.label ?? 'Ticket'} · ${t.userTag && !t.web ? t.userTag : t.userName ?? ''}`, t.claimedBy ? 'work' : 'open'),
+          type: ChannelType.PrivateThread, invitable: false, autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek, reason: `Ticket ${t.num} wieder geöffnet von ${member.user.tag}`,
+        });
+        moveTicket(id, thread.id);
+      }
+    } catch (e) { Object.assign(t, before); save(); throw e; }
+    Object.assign(t, { reopened: (t.reopened ?? 0) + 1, reopenedAt: Date.now() });
+    save();
+    for (const uid of new Set([owner?.id, t.claimedBy, ...(t.added ?? [])].filter(Boolean))) await thread.members.add(uid).catch(() => {});
+    setDot(thread, t.claimedBy ? 'work' : 'open');
+    const web = t.alt?.length ? webUrl(`/transkript/${thread.id}`) : null, ping = t.claimedBy ? null : teamPing(pingKeysFor(t.type));
+    await thread.send(card({
+      sections: [`### ${em('ticket')} Ticket #${t.num} ist wieder offen\nGeöffnet von <@${member.id}>.${grund ? `\n**Grund:** ${escapeMarkdown(grund)}` : ''}\n` +
+        (t.claimedBy ? `<@${t.claimedBy}> kümmert sich weiter darum.` : 'Jemand aus dem Team meldet sich hier so schnell wie möglich.') +
+        (t.alt?.length ? '\n-# Der frühere Verlauf ist gesichert und steht im Transkript und im Team-Panel.' : '')],
+      rows: [new ActionRowBuilder().addComponents(...(web ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Früherer Verlauf').setURL(web)] : []),
+        ...(t.claimedBy ? [] : [button('ticket:claim', 'Übernehmen', 'support')]), button('ticket:close', 'Ticket schließen', 'schloss', ButtonStyle.Danger))],
+      mentions: { users: [t.claimedBy, owner?.id].filter((x) => x && x !== member.id) },
+    }));
+    if (ping?.ids.length) await thread.send({ content: `${ping.text} · Ticket wieder offen`, allowedMentions: { roles: ping.ids } }).catch(console.error);
+    log(guild, card({ sections: [`### ${em('ticket')} Ticket #${t.num} wieder geöffnet\nvon <@${member.id}> · <#${thread.id}>${grund ? `\n**Grund:** ${escapeMarkdown(grund)}` : ''}`] }));
+    if (owner && owner.id !== member.id) owner.send(card({
+      sections: [`### ${em('ticket')} Dein Ticket #${t.num} ist wieder offen\n**${member.displayName}** hat es wieder geöffnet.${grund ? `\n**Grund:** ${escapeMarkdown(grund)}` : ''}`],
+      rows: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Zum Ticket').setURL(thread.url))],
+    })).catch(() => {}); // DMs geschlossen
+    return [null, thread];
+  } finally { reopening.delete(id); }
+}
+/** Ticket läuft in einem neuen Thread weiter: Eintrag umziehen, alte Links und verknüpfte Bewerbungen mitnehmen. */
+function moveTicket(from, to) {
+  const t = state.tickets[from];
+  delete state.tickets[from];
+  state.tickets[to] = Object.assign(t, { alt: [...(t.alt ?? []), from] });
+  state.ticketAlias ??= {};
+  for (const old of t.alt) state.ticketAlias[old] = to;
+  for (const a of [...Object.values(state.applications ?? {}), ...Object.values(state.applicationDocs ?? {})]) if (a.thread === from) a.thread = to;
+}
+/** Auswahl für /reopen: das Team sieht alle geschlossenen Tickets, alle anderen nur eigene. */
+export async function reopenAutocomplete(i) {
+  const q = String(i.options.getFocused()).toLowerCase().replace(/^#/, '');
+  const list = Object.entries(state.tickets).filter(([, t]) => mayReopen(t, i.member) && `${t.num} ${t.subject ?? ''} ${t.userName ?? ''} ${t.userTag ?? ''}`.toLowerCase().includes(q))
+    .sort(([, a], [, b]) => b.closedAt - a.closedAt).slice(0, 25)
+    .map(([id, t]) => ({ name: `#${t.num} · ${t.userName ?? 'Unbekannt'} · ${t.subject ?? ''} (${new Date(t.closedAt).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })})`.slice(0, 100), value: id }));
+  return i.respond(list);
+}
+/** /reopen [ticket] [grund]: ohne Angabe das Ticket, in dem man gerade ist, sonst das eigene zuletzt geschlossene. */
+export async function reopenCommand(i) {
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const want = i.options.getString('ticket')?.trim(), num = want?.match(/^#?(\d{1,7})$/)?.[1]?.padStart(4, '0');
+  const mine = () => Object.entries(state.tickets).filter(([, t]) => t.user === i.user.id && mayReopen(t, i.member)).sort(([, a], [, b]) => b.closedAt - a.closedAt)[0]?.[0];
+  const id = num ? Object.keys(state.tickets).find((k) => state.tickets[k].num === num) : want ?? (state.tickets[i.channelId] ? i.channelId : mine());
+  if (!id) return i.editReply(`${em('info')} ${num ? `Ticket #${num} gibt es nicht.` : 'Du hast kein geschlossenes Ticket. Wähl bei ticket: aus, welches du meinst.'}`);
+  const [err, thread] = await reopen(i.client, id, i.member, i.options.getString('grund')?.trim() || null);
+  return i.editReply(err ? `${em('info')} ${err}` : `${em('erfolg')} Ticket #${state.tickets[thread.id].num} ist wieder offen: <#${thread.id}>`);
+}
+/** Knopf „Wieder öffnen“ in der DM und im Ticket-Log. In der DM gibt es kein Mitglied, darum wird es geholt. */
+export async function reopenButton(i, id, guild) {
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const member = i.member ?? await guild?.members.fetch(i.user.id).catch(() => null);
+  if (!member) return i.editReply('Du bist nicht mehr auf dem Ayvo-Server.');
+  const [err, thread] = await reopen(i.client, id, member);
+  return i.editReply(err ? `${em('info')} ${err}` : `${em('erfolg')} Ticket #${state.tickets[thread.id].num} ist wieder offen: ${thread.url}`);
 }
 
 /** Antwort aus dem Team-Panel: der Bot schreibt im Namen des Teammitglieds in den Thread. */
@@ -533,13 +664,13 @@ export function waitText(active) {
     (typical ? ` Eine erste Antwort kommt meist nach etwa ${mins(typical)}.` : '') + (active ? '' : ' Gerade ist niemand aktiv, es kann etwas länger dauern.');
 }
 
-// ---------- /close [grund] und /close-request [grund] im Ticket-Thread ----------
+// ---------- /close [grund] [fragen] im Ticket-Thread ----------
 export async function closeCommand(i) {
   const t = state.tickets[i.channelId];
   if (!t) return i.reply(ephemeral(`${em('info')} Diesen Befehl kannst du nur in einem Ticket-Thread nutzen.`));
   if (t.closedAt) return i.reply(ephemeral(`${em('info')} Dieses Ticket ist bereits geschlossen.`));
   const reason = i.options.getString('grund')?.trim() || null;
-  if (i.commandName === 'close') {
+  if (!i.options.getBoolean('fragen')) {
     if (i.user.id !== t.user && !runs(i.member, t)) return i.reply(ephemeral(`${em('schloss')} Nur der Ersteller oder das Support-Team kann das Ticket schließen.`));
     await i.reply(ephemeral(`${em('schloss')} Ticket wird geschlossen.`)); // vorher antworten: danach ist der Thread archiviert
     return close(i.client, i.channelId, i.member, reason);
@@ -564,7 +695,7 @@ Ist dein Anliegen erledigt?`],
   });
 }
 
-/** Team-Panel: dieselbe Frage wie /close-request in den Ticket-Thread schicken. */
+/** Team-Panel: dieselbe Frage wie /close fragen:True in den Ticket-Thread schicken. */
 export async function closeRequest(client, id, member) {
   const t = state.tickets[id];
   if (!t || t.closedAt) return 'Dieses Ticket ist bereits geschlossen.';
@@ -574,7 +705,7 @@ export async function closeRequest(client, id, member) {
   return null;
 }
 
-/** "Nein, offen lassen" unter /close-request. */
+/** "Nein, offen lassen" unter dieser Frage. */
 export async function keepTicket(i) {
   const t = state.tickets[i.channelId];
   if (t && i.user.id !== t.user && !isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Das entscheidet die Person, die das Ticket eröffnet hat.`));
@@ -611,15 +742,22 @@ const TICKET_COMMANDS = {
   claim: [claim, 'Du hast das Ticket übernommen.'],
   unclaim: [unclaim, 'Das Ticket ist wieder frei.'],
   call: [callRole, 'Gerufen. Die Personen sind jetzt im Ticket.'],
-  zuweisen: [assign, 'Zugewiesen.'],
+  assign: [assign, 'Zugewiesen.'],
   add: [addUser, 'Hinzugefügt.'],
 };
+const inTeam = (m) => m.roles.cache.has(state.roles.team) || isStaff(m);
 export async function ticketCommand(i) {
+  if (i.commandName === 'call' && !state.tickets[i.channelId]) { // überall sonst: im Kanal oder per DM rufen
+    if (!inTeam(i.member)) return i.reply(ephemeral(`${em('info')} Rufen kann nur das Team. Du brauchst Hilfe? Öffne ein Ticket in <#${state.channels.support}>.`));
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const [err, info] = await callHere(i.channel, i.member, i.options.getString('rolle'), i.options.getString('grund')?.trim() || null);
+    return i.editReply(err ? `${em('info')} ${err}` : `${em('erfolg')} ${info}`);
+  }
   if (!state.tickets[i.channelId]) return i.reply(ephemeral(`${em('info')} Diesen Befehl kannst du nur in einem Ticket-Thread nutzen.`));
   if (!isStaff(i.member)) return i.reply(ephemeral(`${em('schloss')} Das kann nur das Support-Team.`));
   const [fn, done] = TICKET_COMMANDS[i.commandName];
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const err = await fn(i.client, i.channelId, i.member, i.options.getString('rolle') ?? i.options.getUser('user')?.id);
+  const err = await fn(i.client, i.channelId, i.member, i.options.getString('rolle') ?? i.options.getUser('person')?.id, i.options.getString('grund')?.trim() || null);
   return i.editReply(err ? `${em('info')} ${err}` : `${em('erfolg')} ${done}`);
 }
 

@@ -55,7 +55,7 @@ export async function levelCommand(i) {
       footer: 'XP gibt es fürs Schreiben, höchstens einmal pro Minute. /level zeigt deinen Stand.',
     }));
   }
-  const user = i.options.getUser('user') ?? i.user;
+  const user = i.options.getUser('person') ?? i.user;
   if (user.bot) return i.reply({ content: 'Bots sammeln keine XP.', flags: MessageFlags.Ephemeral });
   const xp = state.levels[user.id]?.xp ?? 0;
   const { level, into, next } = levelOf(xp);

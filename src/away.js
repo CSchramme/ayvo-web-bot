@@ -1,5 +1,5 @@
 // Abwesenheit im Team: /abwesend bis:… [ab:…] [grund:…] und /wieder-da, im Team-Panel auch für andere (Founder, Discord Manager, Admins).
-// Wer abwesend ist, bekommt keine neuen Tickets zugeteilt, taucht nicht bei /zuweisen, im Panel oder beim Sprach-Support als aktiv auf.
+// Wer abwesend ist, bekommt keine neuen Tickets zugeteilt, taucht nicht bei /assign, im Panel oder beim Sprach-Support als aktiv auf.
 import { teamRolesOf } from './team.js';
 import { card, em, ephemeral, save, state } from './ui.js';
 import { parseMeeting } from './extras.js';
@@ -78,5 +78,5 @@ export async function awayCommand(i) {
   const open = openTickets(i.user.id);
   return i.reply(ephemeral(`${em('erfolg')} Du bist ${whenText(a)} abgemeldet und bekommst in der Zeit keine Tickets zugeteilt. ` +
     'Danach geht es von selbst weiter, früher zurück mit `/wieder-da`.' +
-    (open ? `\n${em('info')} Du hast noch ${open === 1 ? 'ein übernommenes Ticket' : `${open} übernommene Tickets`}. Gib ${open === 1 ? 'es' : 'sie'} mit \`/unclaim\` frei oder mit \`/zuweisen\` an jemanden weiter.` : '')));
+    (open ? `\n${em('info')} Du hast noch ${open === 1 ? 'ein übernommenes Ticket' : `${open} übernommene Tickets`}. Gib ${open === 1 ? 'es' : 'sie'} mit \`/unclaim\` frei oder mit \`/assign\` an jemanden weiter.` : '')));
 }

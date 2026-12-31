@@ -1,5 +1,5 @@
 'use strict';
-// Ayvo Gesetz: Übersicht, Gesetzbuch, Strafen, Formulare, Anträge und Archiv. Inhalte von Nutzern werden nur als Text gesetzt, nie als HTML.
+// Ayvo Gesetz: Übersicht, Gesetzbuch, Strafen, Formulare, Anträge und Archiv. Wahlen stehen in wahlen.js, Fälle und Strafen aussprechen in faelle.js. Inhalte von Nutzern werden nur als Text gesetzt, nie als HTML.
 
 // Linien-Icons (basieren auf Lucide, ISC-Lizenz). Feste Werte, keine Nutzerdaten.
 const ICONS = {
@@ -17,6 +17,14 @@ const ICONS = {
   weiter: '<path d="m9 18 6-6-6-6"/>',
   zu: '<path d="M18 6 6 18M6 6l12 12"/>',
   pdf: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+  hoch: '<path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  urne: '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M2.5 12h19M8.5 12V4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v8M10.7 7.3l1 1 1.8-2"/>',
+  schloss: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  haken: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  kreuz: '<path d="M18 6 6 18M6 6l12 12"/>',
+  zurueck: '<path d="m15 18-6-6 6-6"/>',
+  funke: '<path d="M12 3l1.9 5.6a2.5 2.5 0 0 0 1.5 1.5L21 12l-5.6 1.9a2.5 2.5 0 0 0-1.5 1.5L12 21l-1.9-5.6a2.5 2.5 0 0 0-1.5-1.5L3 12l5.6-1.9a2.5 2.5 0 0 0 1.5-1.5z"/>',
+  auge: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
 };
 const $ = (s) => document.querySelector(s);
 function icon(name) {
@@ -168,6 +176,10 @@ function leiter(titel, stand, max, marken, text) {
 }
 const eintrag = (w, art) => h('li', {}, h('div', {}, h('strong', {}, w.paragraf ? h('a', { href: `/gesetzbuch#p-${w.paragraf.match(/\d+/)[0]}` }, w.paragraf) : 'Ohne Paragraph'), h('p', {}, w.grund)),
   h('small', {}, `${art}, ${tag(w.at)}${w.von ? ` von ${w.von}` : ''}`), w.bis ? h('span', { class: 'gb-chip', 'data-s': w.aktiv ? 'offen' : null }, w.aktiv ? `gilt bis ${tag(w.bis)}` : 'abgelaufen') : h('span', { class: 'gb-chip', 'data-s': 'abgelehnt' }, 'Team'));
+/** Timeout, Kick und Bann. p: Person im Register, dann mit Knopf zum Aufheben. */
+const massnahme = (x, p) => h('li', {}, h('div', {}, h('strong', {}, h('a', { href: `/gesetzbuch#p-${x.paragraf.match(/\d+/)[0]}` }, x.paragraf)), h('p', {}, x.grund), x.beweis ? h('p', { class: 'muted' }, x.beweis) : null),
+  h('small', {}, `${x.art}, Akte ${x.akte}, ${tag(x.at)}${x.von ? ` von ${x.von}` : ''}${x.aufgehoben ? `. Aufgehoben: ${x.aufgehoben.grund}` : ''}`), h('span', { class: 'gb-chip', 'data-s': x.aktiv ? 'abgelehnt' : null }, x.aufgehoben ? 'aufgehoben' : x.schluessel === 'timeout' ? (x.aktiv ? `bis ${wzeit(x.bis)}` : 'abgelaufen') : x.art),
+  p && x.aktiv && akte.strafen ? h('button', { class: 'wa-klein', type: 'button', onclick: () => aufheben(p, x) }, `${x.art} aufheben`) : null);
 function maleStrafen() {
   const aktiv = akte.server.filter((w) => w.aktiv).length, max = akte.stufen.at(-1).ab, naechste = akte.stufen.find((s) => s.ab > aktiv);
   $('#st-text').textContent = me.team ? `Was bei einem Verstoß passieren kann und wo du selbst stehst. Eine Verwarnung auf dem Server gilt ${akte.tage} Tage.` : `Was bei einem Verstoß gegen die Regeln passieren kann und wo du selbst stehst. Eine Verwarnung gilt ${akte.tage} Tage.`;
@@ -175,8 +187,8 @@ function maleStrafen() {
     leiter('Auf dem Server', aktiv, max, Object.fromEntries(akte.stufen.map((s) => [s.ab, s.dauer])), `gültige ${aktiv === 1 ? 'Verwarnung' : 'Verwarnungen'}. ${naechste ? `Ab ${naechste.ab} folgt ein Timeout von ${naechste.dauer.replace('Tage', 'Tagen').replace(' ', '\u00a0')}.` : 'Jede weitere bedeutet wieder den längsten Timeout.'}`),
     akte.maxTeam ? leiter('Im Team', akte.team.length, akte.maxTeam, { 1: 'Ermahnung', 2: 'letzte Warnung', [akte.maxTeam]: 'Ausschluss' }, `von ${akte.maxTeam} Team-Verwarnungen. Sie verfallen nicht.`) : null].filter(Boolean));
   const meine = [...akte.server.map((w) => [w, 'Server']), ...akte.team.map((w) => [w, 'Team-Verwarnung'])].sort((a, b) => b[0].at - a[0].at);
-  $('#mein-stand .gb-eintraege').replaceChildren(...meine.map(([w, art]) => eintrag(w, art)));
-  if (meine.length) $('#mein-stand .gb-eintraege').append(h('li', { class: 'hinweis' }, h('p', {}, 'Du hältst eine Verwarnung für falsch? ', h('a', { href: '/api/formulare/1/pdf', download: true }, 'Formular für den Einspruch laden'))));
+  $('#mein-stand .gb-eintraege').replaceChildren(...[...akte.massnahmen.map((x) => [x, massnahme(x)]), ...meine.map(([w, art]) => [w, eintrag(w, art)])].sort((a, b) => b[0].at - a[0].at).map(([, el]) => el));
+  if (meine.length || akte.massnahmen.length) $('#mein-stand .gb-eintraege').append(h('li', { class: 'hinweis' }, h('p', {}, 'Du hältst eine Strafe für falsch? ', h('a', { href: '/api/formulare/1/pdf', download: true }, 'Formular für den Einspruch laden'), ' und ', h('a', { href: '/einreichen' }, 'hier einreichen'))));
   $('#alle-regeln .gb-abs').textContent = 'Möglich sind Verwarnung, Timeout, Entfernung vom Server oder Bann, je nach Schwere. Das gilt für Mitglieder und Team gleich.';
   $('#alle-regeln .gb-katalog').replaceChildren(...regeln.filter((p) => p.alle).map((p) => h('li', {}, h('a', { href: `/gesetzbuch#p-${p.nr}` }, h('span', { class: 'nr' }, `§ ${p.nr}`), h('span', {}, h('strong', {}, p.titel), h('small', {}, p.absaetze[0].text)), icon('weiter')))));
   if (me.team) {
@@ -185,8 +197,8 @@ function maleStrafen() {
     $('#st-stufen').replaceChildren(...namen.map(([name, text], i) => h('div', {}, h('dt', { class: 'gb-stufe', style: { '--s': `var(--skala-${i + 1})` }, 'aria-label': `Stufe ${ROEM[i + 1]}` }, ROEM[i + 1]), h('dd', {}, h('b', {}, name), text))));
     maleStrafkatalog();
   }
-  $('#register').hidden = !akte.register;
-  $('#register .gb-abs').textContent = akte.leitung ? 'Alle Verwarnungen vom Server und aus dem Team. Dieses Register sehen nur Moderation und Leitung.' : 'Alle Verwarnungen vom Server. Dieses Register sehen nur Moderation und Leitung.';
+  $('#register').hidden = !akte.register; $('#st-neu').hidden = !akte.strafen;
+  $('#register .gb-abs').textContent = akte.leitung ? 'Alle Strafen vom Server und Verwarnungen aus dem Team. Dieses Register sehen nur Moderation und Leitung.' : 'Alle Strafen vom Server. Dieses Register sehen nur Moderation und Leitung.';
 }
 function maleStrafkatalog() {
   const w = worte($('#st-suche').value), hart = $('#st-folge').value === 'hart', namen = me.gesetz.stufen.map(([n]) => n);
@@ -200,9 +212,9 @@ let register = null;
 async function ladeRegister() { register = (await api('strafen/register')).personen; maleRegister(); }
 function maleRegister() {
   const w = worte($('#r-suche').value.replace(/^@/, '')), list = register.filter((p) => sucht(`${p.name} ${p.tag} ${p.id}`, w));
-  $('#r-liste').replaceChildren(...list.slice(0, 50).map((p) => h('details', { class: 'gb-gruppe gb-akte' }, h('summary', {}, bild(p), h('span', { class: 'wer' }, h('strong', {}, p.name), h('small', {}, `${zahl(p.server.length, 'Verwarnung', 'Verwarnungen')} auf dem Server, ${p.aktiv} gültig${p.team.length ? `, ${p.team.length} im Team` : ''}`)), p.raus ? h('span', { class: 'gb-chip', 'data-s': 'abgelehnt' }, 'ausgeschlossen') : null),
-    h('ul', { class: 'gb-eintraege' }, [...p.team.map((x) => [x, 'Team-Verwarnung']), ...p.server.map((x) => [x, 'Server'])].sort((a, b) => b[0].at - a[0].at).map(([x, art]) => eintrag(x, art))))));
-  if (!list.length) $('#r-liste').append(h('p', { class: 'gb-leer' }, register.length ? 'Diese Person hat keine Einträge.' : 'Niemand hat eine Verwarnung.'));
+  $('#r-liste').replaceChildren(...list.slice(0, 50).map((p) => h('details', { class: 'gb-gruppe gb-akte' }, h('summary', {}, bild(p), h('span', { class: 'wer' }, h('strong', {}, p.name), h('small', {}, `${zahl(p.server.length, 'Verwarnung', 'Verwarnungen')} auf dem Server, ${p.aktiv} gültig${p.team.length ? `, ${p.team.length} im Team` : ''}${p.massnahmen.length ? `, ${zahl(p.massnahmen.length, 'weitere Strafe', 'weitere Strafen')}` : ''}`)), p.raus ? h('span', { class: 'gb-chip', 'data-s': 'abgelehnt' }, 'ausgeschlossen') : null),
+    h('ul', { class: 'gb-eintraege' }, [...p.massnahmen.map((x) => [x, massnahme(x, p)]), ...p.team.map((x) => [x, eintrag(x, 'Team-Verwarnung')]), ...p.server.map((x) => [x, eintrag(x, 'Server')])].sort((a, b) => b[0].at - a[0].at).map(([, el]) => el)))));
+  if (!list.length) $('#r-liste').append(h('p', { class: 'gb-leer' }, register.length ? 'Diese Person hat keine Einträge.' : 'Niemand hat eine Strafe.'));
   else if (list.length > 50) $('#r-liste').append(h('p', { class: 'gb-leer' }, `${list.length - 50} weitere Personen. Such nach dem Namen, um sie zu sehen.`));
 }
 
@@ -215,7 +227,8 @@ function maleStart() {
   const formulare = me.vordrucke.length + me.katalog.reduce((n, g) => n + g.antraege.length, 0);
   $('#wege').replaceChildren(...[['/gesetzbuch', 'buch', 'blue', 'Gesetzbuch', me.team ? `Alle ${me.gesetz.anzahl} Paragraphen, Fassung vom ${me.gesetz.fassung}` : `Die ${me.gesetz.anzahl} Paragraphen für alle auf dem Server`],
     ['/strafen', 'waage', 'orange', 'Strafen', 'Was bei einem Verstoß passiert und wo du stehst'], ['/formulare', 'formular', 'green', 'Formulare', me.team ? `${formulare} Formulare, online oder als PDF` : `${formulare} Formulare als PDF, zum Beispiel für einen Einspruch`],
-    ...(me.team ? [['/antraege', 'stift', 'violet', 'Anträge', 'Stand deiner Anträge und Entscheidungen'], ['/antragsarchiv', 'archiv', 'yellow', 'Archiv', 'Frühere Anträge nach Person oder Aktenzeichen']] : [])]
+    ['/einreichen', 'hoch', 'pink', 'Einreichen', 'Ausgefülltes Formular hochladen, zum Beispiel einen Einspruch'], ['/wahlen', 'urne', 'violet', 'Wahlen', 'Dich aufstellen lassen, geheim abstimmen, Ergebnisse ansehen'],
+    ...(me.team ? [['/antraege', 'stift', 'blue', 'Anträge', 'Stand deiner Anträge und Entscheidungen'], ['/antragsarchiv', 'archiv', 'yellow', 'Archiv', 'Frühere Anträge nach Person oder Aktenzeichen']] : [])]
     .map(([url, i, farbe, name, text]) => h('li', {}, h('a', { class: 'gb-zeile gb-weg', href: url }, h('span', { class: 'kachel', style: { '--k': `var(--${farbe})` } }, icon(i)), h('span', {}, h('strong', {}, name), h('small', {}, text)), icon('weiter')))));
 }
 function sucheAlles() {
@@ -305,13 +318,13 @@ function zeigeAntrag(a) {
     h('div', { class: 'gb-knoepfe' }, chip(a)),
     h('dl', { class: 'gb-daten' }, reihe('Antrag von', `${a.name} (@${a.tag})`), reihe('Rolle', a.rolle), reihe('Eingereicht', langerTag(a.at)), reihe('Gegenstand', a.gegenstand), reihe('Begründung', a.grund), reihe('Gewünscht bis', a.wunschBis ? langerTag(a.wunschBis) : 'unbefristet'),
       reihe('Entschieden', a.vonName ? `${a.vonName}, ${langerTag(a.vonAt)}` : null), reihe('Gültig bis', ['genehmigt', 'abgelaufen'].includes(a.status) ? (a.bis ? langerTag(a.bis) : 'unbefristet') : null), reihe('Bescheid', a.bescheid)),
-    h('div', { class: 'gb-knoepfe' }, h('a', { class: 'btn', href: `/api/antraege/${a.nr}/pdf`, download: true }, icon('pdf'), 'PDF herunterladen')),
+    h('div', { class: 'gb-knoepfe' }, h('a', { class: 'btn', href: `/api/antraege/${a.nr}/pdf`, download: true }, icon('pdf'), 'PDF herunterladen'), a.original ? h('a', { class: 'btn', href: `/api/antraege/${a.nr}/original`, target: '_blank', rel: 'noopener' }, icon('auge'), 'Original ansehen') : null),
     a.darf.entscheiden ? entscheid('Entscheidung', [h('button', { class: 'btn btn-primary', type: 'submit', value: 'genehmigt' }, 'Genehmigen'), h('button', { class: 'btn btn-danger', type: 'submit', value: 'abgelehnt' }, 'Ablehnen')], true) : null,
     a.darf.widerrufen ? entscheid('Genehmigung widerrufen', [h('button', { class: 'btn btn-danger', type: 'submit', value: 'widerrufen' }, 'Widerrufen')], false) : null, zurueck);
 }
 
 // ---------- Ansichten ----------
-const VIEWS = { start: ['/recht', 'Übersicht', 'heim', 'Start'], gesetz: ['/gesetzbuch', 'Gesetzbuch', 'buch', 'Gesetz'], strafen: ['/strafen', 'Strafen', 'waage'], formulare: ['/formulare', 'Formulare', 'formular'], antraege: ['/antraege', 'Anträge', 'stift'], archiv: ['/antragsarchiv', 'Archiv', 'archiv'] };
+const VIEWS = { start: ['/recht', 'Übersicht', 'heim', 'Start'], gesetz: ['/gesetzbuch', 'Gesetzbuch', 'buch', 'Gesetz'], strafen: ['/strafen', 'Strafen', 'waage'], formulare: ['/formulare', 'Formulare', 'formular'], einreichen: ['/einreichen', 'Einreichen', 'hoch'], wahlen: ['/wahlen', 'Wahlen', 'urne'], antraege: ['/antraege', 'Anträge', 'stift'], archiv: ['/antragsarchiv', 'Archiv', 'archiv'] };
 const NUR_TEAM = ['antraege', 'archiv'];
 const jetzt = () => { const k = Object.keys(VIEWS).find((x) => VIEWS[x][0] === location.pathname) ?? 'start'; return !me.team && NUR_TEAM.includes(k) ? 'start' : k; };
 async function ladeStrafen() { akte = await api('strafen'); maleStrafen(); }
@@ -320,20 +333,22 @@ async function zeige(neu) {
   const view = jetzt();
   fehler();
   for (const k of Object.keys(VIEWS)) $(`#v-${k}`).hidden = k !== view;
-  for (const a of document.querySelectorAll('.side-nav [data-view], #unten [data-view]')) a.dataset.view === view || (view === 'archiv' && a.dataset.view === 'antraege' && a.closest('#unten')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  for (const a of document.querySelectorAll('.side-nav [data-view], #unten [data-view]')) a.dataset.view === view || (['antraege', 'archiv', 'einreichen'].includes(view) && a.dataset.view === 'formulare' && a.closest('#unten')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.title = view === 'start' ? 'Ayvo Gesetz' : `${VIEWS[view][1]}, Ayvo Gesetz`; const kopf = $('.bar-area'); if (kopf) kopf.textContent = VIEWS[view][1];
   if (neu) { scrollTo(0, 0); $('#inhalt').focus({ preventScroll: true }); }
   if (view === 'gesetz') { ziel(); folge(); return; }
   if (view === 'formulare') return;
   try {
+    if (view === 'wahlen') { await ladeWahlen(); return; }
+    if (view === 'einreichen') { await ladeFaelle(); const f = new URLSearchParams(location.search).get('nr'); if (/^\d+$/.test(f ?? '')) { history.replaceState(null, '', location.pathname); oeffneFall(f); } return; }
     if (view === 'strafen') { await ladeStrafen(); if (akte.register) await ladeRegister(); return; }
     await Promise.all([me.team ? lade() : null, view === 'start' ? ladeStrafen() : null]);
     if (view === 'start') { maleStart(); return; }
   } catch (e) { fehler(e.message); return; }
   const nr = new URLSearchParams(location.search).get('nr');
-  if (view === 'archiv' && /^\d+$/.test(nr ?? '')) { history.replaceState(null, '', location.pathname); oeffne(nr); }
+  if (['archiv', 'antraege'].includes(view) && /^\d+$/.test(nr ?? '')) { history.replaceState(null, '', location.pathname); oeffne(nr); }
 }
-function gehe(url) { const weg = new URL(url, location.href).pathname !== location.pathname; history.pushState(null, '', url); if ($('#blatt').open) $('#blatt').close(); zeige(weg); }
+function gehe(url) { const neu = new URL(url, location.href), weg = neu.pathname !== location.pathname || neu.search !== location.search; history.pushState(null, '', url); if ($('#blatt').open) $('#blatt').close(); zeige(weg); }
 
 (async () => {
   document.querySelectorAll('[data-icon]').forEach((el) => el.replaceWith(icon(el.dataset.icon)));
@@ -353,12 +368,12 @@ function gehe(url) { const weg = new URL(url, location.href).pathname !== locati
   $('#ansicht').addEventListener('click', () => $('.bar-foot .theme-btn').click());
   $('#t-gesetz').textContent = me.gesetz.name;
   regeln = me.gesetz.buecher.flatMap((b, i) => b.abschnitte.flatMap((s) => s.paragrafen.map((p) => ({ ...p, alle: (me.team ? i === 1 : true) && ![me.gesetz.folgen, me.gesetz.folgen - 1].includes(p.nr) }))));
-  $('#f-text').textContent = me.team ? 'Tipp auf einen Antrag und füll ihn online aus, dann bekommt er sofort ein Aktenzeichen. Jedes Formular gibt es auch leer als PDF.' : 'Lade das passende Formular, füll es am PC oder Handy aus und reich es über ein Ticket in #support ein.';
+  $('#f-text').textContent = me.team ? 'Tipp auf einen Antrag und füll ihn online aus, dann bekommt er sofort ein Aktenzeichen. Jedes Formular gibt es auch leer als PDF, ausgefüllt lädst du es unter Einreichen hoch.' : 'Lade das passende Formular, füll es am PC oder Handy aus und lade es unter Einreichen wieder hoch.';
   gibts = new Set(me.gesetz.buecher.flatMap((b) => b.abschnitte.flatMap((s) => s.paragrafen.map((p) => p.nr))));
   $('#fassung').textContent = !me.team ? `${me.gesetz.kurz}, Fassung vom ${me.gesetz.fassung}. Diese ${me.gesetz.anzahl} Paragraphen gelten für alle auf dem Server, auch fürs Team.` : `${me.gesetz.kurz}, Fassung vom ${me.gesetz.fassung}. ${me.gesetz.anzahl} Paragraphen in ${me.gesetz.buecher.length} Büchern, gültig für alle im Team.`;
   $('#a-status').append(h('option', { value: '' }, 'Jeder Status'), ...Object.entries(me.status).map(([k, v]) => h('option', { value: k }, v)));
   if (!me.team) document.querySelectorAll('[data-team]').forEach((x) => x.remove());
-  $('#unten').append(...Object.entries(VIEWS).filter(([k]) => k !== 'archiv' && (me.team || !NUR_TEAM.includes(k))).map(([k, [url, name, i, kurz]]) => h('button', { type: 'button', 'data-view': k, onclick: () => gehe(url) }, icon(i), h('span', {}, kurz ?? name))));
+  $('#unten').append(...Object.entries(VIEWS).filter(([k]) => !['archiv', 'antraege', 'einreichen'].includes(k)).map(([k, [url, name, i, kurz]]) => h('button', { type: 'button', 'data-view': k, onclick: () => gehe(url) }, icon(i), h('span', {}, kurz ?? name))));
   maleGesetz(); maleInhalt(); maleKatalog();
   let warte = 0;
   $('#g-suche').addEventListener('input', (e) => { clearTimeout(warte); warte = setTimeout(() => maleGesetz(e.target.value), 120); });
@@ -368,6 +383,12 @@ function gehe(url) { const weg = new URL(url, location.href).pathname !== locati
   $('#r-suche').addEventListener('input', maleRegister);
   $('#a-suche').addEventListener('input', () => { person = null; zeigeAb = 0; maleArchiv(); });
   $('#a-status').addEventListener('change', () => { zeigeAb = 0; maleArchiv(); });
+  $('#e-form').append(...me.vordrucke.map((v) => h('option', { value: v.nr }, `${v.nr} ${v.titel}`)));
+  $('#e-input').addEventListener('change', (e) => nimm(e.target.files[0]));
+  $('#e-formular').addEventListener('submit', (e) => { e.preventDefault(); reiche(); });
+  for (const [t, an] of [['dragover', true], ['dragleave', false], ['drop', false]]) $('#e-wahl').addEventListener(t, (e) => { e.preventDefault(); $('#e-wahl').classList.toggle('drueber', an); if (t === 'drop') nimm(e.dataTransfer.files[0]); });
+  $('#w-neu').addEventListener('click', schreibeAus);
+  $('#st-neu button').addEventListener('click', () => strafeBlatt());
   $('#blatt').addEventListener('click', (e) => { if (e.target === e.currentTarget && !e.currentTarget.querySelector('textarea')) e.currentTarget.close(); }); // mit Formular nicht aus Versehen schließen
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="/"]');

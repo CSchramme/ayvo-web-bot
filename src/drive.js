@@ -91,9 +91,9 @@ async function chunkUpload(req, me, base, name, folder, len, total) {
 
 /** Body roh nach data/drive/<id> schreiben, über .part: ein Abbruch hinterlässt keine halbe Datei. false = abgebrochen.
  *  part: an <id>.part anhängen und dort lassen (Upload in Stücken), sonst am Ende umbenennen. */
-export async function storeBody(req, id, len, part = false) {
-  await mkdir(DIR, { recursive: true });
-  const tmp = new URL(`${id}.part`, DIR);
+export async function storeBody(req, id, len, part = false, dir = DIR) {
+  await mkdir(dir, { recursive: true });
+  const tmp = new URL(`${id}.part`, dir);
   let n = 0;
   const count = new Transform({ transform(chunk, _, cb) { n += chunk.length; cb(n > len ? new Error('größer als angegeben') : null, chunk); } });
   try {
@@ -103,7 +103,7 @@ export async function storeBody(req, id, len, part = false) {
     await rm(tmp, { force: true });
     return false;
   }
-  if (!part) await rename(tmp, new URL(id, DIR));
+  if (!part) await rename(tmp, new URL(id, dir));
   return true;
 }
 

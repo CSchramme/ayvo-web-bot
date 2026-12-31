@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/leiste.css">
   <link rel="stylesheet" href="/gesetz.css">
+  <script src="/wahlen.js" defer></script>
+  <script src="/faelle.js" defer></script>
   <script src="/gesetz.js" defer></script>
 </head>
 <body data-pille="Gesetz">
@@ -23,7 +25,7 @@
       <h1 class="wordmark chrome">AYVO</h1>
       <p class="eyebrow">Ayvo Gesetz</p>
       <p id="login-error" class="alert" role="alert" hidden></p>
-      <p class="lead">Gesetzbuch, Strafen, Formulare und Anträge an einem Ort. Melde dich dafür mit Discord an.</p>
+      <p class="lead">Gesetzbuch, Strafen, Formulare und Wahlen an einem Ort. Melde dich dafür mit Discord an.</p>
       <a class="btn btn-primary btn-lg" href="/auth/login?ziel=gesetz"><span data-icon="login"></span>Mit Discord anmelden</a>
       <p class="fine">Mitglieder sehen die Regeln für alle, das Team sieht alles.<br><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
     </div>
@@ -52,8 +54,13 @@
           <div class="nav-group" data-dot="green">
             <p class="nav-label">Antragsstelle</p>
             <a class="tab" href="/formulare" data-view="formulare"><span data-icon="formular"></span>Formulare</a>
+            <a class="tab" href="/einreichen" data-view="einreichen"><span data-icon="hoch"></span>Einreichen</a>
             <a class="tab" href="/antraege" data-view="antraege" data-team><span data-icon="stift"></span>Anträge</a>
             <a class="tab" href="/antragsarchiv" data-view="archiv" data-team><span data-icon="archiv"></span>Archiv</a>
+          </div>
+          <div class="nav-group" data-dot="violet">
+            <p class="nav-label">Mitbestimmen</p>
+            <a class="tab" href="/wahlen" data-view="wahlen"><span data-icon="urne"></span>Wahlen</a>
           </div>
           <a class="nav-help" href="/panel" data-team><span data-icon="pfeil"></span>Zum Team-Panel</a>
         </nav>
@@ -94,6 +101,7 @@
           <header class="gb-titel">
             <h1 id="t-strafen">Strafen</h1>
             <p id="st-text"></p>
+            <div id="st-neu" class="gb-knoepfe" hidden><button class="btn btn-primary" type="button">Strafe aussprechen</button></div>
           </header>
           <section id="mein-stand" aria-labelledby="t-mein"><h2 id="t-mein">Dein Stand</h2><div class="gb-leitern"></div><ul class="gb-eintraege"></ul></section>
           <section id="alle-regeln" aria-labelledby="t-alle"><h2 id="t-alle">Regeln für alle auf dem Server</h2><p class="gb-abs"></p><ul class="gb-katalog kurz"></ul></section>
@@ -125,6 +133,41 @@
             <label class="gb-suche"><span data-icon="lupe"></span><input id="k-suche" type="search" placeholder="Worum geht es?" aria-label="Formular suchen" autocomplete="off"></label>
           </header>
           <div id="katalog"></div>
+        </section>
+
+        <!-- Einreichen -->
+        <section id="v-einreichen" class="gb-seite" hidden aria-labelledby="t-einreichen">
+          <header class="gb-titel">
+            <h1 id="t-einreichen">Formular einreichen</h1>
+            <p>Lade dein ausgefülltes Formular hoch. Es bekommt eine Fallnummer, das Original bleibt unverändert, und ein Mensch entscheidet.</p>
+          </header>
+          <form id="e-formular" class="fa-hoch">
+            <label id="e-wahl" class="fa-ablage"><input id="e-input" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"><span data-icon="hoch"></span><strong>Datei wählen oder hierher ziehen</strong><small>PDF, JPG oder PNG, höchstens 10 MB</small></label>
+            <div id="e-datei" class="fa-datei" hidden></div>
+            <label class="field"><span>Welches Formular ist es?</span><select id="e-form"><option value="">Automatisch erkennen</option></select></label>
+            <label class="check consent"><input id="e-ki" type="checkbox" checked><span>Ayvo AI darf das Formular vorab lesen und für das Team zusammenfassen. Bei vertraulichen Formularen fragen wir extra.</span></label>
+            <p id="e-alarm" class="alert" role="alert" hidden></p>
+            <progress id="e-balken" max="1" value="0" aria-label="Upload" hidden></progress>
+            <div class="gb-knoepfe"><button id="e-senden" class="btn btn-primary" type="submit" disabled>Einreichen</button><a class="btn" href="/formulare">Leere Formulare</a></div>
+          </form>
+          <div id="f-amt" hidden><h2></h2><ul class="gb-liste"></ul></div>
+          <div id="f-meine" hidden><h2>Deine Fälle</h2><ul class="gb-liste"></ul></div>
+          <div id="f-alt" hidden><h2>Abgeschlossen</h2><ul class="gb-liste"></ul></div>
+        </section>
+
+        <!-- Wahlen -->
+        <section id="v-wahlen" class="gb-seite" hidden aria-labelledby="t-wahlen">
+          <div id="w-liste">
+            <header class="gb-titel">
+              <h1 id="t-wahlen">Wahlen</h1>
+              <p>Wird eine Stelle frei, kannst du dich aufstellen lassen und geheim abstimmen. Das Ergebnis steht hier und auf Discord, sobald ausgezählt ist.</p>
+              <div class="gb-knoepfe"><button id="w-neu" class="btn btn-primary" type="button" hidden>Wahl ausschreiben</button></div>
+            </header>
+            <ul id="w-aktiv" class="wa-karten"></ul>
+            <p id="w-leer" class="gb-leer" hidden></p>
+            <div id="w-alt" hidden><h2>Frühere Wahlen</h2><ul class="gb-liste"></ul></div>
+          </div>
+          <div id="w-detail" hidden></div>
         </section>
 
         <!-- Anträge -->

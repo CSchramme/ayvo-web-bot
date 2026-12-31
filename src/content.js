@@ -2,6 +2,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { APPLY_EVERYONE, APPLY_REQUIREMENTS, ASK_NEXT, CONTACTS, DUTIES, GUILD_ID, LINKS, ROLES, TEAMS, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
 import { minutes } from './automod.js';
+import { dateienUrl } from './devdateien.js';
 import { PARAGRAF } from './teamgesetz.js';
 import { button, card, em, gesetzUrl, state, webUrl } from './ui.js';
 
@@ -38,7 +39,7 @@ export const RULES = [
 export const rulesPanel = () => card({
   header: 'regeln',
   sections: [
-    `## ${em('regeln')} Server-Regeln\nMit dem Beitritt akzeptierst du diese Regeln. Sie gelten in allen Kanälen, Threads und Sprachkanälen.`,
+    `## ${em('regeln')} Server-Regeln\nMit dem Beitritt akzeptierst du diese Regeln. Sie gelten in allen Kanälen, Threads und Sprachkanälen.\n${em('gesetzbuch')} Der volle Wortlaut mit allen Paragraphen steht in ${ch('law')}.`,
     RULES.map(([t, d, k], i) => `**${i + 1}. ${t}** (§ ${PARAGRAF[k]})\n${d}`).join('\n\n'),
     `${em('warnung')} Die Regeln gelten für Mitglieder und Team gleich, die Paragraphen stehen im Ayvo Gesetzbuch${gesetzUrl('/gesetzbuch') ? ` ([nachlesen](${gesetzUrl('/gesetzbuch')}))` : ''}. Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.\n` +
     'AutoMod blockt Beleidigungen, Werbung für andere Server, Massen-Erwähnungen und Spam, jeder Block ist eine Verwarnung. ' +
@@ -146,7 +147,7 @@ export function teamInfoPanel() {
       `### ${em('ticket')} Tickets\n` +
       `- Tickets entstehen in ${ch('support')} als private Threads. Neue Tickets pingen Support und Moderation.\n` +
       '- `/claim` übernimmt ein Ticket, erst dann kannst du darin schreiben. `/unclaim` gibt es wieder frei. Freigeben kann nur, wer es hat, oder das Management.\n' +
-      '- `/call` holt Leitung oder Management ins Ticket, wenn du nicht weiterkommst. In der Auswahl steht, wer wofür da ist (je Rolle höchstens alle 10 Minuten).\n' +
+      '- `/call` holt Leitung oder Management dazu, im Ticket und in jedem anderen Kanal. `/reopen` öffnet ein geschlossenes Ticket wieder. In der Auswahl steht, wer wofür da ist (je Rolle höchstens alle 10 Minuten).\n' +
       `- Alles wird in ${ch('ticketLog')} protokolliert. Developer bekommen vor allem Fehler- und Technik-Tickets.`,
       `### ${em('mikrofon')} Sprach-Support\n` +
       `Wer in ${ch('waitingRoom')} wartet, erscheint mit Ping in ${ch('ticketLog')}. Mit **Annehmen** öffnet der Bot einen privaten Raum für euch beide.`,
@@ -167,7 +168,7 @@ export function teamInfoPanel() {
       `### ${em('verbessert')} Rollen und Posts\n` +
       `- \`/teamupdate formular\` ändert Team-Rollen und verkündet Aufnahme, Rollenwechsel und Abschied mit Grund in ${ch('teamUpdates')}. Leitungen vergeben die Rollen ihres Teams im Team-Panel.\n` +
       '- Die Rolle Ayvo Team kommt automatisch mit jeder Team-Rolle.\n' +
-      `- \`/ankuendigung\` und \`/changelog\` posten im Ayvo-Design in ${ch('news')} und ${ch('changelog')}. Updates schreiben Founder, Discord Manager und Management auch im Team-Panel unter Updates.`,
+      `- \`/ankündigung\` und \`/changelog\` posten im Ayvo-Design in ${ch('news')} und ${ch('changelog')}. Updates schreiben Founder, Discord Manager und Management auch im Team-Panel unter Updates.`,
       `### ${em('schloss')} Vertraulich\n` +
       'Tickets, Bewerbungen und alles aus dem Team-Bereich bleiben im Team. Frag nie nach Passwörtern oder Zugangsdaten und gib keine persönlichen Daten weiter.\n' +
       `Alle Regeln fürs Team stehen in ${ch('teamLaw')}. Rechte und Ausnahmen beantragst du in ${ch('teamRequests')}.`,
@@ -194,15 +195,17 @@ export function teamLinksPanel() {
     ['Wer macht was', webUrl('/befehle'), 'info', 'Zuständigkeiten und alle Bot-Befehle'],
     ['Teamdaten', webUrl('/teamdaten'), 'regeln', 'Deine Angaben fürs Team prüfen'],
     ['Eigene Stimme', webUrl('/stimme'), 'mikrofon', 'Text vorlesen, danach kann Ayvo mit deiner Stimme sprechen'],
-    ['Gesetz', gesetzUrl('/recht'), 'regeln', 'Gesetzbuch, Strafen und Formulare, mit Suche'],
-    ['Antrag stellen', gesetzUrl('/formulare'), 'regeln', 'Rechte, Zugänge und Ausnahmen beantragen, mit Archiv'],
+    ['Gesetz', gesetzUrl('/recht'), 'gesetzbuch', 'Gesetzbuch, Strafen, Fälle und Wahlen, mit Suche'],
+    ['Antrag stellen', gesetzUrl('/formulare'), 'antrag', 'Rechte, Zugänge und Ausnahmen beantragen, mit Archiv'],
+    ['Wahlen', gesetzUrl('/wahlen'), 'wahl', 'Kandidieren, geheim abstimmen und Ergebnisse ansehen'],
+    ['Dev-Dateien', dateienUrl(), 'datei', 'Für die Entwicklung: Dateien bis 2 GB prüfen und teilen'],
     ['Bewerbungsformular', webUrl('/bewerben'), 'link', 'Für Leute, die ins Team wollen'],
   ].filter(([, url]) => url);
   if (!links.length) return null;
   const buttons = links.map(([label, url, emoji]) => linkButton(label, url, emoji));
   return card({
     sections: [`### ${em('link')} Wichtige Links\n${links.map(([label, url, , text]) => `- **[${label}](${url})** · ${text}`).join('\n')}`],
-    rows: [row(...buttons.slice(0, 4)), ...(buttons.length > 4 ? [row(...buttons.slice(4, 8))] : []), ...(buttons.length > 8 ? [row(...buttons.slice(8, 12))] : [])],
+    rows: [0, 5, 10].filter((n) => buttons.length > n).map((n) => row(...buttons.slice(n, n + 5))),
   });
 }
 
@@ -242,6 +245,7 @@ export function linksPanel() {
   const links = [
     { label: 'Ticket eröffnen', url: channel('support'), text: 'Persönliche Hilfe vom Team', emoji: 'support' },
     { label: 'Regeln', url: channel('rules'), text: 'Die Regeln des Servers', emoji: 'regeln' },
+    { label: 'Gesetzbuch', url: channel('law'), text: 'Alle Paragraphen für den Server im Wortlaut', emoji: 'gesetzbuch' },
     ...(apply ? [{ label: 'Bewerben', url: apply, text: 'Werde Teil des Ayvo Teams', emoji: 'community' }] : []),
     ...LINKS.map((l) => ({ emoji: 'link', ...l })),
   ];

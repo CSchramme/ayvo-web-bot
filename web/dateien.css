@@ -1,0 +1,39 @@
+/* Dateien der Entwicklung (web/dateien.html). Nutzt app.css, leiste.css und die Listen, Blätter und Felder aus gesetz.css.
+   Fundstellen stehen als Code auf dunklem Grund, der geschwärzte Wert als oranger Balken: Das ist der Moment, den man nicht übersehen soll. */
+.gb .side-nav button.tab { width: 100%; }
+.ayvo-bar .side-nav .tab[aria-pressed="true"] { background: var(--bar-on); }
+.ayvo-bar .side-nav .tab[aria-pressed="true"] .icon { color: var(--accent); }
+.fa-hoch .field input { width: 100%; height: 50px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--bg); color: var(--text); font-size: 16px; }
+.da-uploads { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.da-uploads:empty { display: none; }
+.da-uploads li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 8px 14px; padding: 12px 14px 16px 18px; border-radius: 18px; background: var(--raise); }
+.da-uploads strong { display: block; font-size: 15.5px; font-weight: 600; overflow-wrap: anywhere; }
+.da-uploads small { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.da-uploads .schlecht small { color: var(--danger); }
+.da-uploads progress { grid-column: 1 / -1; }
+.da-uploads button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--raise-2); cursor: pointer; }
+.da-kopf { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 20px; margin-top: 48px; }
+.gb .da-kopf h2 { margin: 0; }
+.da-kopf p { margin: 4px 0 0; color: var(--muted); font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.da-filter { display: none; gap: 8px; margin-top: 16px; }
+.da-filter button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--surface); font-size: 15px; font-weight: 600; cursor: pointer; }
+.da-filter button[aria-pressed="true"] { background: var(--chrome); color: var(--on-chrome); }
+.gb-suche.da-suche { margin: 16px 0; }
+.gb-chip[data-s="fund"] { background: var(--orange); color: var(--ink); }
+.gb-chip[data-s="prueft"] { background: var(--blue); color: var(--ink); }
+.da-hinweis { display: grid; gap: 6px; padding: 18px 20px; border-radius: 20px; background: var(--raise); font-size: 15.5px; line-height: 1.55; }
+.da-hinweis[data-s="fund"] { background: var(--orange); color: var(--ink); }
+.da-hinweis[data-s="sauber"], .da-hinweis[data-s="frei"] { background: var(--green); color: var(--ink); }
+.da-hinweis strong { font-size: 17px; }
+.da-hinweis p { margin: 0; overflow-wrap: anywhere; }
+.da-stellen { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.da-stellen li { display: grid; gap: 6px; font-size: 15px; }
+.da-stellen strong { font-weight: 650; }
+.da-stellen small { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.da-stellen code { display: block; padding: 12px 14px; border-radius: 12px; background: var(--bg); font: 13.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.da-stellen code b { padding: 1px 4px; border-radius: 4px; background: var(--orange); color: var(--ink); font-weight: 500; }
+.da-stellen li.harmlos { opacity: 0.75; }
+.da-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.gb-blatt .da-link input { font-family: var(--mono); font-size: 16px; }
+@media (max-width: 960px) { .da-filter { display: flex; flex-wrap: wrap; } }
+@media (max-width: 640px) { .da-link { grid-template-columns: minmax(0, 1fr); } }

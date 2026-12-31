@@ -1,5 +1,5 @@
 // Erzeugt alle Grafiken (Emojis, Bot-Banner, Avatar, Panel-Header) aus logo.png + SVG.
-// Aufruf: npm run assets
+// Aufruf: npm run assets, nur die Emojis: node scripts/build-assets.js emojis
 import { Resvg } from '@resvg/resvg-js';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
@@ -71,6 +71,25 @@ const ICONS = {
   temperatur: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z"/>',
   schloss: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   automation: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  // Gesetzbuch, Anträge, Wahlen und Entwicklung
+  gesetzbuch: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><g transform="translate(5.1 3) scale(.6)" stroke-width="2.5"><path d="M16 5a4 3 0 0 0-8 0c0 4 8 3 8 7a4 3 0 0 1-8 0"/><path d="M8 19a4 3 0 0 0 8 0c0-4-8-3-8-7a4 3 0 0 1 8 0"/></g>',
+  gesetz: '<path d="M16 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1zM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1zM7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  paragraf: '<path d="M16 5a4 3 0 0 0-8 0c0 4 8 3 8 7a4 3 0 0 1-8 0"/><path d="M8 19a4 3 0 0 0 8 0c0-4-8-3-8-7a4 3 0 0 1 8 0"/>',
+  urteil: '<path d="M14.5 12.5l-8 8a2.12 2.12 0 1 1-3-3l8-8M16 16l6-6M8 8l6-6M9 7l8 8M21 11l-8-8"/>',
+  polizei: '<path d="M7 18v-6a5 5 0 1 1 10 0v6M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2zM21 12h1M18.5 4.5L18 5M2 12h1M12 2v1M4.93 4.93l.7.7M12 12v6"/>',
+  antrag: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h5"/>',
+  formular: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
+  einspruch: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM12 7v3M12 13h.01"/>',
+  archiv: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
+  frist: '<path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/>',
+  wahl: '<path d="M9 12l2 2 4-4M5 7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v12H5zM22 19H2"/>',
+  kandidat: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M16 11l2 2 4-4"/>',
+  ergebnis: '<path d="M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3"/>',
+  pokal: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0z"/>',
+  datei: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2zM12 10v6M9 13l3-3 3 3"/>',
+  code: '<path d="M16 18l6-6-6-6M8 6l-6 6 6 6M14 4l-4 16"/>',
+  schluessel: '<path d="M15.5 7.5l2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4M21 2l-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+  pruefung: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35M8.5 11l1.8 1.8 3.4-3.6"/>',
 };
 
 const tile = (inner, defs = '') => `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
@@ -94,6 +113,8 @@ for (const [name, paths] of Object.entries(ICONS)) {
   const h = 66, m = mark('m', (128 - (MARK.w * h) / MARK.h) / 2, (128 - h) / 2 + 2, h);
   render(tile(m.use(), m.def), 'emojis/ayvo.png');
 }
+
+if (process.argv[2] === 'emojis') { console.log(`Fertig: ${Object.keys(ICONS).length + 1} Emojis.`); process.exit(); }
 
 // ---------- Avatar / Server-Icon: Bildmarke groß auf Schwarz ----------
 {
@@ -147,8 +168,12 @@ const HEADERS = {
   bewerbung: ['BEWERBUNG', 'Werde Teil des Ayvo Teams'],
   team: ['TEAM', 'Die Menschen hinter Ayvo'],
   links: ['LINKS', 'Alles Wichtige an einem Ort'],
+  gesetzbuch: ['GESETZBUCH', 'Gleiches Recht für alle'],
+  wahlen: ['WAHLEN', 'Frei, gleich und geheim'],
+  entwicklung: ['ENTWICKLUNG', 'Dateien sicher teilen'],
 };
 for (const [file, [title, sub]] of Object.entries(HEADERS)) {
+  if (process.argv[2] && process.argv[2] !== file) continue; // node scripts/build-assets.js wahlen: nur dieses Kopfbild
   const W = 1200, H = 400;
   const wm = mark('wm', 790, -40, 520);
   const lm = mark('lm', 92, 92, 40);
