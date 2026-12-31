@@ -7,6 +7,7 @@ COPY src ./src
 COPY assets ./assets
 COPY web ./web
 COPY vorlagen ./vorlagen
+COPY ayvo-code ./ayvo-code
 COPY README.md ./
 # Paketlisten von Desktop-App und Payment, nur für den Sicherheits-Check (src/secscan.js)
 COPY desktop/package-lock.json ./desktop/

@@ -1,5 +1,5 @@
 // Team-Panel: Webserver im selben Prozess wie der Bot. Login über Discord, Zugang nur für Team-Rollen.
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
@@ -30,6 +30,7 @@ import { askSetup, forgot, kontoApi, login, loginCode, mustChangeFor, provisionA
 import { asStream, authorize, completeFor, generateImage, hubAdmin, modelList, record, touch } from './aihub.js';
 import { speak, speechAdmin, speechInfo } from './speech.js';
 import { MAX_AUFNAHME, stimmeApi } from './stimmen.js';
+import { codePaket } from './codepaket.js';
 import { attachMeet, createMeeting, endMeeting, meetEnabled, meetUrl, roomInfo, setTeamCheck } from './meet.js';
 export { ticketScope };
 import { COMMANDS, HELP } from './commands.js';
@@ -610,6 +611,11 @@ export async function handle(req, res, client, guild) {
     try {
       if (req.method === 'GET' && path === '/') return send(res, 200, { name: 'Ayvo KI-Hub', chat: '/v1/chat/completions', images: '/v1/images/generations', speech: '/v1/speech', models: '/v1/models', docs: '/docs', openapi: '/openapi.json' });
       if (req.method === 'GET' && HUB_FILES.has(path)) return await file(res, HUB_FILES.get(path));
+      if (['GET', 'HEAD'].includes(req.method) && path === '/code/ayvo-code.tgz') { // Ayvo Code installieren: npm install -g <diese Adresse>. Ohne Anmeldung, enthält keine Geheimnisse
+        const paket = await codePaket();
+        res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/octet-stream', 'Content-Length': paket.length, 'Cache-Control': 'no-cache', ETag: `"${createHash('sha256').update(paket).digest('hex').slice(0, 32)}"` });
+        return res.end(req.method === 'HEAD' ? undefined : paket);
+      }
       if (req.method === 'OPTIONS' && path.startsWith('/v1/public/')) { res.writeHead(204, { ...HEADERS, 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Max-Age': '86400' }); return res.end(); }
       if (req.method === 'GET' && path === '/v1/public/stats') { // ohne Schlüssel, für Websites (Zahlen sind gewollt öffentlich), höchstens 60 Abrufe pro Minute und Adresse
         const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').pop().trim();

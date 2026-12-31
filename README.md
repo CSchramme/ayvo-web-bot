@@ -376,6 +376,8 @@ Der Bot setzt Avatar und Banner selbst. Klappt das nicht (Discord begrenzt Profi
 
 **Sprachausgabe (Speech-Hub):** Anwendungen schicken Text an `api.<domain>/v1/speech` und bekommen Ton zurück, mit Haupt- oder Zweitstimme (`src/speech.js`). Eigene Stimmen laufen kostenlos auf dem Server ([stimme/README.md](stimme/README.md)), ElevenLabs ist nur noch eine Option. Teammitglieder nehmen ihre Stimme unter `/stimme` auf der Team-Adresse auf (`src/stimmen.js`): zustimmen, Text vorlesen, übernehmen. Die Aufnahme wird nicht gespeichert, nur das Modell der Stimme. Löschen geht dort jederzeit, und wer das Team oder den Server verlässt, dessen Stimme löscht der Bot. Ändert sich der Text der Zustimmung, `ZUSTIMMUNG.fassung` hochzählen.
 
+**Ayvo Code:** Ayvo AI fürs Programmieren im Terminal, liest und ändert Dateien im Projekt und fragt vorher nach. Installieren mit `npm install -g https://api.<domain>/code/ayvo-code.tgz`, das Paket packt der Bot aus `ayvo-code/` (`src/codepaket.js`). Welches Modell antwortet, steht in der Verwaltung unter KI-Hub bei der Stufe „Ayvo Code“. Anleitung: [ayvo-code/README.md](ayvo-code/README.md)
+
 Wie ein neues Projekt oder eine neue Funktion bei Ayvo aufgebaut wird (Ordner, Ablauf, Prüfung, KI-Hub nutzen): [docs/dev-projekt-aufbauen.md](docs/dev-projekt-aufbauen.md).
 
 ## Anpassen

@@ -1,5 +1,14 @@
 [
   {
+    "id": "team-ayvo-code-2026-12-31",
+    "title": "Team-Update: Ayvo Code fürs Terminal",
+    "version": "Team-Update 31.12.2026",
+    "new": "**Ayvo Code**: Ayvo AI hilft jetzt beim Programmieren im Terminal. Es liest dein Projekt, ändert Dateien und führt Befehle aus\n**Du entscheidest**: Vor jeder Änderung und jedem Befehl siehst du, was passiert, und sagst ja oder nein\n**Zugang**: Bekommst du vom Management, jede Person einen eigenen",
+    "improved": "",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "team-eigene-stimmen-2026-12-31",
     "title": "Team-Update: Ayvo spricht mit deiner Stimme",
     "version": "Team-Update 31.12.2026",

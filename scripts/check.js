@@ -857,8 +857,65 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
   assert.equal(tier('Vergleiche diese Varianten.'), 1);
   assert.equal(tier('Entwirf eine Architektur.'), 2);
   assert.deepEqual(modelList().data.map(({ id, modality }) => [id, modality]), [
-    ['ayvo-impuls', 'text'], ['ayvo-fokus', 'text'], ['ayvo-atlas', 'text'], ['ayvo-prisma', 'image'],
+    ['ayvo-impuls', 'text'], ['ayvo-fokus', 'text'], ['ayvo-atlas', 'text'], ['ayvo-code', 'text'], ['ayvo-prisma', 'image'],
   ]);
+  // Werkzeugaufrufe (Ayvo Code): hin und zurück in den Formaten von Claude und Gemini
+  const call = (id, name, a) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(a) } });
+  const tb = { tools: [{ type: 'function', function: { name: 'read_file', description: 'Lesen', parameters: { type: 'object', properties: { path: { type: 'string' } } } } }], messages: [{ role: 'user', content: 'Los' },
+    { role: 'assistant', content: null, tool_calls: [call('a', 'read_file', { path: 'x' }), call('b', 'read_file', { path: 'y' })] }, { role: 'tool', tool_call_id: 'a', content: '1' }, { role: 'tool', tool_call_id: 'b', content: '2' }] };
+  const ta = toAnthropic(tb, 'c'), tg = toGemini(tb);
+  assert.deepEqual(ta.messages.map((m) => m.role), ['user', 'assistant', 'user'], 'Ergebnisse stehen in einer Nachricht');
+  assert.deepEqual(ta.messages[1].content[0], { type: 'tool_use', id: 'a', name: 'read_file', input: { path: 'x' } });
+  assert.deepEqual(ta.messages[2].content.map((x) => [x.tool_use_id, x.content]), [['a', '1'], ['b', '2']]); assert.equal(ta.tools[0].input_schema.type, 'object');
+  assert.deepEqual(tg.contents[2].parts.map((x) => [x.functionResponse.name, x.functionResponse.response.result]), [['read_file', '1'], ['read_file', '2']]); assert.equal(tg.tools[0].functionDeclarations[0].name, 'read_file');
+  const ca = fromAnthropic('m', { content: [{ type: 'tool_use', id: 't1', name: 'read_file', input: { path: 'z' } }], stop_reason: 'tool_use' }).choices[0];
+  assert.deepEqual([ca.finish_reason, ca.message.tool_calls[0].id, JSON.parse(ca.message.tool_calls[0].function.arguments).path], ['tool_calls', 't1', 'z']);
+  assert.equal(fromGemini('m', { candidates: [{ content: { parts: [{ functionCall: { name: 'read_file', args: { path: 'q' } } }] } }] }).choices[0].message.tool_calls[0].function.arguments, '{"path":"q"}');
+}
+
+// Ayvo Code: bleibt im Projekt, ändert nur nach Zustimmung, kürzt Verläufe ohne lose Aufrufe, lässt sich als npm-Paket laden
+{
+  const { fuehreAus, geheim, pfad, rueckgaengig, sauber, vergleich } = await import('../ayvo-code/werkzeuge.mjs');
+  const { kuerzen } = await import('../ayvo-code/gespraech.mjs');
+  const { codePaket } = await import('../src/codepaket.js');
+  const { mkdirSync, mkdtempSync, readFileSync: lies, writeFileSync: schreib, existsSync: da, rmSync, symlinkSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const oben = mkdtempSync(join(tmpdir(), 'ayvo-code-')), wurzel = join(oben, 'projekt'), gefragt = [], zurueck = [];
+  mkdirSync(join(wurzel, 'src'), { recursive: true }); mkdirSync(join(oben, 'projekt-fremd')); schreib(join(oben, 'projekt-fremd', 'x.txt'), 'fremd');
+  schreib(join(wurzel, 'src', 'a.js'), 'const a = 1;\r\nconst b = 1;\r\n'); schreib(join(wurzel, '.env'), 'TOKEN=streng');
+  let antwort = { ja: true };
+  const tu = (name, a, fragen = async (q) => { gefragt.push(q.art); return antwort; }) => fuehreAus(name, a, { wurzel, fragen, zurueck });
+  for (const p of ['../projekt-fremd/x.txt', join(oben, 'projekt-fremd', 'x.txt'), 'src/../../projekt-fremd/x.txt', '..']) assert.throws(() => pfad(wurzel, p), /außerhalb/, p);
+  let link = true; try { symlinkSync(join(oben, 'projekt-fremd'), join(wurzel, 'link'), 'junction'); } catch { link = false; }
+  if (link) assert.match(await tu('write_file', { path: 'link/neu.txt', content: 'x' }), /außerhalb/, 'Verknüpfungen führen nicht hinaus');
+  assert.equal(await tu('read_file', { path: 'src/a.js', lines: 1 }), '1\tconst a = 1;\n(Zeile 1 bis 1 von 3)');
+  assert.equal(await tu('search', { text: 'CONST B' }), 'src/a.js:2: const b = 1;'); assert.equal(await tu('search', { text: 'streng' }), 'Nichts gefunden.', 'Suche lässt Zugangsdaten aus');
+  assert.deepEqual(gefragt, [], 'Lesen und Suchen ohne Nachfrage');
+  antwort = { ja: false, hinweis: 'lieber nicht' };
+  assert.match(await tu('read_file', { path: '.env' }), /abgelehnt.*lieber nicht/); assert.match(await tu('edit_file', { path: 'src/a.js', old: 'a = 1', new: 'a = 2' }), /abgelehnt/); assert.match(await tu('run_command', { command: 'echo nein > z.txt' }), /abgelehnt/);
+  assert.deepEqual(gefragt, ['geheim', 'aendern', 'befehl']); assert.ok(lies(join(wurzel, 'src', 'a.js'), 'utf8').includes('a = 1') && !da(join(wurzel, 'z.txt')), 'ohne Ja passiert nichts');
+  antwort = { ja: true };
+  assert.match(await tu('edit_file', { path: 'src/a.js', old: '= 1', new: '= 2' }), /2-mal/); assert.match(await tu('edit_file', { path: 'src/a.js', old: 'gibt es nicht', new: '' }), /kommt so nicht vor/);
+  assert.match(await tu('edit_file', { path: 'src/a.js', old: 'const a = 1;\nconst b', new: 'const a = 3;\nconst b' }), /geändert/);
+  assert.equal(lies(join(wurzel, 'src', 'a.js'), 'utf8'), 'const a = 3;\r\nconst b = 1;\r\n', 'Zeilenenden bleiben');
+  assert.match(await tu('write_file', { path: 'neu/tief/c.js', content: 'c' }), /angelegt/); assert.match(rueckgaengig(zurueck), /entfernt/); assert.ok(!da(join(wurzel, 'neu', 'tief', 'c.js')));
+  assert.match(rueckgaengig(zurueck), /wie vorher/); assert.ok(lies(join(wurzel, 'src', 'a.js'), 'utf8').includes('a = 1'));
+  assert.match(await tu('edit_file', { path: 'src/a.js', old: 'a = 1', new: 'a = 9' }, async () => { schreib(join(wurzel, 'src', 'a.js'), 'anders'); return { ja: true }; }), /inzwischen geändert/); assert.equal(lies(join(wurzel, 'src', 'a.js'), 'utf8'), 'anders');
+  assert.match(await tu('write_file', { path: '.git/hooks/pre-commit', content: 'x' }), /\.git ändert/);
+  assert.deepEqual(['.env', '.env.local', 'a/server.pem', '.env.example', 'src/key.js'].map(geheim), [true, true, true, false, false]);
+  assert.equal(sauber('ok\u001b[2K\u202e'), 'ok\\u001b[2K\\u202e', 'Steuerzeichen werden sichtbar');
+  assert.deepEqual(vergleich('a\nb\nc', 'a\nx\nc').map(([k, t]) => k + t), [' a', '-b', '+x', ' c']);
+  assert.match(await tu('run_command', { command: 'echo hallo' }), /Code 0\nhallo/);
+  rmSync(oben, { recursive: true, force: true });
+  const lang = [{ role: 'system', content: 's' }]; for (let i = 0; i < 12; i++) lang.push({ role: 'user', content: `f${i}` }, { role: 'assistant', content: null, tool_calls: [{ id: `c${i}`, type: 'function', function: { name: 'read_file', arguments: '{}' } }] }, { role: 'tool', tool_call_id: `c${i}`, content: 'x'.repeat(4000) }, { role: 'assistant', content: 'gut' });
+  for (const max of [20_000, 9000, 3000]) {
+    const k = kuerzen(lang, max), offen = new Set(k.flatMap((m) => m.tool_calls ?? []).map((c) => c.id));
+    assert.ok(JSON.stringify(k).length <= max + 200, `auf ${max} gekürzt`); assert.ok(k[0].role === 'system' && k.some((m) => m.content === 'f11'), 'Kopf und letzte Frage bleiben');
+    assert.deepEqual(k.filter((m) => m.role === 'tool').map((m) => m.tool_call_id), [...offen], 'jeder Aufruf hat sein Ergebnis');
+  }
+  assert.equal(lang[3].content.length, 4000, 'der echte Verlauf bleibt unverändert');
+  const { gunzipSync } = await import('node:zlib'), tar = gunzipSync(await codePaket()), namen = [];
+  for (let o = 0; tar[o]; o += 512 + Math.ceil(parseInt(tar.toString('latin1', o + 124, o + 135), 8) / 512) * 512) namen.push(tar.toString('latin1', o, o + 100).replace(/\0.*$/s, ''));
+  assert.deepEqual(namen, ['README.md', 'ayvo-code.mjs', 'gespraech.mjs', 'package.json', 'werkzeuge.mjs'].map((n) => `package/${n}`));
 }
 
 // Öffentliche Discord-Zahlen enthalten nur Zahlen, keine internen Angaben

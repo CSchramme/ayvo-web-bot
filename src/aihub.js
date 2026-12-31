@@ -54,6 +54,8 @@ const CHAT_PROFILES = [
   { id: 'ayvo-fokus', name: 'Ayvo Fokus', level: 'Mittel', preferred: ['gpt-oss-120b', 'gpt-oss-20b', 'candy-ai', 'gpt-4.1-mini', 'gemini-2.5-flash', 'claude-haiku-5-5'] },
   { id: 'ayvo-atlas', name: 'Ayvo Atlas', level: 'Hochleistung', preferred: ['gpt-oss-120b', 'candy-ai', 'claude-sonnet-5-5', 'gemini-2.5-pro', 'gpt-4o'] },
 ];
+// Ayvo Code (Terminal-Programm, Ordner ayvo-code/): eigene Stufe, nie Teil der automatischen Wahl. Braucht Modelle, die Werkzeuge aufrufen können
+const CODE_PROFILE = { id: 'ayvo-code', name: 'Ayvo Code', level: 'Programmieren', preferred: ['gpt-oss-120b', 'claude-sonnet-5-5', 'gemini-2.5-pro', 'gpt-4o', 'gpt-oss-20b', 'claude-haiku-5-5', 'gemini-2.5-flash', 'gpt-4.1-mini'] };
 const IMAGE_PROFILE = { id: 'ayvo-prisma', name: 'Ayvo Prisma', level: 'Bildgenerierung' };
 
 const month = () => new Date().toISOString().slice(0, 7);
@@ -61,30 +63,41 @@ const text = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((p)
 export const fail = (status, message, code = 'hub_error') => Object.assign(new Error(message), { status, code });
 
 // ---------- Umsetzung in die Formate der Anbieter ----------
+const args = (c) => { try { const v = JSON.parse(c.function.arguments || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } };
+const functions = (body) => (Array.isArray(body.tools) ? body.tools : []).filter((t) => t?.type === 'function' && t.function?.name).map((t) => t.function);
+/** Aufeinanderfolgende Nachrichten derselben Rolle zusammenlegen: Ergebnisse mehrerer Werkzeuge gehören in eine Nachricht. */
+const joined = (list, key) => list.reduce((out, m) => { const last = out.at(-1); if (last?.role === m.role && Array.isArray(last[key]) && Array.isArray(m[key])) last[key].push(...m[key]); else out.push(m); return out; }, []);
 export function toAnthropic(body, up) {
   const system = body.messages.filter((m) => m.role === 'system').map((m) => text(m.content)).join('\n');
   return {
     model: up, max_tokens: body.max_tokens ?? body.max_completion_tokens ?? 1024, ...(body.temperature != null ? { temperature: Math.min(1, body.temperature) } : {}), ...(system ? { system } : {}),
-    messages: body.messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: text(m.content) })),
+    ...(functions(body).length ? { tools: functions(body).map((f) => ({ name: f.name, description: f.description ?? '', input_schema: f.parameters ?? { type: 'object', properties: {} } })) } : {}),
+    messages: joined(body.messages.filter((m) => m.role !== 'system').map((m) => m.role === 'tool' ? { role: 'user', content: [{ type: 'tool_result', tool_use_id: m.tool_call_id, content: text(m.content) }] }
+      : m.tool_calls?.length ? { role: 'assistant', content: [...(text(m.content).trim() ? [{ type: 'text', text: text(m.content) }] : []), ...m.tool_calls.map((c) => ({ type: 'tool_use', id: c.id, name: c.function.name, input: args(c) }))] }
+      : { role: m.role === 'assistant' ? 'assistant' : 'user', content: text(m.content) }), 'content'),
   };
 }
 export function toGemini(body) {
   const system = body.messages.filter((m) => m.role === 'system').map((m) => text(m.content)).join('\n');
+  const names = Object.fromEntries(body.messages.flatMap((m) => m.tool_calls ?? []).map((c) => [c.id, c.function.name])); // Gemini nennt beim Ergebnis den Namen, nicht die Kennung
   return {
-    contents: body.messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: text(m.content) }] })),
+    contents: joined(body.messages.filter((m) => m.role !== 'system').map((m) => m.role === 'tool' ? { role: 'user', parts: [{ functionResponse: { name: names[m.tool_call_id] ?? 'werkzeug', response: { result: text(m.content) } } }] }
+      : { role: m.role === 'assistant' ? 'model' : 'user', parts: [...(text(m.content) || !m.tool_calls?.length ? [{ text: text(m.content) }] : []), ...(m.tool_calls ?? []).map((c) => ({ functionCall: { name: c.function.name, args: args(c) } }))] }), 'parts'),
+    ...(functions(body).length ? { tools: [{ functionDeclarations: functions(body).map((f) => ({ name: f.name, description: f.description ?? '', parameters: f.parameters })) }] } : {}),
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     generationConfig: { ...(body.temperature != null ? { temperature: body.temperature } : {}), ...(body.max_tokens ?? body.max_completion_tokens ? { maxOutputTokens: body.max_tokens ?? body.max_completion_tokens } : {}) },
   };
 }
-const reply = (alias, content, finish, inT, outT) => ({
+const toolCall = (name, input, id = `call_${randomBytes(9).toString('hex')}`) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(input ?? {}) } });
+const reply = (alias, content, finish, inT, outT, calls = []) => ({
   id: `chatcmpl-${randomBytes(9).toString('hex')}`, object: 'chat.completion', created: Math.floor(Date.now() / 1000), model: alias,
-  choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: finish }],
+  choices: [{ index: 0, message: { role: 'assistant', content, ...(calls.length ? { tool_calls: calls } : {}) }, finish_reason: calls.length && finish !== 'length' ? 'tool_calls' : finish }],
   usage: { prompt_tokens: inT, completion_tokens: outT, total_tokens: inT + outT },
 });
-export const fromAnthropic = (alias, j) => reply(alias, (j.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join(''), { max_tokens: 'length' }[j.stop_reason] ?? 'stop', j.usage?.input_tokens ?? 0, j.usage?.output_tokens ?? 0);
+export const fromAnthropic = (alias, j) => reply(alias, (j.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join(''), { max_tokens: 'length' }[j.stop_reason] ?? 'stop', j.usage?.input_tokens ?? 0, j.usage?.output_tokens ?? 0, (j.content ?? []).filter((c) => c.type === 'tool_use').map((c) => toolCall(c.name, c.input, c.id)));
 export const fromGemini = (alias, j) => {
   const c = j.candidates?.[0];
-  return reply(alias, (c?.content?.parts ?? []).map((p) => p.text ?? '').join(''), c?.finishReason === 'MAX_TOKENS' ? 'length' : 'stop', j.usageMetadata?.promptTokenCount ?? 0, j.usageMetadata?.candidatesTokenCount ?? 0);
+  return reply(alias, (c?.content?.parts ?? []).map((p) => p.text ?? '').join(''), c?.finishReason === 'MAX_TOKENS' ? 'length' : 'stop', j.usageMetadata?.promptTokenCount ?? 0, j.usageMetadata?.candidatesTokenCount ?? 0, (c?.content?.parts ?? []).filter((p) => p.functionCall).map((p) => toolCall(p.functionCall.name, p.functionCall.args)));
 };
 
 // ---------- Groq: OpenAI-Format, gpt-oss denkt vor der Antwort nach (console.groq.com/docs) ----------
@@ -163,7 +176,7 @@ async function call(url, headers, payload, signal = AbortSignal.timeout(95_000))
     const status = [401, 402, 403].includes(res.status) ? 502 : res.status;
     throw Object.assign(fail(status, `Anbieter meldet Fehler ${res.status}${j?.error?.message ? `: ${String(j.error.message).slice(0, 200)}` : ''}`, 'upstream_error'), {
       // Hier hilft ein anderer Anbieter: Schlüssel oder Guthaben, Modell abgeschaltet, Anfrage zu groß für den Tarif, überlastet, Störung
-      retryable: [401, 402, 403, 404, 408, 413, 429].includes(res.status) || res.status >= 500 || j?.error?.code === 'model_decommissioned',
+      retryable: [401, 402, 403, 404, 408, 413, 429].includes(res.status) || res.status >= 500 || j?.error?.code === 'model_decommissioned' || j?.error?.failed_generation != null, // letzteres: Das Modell hat einen Werkzeugaufruf falsch geschrieben
       down: [401, 402, 403].includes(res.status), retryAfter: Number(res.headers.get('retry-after')) * 1000 || 0,
     });
   }
@@ -197,6 +210,14 @@ function chatRoutes() {
   });
 }
 
+/** Ziel für Ayvo Code: das zugeordnete Modell, sonst das beste, das Werkzeuge aufrufen kann. */
+function codeRoute() {
+  const ex = new Set(H.exclude[CODE_PROFILE.id] ?? []), all = readyProviders().flatMap(([id, p]) => p.models.map((m) => ({ id, p, m })));
+  const usable = all.filter(({ p, m }) => !ex.has(m.id) && !isCandy(p));
+  const target = H.routes[CODE_PROFILE.id] ? all.find(({ m }) => m.id === H.routes[CODE_PROFILE.id]) : CODE_PROFILE.preferred.map((id) => usable.find(({ m }) => m.id === id)).find(Boolean) ?? usable[0];
+  return { profile: CODE_PROFILE, target };
+}
+
 /** Ausweichziele einer Stufe: erst die bevorzugten Modelle der Reihe nach, dann von jedem übrigen Anbieter das erste. Abgewählte und reine Code-Modelle nie. */
 function backups(profile) {
   const ex = new Set(H.exclude[profile.id] ?? []);
@@ -218,16 +239,17 @@ export async function complete(body) {
   if (body.stream != null && typeof body.stream !== 'boolean') throw fail(400, 'stream muss ein boolescher Wert sein.', 'invalid_request');
   const model = body.model ?? 'ayvo-auto';
   const legacy = Object.values(H.providers).some((p) => p.models.some((m) => m.id === model));
-  if (model === IMAGE_PROFILE.id || (model !== 'ayvo-auto' && !CHAT_PROFILES.some((profile) => profile.id === model) && !legacy)) throw fail(404, 'Unbekanntes Chatmodell.', 'model_not_found');
+  if (model === IMAGE_PROFILE.id || (model !== 'ayvo-auto' && model !== CODE_PROFILE.id && !CHAT_PROFILES.some((profile) => profile.id === model) && !legacy)) throw fail(404, 'Unbekanntes Chatmodell.', 'model_not_found');
   const attempts = new Set();
   const signal = AbortSignal.timeout(95_000);
   let lastError;
   const routes = chatRoutes();
-  const chosen = routes.find(({ profile }) => profile.id === model);
+  const chosen = model === CODE_PROFILE.id ? codeRoute() : routes.find(({ profile }) => profile.id === model);
   // Ein gewähltes Ayvo-Modell gilt nur für sich: ist es ausgeschaltet oder hat kein Ziel, ist es nicht verfügbar (kein Ausweichen auf eine andere Stufe, wohl aber auf einen anderen Anbieter)
   if (chosen && !chosen.target) throw fail(503, `${chosen.profile.name} ist gerade nicht verfügbar.`, 'model_unavailable');
   const wanted = chosen ? [chosen] : routes.slice(chatTier(body.messages));
-  const list = [...wanted, ...backups(wanted[0].profile)].filter(({ target }) => target && !attempts.has(`${target.id}:${target.m.up}`) && attempts.add(`${target.id}:${target.m.up}`));
+  const list = [...wanted, ...backups(wanted[0].profile)].filter(({ target }) => target && !(functions(body).length && isCandy(target.p)) && !attempts.has(`${target.id}:${target.m.up}`) && attempts.add(`${target.id}:${target.m.up}`));
+  if (!list.length && functions(body).length) throw fail(503, 'Kein aktiver Anbieter kann Werkzeuge aufrufen. Candy Ai kann das nicht, Groq, Claude, Gemini und ChatGPT schon.', 'no_tool_provider');
   const down = new Set(); // Schlüssel ungültig oder nicht erreichbar: weitere Modelle dieses Anbieters überspringen
   for (const [i, { profile, target }] of list.entries()) {
     if (down.has(target.id)) continue;
@@ -399,6 +421,7 @@ export const modelList = () => ({
   object: 'list',
   data: [
     ...chatRoutes().map(({ profile, target }) => ({ id: profile.id, name: profile.name, modality: 'text', available: !!target })),
+    { id: CODE_PROFILE.id, name: CODE_PROFILE.name, modality: 'text', available: !!codeRoute().target },
     { id: IMAGE_PROFILE.id, name: IMAGE_PROFILE.name, modality: 'image', available: !!imageRoute() },
   ].map((model) => ({ ...model, object: 'model', owned_by: 'ayvo' })),
 });
@@ -406,7 +429,8 @@ export const modelList = () => ({
 /** SSE-Antwort aus einer fertigen Antwort (ein Block), für Clients, die stream:true erwarten. */
 export function asStream(r) {
   const c = (delta, finish) => `data: ${JSON.stringify({ id: r.id, object: 'chat.completion.chunk', created: r.created, model: r.model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
-  return c({ role: 'assistant', content: r.choices[0].message.content }, null) + c({}, r.choices[0].finish_reason) + 'data: [DONE]\n\n';
+  const { content, tool_calls: calls } = r.choices[0].message;
+  return c({ role: 'assistant', content, ...(calls?.length ? { tool_calls: calls.map((t, index) => ({ index, ...t })) } : {}) }, null) + c({}, r.choices[0].finish_reason) + 'data: [DONE]\n\n';
 }
 
 // ---------- Verwaltung ----------
@@ -415,7 +439,7 @@ const okUrl = (u) => { try { const x = new URL(u); return x.protocol === 'https:
 const view = () => ({
   providers: Object.entries(H.providers).map(([id, p]) => ({ id, name: p.name, type: p.type, baseUrl: p.baseUrl, enabled: p.enabled, hasKey: !!keyOf(p), models: p.models, imageModel: imageModelOf(p) })),
   routes: [
-    ...chatRoutes().map(({ profile: { id, name, level }, target }) => ({ id, name, level, configured: H.routes[id] ?? '', active: target?.m.id ?? '' })),
+    ...[...chatRoutes(), codeRoute()].map(({ profile: { id, name, level }, target }) => ({ id, name, level, configured: H.routes[id] ?? '', active: target?.m.id ?? '' })),
     { ...IMAGE_PROFILE, modality: 'image', configured: H.routes[IMAGE_PROFILE.id] ?? '', active: imageRoute()?.[0] ?? '' },
   ],
   keys: Object.entries(H.keys).map(([id, k]) => ({ id: id.slice(0, 12), name: k.name, prefix: k.prefix, scopes: k.scopes ?? ['ai'], at: k.at, lastUsed: k.lastUsed ?? null, requests: k.requests ?? 0, tokens: k.month === month() ? k.tokens ?? 0 : 0, limit: k.limit ?? 0, revoked: !!k.revoked })).sort((a, b) => b.at - a.at),
@@ -442,7 +466,7 @@ export async function hubAdmin(method, path, body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return [400, { error: 'JSON-Objekt erwartet.' }];
   if (path === 'routes') {
     const routes = {};
-    for (const { id } of [...CHAT_PROFILES, IMAGE_PROFILE]) {
+    for (const { id } of [...CHAT_PROFILES, CODE_PROFILE, IMAGE_PROFILE]) {
       const target = String(body[id] ?? '');
       const exists = id === IMAGE_PROFILE.id
         ? Object.hasOwn(H.providers, target) && !!imageModelOf(H.providers[target])
@@ -452,7 +476,7 @@ export async function hubAdmin(method, path, body) {
     }
     H.routes = routes;
     const known = new Set(Object.values(H.providers).flatMap((p) => p.models.map((m) => m.id)));
-    H.exclude = Object.fromEntries(CHAT_PROFILES.map(({ id }) => [id, [...new Set(body.exclude?.[id] ?? [])].filter((m) => known.has(m))]).filter(([, l]) => l.length));
+    H.exclude = Object.fromEntries([...CHAT_PROFILES, CODE_PROFILE].map(({ id }) => [id, [...new Set(body.exclude?.[id] ?? [])].filter((m) => known.has(m))]).filter(([, l]) => l.length));
     save();
     return [200, view()];
   }
