@@ -797,7 +797,7 @@ export async function handle(req, res, client, guild) {
       return redirect(res, member && canPanel(member) ? `${home}?code=${desktopCode(member.id)}` : `${home}?fehler=team`);
     }
     // Team ohne E-Mail-Anmeldung: erst fragen, dann weiter zum Ziel. „Später“ überspringt es bis zur nächsten Anmeldung.
-    const next = member && canPanel(member) && !'anvc'.includes(nonce[0]) && askSetup(member.id) ? `/konto?weiter=${encodeURIComponent(home)}` : home;
+    const next = member && canPanel(member) && !'anvcg'.includes(nonce[0]) && askSetup(member.id) ? `/konto?weiter=${encodeURIComponent(home)}` : home;
     if (nonce[0] === 'e') { // Beta-Portal: eigene Sitzung, öffnet nie das Team-Panel
       if (!member) return redirect(res, `${home}?fehler=server`);
       res.setHeader('Set-Cookie', [cookie(C.beta, newSession(`beta:${member.id}`), 30 * 86_400), cookie(C.oauth, '', 0)]);
