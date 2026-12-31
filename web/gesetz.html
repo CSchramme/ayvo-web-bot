@@ -25,9 +25,9 @@
       <h1 class="wordmark chrome">AYVO</h1>
       <p class="eyebrow">Ayvo Gesetz</p>
       <p id="login-error" class="alert" role="alert" hidden></p>
-      <p class="lead">Gesetzbuch, Strafen, Formulare und Wahlen an einem Ort. Melde dich dafür mit Discord an.</p>
+      <p class="lead">Gesetzbuch, Strafen und Formulare an einem Ort. Melde dich dafür mit Discord an.</p>
       <a class="btn btn-primary btn-lg" href="/auth/login?ziel=gesetz"><span data-icon="login"></span>Mit Discord anmelden</a>
-      <p class="fine">Mitglieder sehen die Regeln für alle, das Team sieht alles.<br><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
+      <p class="fine">Das AyGB lesen alle, das AyTGB und die Wahlen sieht nur das Team.<br><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
     </div>
   </main>
 
@@ -48,7 +48,8 @@
           <a class="tab" href="/recht" data-view="start"><span data-icon="heim"></span>Übersicht</a>
           <div class="nav-group" data-dot="blue">
             <p class="nav-label">Recht</p>
-            <a class="tab" href="/gesetzbuch" data-view="gesetz"><span data-icon="buch"></span>Gesetzbuch</a>
+            <a class="tab" href="/aygb" data-view="gesetz"><span data-icon="buch"></span>AyGB, für alle</a>
+            <a class="tab" href="/aytgb" data-view="teamgesetz" data-team><span data-icon="schild"></span>AyTGB, fürs Team</a>
             <a class="tab" href="/strafen" data-view="strafen"><span data-icon="waage"></span>Strafen</a>
           </div>
           <div class="nav-group" data-dot="green">
@@ -58,7 +59,7 @@
             <a class="tab" href="/antraege" data-view="antraege" data-team><span data-icon="stift"></span>Anträge</a>
             <a class="tab" href="/antragsarchiv" data-view="archiv" data-team><span data-icon="archiv"></span>Archiv</a>
           </div>
-          <div class="nav-group" data-dot="violet">
+          <div class="nav-group" data-dot="violet" data-team>
             <p class="nav-label">Mitbestimmen</p>
             <a class="tab" href="/wahlen" data-view="wahlen"><span data-icon="urne"></span>Wahlen</a>
           </div>
@@ -84,6 +85,7 @@
         <!-- Gesetzbuch -->
         <section id="v-gesetz" class="gb-gesetz" hidden aria-labelledby="t-gesetz">
           <div class="gb-text">
+            <nav id="g-wechsel" class="gb-wechsel" aria-label="Gesetzbuch wählen" data-team><a href="/aygb">AyGB, für alle</a><a href="/aytgb">AyTGB, fürs Team</a></nav>
             <header class="gb-titel">
               <h1 id="t-gesetz"></h1>
               <p id="fassung"></p>
@@ -160,7 +162,7 @@
           <div id="w-liste">
             <header class="gb-titel">
               <h1 id="t-wahlen">Wahlen</h1>
-              <p>Wird eine Stelle frei, kannst du dich aufstellen lassen und geheim abstimmen. Das Ergebnis steht hier und auf Discord, sobald ausgezählt ist.</p>
+              <p>Wird im Team eine Stelle frei, kannst du dich aufstellen lassen und geheim abstimmen. Wahlen und Ergebnisse bleiben im Team.</p>
               <div class="gb-knoepfe"><button id="w-neu" class="btn btn-primary" type="button" hidden>Wahl ausschreiben</button></div>
             </header>
             <ul id="w-aktiv" class="wa-karten"></ul>

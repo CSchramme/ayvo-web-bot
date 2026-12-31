@@ -230,6 +230,13 @@ a.gb-pdf:hover { color: var(--text); background: var(--raise); }
 .gb .toast[hidden], .toast[hidden] { display: none; }
 #meldung { margin: 0; z-index: 80; }
 
+/* AyGB oder AyTGB: am Handy statt der Seitenleiste */
+.gb-wechsel { display: none; }
+@media (max-width: 900px) {
+  .gb-wechsel { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 24px; padding: 4px; border-radius: 999px; background: var(--surface); }
+  .gb-wechsel a { display: grid; place-items: center; min-height: 44px; border-radius: 999px; color: var(--muted); font-size: 15px; font-weight: 600; text-decoration: none; transition: background 0.2s, color 0.2s; }
+  .gb-wechsel a[aria-current] { background: var(--raise); color: var(--text); }
+}
 @media (max-width: 900px) {
   .gb-content { padding: 26px 18px calc(120px + env(safe-area-inset-bottom)); }
   #ansicht { display: inline-grid; } /* die Seitenleiste mit dem Schalter gibt es hier nicht */

@@ -211,14 +211,13 @@ export const CATEGORIES = [
     { key: 'welcome', emoji: '👋', name: 'willkommen', topic: 'Willkommen bei Ayvo. Hier findest du alles Wichtige auf einen Blick.', perms: { everyone: { allow: READ } } },
     { key: 'joins', emoji: '🚪', name: 'kommen-und-gehen', topic: 'Wer neu dazukommt und wer uns verlässt. Nur der Bot schreibt hier.' },
     { key: 'rules', emoji: '📜', name: 'regeln', topic: 'Die Regeln des Servers. Einmal bestätigen, dann ist alles freigeschaltet.', perms: { everyone: { allow: READ } } },
-    // Der volle Wortlaut der Regeln für alle (Zweites Buch, src/teamgesetz.js). #regeln bleibt mit Kurzfassung und Knopf, Discord verlangt den Kanal für Community-Server.
-    { key: 'law', emoji: '⚖️', name: 'gesetzbuch', topic: 'Das Gesetzbuch für alle auf dem Server, mit allen Paragraphen. Nur der Bot schreibt hier.', perms: { everyone: { allow: READ } } },
+    // Der volle Wortlaut der Regeln für alle (AyGB, src/teamgesetz.js). #regeln bleibt mit Kurzfassung und Knopf, Discord verlangt den Kanal für Community-Server.
+    { key: 'law', emoji: '⚖️', name: 'gesetzbuch', topic: 'Das Ayvo Gesetzbuch (AyGB) für alle auf dem Server, mit allen Paragraphen. Nur der Bot schreibt hier.', perms: { everyone: { allow: READ } } },
     { key: 'links', emoji: '🔗', name: 'wichtige-links', topic: 'Alle wichtigen Links rund um Ayvo. Nur das Team schreibt hier.' },
     { key: 'faq', emoji: '❓', name: 'faq', topic: 'Häufige Fragen: Hilfe, Vorschläge, Beta und wie du ins Team kommst. Nur der Bot schreibt hier.' },
     { key: 'news', emoji: '📢', name: 'ankündigungen', announcement: true, topic: 'Offizielle Neuigkeiten zu Ayvo. Nur das Team schreibt hier.', perms: writers('manager', 'management', 'social') },
     { key: 'changelog', emoji: '🔄', name: 'updates', announcement: true, topic: 'Neue Ayvo-Versionen und Änderungen. Nur das Team schreibt hier.', perms: posters },
     { key: 'teamUpdates', emoji: '🎉', name: 'team-updates', announcement: true, topic: 'Neu im Team und Beförderungen. Nur das Team schreibt hier.', perms: writers('manager', 'management') },
-    { key: 'elections', emoji: '🗳️', name: 'wahlen', topic: 'Freie Stellen, Kandidaturen und Wahlergebnisse. Gewählt wird geheim auf der Website. Nur der Bot schreibt hier.' },
     { key: 'giveaways', emoji: '🎁', name: 'giveaways', topic: 'Gewinnspiele: per Button mitmachen, der Bot lost aus. Nur das Team startet Giveaways.', perms: writers('manager', 'management', 'social') },
     { key: 'roles', emoji: '🔔', name: 'rollen', topic: 'Benachrichtigungen auswählen. Einfach per Button an- und abmelden.' },
   ] },
@@ -256,7 +255,9 @@ export const CATEGORIES = [
   { key: 'catTeam', name: 'Team', perms: { everyone: { deny: [P.ViewChannel] }, ...staffSee }, channels: [
     { key: 'teamInfo', emoji: '📌', name: 'team-info', topic: 'So läuft die Arbeit im Team: Tickets, Bewerbungen, Team-Panel und die wichtigsten Links. Nur der Bot schreibt hier.',
       perms: { everyone: { deny: WRITE } } },
-    { key: 'teamLaw', emoji: '⚖️', name: 'team-gesetzbuch', topic: 'Das Regelwerk fürs Team in Paragraphen. Gilt für alle im Team. Nur der Bot schreibt hier.',
+    { key: 'teamLaw', emoji: '⚖️', name: 'team-gesetzbuch', topic: 'Das Ayvo Team-Gesetzbuch (AyTGB), nur fürs Team. Nur der Bot schreibt hier.',
+      perms: { everyone: { deny: WRITE } } },
+    { key: 'elections', emoji: '🗳️', name: 'team-wahlen', topic: 'Freie Stellen im Team: Ausschreibung, Kandidaturen und Ergebnis. Nur fürs Team, gewählt wird geheim auf der Website. Nur der Bot schreibt hier.',
       perms: { everyone: { deny: WRITE } } },
     { key: 'teamRequests', emoji: '🗂️', name: 'team-anträge', topic: 'Anträge auf Rechte, Zugänge und Ausnahmen. Stellen über den Knopf ganz oben, die zuständige Stelle entscheidet hier. Nur der Bot schreibt.',
       perms: { everyone: { deny: WRITE } } },

@@ -19,14 +19,14 @@ import { strafe } from '../src/massnahmen.js';
 import { strafenApi } from '../src/strafen.js';
 import { vorschriften } from '../src/teamgesetz.js';
 import { state } from '../src/ui.js';
-import { wahlenApi, wahlTakt } from '../src/wahlen.js';
+import { wahlenApi, wahlenCommand, wahlTakt } from '../src/wahlen.js';
 import { ordneRollen } from '../src/setup.js';
 import { mitVersion } from '../src/web.js';
 import { startZuhause, zuhauseAktion, zuhauseVoice } from '../src/zuhause.js';
 
 const alt = structuredClone(state), TAG = 86_400_000, KI = process.env.GROQ_API_KEY; delete process.env.GROQ_API_KEY;
 Object.assign(state.roles, { team: 'r-team', support: 'r-sup', management: 'r-man', developer: 'r-dev', devLead: 'r-lead', moderator: 'r-mod' });
-Object.assign(state.channels, { modLog: 'k-log', lawCases: 'k-fall', managementChat: 'k-man', elections: 'k-wahl', teamNews: 'k-news', devFiles: 'k-dat', devChat: 'k-chat', catDev: 'k-dev', teamUpdates: 'k-up' });
+Object.assign(state.channels, { modLog: 'k-log', lawCases: 'k-fall', managementChat: 'k-man', elections: 'k-wahl', teamNews: 'k-news', devFiles: 'k-dat', devChat: 'k-chat', catDev: 'k-dev', teamUpdates: 'k-up', catTeam: 'k-team' });
 const stumm = new Set(), post = [], dm = [], getan = [], text = (p) => JSON.stringify(p.components?.map((c) => c.toJSON?.() ?? c) ?? p.content);
 const kanaele = new Collection(['k-log', 'k-fall', 'k-man', 'k-wahl', 'k-news', 'k-dat', 'k-chat', 'k-up'].map((id) => [id, { id, send: async (p) => { const m = { id: `${id}-${post.length}`, edit: async (x) => post.push([id, text(x)]), delete: async () => {} }; post.push([id, text(p), p.files?.length ?? 0]); return m; }, messages: { fetch: async () => null, delete: async () => {} } }]));
 const leute = new Collection(), guild = { ownerId: '900000000000000009', channels: { cache: kanaele }, roles: { cache: new Collection() }, members: { cache: leute, me: { roles: { highest: { position: 99 } }, permissions: { has: () => true } }, fetch: async (id) => (id === undefined ? leute : leute.get(id) ?? Promise.reject(new Error('weg'))), ban: async (id, o) => getan.push(['bann', id, o.deleteMessageSeconds]) }, bans: { fetch: async (id) => ({ user: { id } }), remove: async (id) => getan.push(['frei', id]) } };
@@ -40,18 +40,21 @@ const ok = async (p) => { const [c, o] = await p; assert.equal(c, 200, o?.error)
 // ---------- Wahlen: geheim, jede Person einmal, Stichwahl, Los, Mindestzahl ----------
 {
   state.wahlen = { nr: 0, liste: {} };
-  const W = (m, path = '', body) => wahlenApi(m, body ? 'POST' : 'GET', `/api/wahlen${path}`, body), neu = { amt: 'Sprecher', text: 'Vertritt die Community.', plaetze: 1, kandTage: 1, wahlTage: 1, waehler: 'alle', kandidieren: 'alle' };
+  const aussen = mk(id(10), 'Aussen'), waehlen = [gast, ...waehler]; for (const m of waehlen) m.roles.cache.set('r-sup', { id: 'r-sup', name: 'r-sup', position: 1 }); // hier gehören sie zum Team, Aussen nicht
+  kanaele.get('k-wahl').parentId = 'k-team';
+  const W = (m, path = '', body) => wahlenApi(m, body ? 'POST' : 'GET', `/api/wahlen${path}`, body), neu = { amt: 'Sprecher', text: 'Vertritt die Community.', plaetze: 1, kandTage: 1, wahlTage: 1 };
+  for (const [pfad, b] of [['', undefined], ['', neu], ['/1', undefined], ['/1/stimme', { enthaltung: true }], ['/1/kandidatur', { text: 'x'.repeat(40) }]]) { const [c, o] = await W(aussen, pfad, b); assert.ok(c === 403 && Object.keys(o).length === 1, 'Wahlen sind nur fürs Team'); }
   await nein(W(gast, '', neu), /nur die Leitung/); await nein(W(chefin, '', { ...neu, plaetze: 9 }), /1 bis 5/);
   const vor = { text: 'Ich kenne den Server gut und helfe gern weiter.' }, wahl = async (kandidaten, stimmen, extra = {}) => { const { nr } = await ok(W(chefin, '', { ...neu, ...extra })); for (const k of kandidaten) await ok(W(k, `/${nr}/kandidatur`, vor)); await wahlTakt(guild, Date.now() + 1.1 * TAG); const w = await ok(W(gast, `/${nr}`)), k = Object.fromEntries(w.kand.map((x) => [x.name, x.id])); for (const [m, f] of stimmen) await ok(W(m, `/${nr}/stimme`, f(k))); return { nr, k }; };
   const fuer = (n) => (k) => ({ wahl: [k[n]] }), ende = () => wahlTakt(guild, Date.now() + 2.1 * TAG);
   const a = await wahl([gast, dev], [[waehler[0], fuer('Lea')], [waehler[1], fuer('Lea')], [waehler[2], fuer('Kim')], [mod, () => ({ enthaltung: true })]]);
   await nein(W(waehler[0], `/${a.nr}/stimme`, { wahl: [a.k.Kim] }), /schon abgestimmt/); await nein(W(waehler[3], `/${a.nr}/stimme`, { wahl: [a.k.Kim, a.k.Lea] }), /höchstens 1/); await nein(W(waehler[3], `/${a.nr}/stimme`, { wahl: ['x'] }), /höchstens/);
-  const spaet = mk(id(9), 'Neu'); spaet.joinedTimestamp = Date.now() + TAG; await nein(W(spaet, `/${a.nr}/stimme`, { wahl: [a.k.Kim] }), /noch nicht auf dem Server/); leute.delete(spaet.id);
+  const spaet = mk(id(9), 'Neu', ['r-sup']); spaet.joinedTimestamp = Date.now() + TAG; await nein(W(spaet, `/${a.nr}/stimme`, { wahl: [a.k.Kim] }), /noch nicht auf dem Server/); leute.delete(spaet.id);
   for (const m of [chefin, gast]) assert.ok(!/"stimmen"|"abgegeben"|"urne"/.test(JSON.stringify(await ok(W(m, `/${a.nr}`)))), 'vor dem Ende sieht niemand einen Zwischenstand, auch nicht die Leitung');
   const roh = state.wahlen.liste[a.nr]; assert.deepEqual(roh.gewaehlt, [...roh.gewaehlt].sort(), 'die Reihenfolge der Stimmen bleibt unbekannt');
   assert.ok(!waehler.some((m) => JSON.stringify(roh.urne).includes(m.id)), 'in der Urne steht keine Person');
   await ende(); const e = (await ok(W(gast, `/${a.nr}`))).ergebnis;
-  assert.deepEqual([e.reihen.map((r) => [r.name, r.stimmen, r.prozent, !!r.gewaehlt]), e.abgegeben, e.enthaltung, e.berechtigt], [[['Lea', 2, 66.7, true], ['Kim', 1, 33.3, false]], 4, 1, leute.size]);
+  assert.deepEqual([e.reihen.map((r) => [r.name, r.stimmen, r.prozent, !!r.gewaehlt]), e.abgegeben, e.enthaltung, e.berechtigt], [[['Lea', 2, 66.7, true], ['Kim', 1, 33.3, false]], 4, 1, leute.size - 1], 'wahlberechtigt ist nur das Team');
   assert.ok(!roh.urne && !roh.gewaehlt.length, 'Urne und Wählerliste sind nach der Auszählung weg'); assert.ok(post.some(([k, , n]) => k === 'k-wahl' && n), 'Ergebnis kommt mit Bild auf Discord'); assert.ok(dm.some(([x, t]) => x === gast.id && /gewählt/.test(t)));
   await nein(W(gast, `/${a.nr}/uebertragen`, { kand: a.k.Lea }), /nichts zu übertragen/); await ok(W(chefin, `/${a.nr}/uebertragen`, { kand: a.k.Lea }));
   const b = await wahl([gast, dev], [[waehler[0], fuer('Lea')], [waehler[1], fuer('Kim')], [mod, () => ({ enthaltung: true })]]); await ende();
@@ -61,7 +64,13 @@ const ok = async (p) => { const [c, o] = await p; assert.equal(c, 200, o?.error)
   const c = await wahl([gast], [[waehler[0], (k) => ({ antwort: { [k.Lea]: 'ja' } })], [waehler[1], (k) => ({ antwort: { [k.Lea]: 'nein' } })], [waehler[2], (k) => ({ antwort: { [k.Lea]: 'nein' } })]]); await ende();
   const jn = (await ok(W(gast, `/${c.nr}`))).ergebnis; assert.ok(jn.jaNein && !jn.reihen[0].gewaehlt && jn.reihen[0].nein === 2, 'eine Kandidatur: Ja oder Nein');
   const d = await wahl([gast, dev], [[waehler[0], fuer('Lea')], [waehler[1], fuer('Lea')]]); await ende(); const zu = await ok(W(gast, `/${d.nr}`)); assert.ok(zu.status === 'ungueltig' && !zu.ergebnis, 'unter drei Stimmen bleibt das Ergebnis geheim');
-  const t = await ok(W(chefin, '', { ...neu, waehler: 'team', kandidieren: 'team' })); await nein(W(gast, `/${t.nr}`), /gibt es nicht/); await nein(W(gast, `/${t.nr}/abbrechen`, { grund: 'Einfach so eben mal' }), /gibt es nicht/); await ok(W(chefin, `/${t.nr}/abbrechen`, { grund: 'Die Stelle ist doch besetzt.' }));
+  assert.ok(!post.some(([k]) => k === 'k-news'), 'Wahlen stehen nur in #team-wahlen');
+  kanaele.get('k-wahl').parentId = 'k-info'; const vorher = post.filter(([k]) => k === 'k-wahl').length, t = await ok(W(chefin, '', { ...neu, waehler: 'alle', kandidieren: 'alle' })); // Kanal noch öffentlich: nichts dorthin
+  assert.ok(post.filter(([k]) => k === 'k-wahl').length === vorher && post.some(([k]) => k === 'k-news')); await nein(W(aussen, `/${t.nr}`), /nur fürs Team/);
+  await nein(W(gast, `/${t.nr}/abbrechen`, { grund: 'Einfach so eben mal' }), /nicht abbrechen/); await ok(W(chefin, `/${t.nr}/abbrechen`, { grund: 'Die Stelle ist doch besetzt.' }));
+  let sagt; const befehl = async (m) => { sagt = ''; await wahlenCommand({ member: m, user: m.user, reply: async (p) => { sagt = text(p); } }); return sagt; };
+  assert.match(await befehl(aussen), /nur fürs Team/); assert.match(await befehl(chefin), /Wahlen/);
+  for (const m of waehlen) m.roles.cache.delete('r-sup'); leute.delete(aussen.id);
 }
 
 // ---------- Fälle: ausgefüllte PDF wird gelesen, das Original bleibt, entscheiden darf nur, wer nicht beteiligt ist ----------

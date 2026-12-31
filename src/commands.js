@@ -101,8 +101,8 @@ export const COMMANDS = [
   new SlashCommandBuilder().setName('nachrichten-löschen').setDescription('Mehrere Nachrichten in diesem Kanal löschen, mit Paragraph').setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages).setContexts(InteractionContextType.Guild)
     .addIntegerOption((o) => o.setName('anzahl').setDescription('Wie viele? Höchstens 100').setRequired(true).setMinValue(1).setMaxValue(100)).addStringOption(paragrafOption).addStringOption((o) => o.setName('grund').setDescription('Steht im Protokoll').setRequired(true).setMaxLength(300))
     .addUserOption((o) => o.setName('person').setDescription('Optional: nur Nachrichten dieser Person')),
-  // Wahlen: für alle
-  new SlashCommandBuilder().setName('wahlen').setDescription('Laufende Wahlen und das letzte Ergebnis').setContexts(InteractionContextType.Guild),
+  // Wahlen: nur fürs Team, ausschreiben die Leitung
+  new SlashCommandBuilder().setName('wahlen').setDescription('Team-Wahlen: laufende Wahlen, letztes Ergebnis, neue Wahl ausschreiben').setDefaultMemberPermissions(TEAM_SEES).setContexts(InteractionContextType.Guild),
   // Level-System: für alle
   new SlashCommandBuilder().setName('level').setDescription('Dein Level und deine XP (oder die von jemand anderem)').setContexts(InteractionContextType.Guild)
     .addUserOption((o) => o.setName('person').setDescription('Optional: wessen Level?')),
@@ -235,8 +235,8 @@ export const HELP = [
     teamupdate: 'formular: Person wählen, dann neue Rolle (oder raus aus dem Team) und Grund eintragen. Der Bot ändert die Rollen und verkündet in #team-updates, wer es ist, wer es ausgeführt hat, Grund, letzte und neue Rolle. vergeben, entziehen und verlassen gehen weiterhin direkt. Team-Leitungen vergeben ihre Rollen im Team-Panel.',
     teamdaten: 'anfrage bittet alle im Team, ihre Daten auf der Website zu prüfen. liste zeigt die Daten, nur für dich sichtbar.',
   }],
-  ['Wahlen', 'Alle Mitglieder. Ausschreiben: die Leitung', 'In jedem Kanal, die Antwort siehst nur du', {
-    wahlen: 'Zeigt die laufenden Wahlen mit Link zur Website. Dort stellst du dich auf und stimmst geheim ab. Wer wen gewählt hat, speichert der Bot nicht. Zwischenstände gibt es keine, das Ergebnis erscheint nach der Auszählung in #wahlen und auf der Website.',
+  ['Wahlen', 'Nur das Team. Ausschreiben: die Leitung', 'In jedem Kanal, die Antwort siehst nur du', {
+    wahlen: 'Zeigt die laufenden Wahlen mit Link zur Website. Dort stellst du dich auf und stimmst geheim ab. Die Leitung bekommt dazu den Knopf „Wahl ausschreiben“. Wer wen gewählt hat, speichert der Bot nicht. Zwischenstände gibt es keine, das Ergebnis erscheint nach der Auszählung in #team-wahlen und auf der Website.',
   }],
   ['Giveaways', 'Founder, Discord Manager, Management, Social Media Leitung', 'In jedem Kanal, das Giveaway erscheint in #giveaways', {
     giveaway: 'start: Preis, Dauer (z.B. 30m, 2h, 1d12h, höchstens 30 Tage), Anzahl Gewinner, optional eine Beschreibung und ein Mindest-Level (XP aus /level). Mitglieder machen per Button mit, der Bot lost am Ende selbst aus und gratuliert. beenden: jetzt auslosen. stoppen: abbrechen, ohne Gewinner. nachziehen: neue Gewinner ziehen, wer schon gewonnen hat, wird nicht nochmal gezogen.',

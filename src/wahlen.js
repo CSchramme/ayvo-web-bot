@@ -1,13 +1,13 @@
-// Wahlen: Wird eine Stelle frei, schreibt die Leitung sie aus. Erst kandidieren, dann geheim abstimmen, dann die Auswertung (Gesetz-Seite /wahlen, Karten in #wahlen oder #team-news).
+// Wahlen: Wird eine Stelle frei, schreibt die Leitung sie aus. Erst kandidieren, dann geheim abstimmen, dann die Auswertung (Gesetz-Seite /wahlen, Karten in #team-wahlen). Alles bleibt im Team: Ausschreiben, kandidieren, wählen und das Ergebnis.
 // Geheim heißt: Wer gewählt hat (w.gewaehlt, sortiert) und was gewählt wurde (w.urne, nur Summen) stehen getrennt und ohne Uhrzeit. Nach der Auswertung ist auch die Liste weg.
-// Zwischenstände gibt die Website niemandem, auch nicht der Leitung. Ablauf und Regeln stehen im Achten Buch (teamgesetz.js).
+// Zwischenstände gibt die Website niemandem, auch nicht der Leitung. Ablauf und Regeln stehen im AyTGB (teamgesetz.js).
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { ActionRowBuilder, escapeMarkdown, MediaGalleryBuilder, MessageFlags } from 'discord.js';
 import { leitet } from './antraege.js';
 import { STAFF } from './config.js';
 import { announceTeam, grantable, mayGrant, setTeamRole } from './team.js';
 import { isTeam } from './teamdata.js';
-import { GESETZ, PARAGRAF } from './teamgesetz.js';
+import { spanne } from './teamgesetz.js';
 import { card, em, ephemeral, gesetzUrl, linkKnopf, save, state } from './ui.js';
 import { ergebnisBild } from './wahlbild.js';
 
@@ -22,10 +22,7 @@ const jaNein = (w) => dabei(w).length <= w.plaetze;
 const text = (v, min, max) => { const s = String(v ?? '').replace(/\r/g, '').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); return s.length >= min && s.length <= max ? s : null; };
 const imTeam = (m) => isTeam(m) || leitet(m);
 const da = (m, w) => !m.user.bot && (m.joinedTimestamp ?? Infinity) <= w.at; // wer erst nach der Ausschreibung kam, ist nicht dabei
-const darfWaehlen = (m, w) => da(m, w) && (w.waehler === 'alle' || imTeam(m));
-const darfKandidieren = (m, w) => da(m, w) && (w.kandidieren === 'alle' || imTeam(m));
-const sieht = (m, w) => imTeam(m) || w.waehler === 'alle' || w.kandidieren === 'alle';
-const oeffentlich = (w) => w.waehler === 'alle' || w.kandidieren === 'alle';
+const dabeiSein = (m, w) => da(m, w) && imTeam(m); // wählen und kandidieren
 const prozent = (n, von) => (von ? Math.round((n / von) * 1000) / 10 : 0);
 export const prozentText = (p) => `${String(p).replace('.', ',')} %`;
 
@@ -41,9 +38,8 @@ export async function schreibeAus(m, b, now = Date.now()) {
   const beschreibung = text(b?.text, 10, 1500); if (!beschreibung) return 'Bitte beschreib die Aufgabe (10 bis 1500 Zeichen).';
   const plaetze = Number(b?.plaetze ?? 1); if (!Number.isInteger(plaetze) || plaetze < 1 || plaetze > 5) return 'Möglich sind 1 bis 5 Plätze.';
   const kandTage = tage(b?.kandTage), wahlTage = tage(b?.wahlTage); if (!kandTage || !wahlTage) return 'Kandidatur und Abstimmung dauern jeweils 1 bis 21 Tage.';
-  if (!['team', 'alle'].includes(b?.waehler) || !['team', 'alle'].includes(b?.kandidieren)) return 'Bitte leg fest, wer wählen und wer kandidieren darf.';
   if (Object.values(liste()).filter(laeuft).length >= 10) return 'Es laufen schon zehn Wahlen gleichzeitig.';
-  const w = neu({ amt, stelle: stelle?.key ?? null, text: beschreibung, plaetze, waehler: b.waehler, kandidieren: b.kandidieren, kandBis: now + kandTage * TAG, wahlBis: now + (kandTage + wahlTage) * TAG, von: m.id, vonName: m.displayName }, now);
+  const w = neu({ amt, stelle: stelle?.key ?? null, text: beschreibung, plaetze, kandBis: now + kandTage * TAG, wahlBis: now + (kandTage + wahlTage) * TAG, von: m.id, vonName: m.displayName }, now);
   await still(melde(m.guild, w), 'Ausschreibung');
   return w;
 }
@@ -57,7 +53,7 @@ function neu(x, now) {
 // ---------- Kandidieren ----------
 async function kandidiere(m, w, b) {
   if (w.status !== 'kandidatur' || Date.now() >= w.kandBis) return 'Die Zeit für Kandidaturen ist vorbei.';
-  if (!darfKandidieren(m, w)) return w.kandidieren === 'team' && !imTeam(m) ? 'Für diese Stelle kandidiert nur das Team.' : 'Du warst bei der Ausschreibung noch nicht auf dem Server.';
+  if (!dabeiSein(m, w)) return 'Du warst bei der Ausschreibung noch nicht auf dem Server.';
   const t = text(b?.text, 30, 1500); if (!t) return 'Bitte stell dich vor (30 bis 1500 Zeichen).';
   const alt = w.kand.find((k) => k.user === m.id);
   if (alt?.status === 'abgelehnt') return `Deine Kandidatur wurde abgelehnt: ${alt.grund}`;
@@ -91,7 +87,7 @@ async function lehneAb(m, w, b) {
 // ---------- Abstimmen ----------
 function stimme(m, w, b, now = Date.now()) {
   if (w.status !== 'wahl' || now >= w.wahlBis) return 'Hier wird gerade nicht abgestimmt.';
-  if (!darfWaehlen(m, w)) return w.waehler === 'team' && !imTeam(m) ? 'Hier wählt nur das Team.' : 'Du warst bei der Ausschreibung noch nicht auf dem Server.';
+  if (!dabeiSein(m, w)) return 'Du warst bei der Ausschreibung noch nicht auf dem Server.';
   if (w.gewaehlt.includes(m.id)) return 'Du hast schon abgestimmt. Jede Stimme zählt nur einmal.';
   const ids = new Set(dabei(w).map((k) => k.id)), ja = [], nein = [];
   if (b?.enthaltung !== true) {
@@ -134,7 +130,7 @@ export function zaehle(w, berechtigt, lose = false) {
 }
 async function berechtigte(guild, w) {
   const alle = await guild.members.fetch().catch(() => guild.members.cache);
-  return [...alle.values()].filter((m) => darfWaehlen(m, w)).length;
+  return [...alle.values()].filter((m) => dabeiSein(m, w)).length;
 }
 async function werteAus(guild, w, now) {
   const zahl = await berechtigte(guild, w);
@@ -146,7 +142,7 @@ async function werteAus(guild, w, now) {
     w.ergebnis = zaehle(w, Math.max(zahl, w.urne.abgegeben), !!w.stichwahlVon); w.status = 'beendet';
     const g = new Set(w.ergebnis.gleichstand);
     if (g.size) { // Stichwahl nur zwischen den Gleichen, um die Plätze, die noch offen sind
-      const s = neu({ amt: w.amt, stelle: w.stelle, text: `Stichwahl zur Wahl Nr. ${w.nr}. ${w.text}`.slice(0, 1500), plaetze: w.plaetze - w.ergebnis.reihen.filter((r) => r.gewaehlt).length, waehler: w.waehler, kandidieren: w.kandidieren, at: w.at, kandBis: now, wahlBis: now + STICHWAHL, von: w.von, vonName: w.vonName, stichwahlVon: w.nr, status: 'wahl', kand: dabei(w).filter((k) => g.has(k.id)).map((k) => ({ ...k })) }, now);
+      const s = neu({ amt: w.amt, stelle: w.stelle, text: `Stichwahl zur Wahl Nr. ${w.nr}. ${w.text}`.slice(0, 1500), plaetze: w.plaetze - w.ergebnis.reihen.filter((r) => r.gewaehlt).length, at: w.at, kandBis: now, wahlBis: now + STICHWAHL, von: w.von, vonName: w.vonName, stichwahlVon: w.nr, status: 'wahl', kand: dabei(w).filter((k) => g.has(k.id)).map((k) => ({ ...k })) }, now);
       w.stichwahl = s.nr;
     }
   }
@@ -194,8 +190,7 @@ async function brichAb(m, w, b) {
 const still = (p, was) => Promise.resolve(p).catch((e) => console.error(`[wahl] ${was}:`, e.message));
 const zeit = (t, f = 'f') => `<t:${Math.floor(t / 1000)}:${f}>`;
 const knopf = (w, label, emoji = 'wahl') => (gesetzUrl('/') ? [new ActionRowBuilder().addComponents(linkKnopf(label, gesetzUrl(`/wahlen?nr=${w.nr}`), emoji))] : []);
-const wer = (w) => ({ team: 'das Team', alle: 'alle auf dem Server' })[w.waehler];
-const recht = () => `Grundlage: §§ ${PARAGRAF.wahl} bis ${PARAGRAF.wahlergebnis} ${GESETZ.kurz}`;
+const recht = () => `Nur fürs Team. Grundlage: ${spanne('wahl', 'wahlergebnis')}`;
 const titel = (w) => `${w.stichwahlVon ? 'Stichwahl' : 'Wahl'}: ${escapeMarkdown(w.amt)}`;
 function mitBild(payload, name, daten) { // Bild ganz oben in die Karte
   payload.files = [{ attachment: daten, name }];
@@ -207,14 +202,14 @@ async function karte(w, phase = w.status) {
   if (phase === 'kandidatur') {
     const n = dabei(w).length, zu = w.status !== 'kandidatur';
     return card({ header: 'wahlen', sections: [`## ${em('wahl')} ${titel(w)}\n${escapeMarkdown(w.text)}`,
-      `${em('kandidat')} **Kandidieren ${zu ? 'ging' : 'kannst du'}** bis ${zeit(w.kandBis)}${zu ? '' : ` (${zeit(w.kandBis, 'R')})`}\n${em('frist')} **Abgestimmt wird** danach bis ${zeit(w.wahlBis)}\n${em('schloss')} **Wählen ${zu ? 'durften' : 'dürfen'}** ${wer(w)}, geheim auf der Website${plaetze}`,
+      `${em('kandidat')} **Kandidieren ${zu ? 'ging' : 'kannst du'}** bis ${zeit(w.kandBis)}${zu ? '' : ` (${zeit(w.kandBis, 'R')})`}\n${em('frist')} **Abgestimmt wird** danach bis ${zeit(w.wahlBis)}\n${em('schloss')} **Wählen ${zu ? 'durfte' : 'darf'}** das Team, geheim auf der Website${plaetze}`,
       w.status === 'abgebrochen' ? `${em('fehler')} **Abgebrochen.** ${escapeMarkdown(w.grund)}` : `${em('info')} Bisher ${n === 1 ? 'eine Kandidatur' : `${n} Kandidaturen`}`], footer: recht(), rows: zu ? knopf(w, 'Zur Wahl') : knopf(w, 'Zur Wahl aufstellen', 'kandidat') });
   }
   if (phase === 'wahl') {
     const zu = w.status !== 'wahl';
     return card({ header: 'wahlen', sections: [`## ${em('wahl')} ${zu ? titel(w) : `Jetzt abstimmen: ${escapeMarkdown(w.amt)}`}\n${w.stichwahlVon ? 'Die Wahl endete an der Spitze gleich. Jetzt entscheidet die Stichwahl.\n' : ''}${jaNein(w) ? 'Ja, Nein oder Enthaltung.' : w.plaetze > 1 ? `Du hast bis zu ${w.plaetze} Stimmen.` : 'Du hast eine Stimme.'} ${em('schloss')} Niemand sieht, wen du wählst.`,
       `### Zur Wahl stehen\n${dabei(w).map((k) => `${em('kandidat')} <@${k.user}>`).join('\n')}`,
-      w.status === 'abgebrochen' ? `${em('fehler')} **Abgebrochen.** ${escapeMarkdown(w.grund)}` : zu ? `${em('frist')} Die Abstimmung ist beendet.` : `${em('frist')} **Offen bis** ${zeit(w.wahlBis)} (${zeit(w.wahlBis, 'R')})\nWählen dürfen ${wer(w)}, die bei der Ausschreibung schon hier waren.`],
+      w.status === 'abgebrochen' ? `${em('fehler')} **Abgebrochen.** ${escapeMarkdown(w.grund)}` : zu ? `${em('frist')} Die Abstimmung ist beendet.` : `${em('frist')} **Offen bis** ${zeit(w.wahlBis)} (${zeit(w.wahlBis, 'R')})\nWählen darf, wer im Team ist und bei der Ausschreibung schon auf dem Server war.`],
     footer: recht(), rows: knopf(w, zu ? 'Zur Wahl' : 'Jetzt abstimmen') });
   }
   if (!w.ergebnis) return card({ header: 'wahlen', sections: [`## ${em('ergebnis')} ${titel(w)}\nDie Wahl endet ohne Ergebnis.\n${escapeMarkdown(w.grund)}`], footer: recht(), rows: knopf(w, 'Zur Wahl') });
@@ -230,11 +225,13 @@ async function karte(w, phase = w.status) {
 }
 /** Neue Nachricht je Abschnitt: Ausschreibung, Abstimmung, Ergebnis. */
 async function melde(guild, w) {
-  const kanal = guild.channels.cache.get(state.channels[oeffentlich(w) ? 'elections' : 'teamNews']);
+  const eigener = guild.channels.cache.get(state.channels.elections);
+  // Vor dem ersten /server update liegt der Kanal noch öffentlich in Information: dann nach #team-news
+  const kanal = eigener && eigener.parentId === state.channels.catTeam ? eigener : guild.channels.cache.get(state.channels.teamNews);
   if (!kanal) return;
   const phase = laeuft(w) ? w.status : 'ergebnis', msg = await kanal.send(await karte(w, phase));
   (w.msgs ??= {})[phase] = msg.id; w.kanal = kanal.id; save();
-  const rolle = state.roles[oeffentlich(w) ? 'pingNews' : 'team']; // Karten selbst pingen nicht
+  const rolle = state.roles.team; // Karten selbst pingen nicht
   if (rolle && phase !== 'ergebnis') await kanal.send({ content: `<@&${rolle}>`, allowedMentions: { roles: [rolle] } }).then((x) => x.delete()).catch(() => {});
 }
 /** Alle Karten dieser Wahl auf den neuen Stand bringen. */
@@ -251,11 +248,12 @@ async function schreibe(guild, id, w, kopf, inhalt) {
 }
 /** /wahlen: laufende Wahlen und das letzte Ergebnis, nur für die Person sichtbar. */
 export async function wahlenCommand(i) {
-  const alle = Object.values(liste()).filter((w) => sieht(i.member, w)).sort((a, b) => b.nr - a.nr), offen = alle.filter(laeuft), letzte = alle.find((w) => w.ergebnis);
+  if (!imTeam(i.member)) return i.reply(ephemeral(`${em('fehler')} Wahlen sind nur fürs Team.`));
+  const alle = Object.values(liste()).sort((a, b) => b.nr - a.nr), offen = alle.filter(laeuft), letzte = alle.find((w) => w.ergebnis);
   const zeilen = offen.map((w) => `${em(w.status === 'wahl' ? 'wahl' : 'kandidat')} **${escapeMarkdown(w.amt)}**\u2003${w.status === 'wahl' ? `${w.gewaehlt.includes(i.user.id) ? 'du hast abgestimmt' : 'jetzt abstimmen'}, bis ${zeit(w.wahlBis, 'R')}` : `Kandidaturen bis ${zeit(w.kandBis, 'R')}`}`);
   const sieger = letzte?.ergebnis.reihen.filter((r) => r.gewaehlt).map((r) => `<@${r.user}>`).join(', ');
   return i.reply({ ...card({ sections: [`### ${em('wahl')} Wahlen\n${zeilen.join('\n') || 'Gerade läuft keine Wahl.'}`, ...(sieger ? [`${em('pokal')} Zuletzt gewählt: ${sieger} (${escapeMarkdown(letzte.amt)})`] : [])],
-    rows: gesetzUrl('/') ? [new ActionRowBuilder().addComponents(linkKnopf('Wahlen öffnen', gesetzUrl('/wahlen'), 'wahl'))] : [] }), flags: ephemeral('').flags | MessageFlags.IsComponentsV2 });
+    rows: gesetzUrl('/') ? [new ActionRowBuilder().addComponents(linkKnopf('Wahlen öffnen', gesetzUrl('/wahlen'), 'wahl'), ...(leitet(i.member) ? [linkKnopf('Wahl ausschreiben', gesetzUrl('/wahlen?neu=1'), 'kandidat')] : []))] : [] }), flags: ephemeral('').flags | MessageFlags.IsComponentsV2 });
 }
 
 // ---------- Uhr ----------
@@ -279,8 +277,8 @@ export function startWahlen(guild) {
 }
 
 // ---------- Website ----------
-const kopf = (m, w) => ({ nr: w.nr, amt: w.amt, status: w.status, plaetze: w.plaetze, waehler: w.waehler, kandidieren: w.kandidieren, at: w.at, kandBis: w.kandBis, wahlBis: w.wahlBis, stichwahlVon: w.stichwahlVon ?? null, kandidaten: dabei(w).length,
-  offen: w.status === 'wahl' && darfWaehlen(m, w) && !w.gewaehlt.includes(m.id), abgestimmt: w.status === 'wahl' && w.gewaehlt.includes(m.id), gewaehlt: w.ergebnis?.reihen.filter((r) => r.gewaehlt).map((r) => ({ name: r.name, avatar: r.avatar })) ?? [] });
+const kopf = (m, w) => ({ nr: w.nr, amt: w.amt, status: w.status, plaetze: w.plaetze, at: w.at, kandBis: w.kandBis, wahlBis: w.wahlBis, stichwahlVon: w.stichwahlVon ?? null, kandidaten: dabei(w).length,
+  offen: w.status === 'wahl' && dabeiSein(m, w) && !w.gewaehlt.includes(m.id), abgestimmt: w.status === 'wahl' && w.gewaehlt.includes(m.id), gewaehlt: w.ergebnis?.reihen.filter((r) => r.gewaehlt).map((r) => ({ name: r.name, avatar: r.avatar })) ?? [] });
 function ansicht(m, w) {
   const chef = leitet(m), meine = w.kand.find((k) => k.user === m.id);
   // Reihenfolge auf dem Stimmzettel ist je Person anders, damit niemand immer oben steht
@@ -289,19 +287,20 @@ function ansicht(m, w) {
   return {
     ...kopf(m, w), text: w.text, vonName: w.vonName, stelle: !!w.stelle, grund: w.grund ?? '', stichwahl: w.stichwahl ?? null, jaNein: jaNein(w), kand, meine: meine ? { text: meine.text, status: meine.status, grund: meine.grund ?? '' } : null, endeAt: w.endeAt ?? null,
     ergebnis: w.ergebnis ? { ...w.ergebnis, reihen: w.ergebnis.reihen.map(({ user, ...r }) => ({ ...r, ich: user === m.id })) } : null,
-    darf: { kandidieren: w.status === 'kandidatur' && darfKandidieren(m, w) && meine?.status !== 'abgelehnt', waehlen: w.status === 'wahl' && darfWaehlen(m, w) && !w.gewaehlt.includes(m.id), ablehnen: chef && w.status === 'kandidatur' && meine?.status !== 'dabei', abbrechen: chef && laeuft(w), uebertragen: chef && w.status === 'beendet' },
+    darf: { kandidieren: w.status === 'kandidatur' && dabeiSein(m, w) && meine?.status !== 'abgelehnt', waehlen: w.status === 'wahl' && dabeiSein(m, w) && !w.gewaehlt.includes(m.id), ablehnen: chef && w.status === 'kandidatur' && meine?.status !== 'dabei', abbrechen: chef && laeuft(w), uebertragen: chef && w.status === 'beendet' },
   };
 }
 /** Rückgabe: [Status, Daten]. */
 export async function wahlenApi(m, method, path, body) {
+  if (!imTeam(m)) return [403, { error: 'Wahlen sind nur fürs Team.' }];
   if (path === '/api/wahlen') {
-    if (method === 'GET') return [200, { leitet: leitet(m), team: imTeam(m), status: WAHL_STATUS, ...(leitet(m) ? { stellen: stellen(m) } : {}), wahlen: Object.values(liste()).filter((w) => sieht(m, w)).sort((a, b) => b.nr - a.nr).map((w) => kopf(m, w)) }];
+    if (method === 'GET') return [200, { leitet: leitet(m), status: WAHL_STATUS, ...(leitet(m) ? { stellen: stellen(m) } : {}), wahlen: Object.values(liste()).sort((a, b) => b.nr - a.nr).map((w) => kopf(m, w)) }];
     if (method !== 'POST') return [405, { error: 'Nicht erlaubt' }];
     const w = await schreibeAus(m, body);
     return typeof w === 'string' ? [400, { error: w }] : [200, ansicht(m, w)];
   }
   const p = path.match(/^\/api\/wahlen\/(\d{1,6})(?:\/(kandidatur|zurueck|ablehnen|stimme|uebertragen|absehen|abbrechen))?$/), w = p && liste()[p[1]];
-  if (!w || !sieht(m, w)) return [404, { error: 'Diese Wahl gibt es nicht.' }];
+  if (!w) return [404, { error: 'Diese Wahl gibt es nicht.' }];
   if (method === 'GET' && !p[2]) return [200, ansicht(m, w)];
   if (method !== 'POST' || !p[2]) return [405, { error: 'Nicht erlaubt' }];
   const r = await { kandidatur: kandidiere, zurueck: ziehZurueck, ablehnen: lehneAb, stimme, uebertragen: uebertrage, absehen: sieheAb, abbrechen: brichAb }[p[2]](m, w, body);

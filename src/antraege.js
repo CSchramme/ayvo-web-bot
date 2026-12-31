@@ -9,7 +9,7 @@ import { antragPdf } from './pdf.js';
 import { isTeam, teamRole } from './teamdata.js';
 import { formular, vordrucke } from './formulare.js';
 import { strafenApi } from './strafen.js';
-import { ANZAHL, GESETZ, gesetzDaten, PARAGRAF, STUFEN } from './teamgesetz.js';
+import { AYTGB, gesetzDaten, PARAGRAF, spanne, stelle, STUFEN } from './teamgesetz.js';
 import { button, card, em, ephemeral, gesetzUrl, linkKnopf, save, state, teamPing } from './ui.js';
 
 state.antraege ??= { nr: 0, liste: {} }; // laufende Nummer -> { az, art, user, name, tag, avatar, rolle, gegenstand, grund, bis, at, status, von, vonName, vonAt, bescheid, recht, msg, kanal }
@@ -69,8 +69,8 @@ export function antragPanel() {
     header: 'team',
     sections: [`## ${em('antrag')} Antragsstelle\nDu brauchst ein Recht, einen Zugang oder eine Ausnahme? Stell hier einen Antrag. Er bekommt ein Aktenzeichen, landet als PDF in diesem Kanal und die zuständige Stelle entscheidet.`,
       `**${ARTEN.size} Antragsarten** in ${KATALOG.length} Bereichen, dazu der formlose Antrag für alles andere.\nVertrauliche Anträge (Datenschutz und Persönliches) erscheinen hier nicht.`],
-    footer: `Grundlage: §§ ${PARAGRAF.erlaubnis} bis ${PARAGRAF.aufbewahrung} ${GESETZ.kurz}`,
-    rows: gesetzUrl('/') ? [new ActionRowBuilder().addComponents(knopf('Antrag stellen', '/formulare', 'antrag'), knopf('Archiv', '/antragsarchiv', 'archiv'), knopf('Gesetzbuch', '/gesetzbuch', 'gesetzbuch'))] : [],
+    footer: `Grundlage: ${spanne('erlaubnis', 'aufbewahrung')}`,
+    rows: gesetzUrl('/') ? [new ActionRowBuilder().addComponents(knopf('Antrag stellen', '/formulare', 'antrag'), knopf('Archiv', '/antragsarchiv', 'archiv'), knopf('AyTGB', '/aytgb', 'gesetzbuch'))] : [],
   });
 }
 export const dateiname = (a) => `Antrag-${a.az.replace(/\W+/g, '-')}.pdf`;
@@ -86,13 +86,13 @@ async function antragKarte(a, ping = []) {
       `**Gegenstand**\n${md(a.gegenstand, 400)}\n\n**Begründung**\n${md(a.grund, 1200)}\n\n${em('frist')} **Gewünscht bis:** ${a.wunschBis ? datum(a.wunschBis) : 'unbefristet'}`,
       `${em(symbol)} **${STATUS[a.status]}**${a.vonAt && a.vonName ? ` von ${escapeMarkdown(a.vonName)} am ${datum(a.vonAt)}` : ''}${a.status === 'genehmigt' ? `, ${a.bis ? `gültig bis ${datum(a.bis)}` : 'unbefristet'}` : ''}${a.bescheid ? `\n${md(a.bescheid, 900)}` : ''}`,
     ],
-    footer: `Rechtsgrundlage: § ${art.paragraf} ${GESETZ.kurz}`,
+    footer: `Rechtsgrundlage: § ${art.paragraf} ${AYTGB.kurz}`,
     rows: rows.components.length ? [rows] : [],
     mentions: ping.length ? { roles: teamPing(ping).ids } : {},
     attachments: [{ name: dateiname(a), data: await pdf(a) }],
   });
 }
-const pdf = (a) => { const art = artVon(a); return antragPdf({ ...a, titel: art.titel, gruppe: art.gruppe, paragraf: art.paragraf, statusText: STATUS[a.status], kurz: GESETZ.kurz, form: PARAGRAF.form, widerspruch: PARAGRAF.widerspruch }); };
+const pdf = (a) => { const art = artVon(a); return antragPdf({ ...a, titel: art.titel, gruppe: art.gruppe, paragraf: art.paragraf, statusText: STATUS[a.status], kurz: AYTGB.kurz, form: PARAGRAF.form, widerspruch: PARAGRAF.widerspruch }); };
 const kanalFuer = (guild, a) => guild.channels.cache.get(state.channels[artVon(a).vertraulich ? 'managementChat' : 'teamRequests']);
 /** Neue Anträge bekannt geben. Vertrauliche gehen an die Leitung statt ans ganze Team. */
 async function melde(guild, a) {
@@ -110,7 +110,7 @@ async function stelleZu(guild, a) {
   const user = await guild.client.users.fetch(a.user);
   await user.send(card({
     sections: [`### ${em('urteil')} Bescheid zu Az. ${a.az}\nDein Antrag auf ${artVon(a).titel}: **${STATUS[a.status]}**${a.status === 'genehmigt' ? ` (${a.bis ? `gültig bis ${datum(a.bis)}` : 'unbefristet'})` : ''}${a.bescheid ? `\n\n${md(a.bescheid, 1500)}` : ''}`],
-    footer: ['abgelehnt', 'widerrufen'].includes(a.status) ? `Widerspruch ist innerhalb von 14 Tagen möglich (§ ${PARAGRAF.widerspruch} ${GESETZ.kurz}), Antragsart 959.` : undefined,
+    footer: ['abgelehnt', 'widerrufen'].includes(a.status) ? `Widerspruch ist innerhalb von 14 Tagen möglich (${stelle('widerspruch')}), Antragsart 959.` : undefined,
     attachments: [{ name: dateiname(a), data: await pdf(a) }],
   }));
 }
@@ -151,8 +151,8 @@ export async function entscheide(m, nr, was, { grund = '', bis } = {}, now = Dat
   const a = liste()[nr];
   if (!a || !isTeamOderLeitung(m) || !sieht(m, a)) return 'Diesen Antrag gibt es nicht.';
   if (!['genehmigt', 'abgelehnt', 'widerrufen'].includes(was)) return 'Ungültige Entscheidung.';
-  if (a.user === m.id) return `Über den eigenen Antrag darfst du nicht entscheiden (§ ${PARAGRAF.befangen} ${GESETZ.kurz}).`;
-  if (!zustaendig(m, artVon(a))) return artVon(a).recht ? 'Rechte im Team-Panel vergeben nur Founder und Discord Manager.' : `Für diesen Antrag bist du nicht zuständig (§ ${PARAGRAF.zustaendig} ${GESETZ.kurz}).`;
+  if (a.user === m.id) return `Über den eigenen Antrag darfst du nicht entscheiden (${stelle('befangen')}).`;
+  if (!zustaendig(m, artVon(a))) return artVon(a).recht ? 'Rechte im Team-Panel vergeben nur Founder und Discord Manager.' : `Für diesen Antrag bist du nicht zuständig (${stelle('zustaendig')}).`;
   if (a.status !== (was === 'widerrufen' ? 'genehmigt' : 'offen')) return `Der Antrag ist schon entschieden: ${STATUS[a.status]}.`;
   const t = text(grund, was === 'genehmigt' ? 0 : 5, 1500);
   if (t === null) return was === 'genehmigt' ? 'Die Auflagen sind zu lang (höchstens 1500 Zeichen).' : 'Bitte begründe die Entscheidung (5 bis 1500 Zeichen).';
@@ -228,14 +228,13 @@ export async function antragApi(m, method, path, body, team = []) {
   if (/^\/api\/strafen(\/|$)/.test(path)) return strafenApi(m, method, path, team, isTeamOderLeitung(m), body);
   if (!isTeamOderLeitung(m)) {
     if (path === '/api/gesetzbuch' && method === 'GET') { // Die Regeln für alle darf jedes Mitglied lesen, Anträge nicht
-      const buecher = gesetzDaten(false);
-      return [200, { team: false, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }), id: m.id, gesetz: { ...GESETZ, folgen: PARAGRAF.m_folgen, anzahl: buecher.flatMap((b) => b.abschnitte.flatMap((s) => s.paragrafen)).length, buecher, stufen: [] }, status: {}, katalog: [], vordrucke: vordrucke(false) }];
+      return [200, { team: false, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }), id: m.id, gesetze: gesetzDaten(false), stufen: [], status: {}, katalog: [], vordrucke: vordrucke(false) }];
     }
     return [403, { error: 'Diese Seite ist nur für Mitglieder des Ayvo Teams.', team: false }];
   }
   if (path === '/api/gesetzbuch' && method === 'GET') {
     return [200, {
-      team: true, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }), id: m.id, gesetz: { ...GESETZ, folgen: PARAGRAF.m_folgen, anzahl: ANZAHL, buecher: gesetzDaten(), stufen: STUFEN }, status: STATUS, vordrucke: vordrucke(true),
+      team: true, name: m.displayName, tag: m.user.username, avatar: m.displayAvatarURL({ size: 64 }), id: m.id, gesetze: gesetzDaten(), stufen: STUFEN, status: STATUS, vordrucke: vordrucke(true),
       katalog: KATALOG.map((g) => ({ name: g.name, vertraulich: g.vertraulich, antraege: g.antraege.map(({ recht, ...a }) => ({ ...a, automatisch: !!recht })) })),
     }];
   }

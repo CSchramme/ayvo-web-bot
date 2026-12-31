@@ -13,7 +13,7 @@ import { abschiedeNachtragen, teamEnde } from './teamakte.js';
 import { announceLeave, announceTeam, leaveTeam, setTeamRole, syncTeam, syncTeamRole, teamRolesOf } from './team.js';
 import { openTeamForm, submitTeamForm } from './teamform.js';
 import { backfillDots, blockMessage, claimTicket, closeCommand, closeTicket, createTicket, humanTicket, keepTicket, mayWrite, noteActivity, onTicketActivity, openTicket, reopenAutocomplete, reopenButton, reopenCommand, sweepTickets, ticketCommand } from './tickets.js';
-import { button, card, em, ephemeral, state, syncEmojis } from './ui.js';
+import { button, card, em, ephemeral, save, state, syncEmojis } from './ui.js';
 import { acceptCall, keepUnmuted, onVoiceState, resumeVoice } from './voice.js';
 import { protokollCommand } from './protokoll.js';
 import { demoCommand } from './demoapp.js';
@@ -38,6 +38,7 @@ import { startFaelle } from './faelle.js';
 import { startZuhause, zuhauseAktion, zuhauseVoice } from './zuhause.js';
 import { bannAutocomplete, STRAF_BEFEHLE, strafCommand } from './massnahmen.js';
 import { startWahlen, wahlenCommand } from './wahlen.js';
+import { stelleUm } from './teamgesetz.js';
 import { startStatusTrigger } from './statusmessung.js';
 import { betaAutocomplete, betaButton, betaCommand, submitBeta } from './beta.js';
 import { finishDue, giveawayAutocomplete, giveawayCommand, giveawayJoin } from './giveaway.js';
@@ -112,6 +113,7 @@ client.once(Events.ClientReady, async () => {
   startActivity(guild); // Aktivitäts-Check fürs Team, Termin über /aktivcheck
   startAntraege(guild); // Fristen und Aufbewahrung der Anträge
   startFaelle(guild); // eingereichte Formulare: Vorprüfung nachholen, Aufbewahrung
+  if (stelleUm()) save(); // Akten nennen den Paragraphen mit der heutigen Nummer
   startWahlen(guild); // Kandidatur, Abstimmung, Auswertung
   startZuhause(guild).catch((e) => console.error('[zuhause]', e.message)); // leere eigene Sprachkanäle aufräumen
   startDateien(guild); // Dateien der Entwicklung: Ablauf, Prüfung nach einem Neustart fortsetzen

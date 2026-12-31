@@ -1,27 +1,27 @@
 [
   {
     "id": "gesetz-wahlen-zuhause-2026-12-31",
-    "title": "Update: Wahlen, Gesetzbuch und eigene Sprachkanäle",
+    "title": "Update: Gesetzbuch und eigene Sprachkanäle",
     "version": "Update 31.12.2026",
-    "new": "**Wahlen**: Wird eine Stelle frei, kannst du dich auf gesetz.ayvo-home.eu/wahlen aufstellen lassen und geheim abstimmen. Das Ergebnis kommt als Auswertung hierher und auf die Website\n**Gesetzbuch**: Die Regeln für alle stehen jetzt in einem eigenen Kanal, mit Paragraphen\n**Formulare hochladen**: Einspruch oder Meldung ausfüllen, hochladen, Fallnummer bekommen. Entscheiden tut immer ein Mensch\n**Eigener Sprachkanal**: Geh in „Zuhause erstellen“, dann bekommst du deinen Kanal „Zu Hause von …“. Du kannst ihn abschließen, Plätze begrenzen und Leute einladen",
+    "new": "**Ayvo Gesetzbuch (AyGB)**: Die Regeln für alle stehen jetzt in einem eigenen Kanal und auf gesetz.ayvo-home.eu/aygb, mit Paragraphen\n**Formulare hochladen**: Einspruch oder Meldung ausfüllen, hochladen, Fallnummer bekommen. Entscheiden tut immer ein Mensch\n**Eigener Sprachkanal**: Geh in „Zuhause erstellen“, dann bekommst du deinen Kanal „Zu Hause von …“. Du kannst ihn abschließen, Plätze begrenzen und Leute einladen",
     "improved": "Bei jeder Strafe siehst du Paragraph und Grund, deine eigenen findest du auf gesetz.ayvo-home.eu/strafen",
     "fixed": "",
     "removed": ""
   },
   {
     "id": "team-strafen-faelle-dev-2026-12-31",
-    "title": "Team-Update: Strafen, Fälle und Dev-Abteilung",
+    "title": "Team-Update: Wahlen, Strafen, Fälle und Dev-Abteilung",
     "version": "Team-Update 31.12.2026",
-    "new": "**Strafen mit Paragraph**: /timeout, /kick, /bann, /timeout-aufheben, /entbannen und /nachrichten-löschen. Dasselbe geht auf der Gesetz-Seite unter Strafen. Bitte nicht mehr über Rechtsklick strafen, sonst fehlen Paragraph und Akte\n**Fälle**: Hochgeladene Formulare landen in #team-fälle, Ayvo AI fasst sie zusammen, ihr entscheidet\n**Dev-Abteilung**: Eigene Kanäle und Dateien bis 2 GB. Jede Datei wird auf Passwörter und Schlüssel geprüft, bevor sie sich teilen lässt\n**Tickets**: Geschlossene Tickets öffnest du mit /reopen wieder, /call geht in jedem Kanal",
+    "new": "**Team-Wahlen**: Wird eine Stelle frei, schreibt die Leitung sie mit /wahlen aus. Ihr stellt euch auf gesetz.ayvo-home.eu/wahlen auf und stimmt geheim ab, das Ergebnis kommt in #team-wahlen\n**Strafen mit Paragraph**: /timeout, /kick, /bann, /timeout-aufheben, /entbannen und /nachrichten-löschen. Dasselbe geht auf der Gesetz-Seite unter Strafen. Bitte nicht mehr über Rechtsklick strafen, sonst fehlen Paragraph und Akte\n**Fälle**: Hochgeladene Formulare landen in #team-fälle, Ayvo AI fasst sie zusammen, ihr entscheidet\n**Dev-Abteilung**: Eigene Kanäle und Dateien bis 2 GB. Jede Datei wird auf Passwörter und Schlüssel geprüft, bevor sie sich teilen lässt\n**Tickets**: Geschlossene Tickets öffnest du mit /reopen wieder, /call geht in jedem Kanal",
     "improved": "Die Moderation steht in der Rollenliste jetzt über der Entwicklung",
     "fixed": "",
     "removed": ""
   },
   {
     "id": "team-gesetzbuch-antraege-2026-12-31",
-    "title": "Team-Update: Ayvo Gesetzbuch und Anträge",
+    "title": "Team-Update: Ayvo Team-Gesetzbuch und Anträge",
     "version": "Team-Update 31.12.2026",
-    "new": "**Ayvo Gesetzbuch**: Alle Regeln in 88 Paragraphen, mit Suche und Strafrahmen, auf team.ayvo-home.eu/gesetzbuch. Das Zweite Buch gilt für alle auf dem Server\n**Verwarnungen**: Bei jeder Verwarnung steht jetzt der Paragraph dabei. Die dritte Team-Verwarnung führt zum endgültigen Ausschluss\n**Anträge**: Rechte, Zugänge und Ausnahmen beantragst du online. Daraus entsteht eine PDF mit Aktenzeichen, den Bescheid bekommst du per DM\n**Archiv**: Du siehst, wer welchen Antrag gestellt hat und wie entschieden wurde. Vertrauliche Anträge sehen nur du und die Leitung",
+    "new": "**Ayvo Team-Gesetzbuch (AyTGB)**: Alle Regeln fürs Team mit Suche und Strafrahmen auf gesetz.ayvo-home.eu/aytgb, nur für euch sichtbar. Für alle auf dem Server gilt das AyGB, auch für euch\n**Verwarnungen**: Bei jeder Verwarnung steht jetzt der Paragraph dabei. Die dritte Team-Verwarnung führt zum endgültigen Ausschluss\n**Anträge**: Rechte, Zugänge und Ausnahmen beantragst du online. Daraus entsteht eine PDF mit Aktenzeichen, den Bescheid bekommst du per DM\n**Archiv**: Du siehst, wer welchen Antrag gestellt hat und wie entschieden wurde. Vertrauliche Anträge sehen nur du und die Leitung",
     "improved": "",
     "fixed": "Nach der Anmeldung auf der Aufnahmeseite für Stimmen landest du wieder auf der richtigen Seite",
     "removed": ""

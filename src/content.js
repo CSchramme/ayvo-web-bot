@@ -3,7 +3,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { APPLY_EVERYONE, APPLY_REQUIREMENTS, ASK_NEXT, CONTACTS, DUTIES, GUILD_ID, LINKS, ROLES, TEAMS, TICKET_TYPES, WARN_DAYS, WARN_STEPS } from './config.js';
 import { minutes } from './automod.js';
 import { dateienUrl } from './devdateien.js';
-import { PARAGRAF } from './teamgesetz.js';
+import { stelle } from './teamgesetz.js';
 import { button, card, em, gesetzUrl, state, webUrl } from './ui.js';
 
 const ch = (k) => `<#${state.channels[k]}>`;
@@ -40,8 +40,8 @@ export const rulesPanel = () => card({
   header: 'regeln',
   sections: [
     `## ${em('regeln')} Server-Regeln\nMit dem Beitritt akzeptierst du diese Regeln. Sie gelten in allen Kanälen, Threads und Sprachkanälen.\n${em('gesetzbuch')} Der volle Wortlaut mit allen Paragraphen steht in ${ch('law')}.`,
-    RULES.map(([t, d, k], i) => `**${i + 1}. ${t}** (§ ${PARAGRAF[k]})\n${d}`).join('\n\n'),
-    `${em('warnung')} Die Regeln gelten für Mitglieder und Team gleich, die Paragraphen stehen im Ayvo Gesetzbuch${gesetzUrl('/gesetzbuch') ? ` ([nachlesen](${gesetzUrl('/gesetzbuch')}))` : ''}. Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.\n` +
+    RULES.map(([t, d, k], i) => `**${i + 1}. ${t}** (${stelle(k)})\n${d}`).join('\n\n'),
+    `${em('warnung')} Die Regeln gelten für Mitglieder und Team gleich, die Paragraphen stehen im Ayvo Gesetzbuch (AyGB)${gesetzUrl('/aygb') ? ` ([nachlesen](${gesetzUrl('/aygb')}))` : ''}. Verstöße führen je nach Schwere zu Verwarnung, Timeout, Kick oder Bann. Das Team entscheidet im Einzelfall.\n` +
     'AutoMod blockt Beleidigungen, Werbung für andere Server, Massen-Erwähnungen und Spam, jeder Block ist eine Verwarnung. ' +
     'Markiere das Team nicht ohne Grund, dafür gibt es den Support: beim ersten Mal gibt es eine Verwarnung, danach einen Timeout. ' +
     `Verwarnungen gelten ${WARN_DAYS} Tage: ${WARN_STEPS.map(([n, m]) => `ab ${n} gibt es ${minutes(m)} Timeout`).join(', ')}.`,
@@ -195,9 +195,9 @@ export function teamLinksPanel() {
     ['Wer macht was', webUrl('/befehle'), 'info', 'Zuständigkeiten und alle Bot-Befehle'],
     ['Teamdaten', webUrl('/teamdaten'), 'regeln', 'Deine Angaben fürs Team prüfen'],
     ['Eigene Stimme', webUrl('/stimme'), 'mikrofon', 'Text vorlesen, danach kann Ayvo mit deiner Stimme sprechen'],
-    ['Gesetz', gesetzUrl('/recht'), 'gesetzbuch', 'Gesetzbuch, Strafen, Fälle und Wahlen, mit Suche'],
+    ['Gesetz', gesetzUrl('/recht'), 'gesetzbuch', 'AyTGB fürs Team, AyGB für alle, Strafen und Fälle'],
     ['Antrag stellen', gesetzUrl('/formulare'), 'antrag', 'Rechte, Zugänge und Ausnahmen beantragen, mit Archiv'],
-    ['Wahlen', gesetzUrl('/wahlen'), 'wahl', 'Kandidieren, geheim abstimmen und Ergebnisse ansehen'],
+    ['Wahlen', gesetzUrl('/wahlen'), 'wahl', 'Nur fürs Team: kandidieren und geheim abstimmen'],
     ['Dev-Dateien', dateienUrl(), 'datei', 'Für die Entwicklung: Dateien bis 2 GB prüfen und teilen'],
     ['Bewerbungsformular', webUrl('/bewerben'), 'link', 'Für Leute, die ins Team wollen'],
   ].filter(([, url]) => url);
@@ -245,7 +245,7 @@ export function linksPanel() {
   const links = [
     { label: 'Ticket eröffnen', url: channel('support'), text: 'Persönliche Hilfe vom Team', emoji: 'support' },
     { label: 'Regeln', url: channel('rules'), text: 'Die Regeln des Servers', emoji: 'regeln' },
-    { label: 'Gesetzbuch', url: channel('law'), text: 'Alle Paragraphen für den Server im Wortlaut', emoji: 'gesetzbuch' },
+    { label: 'Gesetzbuch', url: channel('law'), text: 'Das AyGB für alle auf dem Server im Wortlaut', emoji: 'gesetzbuch' },
     ...(apply ? [{ label: 'Bewerben', url: apply, text: 'Werde Teil des Ayvo Teams', emoji: 'community' }] : []),
     ...LINKS.map((l) => ({ emoji: 'link', ...l })),
   ];

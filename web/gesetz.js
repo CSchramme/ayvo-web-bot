@@ -19,6 +19,7 @@ const ICONS = {
   pdf: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   hoch: '<path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   urne: '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M2.5 12h19M8.5 12V4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v8M10.7 7.3l1 1 1.8-2"/>',
+  schild: '<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8 7.5 9.5 4.4-1.5 7.5-4.9 7.5-9.5V6z"/>',
   schloss: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   haken: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   kreuz: '<path d="M18 6 6 18M6 6l12 12"/>',
@@ -48,7 +49,7 @@ const ordne = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\
 const tag = (t) => new Date(t).toLocaleDateString('de-DE', { dateStyle: 'medium' });
 const langerTag = (t) => new Date(t).toLocaleDateString('de-DE', { dateStyle: 'long' });
 const bild = (x) => (x.avatar ? h('img', { class: 'avatar', src: x.avatar, alt: '', loading: 'lazy' }) : h('span', { class: 'avatar gb-ohne', 'aria-hidden': 'true' }));
-let gibts = new Set(), me = null, daten = null, akte = null, regeln = [], person = null, zeigeAb = 0;
+let me = null, daten = null, akte = null, regeln = [], person = null, zeigeAb = 0;
 
 async function api(path, body) {
   const r = await fetch(`/api/${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined).catch(() => { throw new Error('Keine Verbindung zum Server. Bitte versuch es noch einmal.'); });
@@ -61,14 +62,17 @@ function melde(t) { const m = $('#meldung'); ($('#blatt').open ? $('#blatt') : d
 const fehler = (t = '') => { $('#fehler').textContent = t; $('#fehler').hidden = !t; };
 
 // ---------- Gesetz ----------
-/** Text mit Verweisen („§ 12“), Befehlen (`/abwesend`) und markierten Treffern. */
+const adresse = (g, nr) => `/${g}#p-${nr}`;
+/** „§ 3 AyGB Kanäle“ -> Link zum Paragraphen. Das AyTGB verlinken wir nur fürs Team, andere können es nicht öffnen. */
+const zumPara = (text) => { const [, nr, kurz] = text.match(/^§ (\d+) (AyT?GB)\b/) ?? [], g = kurz?.toLowerCase(); return me.gesetze.some((x) => x.id === g) ? h('a', { href: adresse(g, nr) }, text) : text; };
+/** Text mit Verweisen („§ 12“ im selben Gesetzbuch, „§ 12 AyGB“ im anderen), Befehlen (`/abwesend`) und markierten Treffern. */
 function satz(text, wort) {
   const teile = [];
   for (const [i, stueck] of text.split('`').entries()) {
     if (i % 2) { teile.push(h('code', {}, stueck)); continue; }
-    for (const t of stueck.split(/(§ \d+)/)) {
-      const nr = t.match(/^§ (\d+)$/)?.[1];
-      teile.push(...(nr && gibts.has(Number(nr)) ? [h('a', { href: `/gesetzbuch#p-${nr}` }, t)] : treffer(t, wort)));
+    for (const t of stueck.split(/(§ \d+(?: AyT?GB)?)/)) {
+      const [, nr, kurz] = t.match(/^§ (\d+)(?: (AyT?GB))?$/) ?? [], g = me.gesetze.find((x) => (kurz ? x.kurz === kurz : x === me.gesetz));
+      teile.push(...(nr && Number(nr) <= (g?.anzahl ?? 0) ? [h('a', { href: adresse(g.id, nr) }, t)] : treffer(t, wort)));
     }
   }
   return teile;
@@ -81,17 +85,17 @@ function treffer(text, wort) {
   for (let j; (j = klein.indexOf(w, i)) >= 0; i = j + w.length) out.push(text.slice(i, j), h('mark', {}, text.slice(j, j + w.length)));
   return [...out, text.slice(i)];
 }
-const skala = ([von, bis]) => h('span', { class: 'gb-skala', 'aria-hidden': 'true' }, me.gesetz.stufen.map((_, i) => h('i', { class: i + 1 >= von && i + 1 <= bis ? 'an' : null, style: { '--s': `var(--skala-${i + 1})`, '--n': i } })));
+const skala = ([von, bis]) => h('span', { class: 'gb-skala', 'aria-hidden': 'true' }, me.stufen.map((_, i) => h('i', { class: i + 1 >= von && i + 1 <= bis ? 'an' : null, style: { '--s': `var(--skala-${i + 1})`, '--n': i } })));
 function strafe([von, bis]) {
-  const namen = me.gesetz.stufen.map(([n]) => n);
+  const namen = me.stufen.map(([n]) => n);
   return h('p', { class: 'gb-strafe' }, skala([von, bis]),
     h('span', {}, 'Strafrahmen: ', h('b', {}, von === bis ? namen[von - 1] : `${namen[von - 1]} bis ${namen[bis - 1]}`), ` (Stufe ${ROEM[von]}${bis > von ? ` bis ${ROEM[bis]}` : ''})`));
 }
 const absatz = (a, i, allein, wort) => h('div', { class: `gb-absatz${allein ? ' allein' : ''}` }, allein ? null : h('span', {}, `(${i + 1})`),
   h('div', {}, h('p', {}, satz(a.text, wort)), a.nummern.length ? h('ol', {}, a.nummern.map((n) => h('li', {}, satz(n, wort)))) : null));
 function kopiere(nr) {
-  history.replaceState(null, '', `/gesetzbuch#p-${nr}`); ziel();
-  navigator.clipboard?.writeText(location.href).then(() => melde(`Link zu § ${nr} kopiert`), () => {});
+  history.replaceState(null, '', adresse(me.gesetz.id, nr)); ziel();
+  navigator.clipboard?.writeText(location.href).then(() => melde(`Link zu § ${nr} ${me.gesetz.kurz} kopiert`), () => {});
 }
 function maleGesetz(wort = '') {
   const w = ordne(wort.trim()), nr = w.match(/^(?:§\s*)?(\d{1,3})$/)?.[1];
@@ -107,8 +111,8 @@ function maleGesetz(wort = '') {
     }).filter(Boolean);
     return teile.length ? h('section', { class: 'gb-buch' }, h('header', {}, h('p', {}, b.ord), h('h2', {}, b.titel)), teile) : null;
   });
-  const anlage = w || !me.team ? [] : [h('section', { class: 'gb-buch gb-anlage' }, h('header', {}, h('p', {}, 'Anlage'), h('h2', {}, 'Maßnahmenkatalog')),
-    h('div', {}, h('dl', {}, me.gesetz.stufen.map(([name, text], i) => h('div', {}, h('dt', { class: 'gb-stufe', style: { '--s': `var(--skala-${i + 1})` }, 'aria-label': `Stufe ${ROEM[i + 1]}` }, ROEM[i + 1]), h('dd', {}, h('b', {}, name), text)))))),
+  const anlage = w ? [] : me.gesetz.id !== 'aytgb' ? [h('p', { class: 'gb-hinweis' }, `Das ${me.gesetz.name} ist eine interne Ordnung von Ayvo und kein staatliches Gesetz.`)] : [h('section', { class: 'gb-buch gb-anlage' }, h('header', {}, h('p', {}, 'Anlage'), h('h2', {}, 'Maßnahmenkatalog')),
+    h('div', {}, h('dl', {}, me.stufen.map(([name, text], i) => h('div', {}, h('dt', { class: 'gb-stufe', style: { '--s': `var(--skala-${i + 1})` }, 'aria-label': `Stufe ${ROEM[i + 1]}` }, ROEM[i + 1]), h('dd', {}, h('b', {}, name), text)))))),
   h('p', { class: 'gb-hinweis' }, `Das ${me.gesetz.name} ist eine interne Ordnung von Ayvo und kein staatliches Gesetz.`)];
   $('#gesetz').replaceChildren(...buecher.filter(Boolean), ...anlage);
   $('#g-treffer').textContent = !w ? '' : n ? `${n} ${n === 1 ? 'Paragraph' : 'Paragraphen'} gefunden` : 'Nichts gefunden. Versuch ein kürzeres Wort.';
@@ -116,7 +120,7 @@ function maleGesetz(wort = '') {
 function maleInhalt() {
   for (const nav of document.querySelectorAll('.gb-inhalt nav, .gb-inhalt-klein nav')) {
     nav.className = 'gb-verz';
-    nav.replaceChildren(...me.gesetz.buecher.flatMap((b) => [h('p', {}, b.titel), ...b.abschnitte.flatMap((s) => s.paragrafen.map((p) => h('a', { href: `/gesetzbuch#p-${p.nr}`, 'data-nr': p.nr }, h('span', {}, `§ ${p.nr}`), h('span', {}, p.titel))))]));
+    nav.replaceChildren(...me.gesetz.buecher.flatMap((b) => [h('p', {}, b.titel), ...b.abschnitte.flatMap((s) => s.paragrafen.map((p) => h('a', { href: adresse(me.gesetz.id, p.nr), 'data-nr': p.nr }, h('span', {}, `§ ${p.nr}`), h('span', {}, p.titel))))]));
   }
 }
 /** Zum Paragraphen aus der Adresse springen */
@@ -174,10 +178,10 @@ function leiter(titel, stand, max, marken, text) {
     h('ol', { class: max > 4 ? 'eng' : null, 'aria-hidden': 'true', style: { '--max': max } }, Array.from({ length: max }, (_, i) => h('li', { class: i < stand ? 'an' : null, style: { '--s': `var(--skala-${Math.min(6, Math.ceil(((i + 1) / max) * 6))})`, '--n': i } }, marken[i + 1] ? h('span', {}, marken[i + 1]) : null))),
     h('p', { class: 'gb-nur-vorlesen' }, Object.entries(marken).map(([n, folge]) => `Ab ${n}: ${folge}.`).join(' ')));
 }
-const eintrag = (w, art) => h('li', {}, h('div', {}, h('strong', {}, w.paragraf ? h('a', { href: `/gesetzbuch#p-${w.paragraf.match(/\d+/)[0]}` }, w.paragraf) : 'Ohne Paragraph'), h('p', {}, w.grund)),
+const eintrag = (w, art) => h('li', {}, h('div', {}, h('strong', {}, w.paragraf ? zumPara(w.paragraf) : 'Ohne Paragraph'), h('p', {}, w.grund)),
   h('small', {}, `${art}, ${tag(w.at)}${w.von ? ` von ${w.von}` : ''}`), w.bis ? h('span', { class: 'gb-chip', 'data-s': w.aktiv ? 'offen' : null }, w.aktiv ? `gilt bis ${tag(w.bis)}` : 'abgelaufen') : h('span', { class: 'gb-chip', 'data-s': 'abgelehnt' }, 'Team'));
 /** Timeout, Kick und Bann. p: Person im Register, dann mit Knopf zum Aufheben. */
-const massnahme = (x, p) => h('li', {}, h('div', {}, h('strong', {}, h('a', { href: `/gesetzbuch#p-${x.paragraf.match(/\d+/)[0]}` }, x.paragraf)), h('p', {}, x.grund), x.beweis ? h('p', { class: 'muted' }, x.beweis) : null),
+const massnahme = (x, p) => h('li', {}, h('div', {}, h('strong', {}, zumPara(x.paragraf)), h('p', {}, x.grund), x.beweis ? h('p', { class: 'muted' }, x.beweis) : null),
   h('small', {}, `${x.art}, Akte ${x.akte}, ${tag(x.at)}${x.von ? ` von ${x.von}` : ''}${x.aufgehoben ? `. Aufgehoben: ${x.aufgehoben.grund}` : ''}`), h('span', { class: 'gb-chip', 'data-s': x.aktiv ? 'abgelehnt' : null }, x.aufgehoben ? 'aufgehoben' : x.schluessel === 'timeout' ? (x.aktiv ? `bis ${wzeit(x.bis)}` : 'abgelaufen') : x.art),
   p && x.aktiv && akte.strafen ? h('button', { class: 'wa-klein', type: 'button', onclick: () => aufheben(p, x) }, `${x.art} aufheben`) : null);
 function maleStrafen() {
@@ -190,9 +194,9 @@ function maleStrafen() {
   $('#mein-stand .gb-eintraege').replaceChildren(...[...akte.massnahmen.map((x) => [x, massnahme(x)]), ...meine.map(([w, art]) => [w, eintrag(w, art)])].sort((a, b) => b[0].at - a[0].at).map(([, el]) => el));
   if (meine.length || akte.massnahmen.length) $('#mein-stand .gb-eintraege').append(h('li', { class: 'hinweis' }, h('p', {}, 'Du hältst eine Strafe für falsch? ', h('a', { href: '/api/formulare/1/pdf', download: true }, 'Formular für den Einspruch laden'), ' und ', h('a', { href: '/einreichen' }, 'hier einreichen'))));
   $('#alle-regeln .gb-abs').textContent = 'Möglich sind Verwarnung, Timeout, Entfernung vom Server oder Bann, je nach Schwere. Das gilt für Mitglieder und Team gleich.';
-  $('#alle-regeln .gb-katalog').replaceChildren(...regeln.filter((p) => p.alle).map((p) => h('li', {}, h('a', { href: `/gesetzbuch#p-${p.nr}` }, h('span', { class: 'nr' }, `§ ${p.nr}`), h('span', {}, h('strong', {}, p.titel), h('small', {}, p.absaetze[0].text)), icon('weiter')))));
+  $('#alle-regeln .gb-katalog').replaceChildren(...regeln.filter((p) => p.regel).map((p) => h('li', {}, h('a', { href: adresse(p.g, p.nr) }, h('span', { class: 'nr' }, `§ ${p.nr}`), h('span', {}, h('strong', {}, p.titel), h('small', {}, p.absaetze[0].text)), icon('weiter')))));
   if (me.team) {
-    const namen = me.gesetz.stufen;
+    const namen = me.stufen;
     $('.gb-kopfzeile').replaceChildren(h('span', {}, 'Verstoß'), h('span', {}, namen.map((_, i) => h('i', {}, ROEM[i + 1]))));
     $('#st-stufen').replaceChildren(...namen.map(([name, text], i) => h('div', {}, h('dt', { class: 'gb-stufe', style: { '--s': `var(--skala-${i + 1})` }, 'aria-label': `Stufe ${ROEM[i + 1]}` }, ROEM[i + 1]), h('dd', {}, h('b', {}, name), text))));
     maleStrafkatalog();
@@ -201,10 +205,10 @@ function maleStrafen() {
   $('#register .gb-abs').textContent = akte.leitung ? 'Alle Strafen vom Server und Verwarnungen aus dem Team. Dieses Register sehen nur Moderation und Leitung.' : 'Alle Strafen vom Server. Dieses Register sehen nur Moderation und Leitung.';
 }
 function maleStrafkatalog() {
-  const w = worte($('#st-suche').value), hart = $('#st-folge').value === 'hart', namen = me.gesetz.stufen.map(([n]) => n);
+  const w = worte($('#st-suche').value), hart = $('#st-folge').value === 'hart', namen = me.stufen.map(([n]) => n);
   const list = regeln.filter((p) => p.strafe && sucht(`§ ${p.nr} ${p.titel} ${p.absaetze.map((a) => a.text).join(' ')}`, w));
   if (hart) list.sort((a, b) => b.strafe[1] - a.strafe[1] || b.strafe[0] - a.strafe[0] || a.nr - b.nr);
-  $('#st-katalog').replaceChildren(...list.map((p) => { const [von, bis] = p.strafe; return h('li', {}, h('a', { href: `/gesetzbuch#p-${p.nr}` }, h('span', { class: 'nr' }, `§ ${p.nr}`),
+  $('#st-katalog').replaceChildren(...list.map((p) => { const [von, bis] = p.strafe; return h('li', {}, h('a', { href: adresse(p.g, p.nr) }, h('span', { class: 'nr' }, `§ ${p.nr}`),
     h('span', {}, h('strong', {}, p.titel), h('small', {}, von === bis ? namen[von - 1] : `${namen[von - 1]} bis ${namen[bis - 1]}`)), skala(p.strafe))); }));
   if (!list.length) $('#st-katalog').append(h('li', { class: 'gb-leer' }, 'Dazu gibt es keinen Strafrahmen. Versuch ein anderes Wort.'));
 }
@@ -225,10 +229,10 @@ function maleStart() {
     ...(me.team ? [wert(`${akte.team.length} von ${akte.maxTeam}`, 'Team-Verwarnungen', '/strafen'), wert(daten.antraege.filter((a) => a.user === me.id && a.status === 'offen').length, 'eigene Anträge offen', '/antraege'),
       ...(daten.antraege.some((a) => a.entscheiden) ? [wert(daten.antraege.filter((a) => a.entscheiden).length, 'warten auf dich', '/antraege')] : [])] : [])]);
   const formulare = me.vordrucke.length + me.katalog.reduce((n, g) => n + g.antraege.length, 0);
-  $('#wege').replaceChildren(...[['/gesetzbuch', 'buch', 'blue', 'Gesetzbuch', me.team ? `Alle ${me.gesetz.anzahl} Paragraphen, Fassung vom ${me.gesetz.fassung}` : `Die ${me.gesetz.anzahl} Paragraphen für alle auf dem Server`],
+  $('#wege').replaceChildren(...[...me.gesetze.map((g) => (g.id === 'aytgb' ? ['/aytgb', 'schild', 'violet', 'AyTGB', `${g.name}: ${g.anzahl} Paragraphen nur fürs Team`] : ['/aygb', 'buch', 'blue', 'AyGB', `${g.name}: ${g.anzahl} Paragraphen für alle auf dem Server`])),
     ['/strafen', 'waage', 'orange', 'Strafen', 'Was bei einem Verstoß passiert und wo du stehst'], ['/formulare', 'formular', 'green', 'Formulare', me.team ? `${formulare} Formulare, online oder als PDF` : `${formulare} Formulare als PDF, zum Beispiel für einen Einspruch`],
-    ['/einreichen', 'hoch', 'pink', 'Einreichen', 'Ausgefülltes Formular hochladen, zum Beispiel einen Einspruch'], ['/wahlen', 'urne', 'violet', 'Wahlen', 'Dich aufstellen lassen, geheim abstimmen, Ergebnisse ansehen'],
-    ...(me.team ? [['/antraege', 'stift', 'blue', 'Anträge', 'Stand deiner Anträge und Entscheidungen'], ['/antragsarchiv', 'archiv', 'yellow', 'Archiv', 'Frühere Anträge nach Person oder Aktenzeichen']] : [])]
+    ['/einreichen', 'hoch', 'pink', 'Einreichen', 'Ausgefülltes Formular hochladen, zum Beispiel einen Einspruch'], 
+    ...(me.team ? [['/wahlen', 'urne', 'violet', 'Wahlen', 'Nur fürs Team: dich aufstellen lassen und geheim abstimmen'], ['/antraege', 'stift', 'blue', 'Anträge', 'Stand deiner Anträge und Entscheidungen'], ['/antragsarchiv', 'archiv', 'yellow', 'Archiv', 'Frühere Anträge nach Person oder Aktenzeichen']] : [])]
     .map(([url, i, farbe, name, text]) => h('li', {}, h('a', { class: 'gb-zeile gb-weg', href: url }, h('span', { class: 'kachel', style: { '--k': `var(--${farbe})` } }, icon(i)), h('span', {}, h('strong', {}, name), h('small', {}, text)), icon('weiter')))));
 }
 function sucheAlles() {
@@ -242,7 +246,7 @@ function sucheAlles() {
   const forms = [...drucke.map(vordruck), ...arten.map(([a, g]) => antragsart(a, g))];
   const auszug = (p) => { const t = p.absaetze.flatMap((a) => [a.text, ...a.nummern]); return t.find((x) => w.some((y) => ordne(x).includes(y))) ?? t[0]; };
   const mehr = (list, max, url, feld) => (list.length > max ? h('p', { class: 'gb-mehr' }, h('a', { href: url, onclick: () => { $(feld).value = roh; $(feld).dispatchEvent(new Event('input')); } }, `Alle ${list.length} anzeigen`)) : null);
-  $('#s-ergebnis').replaceChildren(...[paras.length ? [h('h2', {}, 'Paragraphen'), h('ul', { class: 'gb-katalog kurz' }, paras.slice(0, 5).map((p) => h('li', {}, h('a', { href: `/gesetzbuch#p-${p.nr}` }, h('span', { class: 'nr' }, `§ ${p.nr}`), h('span', {}, h('strong', {}, treffer(p.titel, roh)), h('small', {}, treffer(auszug(p), roh))), icon('weiter'))))), mehr(paras, 5, '/gesetzbuch', '#g-suche')] : [],
+  $('#s-ergebnis').replaceChildren(...[paras.length ? [h('h2', {}, 'Paragraphen'), h('ul', { class: 'gb-katalog kurz' }, paras.slice(0, 5).map((p) => h('li', {}, h('a', { href: adresse(p.g, p.nr) }, h('span', { class: 'nr' }, `§ ${p.nr}`), h('span', {}, h('strong', {}, treffer(p.titel, roh)), h('small', {}, `${p.kurz}: `, treffer(auszug(p), roh))), icon('weiter'))))), mehr(paras, 5, `/${paras[0].g}`, '#g-suche')] : [],
     forms.length ? [h('h2', {}, 'Formulare'), h('ul', { class: 'gb-formliste' }, forms.slice(0, 5)), mehr(forms, 5, '/formulare', '#k-suche')] : []].flat().filter(Boolean));
   if (!paras.length && !forms.length) $('#s-ergebnis').append(h('p', { class: 'gb-leer' }, 'Dazu gibt es nichts. Versuch ein kürzeres oder anderes Wort.'));
   $('#s-treffer').textContent = `${zahl(paras.length, 'Paragraph', 'Paragraphen')} und ${zahl(forms.length, 'Formular', 'Formulare')} gefunden`;
@@ -294,7 +298,7 @@ function ausfuellen(art, gruppe) {
   h('label', { class: 'check consent' }, h('input', { type: 'checkbox', name: 'wahr', required: true }), h('span', {}, 'Meine Angaben sind vollständig und wahr.')),
   h('p', { class: 'alert', role: 'alert', hidden: true }),
   h('div', { class: 'gb-knoepfe' }, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Antrag einreichen'), h('a', { class: 'btn', href: `/api/formulare/${art.nr}/pdf`, download: true }, icon('pdf'), 'Leer als PDF')));
-  blatt(`Antrag auf ${art.titel}`, `Nummer ${art.nr}, nach § ${art.paragraf} ${me.gesetz.kurz}. ${gruppe.vertraulich ? 'Vertraulich: Den Antrag sehen nur du und die Leitung.' : 'Das ganze Team kann den Antrag im Archiv und in #team-anträge lesen.'}`, f);
+  blatt(`Antrag auf ${art.titel}`, `Nummer ${art.nr}, nach § ${art.paragraf} AyTGB. ${gruppe.vertraulich ? 'Vertraulich: Den Antrag sehen nur du und die Leitung.' : 'Das ganze Team kann den Antrag im Archiv und in #team-anträge lesen.'}`, f);
 }
 async function oeffne(nr) {
   try { zeigeAntrag(await api(`antraege/${Number(nr)}`)); } catch (e) { fehler(e.message); }
@@ -314,7 +318,7 @@ function zeigeAntrag(a) {
     return f;
   };
   const zurueck = a.darf.zurueck ? h('form', { onsubmit: (e) => { e.preventDefault(); if (confirm('Diesen Antrag zurücknehmen?')) sende(e.currentTarget, `antraege/${a.nr}/zurueck`, {}, danach('Antrag zurückgenommen')); } }, h('p', { class: 'alert', role: 'alert', hidden: true }), h('div', { class: 'gb-knoepfe' }, h('button', { class: 'btn btn-danger', type: 'submit' }, 'Antrag zurücknehmen'))) : null;
-  blatt(`Antrag auf ${a.titel}`, `Az. ${a.az}, nach § ${a.paragraf} ${me.gesetz.kurz}${a.vertraulich ? ', vertraulich' : ''}`,
+  blatt(`Antrag auf ${a.titel}`, `Az. ${a.az}, nach § ${a.paragraf} AyTGB${a.vertraulich ? ', vertraulich' : ''}`,
     h('div', { class: 'gb-knoepfe' }, chip(a)),
     h('dl', { class: 'gb-daten' }, reihe('Antrag von', `${a.name} (@${a.tag})`), reihe('Rolle', a.rolle), reihe('Eingereicht', langerTag(a.at)), reihe('Gegenstand', a.gegenstand), reihe('Begründung', a.grund), reihe('Gewünscht bis', a.wunschBis ? langerTag(a.wunschBis) : 'unbefristet'),
       reihe('Entschieden', a.vonName ? `${a.vonName}, ${langerTag(a.vonAt)}` : null), reihe('Gültig bis', ['genehmigt', 'abgelaufen'].includes(a.status) ? (a.bis ? langerTag(a.bis) : 'unbefristet') : null), reihe('Bescheid', a.bescheid)),
@@ -324,19 +328,38 @@ function zeigeAntrag(a) {
 }
 
 // ---------- Ansichten ----------
-const VIEWS = { start: ['/recht', 'Übersicht', 'heim', 'Start'], gesetz: ['/gesetzbuch', 'Gesetzbuch', 'buch', 'Gesetz'], strafen: ['/strafen', 'Strafen', 'waage'], formulare: ['/formulare', 'Formulare', 'formular'], einreichen: ['/einreichen', 'Einreichen', 'hoch'], wahlen: ['/wahlen', 'Wahlen', 'urne'], antraege: ['/antraege', 'Anträge', 'stift'], archiv: ['/antragsarchiv', 'Archiv', 'archiv'] };
-const NUR_TEAM = ['antraege', 'archiv'];
+const VIEWS = { start: ['/recht', 'Übersicht', 'heim', 'Start'], gesetz: ['/aygb', 'AyGB', 'buch', 'Gesetz'], teamgesetz: ['/aytgb', 'AyTGB', 'schild'], strafen: ['/strafen', 'Strafen', 'waage'], formulare: ['/formulare', 'Formulare', 'formular'], einreichen: ['/einreichen', 'Einreichen', 'hoch'], wahlen: ['/wahlen', 'Wahlen', 'urne'], antraege: ['/antraege', 'Anträge', 'stift'], archiv: ['/antragsarchiv', 'Archiv', 'archiv'] };
+const NUR_TEAM = ['antraege', 'archiv', 'teamgesetz', 'wahlen'];
+/** Alte Links /gesetzbuch#p-12: Bis zum 31.12.2026 gab es nur ein Gesetzbuch mit durchlaufenden Nummern. */
+function altesGesetzbuch() {
+  if (location.pathname !== '/gesetzbuch') return;
+  const n = Number(location.hash.match(/^#p-(\d+)$/)?.[1]);
+  const [g, nr] = !n || n > 94 ? ['aygb'] : n <= 9 ? ['aytgb', n] : n <= 19 ? ['aygb', n - 9] : n <= 74 ? ['aytgb', n - 10] : n <= 88 ? ['aytgb', n - 6] : n <= 92 ? ['aytgb', n - 24] : ['aygb', n - 82];
+  history.replaceState(null, '', nr ? adresse(g, nr) : `/${g}`);
+}
+/** AyGB oder AyTGB in dieselbe Ansicht laden */
+function waehleGesetz(id) {
+  const neu = me.gesetze.find((g) => g.id === id);
+  if (me.gesetz === neu) return;
+  me.gesetz = neu; $('#g-suche').value = ''; $('#g-treffer').textContent = '';
+  $('#t-gesetz').textContent = neu.name;
+  $('#fassung').textContent = `${neu.kurz}, Fassung vom ${neu.fassung}. ${id === 'aytgb' ? `${neu.anzahl} Paragraphen in ${neu.buecher.length} Büchern. Gilt nur fürs Team und nur das Team kann es lesen.` : `${neu.anzahl} Paragraphen. Sie gelten für alle auf dem Server${me.team ? ', auch fürs Team' : ''}.`}`;
+  for (const a of document.querySelectorAll('#g-wechsel a')) a.pathname === `/${id}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  maleGesetz(); maleInhalt();
+}
 const jetzt = () => { const k = Object.keys(VIEWS).find((x) => VIEWS[x][0] === location.pathname) ?? 'start'; return !me.team && NUR_TEAM.includes(k) ? 'start' : k; };
 async function ladeStrafen() { akte = await api('strafen'); maleStrafen(); }
 async function lade() { daten = await api('antraege'); maleAntraege(); maleArchiv(); }
 async function zeige(neu) {
-  const view = jetzt();
+  altesGesetzbuch();
+  const view = jetzt(), seite = view === 'teamgesetz' ? 'gesetz' : view;
   fehler();
-  for (const k of Object.keys(VIEWS)) $(`#v-${k}`).hidden = k !== view;
-  for (const a of document.querySelectorAll('.side-nav [data-view], #unten [data-view]')) a.dataset.view === view || (['antraege', 'archiv', 'einreichen'].includes(view) && a.dataset.view === 'formulare' && a.closest('#unten')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  if (seite === 'gesetz') waehleGesetz(view === 'gesetz' ? 'aygb' : 'aytgb');
+  for (const k of Object.keys(VIEWS)) if (k !== 'teamgesetz') $(`#v-${k}`).hidden = k !== seite;
+  for (const a of document.querySelectorAll('.side-nav [data-view], #unten [data-view]')) a.dataset.view === view || (['antraege', 'archiv', 'einreichen'].includes(view) && a.dataset.view === 'formulare' && a.closest('#unten')) || (view === 'teamgesetz' && a.dataset.view === 'gesetz' && a.closest('#unten')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.title = view === 'start' ? 'Ayvo Gesetz' : `${VIEWS[view][1]}, Ayvo Gesetz`; const kopf = $('.bar-area'); if (kopf) kopf.textContent = VIEWS[view][1];
   if (neu) { scrollTo(0, 0); $('#inhalt').focus({ preventScroll: true }); }
-  if (view === 'gesetz') { ziel(); folge(); return; }
+  if (seite === 'gesetz') { ziel(); folge(); return; }
   if (view === 'formulare') return;
   try {
     if (view === 'wahlen') { await ladeWahlen(); return; }
@@ -361,20 +384,17 @@ function gehe(url) { const neu = new URL(url, location.href), weg = neu.pathname
   }
   VIEWS.start[0] = me.start ?? '/recht';
   for (const a of document.querySelectorAll('a[href="/recht"]')) a.href = VIEWS.start[0];
-  try { const weiter = sessionStorage.getItem('ayvo.gesetz'); sessionStorage.removeItem('ayvo.gesetz'); if (weiter && Object.values(VIEWS).some(([p]) => new URL(weiter, location.href).pathname === p)) history.replaceState(null, '', new URL(weiter, location.href)); } catch { /* ohne Speicher */ }
+  try { const weiter = sessionStorage.getItem('ayvo.gesetz'); sessionStorage.removeItem('ayvo.gesetz'); if (weiter && ['/gesetzbuch', ...Object.values(VIEWS).map(([p]) => p)].includes(new URL(weiter, location.href).pathname)) history.replaceState(null, '', new URL(weiter, location.href)); } catch { /* ohne Speicher */ }
   $('#app').hidden = false;
   $('#me-avatar').src = me.avatar; $('#me-name').textContent = me.name; $('#me-tag').textContent = `@${me.tag}`;
   $('#logout').addEventListener('click', async () => { await fetch('/auth/logout', { method: 'POST' }); location.href = VIEWS.start[0]; });
   $('#ansicht').addEventListener('click', () => $('.bar-foot .theme-btn').click());
-  $('#t-gesetz').textContent = me.gesetz.name;
-  regeln = me.gesetz.buecher.flatMap((b, i) => b.abschnitte.flatMap((s) => s.paragrafen.map((p) => ({ ...p, alle: (me.team ? i === 1 : true) && ![me.gesetz.folgen, me.gesetz.folgen - 1].includes(p.nr) }))));
+  regeln = me.gesetze.flatMap((g) => g.buecher.flatMap((b) => b.abschnitte.flatMap((x) => x.paragrafen.map((p) => ({ ...p, g: g.id, kurz: g.kurz })))));
   $('#f-text').textContent = me.team ? 'Tipp auf einen Antrag und füll ihn online aus, dann bekommt er sofort ein Aktenzeichen. Jedes Formular gibt es auch leer als PDF, ausgefüllt lädst du es unter Einreichen hoch.' : 'Lade das passende Formular, füll es am PC oder Handy aus und lade es unter Einreichen wieder hoch.';
-  gibts = new Set(me.gesetz.buecher.flatMap((b) => b.abschnitte.flatMap((s) => s.paragrafen.map((p) => p.nr))));
-  $('#fassung').textContent = !me.team ? `${me.gesetz.kurz}, Fassung vom ${me.gesetz.fassung}. Diese ${me.gesetz.anzahl} Paragraphen gelten für alle auf dem Server, auch fürs Team.` : `${me.gesetz.kurz}, Fassung vom ${me.gesetz.fassung}. ${me.gesetz.anzahl} Paragraphen in ${me.gesetz.buecher.length} Büchern, gültig für alle im Team.`;
   $('#a-status').append(h('option', { value: '' }, 'Jeder Status'), ...Object.entries(me.status).map(([k, v]) => h('option', { value: k }, v)));
   if (!me.team) document.querySelectorAll('[data-team]').forEach((x) => x.remove());
-  $('#unten').append(...Object.entries(VIEWS).filter(([k]) => !['archiv', 'antraege', 'einreichen'].includes(k)).map(([k, [url, name, i, kurz]]) => h('button', { type: 'button', 'data-view': k, onclick: () => gehe(url) }, icon(i), h('span', {}, kurz ?? name))));
-  maleGesetz(); maleInhalt(); maleKatalog();
+  $('#unten').append(...Object.entries(VIEWS).filter(([k]) => !(me.team ? ['archiv', 'antraege', 'einreichen', 'teamgesetz'] : NUR_TEAM).includes(k)).map(([k, [url, name, i, kurz]]) => h('button', { type: 'button', 'data-view': k, onclick: () => gehe(url) }, icon(i), h('span', {}, kurz ?? name))));
+  maleKatalog();
   let warte = 0;
   $('#g-suche').addEventListener('input', (e) => { clearTimeout(warte); warte = setTimeout(() => maleGesetz(e.target.value), 120); });
   $('#k-suche').addEventListener('input', maleKatalog);

@@ -314,10 +314,10 @@ assert.ok(grantable(actor(['founder'], [P.Administrator])).includes('founder'));
     const dm = [], log = [], g = { ...guild, channels: { cache: new Map([['mod', { send: async (x) => log.push(JSON.stringify(x)) }]]) }, members: { fetch: async () => null } };
     const m = { id: '73', displayName: 'Kim', guild: g, moderatable: true, timeout: async () => {}, displayAvatarURL: () => null, roles: { cache: new Map() }, permissions: { has: () => false }, user: { bot: false, username: 'kim' }, send: async (x) => dm.push(JSON.stringify(x)) };
     const lauf = (answer) => { ai = answer; return onAutoMod({ action: { type: 1 }, autoModerationRule: { name: 'Ayvo: Spam' }, guild: g, member: m, userId: '73', content: 'du Idiot' }); };
-    const link = (k) => `[${vorschrift(k)}](https://gesetz.test/gesetzbuch#p-${PARAGRAF[k]})`, letzte = () => state.warnings['73'].at(-1);
+    const link = (k) => `[${vorschrift(k)}](https://gesetz.test/aygb#p-${PARAGRAF[k]})`, letzte = () => state.warnings['73'].at(-1);
     assert.ok(verweis(vorschrift('m_respekt')) === link('m_respekt') && gesetzUrl('/') === 'https://gesetz.test/');
     await lauf({ verwarnen: true, paragraf: `§ ${PARAGRAF.m_respekt}`, grund: 'Beleidigung' });
-    assert.ok(asked.includes(`${PARAGRAF.m_respekt}: `) && !asked.includes(`\n${PARAGRAF.erlaubnis}: `), 'die KI kennt die Regeln für alle, nicht das Team-Recht');
+    assert.ok(asked.includes(`§ ${PARAGRAF.m_respekt} AyGB: `) && !asked.includes('AyTGB'), 'die KI kennt die Regeln für alle, nicht das Team-Recht');
     assert.equal(letzte().paragraf, vorschrift('m_respekt'), 'die KI wählt den passenden Paragraphen');
     assert.ok(dm.at(-1).includes(link('m_respekt')) && log.at(-1).includes(link('m_respekt')), 'Link in Direktnachricht und Akte');
     for (const nr of [PARAGRAF.erlaubnis, 9999, 'x', null]) { assert.equal(regelNr(nr), null); await lauf({ verwarnen: true, paragraf: nr, grund: 'g' }); assert.equal(letzte().paragraf, vorschrift('m_spam'), 'sonst der Paragraph der Regel'); }
@@ -1419,19 +1419,28 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
 // Ayvo Gesetzbuch: Paragraphen lückenlos, Verweise richtig, Strafrahmen gültig, jede Seite passt in eine Discord-Nachricht. Veltron heißt überall Partner
 {
   state.channels.support ??= 'support'; // ein Test weiter oben entfernt ihn
-  const { ANZAHL, gesetzDaten, LAW, lawPanels, lawSections, PARAGRAF, publicLawPanels, STUFEN } = await import('../src/teamgesetz.js');
+  const { ausAntwort, AYGB, AYTGB, gesetzDaten, GESETZE, heutig, lawPanels, lawSections, PARAGRAF, PARAGRAFEN, publicLawPanels, STUFEN, stelleUm, verweis } = await import('../src/teamgesetz.js');
   const alt = [state.channels.teamNews, state.channels.rules, state.channels.teamRequests, process.env.PUBLIC_URL, state.channels.law];
   Object.assign(state.channels, { teamNews: '1', rules: '2', teamRequests: '3', law: '4' });
-  const all = lawSections().join('\n');
-  assert.deepEqual([...all.matchAll(/^\*\*§ (\d+) /gm)].map((x) => +x[1]), Array.from({ length: ANZAHL }, (_, i) => i + 1));
+  const all = lawSections(AYTGB).join('\n');
+  for (const g of GESETZE) { const n = PARAGRAFEN.filter((p) => p.g === g).length; assert.deepEqual([...lawSections(g).join('\n').matchAll(/^\*\*§ (\d+) /gm)].map((x) => +x[1]), Array.from({ length: n }, (_, i) => i + 1), `${g.kurz} zählt ab § 1`); }
+  assert.equal(new Set(PARAGRAFEN.map((p) => p.titel)).size, PARAGRAFEN.length, 'jede Überschrift nur einmal, sonst finden alte Akten ihren Paragraphen nicht');
   const nr = (t) => all.match(new RegExp(`§ (\\d+) ${t}`))[1];
   assert.ok(all.includes(`§ ${nr('Zweitaccounts')} Absatz 3 und § ${nr('Aktivitäts-Check')} Absatz 3 bleiben unberührt`) && !/[{}]|undefined/.test(all));
   assert.ok(!/\{#?\w+\}|undefined|<#/.test(JSON.stringify(gesetzDaten())), 'Website bekommt Kanalnamen und keine offenen Verweise');
-  for (const p of LAW.flatMap(([, s]) => s.flatMap(([, l]) => l))) assert.ok(!p[3] || (p[3][0] >= 1 && p[3][0] <= p[3][1] && p[3][1] <= STUFEN.length), `Strafrahmen von ${p[0]}`);
+  for (const p of PARAGRAFEN) assert.ok(!p.strafe || (p.g === AYTGB && p.strafe[0] >= 1 && p.strafe[0] <= p.strafe[1] && p.strafe[1] <= STUFEN.length), `Strafrahmen von ${p.titel}`);
+  assert.ok(all.includes(`gilt § ${PARAGRAF.m_folgen} AyGB.`), 'Verweis ins andere Gesetzbuch nennt dessen Kürzel');
+  { // Akten von früher nennen den Paragraphen mit der heutigen Nummer
+    assert.deepEqual([heutig('§ 11 Spam und Werbung'), heutig('§ 2 AyGB Spam und Werbung'), heutig('§ 3 Gibt es nicht')], ['§ 2 AyGB Spam und Werbung', '§ 2 AyGB Spam und Werbung', '§ 3 Gibt es nicht']);
+    const w = state.warnings, t = state.teamAkte; state.warnings = { 5: [{ paragraf: '§ 10 Respekt' }, { reason: 'ohne' }] }; state.teamAkte = { 5: { warn: [{ grund: '§ 20 Umgang: laut: sehr' }] } };
+    assert.ok(stelleUm() === 2 && stelleUm() === 0); assert.deepEqual([state.warnings[5][0].paragraf, state.teamAkte[5].warn[0].grund], ['§ 1 AyGB Respekt', '§ 10 AyTGB Umgang: laut: sehr']); state.warnings = w; state.teamAkte = t;
+    assert.ok(ausAntwort('§ 2 AyGB').key === 'm_spam' && ausAntwort('3').key === 'm_kanal' && ausAntwort('§ 2 AyTGB').key === null && ausAntwort('§ 2 AyTGB').text.startsWith('§ 2 AyTGB ') && ausAntwort('§ 99 AyGB') === null && ausAntwort(null) === null);
+    assert.equal(verweis('§ 3 Alt'), '§ 3 Alt');
+  }
   { // #gesetzbuch für alle: nur die Regeln für alle, im Wortlaut, keine Team-Paragraphen
     const alle = JSON.stringify(publicLawPanels().map((p) => p.components[0].toJSON()));
-    assert.ok(alle.includes(`§ ${PARAGRAF.m_respekt} Respekt`) && alle.includes(`§ ${PARAGRAF.m_folgen} Folgen`) && !alle.includes('Zweitaccounts') && !/undefined|\{#?\w+\}/.test(alle.replace(/"/g, '')));
-    assert.equal(PARAGRAF.m_respekt, 10, 'Nummern bleiben stehen: neue Paragraphen kommen ans Ende');
+    assert.ok(alle.includes(`§ ${PARAGRAF.m_respekt} Respekt`) && alle.includes(`§ ${PARAGRAF.m_folgen} Folgen`) && !alle.includes('Zweitaccounts') && !alle.includes('/wahlen') && !/undefined|\{#?\w+\}/.test(alle.replace(/"/g, '')));
+    assert.deepEqual([PARAGRAF.m_respekt, PARAGRAF.m_folgen, AYGB.kurz], [1, 10, 'AyGB'], 'Nummern bleiben stehen: neue Paragraphen kommen ans Ende');
   }
   const groesse = () => { for (const p of [...lawPanels(), ...publicLawPanels()]) assert.ok(p.components[0].toJSON().components.map((c) => c.content ?? '').join('').length <= 4000, 'Seite zu lang'); return lawPanels().length; };
   const geheim = process.env.DISCORD_CLIENT_SECRET;
@@ -1485,8 +1494,8 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   const [, archiv] = await antragApi(dev, 'GET', '/api/antraege', null, [...da.values()]);
   assert.deepEqual(archiv.team.map((x) => x.id).sort(), [sup, dev, man, chef].map((x) => x.id).sort(), 'Archiv kennt auch Leute ohne Antrag'); assert.ok(!/räume dort/.test(JSON.stringify(archiv)), 'Liste ohne Begründungen');
   const [cm, mitglied] = await antragApi(fremd, 'GET', '/api/gesetzbuch'); // Mitglieder lesen nur die Regeln für alle
-  assert.ok(cm === 200 && mitglied.team === false && mitglied.gesetz.buecher.length === 2 && !mitglied.katalog.length && !/Shiggy|Drive/.test(JSON.stringify(mitglied)));
-  const nrn = mitglied.gesetz.buecher.flatMap((b) => b.abschnitte.flatMap((s) => s.paragrafen)); for (const x of JSON.stringify(nrn).matchAll(/§ (\d+)/g)) assert.ok(nrn.some((p) => p.nr === +x[1]), 'Verweis nur innerhalb des Buchs');
+  assert.ok(cm === 200 && mitglied.team === false && mitglied.gesetze.length === 1 && mitglied.gesetze[0].kurz === 'AyGB' && mitglied.vordrucke.every((v) => v.paragraf.endsWith(' AyGB')) && !mitglied.katalog.length && !/Shiggy|Drive/.test(JSON.stringify(mitglied)));
+  const nrn = mitglied.gesetze[0].buecher.flatMap((b) => b.abschnitte.flatMap((s) => s.paragrafen)); for (const x of JSON.stringify(nrn).matchAll(/§ (\d+)/g)) assert.ok(nrn.some((p) => p.nr === +x[1]), 'Verweis nur innerhalb des Buchs');
   assert.equal((await antragApi(fremd, 'GET', '/api/antraege'))[0], 403);
   const [, doc] = await antragApi(dev, 'GET', `/api/antraege/${repo.nr}/pdf`); assert.equal(Buffer.from(doc.pdf).subarray(0, 5).toString(), '%PDF-');
   // Formulare: jede Nummer ergibt eine ausfüllbare PDF, Mitglieder bekommen nur die Vordrucke für alle
@@ -1502,10 +1511,10 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   {
     const { strafenApi } = await import('../src/strafen.js'), { PermissionFlagsBits } = await import('discord.js'), altW = state.warnings, altT = state.teamAkte, J = Date.now(), WD = (await import('../src/config.js')).WARN_DAYS;
     const p = (id, mod, rollen = []) => ({ id, displayName: `P${id}`, user: { username: `p${id}` }, displayAvatarURL: () => 'x', guild: { ownerId: '0' }, permissions: { has: (f) => mod && f === PermissionFlagsBits.ModerateMembers }, roles: { cache: new Map(rollen.map((r) => [r, 1])) } });
-    state.warnings = { 91: [{ at: J - (WD + 1) * DAY, reason: 'alt', byName: 'Geheim' }, { at: J - DAY, reason: 'neu', byName: 'Geheim', paragraf: '§ 11 Spam und Werbung' }], 92: [] };
-    state.teamAkte = { 91: { zeiten: [], warn: [{ grund: '§ 20 Umgang: laut geworden', von: '0', vonName: 'Geheim', at: J }] } };
+    state.warnings = { 91: [{ at: J - (WD + 1) * DAY, reason: 'alt', byName: 'Geheim' }, { at: J - DAY, reason: 'neu', byName: 'Geheim', paragraf: '§ 2 AyGB Spam und Werbung' }], 92: [] };
+    state.teamAkte = { 91: { zeiten: [], warn: [{ grund: '§ 10 AyTGB Umgang: laut geworden', von: '0', vonName: 'Geheim', at: J }] } };
     const [c, ich] = await strafenApi(p('91'), 'GET', '/api/strafen', [], true); assert.ok(c === 200 && !ich.register && !JSON.stringify(ich).includes('Geheim'));
-    assert.deepEqual([ich.server.map((w) => w.aktiv), ich.team[0].paragraf, ich.team[0].grund], [[true, false], '§ 20 Umgang', 'laut geworden']);
+    assert.deepEqual([ich.server.map((w) => w.aktiv), ich.team[0].paragraf, ich.team[0].grund], [[true, false], '§ 10 AyTGB Umgang', 'laut geworden']);
     const gast = (await strafenApi(p('91'), 'GET', '/api/strafen', [], false))[1]; assert.ok(!gast.team.length && gast.maxTeam === null, 'ohne Team-Rolle keine Team-Akte');
     assert.equal((await strafenApi(p('91'), 'GET', '/api/strafen/register', [], true))[0], 403); assert.equal((await strafenApi(p('93', true), 'GET', '/api/strafen/register', [], false))[0], 403);
     const mod = (await strafenApi(p('93', true), 'GET', '/api/strafen/register', [p('91')], true))[1].personen, chefin = (await strafenApi(p('94', false, ['r-man']), 'GET', '/api/strafen/register', [], true))[1].personen;
@@ -1537,12 +1546,12 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   // Auswahl: höchstens 25, Mitglieder nur die Regeln für alle, im Team alle
   const wahl = async (id, q) => { let r; await warnAutocomplete({ guild, options: { get: () => ({ value: id }), getFocused: () => q }, respond: async (x) => { r = x; } }); return r; };
   await syncTeamRole(sup);
-  assert.ok((await wahl('u1', '')).every((x) => x.value.startsWith('m_') || x.value === 'geheim') && (await wahl('u1', 'pingen')).length === 0 && (await wahl('s1', 'pingen')).length === 1 && (await wahl('s1', '')).length === 25);
+  assert.ok((await wahl('u1', '')).every((x) => x.value.startsWith('m_')) && (await wahl('u1', 'pingen')).length === 0 && (await wahl('s1', 'pingen')).length === 1 && (await wahl('s1', '')).length === 25);
   for (const x of vorschriften('', true)) assert.ok(x.name.length <= 100 && vorschrift(x.value));
   for (const [t, , k] of RULES) assert.ok(vorschrift(k, false), `Regel ${t} steht im Gesetzbuch`);
   assert.match(await cmd(chef, 'geben', user, { paragraf: 'pingen', grund: 'x' }), /aus der Liste/); assert.match(await cmd(chef, 'geben', user, { paragraf: 'quatsch', grund: 'x' }), /aus der Liste/); assert.equal(state.warnings.u1, undefined);
   assert.match(await cmd(chef, 'geben', user, { paragraf: 'm_spam', grund: 'Werbung im Chat' }), /Spam und Werbung/);
-  assert.ok(/§ \d+ Spam und Werbung/.test(state.warnings.u1[0].paragraf) && dm.at(-1).includes(state.warnings.u1[0].paragraf) && post.at(-1)[1].includes(state.warnings.u1[0].paragraf), 'Paragraph in Akte, DM und Protokoll');
+  assert.ok(/§ 2 AyGB Spam und Werbung/.test(state.warnings.u1[0].paragraf) && dm.at(-1).includes(state.warnings.u1[0].paragraf) && post.at(-1)[1].includes(state.warnings.u1[0].paragraf), 'Paragraph in Akte, DM und Protokoll');
   assert.match(await cmd(chef, 'geben', sup, { paragraf: 'm_respekt', grund: 'Ton' }), /Respekt/, 'gleiche Regeln fürs Team'); assert.match(await cmd(chef, 'liste', user), /Spam und Werbung/);
   // Team-Verwarnungen
   const tw = { paragraf: 'pingen', grund: 'Ständig gepingt' };

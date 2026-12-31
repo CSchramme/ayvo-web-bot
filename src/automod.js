@@ -245,7 +245,7 @@ export async function warn(member, reason, byName, byId = null, minTimeout = 0, 
   const after = timeout ? `Du bist für **${minutes(timeout)}** stummgeschaltet.` : `Ab ${WARN_STEPS[0][0]} Verwarnungen gibt es einen Timeout.`;
   await member.send(card({
     sections: [`### ${em('warnung')} Verwarnung auf dem Ayvo-Server\n${paragraf ? `${em('paragraf')} **Verstoß gegen:** ${verweis(paragraf)}\n` : ''}**Grund:** ${reason}\n\nDas ist deine ${count}. Verwarnung in den letzten ${WARN_DAYS} Tagen. ${after}`],
-    footer: `Bitte halte dich an die Regeln${gesetzUrl('/gesetzbuch') ? ` (${gesetzUrl('/strafen')})` : ''}. Fragen? Öffne ein Ticket im Support.`,
+    footer: `Bitte halte dich an die Regeln${gesetzUrl('/strafen') ? ` (${gesetzUrl('/strafen')})` : ''}. Fragen? Öffne ein Ticket im Support.`,
   })).catch(() => {}); // DMs geschlossen
   const log = member.guild.channels.cache.get(state.channels.modLog);
   await log?.send(card({
