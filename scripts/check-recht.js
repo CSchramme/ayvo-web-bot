@@ -20,6 +20,7 @@ import { strafenApi } from '../src/strafen.js';
 import { vorschriften } from '../src/teamgesetz.js';
 import { state } from '../src/ui.js';
 import { wahlenApi, wahlTakt } from '../src/wahlen.js';
+import { mitVersion } from '../src/web.js';
 import { startZuhause, zuhauseAktion, zuhauseVoice } from '../src/zuhause.js';
 
 const alt = structuredClone(state), TAG = 86_400_000, KI = process.env.GROQ_API_KEY; delete process.env.GROQ_API_KEY;
@@ -117,6 +118,8 @@ const token = ['ghp', 'aB3dE5gH7jK9mN1pQ3rS5tU7vW9xY1zA3bC5'].join('_');
   await onDevNachricht(msg(`nimm ${token}`)); assert.equal(weg, 1, 'ein echter Schlüssel verschwindet aus dem Chat'); await onDevNachricht(msg('password: hallo123, sonst geht nichts')); await onDevNachricht(msg(`nimm ${token}`, 'k-anders')); assert.equal(weg, 1);
 }
 
+// ---------- Skripte mit Version (Cloudflare merkt sich sonst alte) ----------
+{ const h = await mitVersion('<script src="/gesetz.js" defer></script><link href="/gesetz.css"><script src="/gibtsnicht.js"></script><script src="https://x.de/a.js"></script>'); assert.match(h, /"\/gesetz\.js\?v=[0-9a-f]{10}" defer/); assert.match(h, /"\/gesetz\.css\?v=[0-9a-f]{10}"/); assert.ok(h.includes('"/gibtsnicht.js"') && h.includes('"https://x.de/a.js"')); }
 // ---------- Eigene Sprachkanäle ----------
 {
   state.zuhause = {}; state.channels.homeCreate = 'k-start'; let n = 0; const G = { id: 'g', roles: { everyone: { id: 'g' } }, channels: { cache: new Collection([['k-start', { id: 'k-start', parentId: 'k-com', parent: { permissionOverwrites: { cache: new Collection() } }, members: new Collection() }]]), create: async (o) => { const id = `h${++n}`, k = { id, ...o, members: new Collection(), post: [], rechte: {}, send: async (p) => k.post.push(text(p)), delete: async () => { G.channels.cache.delete(id); }, permissionOverwrites: { edit: async (x, r) => { k.rechte[x] = { ...k.rechte[x], ...r }; } }, setUserLimit: async (x) => { k.limit = x; } }; G.channels.cache.set(id, k); return k; } }, members: { fetch: async (id) => wer[id] } };

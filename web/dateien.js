@@ -35,7 +35,7 @@ function h(name, attrs = {}, ...kids) {
   e.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
   return e;
 }
-const groesse = (n) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`).replace('.', ',');
+const groesse = (n) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${n && Math.max(1, Math.round(n / 1024))} KB`).replace('.', ',');
 const tag = (t) => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
 let me = null, filter = 'alle', offen = null, takt = 0, uhr = 0;
 async function api(path, body) {

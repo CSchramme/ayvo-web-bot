@@ -162,11 +162,19 @@ export async function sitePage(html) {
   const values = { KOPF: await part('kopf'), FUSS: await part('fuss'), SITE, HOME: APEX ? `${SITE}/` : '/mitmachen', TEAM: PUBLIC_URL, PARTNER: SUB.partner ? `${SUB.partner}/` : '/partner', SHOP: SUB.shop ?? `${PUBLIC_URL}/shop`, EMAIL: contactEmail() };
   return Object.entries(values).reduce((out, [k, v]) => out.replaceAll(`%${k}%`, () => v), html); // Kopf und Fuß zuerst: sie enthalten selbst Adressen
 }
+/** Skripte und Stile bekommen ihre Version an die Adresse: Cloudflare merkt sie sich vier Stunden, nach einem Update lief sonst altes Skript mit neuer Seite. */
+const versionen = new Map();
+export async function mitVersion(html) {
+  const pfade = [...new Set([...String(html).matchAll(/(?:src|href)="(\/[\w./-]+\.(?:js|css))"/g)].map((m) => m[1]))].filter((p) => FILES[p]);
+  for (const p of pfade) if (!versionen.has(p)) versionen.set(p, createHash('sha256').update(await readFile(fileURLToPath(new URL(`../${FILES[p]}`, import.meta.url)))).digest('hex').slice(0, 10));
+  return pfade.reduce((out, p) => out.replaceAll(`="${p}"`, `="${p}?v=${versionen.get(p)}"`), String(html));
+}
 async function file(res, path) {
   let data = await readFile(fileURLToPath(new URL(`../${path}`, import.meta.url)));
   const page = path.slice(4, -5); // web/landing.html wird landing
   if (SITE_PAGES.includes(path)) data = await sitePage(TEXT_PAGES[page] ? applyTexts(String(data).replaceAll('\r\n', '\n'), page).replace(...(page === 'partner' ? ['</header>\n<main', () => `</header>\n${hintHtml('partner')}<main`] : ['%KOPF%', () => `%KOPF%${noticeHtml()}`])) : String(data));
   if (path === 'web/shop.html' && demoOn()) data = String(data).replace('content="index, follow"', 'content="noindex, nofollow"'); // Entwurf: nicht in Suchmaschinen
+  if (extname(path) === '.html') data = await mitVersion(data);
   res.writeHead(200, { ...HEADERS, 'Content-Type': MIME[extname(path)], 'Cache-Control': 'no-cache' });
   res.end(data);
 }
@@ -715,14 +723,14 @@ export async function handle(req, res, client, guild) {
     const data = await readFile(fileURLToPath(new URL('../web/meet.html', import.meta.url)));
     res.writeHead(200, { ...HEADERS, 'Content-Security-Policy': `default-src 'self'; connect-src 'self' wss://${host} ws://${host}; media-src 'self' blob: mediastream:; img-src 'self' data: blob: https://cdn.discordapp.com https://media.discordapp.net; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
       'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex', 'Permissions-Policy': 'camera=(self), microphone=(self), display-capture=(self)' });
-    return res.end(data);
+    return res.end(await mitVersion(data));
   }
   // Ayvo AI auf eigener Subdomain: eine Seite, Anmeldung mit Discord, Chats und Limits je Person
   const aiHost = SUB.ai && host === new URL(SUB.ai).hostname;
   if (aiHost && req.method === 'GET' && (path === '/' || path === '/anmeldung')) {
     res.writeHead(200, { ...HEADERS, 'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://cdn.discordapp.com https://media.discordapp.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' });
-    return res.end(await readFile(fileURLToPath(new URL('../web/ai.html', import.meta.url))));
+    return res.end(await mitVersion(await readFile(fileURLToPath(new URL('../web/ai.html', import.meta.url)))));
   }
   if ((betaHost || mailHost || shopHost || verwaltungHost || meetHost || aiHost || websitesHost || gesetzHost || (SUB.watch && host === new URL(SUB.watch).hostname)) && /^\/(panel|ticket)(\/|$)/.test(path)) return redirect(res, `${PUBLIC_URL}${path}`); // Team-Panel nur auf der Team-Adresse
   // Web-App (PWA): installierbar vom Handy-Startbildschirm, Name je Adresse (Team, Drive, Entwicklung, Mail, Beta)
