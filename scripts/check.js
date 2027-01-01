@@ -1316,6 +1316,8 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   assert.ok(csv.startsWith('\ufeffPerson;Discord-ID;Datum;')); assert.equal(csv.trim().split('\r\n').length, 6, 'Kopf und alle fünf Einträge'); assert.equal(eine.trim().split('\r\n').length, 2, 'nur eine Person');
   assert.ok(csv.includes(`"'=SUMME(1;2)"`), 'Formeln entschärft'); assert.ok(csv.includes('"Alt; ""Name"""')); assert.ok(csv.includes('="222222222222222222"'));
   assert.equal(JSON.stringify(state.observe), sicher, 'Ansicht und Export ändern und löschen nichts');
+  state.observe = { '222222222222222222': { name: 'Alt', since: 1, active: true, events: [{ at: t0, area: 'discord', text: '#🟡 0111 · Allgemeine Frage · jo: Hallo: ich\nbin da' }] } };
+  const leer = O.observeDetail('222222222222222222').events[0]; assert.equal(leer.art, 'Nachricht'); assert.equal(leer.ort, '#🟡 0111 · Allgemeine Frage · jo'); assert.equal(leer.text, 'Hallo: ich\nbin da');
   delete state.roles.observe; state.observe = {};
 }
 

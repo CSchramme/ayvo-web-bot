@@ -111,5 +111,5 @@ export function aufbereitet(v) {
   if (v.area === 'status') return { ...basis, art: /^Rolle/.test(v.text) ? 'Rolle' : 'Status' };
   const a = ALT.find(([r]) => r.test(v.text));
   if (a) return { ...basis, art: a[1], ...(['Knopf', 'Formular', 'Auswahl'].includes(a[1]) ? { detail: 'Älterer Eintrag: Was genau es war, wurde damals noch nicht gespeichert' } : {}) };
-  const m = v.text.match(/^(#\S+|Kanal): ([\s\S]*)$/); return m ? { ...basis, art: 'Nachricht', text: m[2], ort: m[1] === 'Kanal' ? null : m[1] } : { ...basis, art: 'Discord' };
+  const m = v.text.match(/^(#.+?|Kanal): ([\s\S]*)$/); return m ? { ...basis, art: 'Nachricht', text: m[2], ort: m[1] === 'Kanal' ? null : m[1] } : { ...basis, art: 'Discord' };
 }
