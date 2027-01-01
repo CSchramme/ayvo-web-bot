@@ -53,7 +53,7 @@ import { ndaPdf as betaNdaPdf, ndaView, signNda, signedNda } from './nda.js';
 import { voiceStatus } from './voice.js';
 import { canMail, limited, mailApi, mailFeed, mailRaw, watchMail } from './mail.js';
 import { canVault, vaultApi } from './vault.js';
-import { canObserve, clearObserve, observeDetail, observeList, observed, track as trackObserve } from './beobachtung.js';
+import { canObserve, clearObserve, observeCsv, observeDetail, observeList, observed, trackAngaben, trackAufruf } from './beobachtung.js';
 import { adminApi, mollieWebhook, orderStatus, placeOrder, publicCatalog, retryAllowed, startMollie } from './shop.js';
 import * as waitlist from './warteliste.js';
 import { watchApi } from './watch.js';
@@ -193,7 +193,8 @@ async function jsonBody(req, max = 10_000) {
     raw += chunk;
     if (raw.length > max) throw Object.assign(new Error('zu groß'), { status: 413 });
   }
-  try { return JSON.parse(raw || '{}'); } catch { throw Object.assign(new Error('ungültiges JSON'), { status: 400 }); }
+  let body; try { body = JSON.parse(raw || '{}'); } catch { throw Object.assign(new Error('ungültiges JSON'), { status: 400 }); }
+  req.beobachtet?.(body); return body;
 }
 
 // ---------- Daten fürs Panel ----------
@@ -1066,7 +1067,7 @@ export async function handle(req, res, client, guild) {
   const me = session && (await guild.members.fetch(session.id).catch(() => null));
   if (!me || !canPanel(me)) return send(res, 401, { error: 'Nicht angemeldet' });
   // Beobachtung: sichtbare Nutzung der Panels festhalten (nur solange die Person die Rolle trägt); häufige Abfragen ausgenommen
-  if (observed(me) && !['/api/me', '/api/overview', '/api/feed', '/api/ai/status'].includes(path) && !path.startsWith('/api/observe')) trackObserve(me, 'web', `${req.method} ${path}`, { throttleMs: 8000 });
+  if (observed(me) && !['/api/me', '/api/overview', '/api/feed', '/api/ai/status'].includes(path) && !path.startsWith('/api/observe')) { const e = trackAufruf(me, req.method, path); if (req.method === 'POST') req.beobachtet = (body) => trackAngaben(e, body, guild); }
   // Drive (jeder im Team): Upload kommt roh, nicht als JSON. Der eigene Header X-File-Name erzwingt wie JSON einen Preflight (CSRF-Schutz).
   const driveOk = canDrive(me);
   const base = SUB.drive ?? HOSTS.get(host) ?? PUBLIC_URL;
@@ -1079,6 +1080,12 @@ export async function handle(req, res, client, guild) {
   if (path === '/api/observe' || path.startsWith('/api/observe/')) {
     if (!canObserve(me)) return send(res, 403, { error: 'Das Beobachtungs-Protokoll sieht nur der Discord Manager.' });
     if (path === '/api/observe' && req.method === 'GET') return send(res, 200, { people: observeList(), roleReady: !!state.roles.observe });
+    const csv = path.match(/^\/api\/observe(?:\/(\d{17,20}))?\/export\.csv$/); // alle oder eine Person, nur lesend
+    if (csv && req.method === 'GET') {
+      if (csv[1] && !observeDetail(csv[1])) return send(res, 404, { error: 'Zu dieser ID gibt es kein Protokoll.' });
+      res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Disposition': `attachment; filename="Ayvo-Beobachtung-${csv[1] ?? 'alle'}-${new Date().toISOString().slice(0, 10)}.csv"` });
+      return res.end(observeCsv(csv[1]));
+    }
     const dm = path.match(/^\/api\/observe\/(\d{17,20})(?:\/(clear|add|remove))?$/);
     if (dm && !dm[2] && req.method === 'GET') { const d = observeDetail(dm[1]); return d ? send(res, 200, d) : send(res, 404, { error: 'Zu dieser ID gibt es kein Protokoll.' }); }
     if (dm && req.method === 'POST') {

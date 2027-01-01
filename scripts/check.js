@@ -1283,6 +1283,39 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   O.track({ id: '555', displayName: 'Testi', roles: { cache: new Map() } }, 'web', 'GET /y');
   assert.equal(O.observeDetail('555').events.length, 3, 'Status-Ende dazu, aber nichts Neues ohne Rolle');
   assert.equal(O.canObserve, O.canObserve); assert.equal(O.clearObserve('555'), true); assert.equal(O.observeDetail('555'), null);
+  // Genaue Bezeichnungen: welcher Knopf, welcher Befehl, welche Auswahl
+  const ROLLE = { cache: role }, person = { id: '555', displayName: 'Testi', roles: ROLLE };
+  const basis = { inGuild: () => true, member: person, user: { id: '555' }, guildId: 'G', channelId: 'K', channel: { name: 'support' }, guild: { members: { cache: new Map([['222222222222222222', { displayName: 'Jonas' }]]) } } };
+  const karte = { id: 'M', components: [{ components: [{ content: '### <:ayvo_ticket:123456789012345678> **Ticket #12**\nHallo' }] }] };
+  const letzter = () => O.observeDetail('555').events[0];
+  O.trackInteraction({ ...basis, isButton: () => true, customId: 'ticket:claim', component: { label: 'Übernehmen' }, message: karte });
+  assert.equal(letzter().text, 'Knopf „Übernehmen“ gedrückt'); assert.equal(letzter().ort, '#support'); assert.equal(letzter().detail, 'bei „Ticket #12“'); assert.equal(letzter().link, 'https://discord.com/channels/G/K/M');
+  O.trackInteraction({ ...basis, isButton: () => true, customId: 'apply:accept:222222222222222222', component: { label: 'Annehmen' }, message: karte });
+  assert.ok(letzter().detail.includes('betrifft Jonas'));
+  O.trackInteraction({ ...basis, isChatInputCommand: () => true, commandName: 'verwarnung', options: { data: [{ name: 'geben', type: 1, options: [{ name: 'person', value: '1', member: { displayName: 'Jonas' } }, { name: 'grund', value: 'Spam' }] }] } });
+  assert.equal(letzter().text, 'Befehl /verwarnung geben'); assert.equal(letzter().detail, 'person: Jonas · grund: Spam');
+  O.trackInteraction({ ...basis, isAnySelectMenu: () => true, customId: 'zuhause:plaetze', values: ['5'], component: { placeholder: 'Plätze begrenzen', options: [{ value: '5', label: '5 Plätze' }] } });
+  assert.equal(letzter().text, 'Ausgewählt: „5 Plätze“'); assert.ok(letzter().detail.includes('Plätze begrenzen'));
+  O.trackInteraction({ ...basis, isModalSubmit: () => true, customId: 'announce:1', fields: { fields: new Map([['text', { value: 'GEHEIMTEXT' }]]) } });
+  assert.equal(letzter().text, 'Formular „Ankündigung“ abgeschickt'); assert.ok(!JSON.stringify(state.observe).includes('GEHEIMTEXT'), 'Formularinhalte nie im Protokoll');
+  O.trackInteraction({ ...basis, isButton: () => true, customId: 'complaint:open', component: { label: 'Teambeschwerde' }, message: karte });
+  assert.ok(!JSON.stringify(letzter()).includes('beschwerde') && !JSON.stringify(letzter()).includes('complaint'), 'Teambeschwerden bleiben vertraulich');
+  const vorher = O.observeDetail('555').events.length; O.trackInteraction({ ...basis, isAutocomplete: () => true }); assert.equal(O.observeDetail('555').events.length, vorher, 'Vorschläge beim Tippen zählen nicht');
+  // Panel: lesbar, gleiche Abfragen gebündelt, Passwörter nie
+  const t0 = Date.now(), zahl = () => O.observeDetail('555').events.length, z0 = zahl();
+  for (let n = 0; n < 50; n++) O.trackAufruf(person, 'GET', '/api/team', t0 + n * 4000);
+  assert.equal(zahl(), z0 + 1); assert.equal(letzter().text, 'Teamliste geöffnet'); assert.equal(letzter().mal, 50);
+  const akt = O.trackAufruf(person, 'POST', '/api/team/role', t0 + 300_000); O.trackAngaben(akt, { userId: '222222222222222222', role: 'support', action: 'add', password: 'GEHEIMTEXT', text: 'GEHEIMTEXT' }, basis.guild);
+  assert.equal(letzter().text, 'Team-Rolle geändert'); assert.ok(letzter().detail.includes('Person: Jonas') && !JSON.stringify(state.observe).includes('GEHEIMTEXT'));
+  // Alte Einträge bleiben Zeichen für Zeichen stehen, auch nach Ansicht und Export
+  const alt = [{ at: t0 - 9000, area: 'discord', text: 'Knopf gedrückt' }, { at: t0 - 8000, area: 'discord', text: '#allgemein: =SUMME(1;2)' }, { at: t0 - 7000, area: 'web', text: 'GET /api/drive' }, { at: t0 - 6000, area: 'voice', text: 'Sprachkanal betreten: Lounge' }];
+  state.observe = { '222222222222222222': { name: 'Alt; "Name"', since: 1, active: false, events: structuredClone(alt) }, '333333333333333333': { name: 'Zwei', since: 1, active: true, events: [{ at: t0, area: 'status', text: 'Beobachtung begonnen' }] } };
+  const sicher = JSON.stringify(state.observe); const d = O.observeDetail('222222222222222222'); O.observeList();
+  assert.equal(d.events[0].art, 'Sprachkanal'); assert.equal(d.events[1].text, 'Drive geöffnet'); assert.equal(d.events[2].ort, '#allgemein'); assert.equal(d.events[3].art, 'Knopf');
+  const csv = O.observeCsv(), eine = O.observeCsv('333333333333333333');
+  assert.ok(csv.startsWith('\ufeffPerson;Discord-ID;Datum;')); assert.equal(csv.trim().split('\r\n').length, 6, 'Kopf und alle fünf Einträge'); assert.equal(eine.trim().split('\r\n').length, 2, 'nur eine Person');
+  assert.ok(csv.includes(`"'=SUMME(1;2)"`), 'Formeln entschärft'); assert.ok(csv.includes('"Alt; ""Name"""')); assert.ok(csv.includes('="222222222222222222"'));
+  assert.equal(JSON.stringify(state.observe), sicher, 'Ansicht und Export ändern und löschen nichts');
   delete state.roles.observe; state.observe = {};
 }
 

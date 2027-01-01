@@ -3,10 +3,11 @@
 // Die Rolle ist bewusst normal sichtbar, damit die Person weiß, dass sie beobachtet wird (steht in web/datenschutz.html).
 // Kein Mitlesen privater Nachrichten anderer: protokolliert wird nur, was die Person selbst im Server und in den Panels tut.
 import { MANAGER_ID, OBSERVE_SEE } from './config.js';
+import { aufbereitet, lesbareAngaben, lesbareInteraktion, lesbarerAufruf } from './beobachtungstexte.js';
 import { save, state } from './ui.js';
 
-state.observe ??= {}; // userId -> { name, since, active, lastAt, events: [{ at, area, text }] }
-const CAP = 500, TEXT = 300, KEEP = 60 * 86_400_000; // je Person 500 Ereignisse, Text gekürzt, 60 Tage aufbewahrt
+state.observe ??= {}; // userId -> { name, since, active, lastAt, events: [{ at, area, text, art, ort, detail, link, id, mal, bis }] }, ältere Einträge haben nur at, area, text
+const CAP = 5000, TEXT = 300, KEEP = 60 * 86_400_000, BUENDEL = 10 * 60_000; // je Person 5000 Ereignisse, Text gekürzt, 60 Tage aufbewahrt
 const O = () => state.observe;
 const throttle = new Map(); // gegen Fluten durch Wiederholung, nur im Speicher
 
@@ -20,19 +21,31 @@ function entry(id, name) {
   if (name) e.name = name;
   return e;
 }
-function push(e, area, text, now) {
-  e.events.push({ at: now, area, text: String(text ?? '').slice(0, TEXT) });
+function push(e, area, text, now, mehr = {}) {
+  const neu = { at: now, area, text: String(text ?? '').slice(0, TEXT) };
+  for (const k of ['art', 'ort', 'detail', 'link', 'id']) if (mehr[k]) neu[k] = String(mehr[k]).slice(0, TEXT);
+  e.events.push(neu);
   if (e.events.length > CAP) e.events = e.events.slice(-CAP);
   e.lastAt = now;
+  return neu;
 }
 
 /** Ereignis festhalten – nur, solange die Person die Rolle trägt. */
-export function track(member, area, text, { throttleMs = 0, now = Date.now() } = {}) {
-  if (!observed(member)) return;
-  if (throttleMs) { const k = `${member.id}:${area}:${text}`; if (now - (throttle.get(k) ?? 0) < throttleMs) return; throttle.set(k, now); }
-  push(entry(member.id, member.displayName ?? member.user?.username), area, text, now);
-  save();
+export function track(member, area, text, { throttleMs = 0, now = Date.now(), ...mehr } = {}) {
+  if (!observed(member)) return null;
+  if (throttleMs) { const k = `${member.id}:${area}:${text}:${mehr.ort ?? ''}:${mehr.detail ?? ''}`; if (now - (throttle.get(k) ?? 0) < throttleMs) return null; throttle.set(k, now); }
+  const neu = push(entry(member.id, member.displayName ?? member.user?.username), area, text, now, mehr);
+  save(); return neu;
 }
+/** Aufruf im Panel. Offene Seiten fragen alle paar Sekunden nach: Das wird ein Eintrag mit Anzahl statt hunderter gleicher, sonst verdrängen sie das Wichtige. */
+export function trackAufruf(member, method, path, now = Date.now()) {
+  if (!observed(member)) return null;
+  const a = lesbarerAufruf(method, path), alt = method === 'GET' && O()[member.id]?.events.slice(-20).findLast((v) => v.id === a.id && v.area === 'web');
+  if (alt && now - (alt.bis ?? alt.at) < BUENDEL) { alt.mal = (alt.mal ?? 1) + 1; alt.bis = now; O()[member.id].lastAt = now; save(); return alt; }
+  return track(member, 'web', a.text, { ...a, now });
+}
+/** Was bei einer Aktion im Panel angegeben wurde (nur Art, Rolle, Person und Ähnliches) */
+export function trackAngaben(eintrag, body, guild) { const d = eintrag && lesbareAngaben(body, guild); if (d) { eintrag.detail = d.slice(0, TEXT); save(); } }
 /** Nur die ID ist bekannt (z. B. Rolle gerade entzogen): nur ergänzen, wenn die Person schon beobachtet wird. */
 export function trackId(id, name, area, text, now = Date.now()) {
   if (!O()[id]) return;
@@ -43,10 +56,9 @@ export function trackId(id, name, area, text, now = Date.now()) {
 // ---------- Discord-Ereignisse ----------
 export function trackMessage(msg) {
   if (!msg?.member || !observed(msg.member)) return;
-  const ch = msg.channel?.name ? `#${msg.channel.name}` : 'Kanal';
   const body = (msg.content ?? '').trim();
   const extra = msg.attachments?.size ? ` [${msg.attachments.size} Anhang]` : '';
-  track(msg.member, 'discord', `${ch}: ${body || '(ohne Text)'}${extra}`, { throttleMs: 1200 });
+  track(msg.member, 'discord', `${body.slice(0, TEXT - 20) || '(ohne Text)'}${extra}`, { throttleMs: 1200, art: 'Nachricht', ort: msg.channel?.name ? `#${msg.channel.name}` : null, link: msg.id && msg.guildId ? `https://discord.com/channels/${msg.guildId}/${msg.channelId ?? msg.channel?.id}/${msg.id}` : null, id: msg.id });
 }
 export function trackVoice(oldS, newS) {
   const m = newS?.member ?? oldS?.member;
@@ -58,11 +70,8 @@ export function trackVoice(oldS, newS) {
 }
 export function trackInteraction(i) {
   if (!i?.inGuild?.() || !i.member?.roles?.cache || !observed(i.member)) return;
-  const what = i.isChatInputCommand?.() ? `Befehl /${i.commandName}`
-    : i.isButton?.() ? 'Knopf gedrückt'
-      : i.isModalSubmit?.() ? 'Formular abgeschickt'
-        : i.isAnySelectMenu?.() ? 'Auswahl getroffen' : 'Interaktion';
-  track(i.member, 'discord', what, { throttleMs: 500 });
+  const a = lesbareInteraktion(i);
+  if (a) track(i.member, 'discord', a.text, { ...a, throttleMs: 500 });
 }
 /** Rollenänderung: Beginn/Ende der Beobachtung festhalten, und solange sie läuft auch andere Rollen. */
 export function trackRoleChange(oldM, newM) {
@@ -93,6 +102,16 @@ export function observeList() {
 }
 export function observeDetail(id) {
   const e = O()[id];
-  return e ? { id, name: e.name, since: e.since, active: !!e.active, events: e.events.slice().reverse() } : null;
+  return e ? { id, name: e.name, since: e.since, active: !!e.active, events: e.events.map(aufbereitet).reverse() } : null;
+}
+const BEREICH = { discord: 'Discord', voice: 'Sprache', web: 'Website', status: 'Status' };
+/** CSV für Excel (Semikolon, BOM), älteste zuerst. id: nur diese Person, sonst alle. Ändert und löscht nichts. */
+export function observeCsv(id) {
+  const zelle = (v) => { const s = String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&"); return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const uhr = (ms, teil) => (ms ? new Date(ms)[teil === 'tag' ? 'toLocaleDateString' : 'toLocaleTimeString']('de-DE', { timeZone: 'Europe/Berlin', ...(teil === 'tag' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : {}) }) : '');
+  const leute = Object.entries(O()).filter(([k]) => !id || k === id), zeilen = leute.flatMap(([k, e]) => e.events.map((v) => ({ k, e, v: aufbereitet(v) }))).sort((a, b) => a.v.at - b.v.at);
+  const kopf = ['Person', 'Discord-ID', 'Datum', 'Uhrzeit', 'Bereich', 'Art', 'Was', 'Ort', 'Details', 'Anzahl', 'Zuletzt um', 'Link', 'Technische Kennung', 'Beobachtung'];
+  // ="…": Excel rundet sonst die letzten Stellen der Discord-ID weg
+  return `\ufeff${[kopf.map(zelle).join(';'), ...zeilen.map(({ k, e, v }) => [zelle(e.name), /^\d+$/.test(k) ? `="${k}"` : zelle(k), ...[uhr(v.at, 'tag'), uhr(v.at, 'zeit'), BEREICH[v.area] ?? v.area, v.art, v.text, v.ort, v.detail, v.mal, uhr(v.bis, 'zeit'), v.link, v.id, e.active ? 'läuft' : 'beendet'].map(zelle)].join(';'))].join('\r\n')}\r\n`;
 }
 export function clearObserve(id) { if (!O()[id]) return false; delete O()[id]; save(); return true; }
