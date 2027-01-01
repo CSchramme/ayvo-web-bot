@@ -5,7 +5,7 @@ import {
 } from 'discord.js';
 import { COMMANDS, TEAM_SEES } from './commands.js';
 import { GUILD_ID, MANAGER_ID, OWNER_ID, ROLES } from './config.js';
-import { trackInteraction, trackMessage, trackRoleChange, trackVoice } from './beobachtung.js';
+import { startBeobachtung, trackInteraction, trackMessage, trackRoleChange, trackVoice } from './beobachtung.js';
 import { runSetup } from './setup.js';
 import { goodbye, welcome } from './members.js';
 import { manageSuggestion, onSuggestion, setSuggestionStatus, suggestionToTask, voteSuggestion } from './suggestions.js';
@@ -118,6 +118,7 @@ client.once(Events.ClientReady, async () => {
   if (stelleUm()) save(); // Akten nennen den Paragraphen mit der heutigen Nummer
   startWahlen(guild); // Kandidatur, Abstimmung, Auswertung
   startFeiertage(guild); // Grüße zu Neujahr, Ostern, Weihnachten und mehr
+  startBeobachtung(); // Protokoll-Einträge nach 60 Tagen löschen, täglich
   startServerbild(guild); // Logo und Banner des Servers zu den Festen, danach wieder das vorherige Bild
   startZuhause(guild).catch((e) => console.error('[zuhause]', e.message)); // leere eigene Sprachkanäle aufräumen
   startDateien(guild); // Dateien der Entwicklung: Ablauf, Prüfung nach einem Neustart fortsetzen

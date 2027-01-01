@@ -89,11 +89,21 @@ export function trackRoleChange(oldM, newM) {
 }
 
 // ---------- Dashboard ----------
-function prune(now = Date.now()) {
+/** Löscht Einträge, die älter als 60 Tage sind (so steht es in web/datenschutz.html), sonst nichts. Rückgabe: Anzahl */
+export function prune(now = Date.now()) {
+  let weg = 0, leer = 0;
   for (const [id, e] of Object.entries(O())) {
-    e.events = e.events.filter((v) => now - v.at < KEEP);
-    if (!e.events.length && !e.active) delete O()[id];
+    const bleibt = e.events.filter((v) => now - v.at < KEEP);
+    weg += e.events.length - bleibt.length; e.events = bleibt;
+    if (!e.events.length && !e.active) { delete O()[id]; leer++; }
   }
+  if (weg || leer) save();
+  return weg;
+}
+/** Beim Start und dann täglich aufräumen, auch wenn niemand die Ansicht öffnet */
+export function startBeobachtung() {
+  const lauf = () => { try { const n = prune(); if (n) console.log(`[beobachtung] ${n} Einträge nach 60 Tagen gelöscht`); } catch (e) { console.error(e); } };
+  lauf(); setInterval(lauf, 86_400_000).unref();
 }
 export function observeList() {
   prune();

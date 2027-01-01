@@ -1317,6 +1317,11 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   assert.ok(csv.includes(`"'=SUMME(1;2)"`), 'Formeln entschärft'); assert.ok(csv.includes('"Alt; ""Name"""')); assert.ok(csv.includes('="222222222222222222"'));
   assert.equal(JSON.stringify(state.observe), sicher, 'Ansicht und Export ändern und löschen nichts');
   state.observe = { '222222222222222222': { name: 'Alt', since: 1, active: true, events: [{ at: t0, area: 'discord', text: '#🟡 0111 · Allgemeine Frage · jo: Hallo: ich\nbin da' }] } };
+  // Aufräumen: nur was älter als 60 Tage ist, auch ohne dass jemand die Ansicht öffnet
+  const TAG = 86_400_000, ev = (tage) => ({ at: t0 - tage * TAG, area: 'discord', text: `vor ${tage} Tagen` }), merk = state.observe;
+  state.observe = { a: { name: 'A', since: 1, active: true, events: [ev(61), ev(59), ev(0)] }, b: { name: 'B', since: 1, active: false, events: [ev(90)] }, c: { name: 'C', since: 1, active: true, events: [ev(70)] }, d: { name: 'D', since: 1, active: false, events: [ev(30)] } };
+  assert.equal(O.prune(t0), 3); assert.deepEqual(state.observe.a.events, [ev(59), ev(0)]); assert.deepEqual(Object.keys(state.observe), ['a', 'c', 'd'], 'wer noch beobachtet wird, bleibt in der Liste');
+  assert.equal(state.observe.d.events.length, 1); assert.equal(O.prune(t0), 0, 'zweiter Lauf löscht nichts mehr'); state.observe = merk;
   const leer = O.observeDetail('222222222222222222').events[0]; assert.equal(leer.art, 'Nachricht'); assert.equal(leer.ort, '#🟡 0111 · Allgemeine Frage · jo'); assert.equal(leer.text, 'Hallo: ich\nbin da');
   delete state.roles.observe; state.observe = {};
 }
