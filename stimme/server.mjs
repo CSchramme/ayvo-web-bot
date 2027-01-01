@@ -1,5 +1,5 @@
 // Ayvo Stimme: kleiner Dienst vor Pocket TTS. Nur der Bot erreicht ihn (eigenes Docker-Netz "stimme"), deshalb ohne Anmeldung.
-//   GET    /status          { bereit, klonen, wartend }
+//   GET    /status          { bereit, klonen, grund, wartend }   grund: warum gerade keine neue Stimme geht
 //   POST   /sprechen        { text, voice, speed, format }  ->  Ton (mp3, opus oder pcm)
 //   POST   /stimmen/<id>    Aufnahme als Rohdaten           ->  { sekunden }   Die Aufnahme wird danach gelöscht, es bleibt nur die Stimme.
 //   DELETE /stimmen/<id>
@@ -8,6 +8,10 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:f
 import { mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { join } from 'node:path';
+import { sauber, zugangWaechter } from './zugang.mjs';
+
+const TOKEN = sauber(process.env.HF_TOKEN), TOKEN_ROH = process.env.HF_TOKEN;
+if (TOKEN) process.env.HF_TOKEN = TOKEN; else delete process.env.HF_TOKEN; // Pocket TTS liest ihn von hier
 
 const DATA = process.env.DATA ?? './data', DIR = join(DATA, 'stimmen'), PORT = Number(process.env.PORT ?? 3200), TTS = Number(process.env.TTS_PORT ?? 3201);
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg', LANG = 'german';
@@ -71,9 +75,19 @@ async function sprechen({ text, voice, speed = 1, format = 'mp3' }) {
   });
 }
 
-const klonen = () => Boolean(process.env.HF_TOKEN);
+const ohneToken = (s) => (TOKEN ? String(s).replaceAll(TOKEN, '***') : String(s));
+/** Lädt das Modell zum Lernen von Stimmen einmal vor, mit einem Testton statt einer Aufnahme */
+async function vorladen() {
+  const tmp = await mkdtemp(join(DATA, 'tmp-'));
+  try {
+    const wav = join(tmp, 'ton.wav');
+    await lauf(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=180:duration=6', '-ar', '24000', '-ac', '1', '-c:a', 'pcm_s16le', '-f', 'wav', wav], null, 30_000);
+    await lauf(BIN, ['export-voice', '--language', LANG, wav, join(tmp, 'ton.safetensors')], null, 1_800_000).catch((e) => { throw new Error(ohneToken(e.message).slice(-600)); });
+  } finally { await rm(tmp, { recursive: true, force: true }); }
+}
+const zugang = zugangWaechter({ token: TOKEN_ROH, laden: vorladen });
 async function aufnehmen(id, body) {
-  if (!klonen()) throw fail(503, 'Eigene Stimmen sind noch nicht freigeschaltet: Auf dem Server fehlt HF_TOKEN.');
+  if (!zugang.stand.ok) { zugang.pruefe(); throw fail(503, zugang.stand.grund); }
   return anstellen(async () => {
     const tmp = await mkdtemp(join(DATA, 'tmp-'));
     try {
@@ -86,8 +100,8 @@ async function aufnehmen(id, body) {
       const sekunden = Math.round(((await stat(wav)).size - 44) / 48_000);
       if (sekunden < MIN_SEKUNDEN) throw fail(400, 'Auf der Aufnahme ist zu wenig zu hören. Bitte sprich näher am Mikrofon und lies den ganzen Text.');
       await lauf(BIN, ['export-voice', '--language', LANG, wav, neu], null, 240_000).catch((e) => {
-        console.error('[stimme] Übernahme fehlgeschlagen:', e.message.replaceAll(process.env.HF_TOKEN, '***'));
-        throw /40[13]|gated|access|voice.cloning/i.test(e.message) ? fail(503, 'Hugging Face gibt das Modell nicht frei. Bitte dort die Bedingungen von Pocket TTS annehmen und HF_TOKEN prüfen.') : fail(502, 'Die Stimme ließ sich nicht übernehmen.');
+        console.error('[stimme] Übernahme fehlgeschlagen:', ohneToken(e.message));
+        throw fail(502, 'Die Stimme ließ sich nicht übernehmen. Bitte nimm sie noch einmal auf.');
       });
       await rename(neu, datei(id));
       return { sekunden };
@@ -104,7 +118,7 @@ const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'a
 const server = http.createServer(async (req, res) => {
   try {
     const id = /^\/stimmen\/([a-z0-9]{8,32})$/.exec(req.url)?.[1];
-    if (req.method === 'GET' && req.url === '/status') return json(res, 200, { bereit: await bereit(), klonen: klonen(), wartend });
+    if (req.method === 'GET' && req.url === '/status') return json(res, 200, { bereit: await bereit(), klonen: zugang.stand.ok, grund: zugang.stand.grund, wartend });
     if (req.method === 'POST' && req.url === '/sprechen') {
       let body; try { body = JSON.parse(await lesen(req, 20_000)); } catch (e) { throw e.status ? e : fail(400, 'JSON erwartet.'); }
       const { ton, typ } = await sprechen(body ?? {});
@@ -119,6 +133,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.requestTimeout = 60_000;
-server.listen(PORT, () => console.log(`Ayvo Stimme läuft auf Port ${PORT}, eigene Stimmen ${klonen() ? 'an' : 'aus (HF_TOKEN fehlt)'}`));
+server.listen(PORT, () => console.log(`Ayvo Stimme läuft auf Port ${PORT}`));
 start();
+zugang.pruefe(); setInterval(() => { if (!zugang.stand.ok) zugang.pruefe(); }, 600_000).unref(); // z.B. Bedingungen gerade erst angenommen
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { ende = true; kind?.kill(); server.close(); setTimeout(() => process.exit(0), 1000).unref(); });

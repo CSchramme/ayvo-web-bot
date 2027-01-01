@@ -1686,18 +1686,33 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
     delete process.env.ELEVENLABS_API_KEY; for (const k of Object.keys(state.speech)) delete state.speech[k];
     Object.assign(state.speech, { model: 'eleven_multilingual_v2', limit: 5 });
     const alt = [state.stimmen, state.stimmenWeg], sent = []; state.stimmen = {}; state.stimmenWeg = [];
-    let an = true, kaputt = false;
+    let an = true, kaputt = false, zu = false;
     globalThis.fetch = async (url, o = {}) => {
       const u = new URL(url); assert.equal(u.host, 'stimme:3200', 'eigene Stimmen fragen nie bei ElevenLabs an');
       if (!an) throw new TypeError('fetch failed');
       sent.push([o.method, u.pathname, typeof o.body === 'string' ? JSON.parse(o.body) : o.body]);
-      if (u.pathname === '/status') return json(200, { bereit: true, klonen: true });
+      if (u.pathname === '/status') return json(200, zu ? { bereit: true, klonen: false, grund: 'Der Token ist falsch.' } : { bereit: true, klonen: true });
       if (u.pathname === '/sprechen') return new Response('eigen', { headers: { 'content-type': 'audio/mpeg' } });
       return kaputt ? json(400, { error: 'zu leise' }) : json(200, { sekunden: 20 });
     };
     const person = (id, team) => ({ id, displayName: 'Tim', user: { username: 'tim' }, displayAvatarURL: () => 'x', roles: { cache: new Map(team ? [[state.roles.support ?? 'r-support', 1]] : []) } });
     const rolle = state.roles.support; state.roles.support ??= 'r-support';
     const tim = person('1', true), ton = Buffer.alloc(6000), ruhe = () => new Promise((r) => { setTimeout(r, 20); });
+    // Warum eine Aufnahme nicht geht, steht auf der Seite. Der Token selbst taucht nie auf
+    zu = true; assert.equal((await stimmeApi(tim, 'GET', ''))[1].grund, 'Der Token ist falsch.'); zu = false; assert.equal((await stimmeApi(tim, 'GET', ''))[1].grund, '');
+    {
+      const { pruefeZugang, sauber, zugangWaechter } = await import('../stimme/zugang.mjs'), T = `hf_${'aB3'.repeat(11)}`;
+      assert.equal(sauber(`\u001b[200~"${T}" \r\n`), T, 'Reste vom Einfügen fallen weg'); assert.equal(sauber('abc'), '');
+      const netz = (modell, wer, rolle) => async (url, o) => { assert.equal(o.headers.Authorization, `Bearer ${T}`); return url.includes('whoami') ? { status: wer, ok: wer === 200, json: async () => ({ auth: { accessToken: { role: rolle } } }) } : { status: modell, ok: false }; };
+      assert.equal(await pruefeZugang(` ${T}\n`, netz(302)), null);
+      const grund = async (...a) => { const g = (await pruefeZugang(T, netz(...a))).grund; assert.ok(!g.includes(T)); return g; };
+      assert.match(await grund(401, 401), /kennt den Token nicht/); assert.match(await grund(403, 200, 'fineGrained'), /Fine-grained/); assert.match(await grund(403, 200, 'read'), /Bedingungen/); assert.match(await grund(503), /antwortet gerade nicht/);
+      assert.match((await pruefeZugang('', netz(302))).grund, /fehlt HF_TOKEN/); assert.match((await pruefeZugang('falsch', netz(302))).grund, /kein gültiger Token/);
+      assert.match((await pruefeZugang(T, async () => { throw new Error('Netz'); })).grund, /antwortet gerade nicht/);
+      let geladen = 0, modell = 403; const w = zugangWaechter({ token: T, laden: async () => { geladen++; if (geladen === 1) throw new Error('voll'); }, hole: (u, o) => netz(modell, 200, 'read')(u, o), melde: () => {} });
+      await w.pruefe(); assert.ok(!w.stand.ok && geladen === 0, 'ohne Zugang wird nichts geladen'); modell = 302;
+      await w.pruefe(); assert.ok(!w.stand.ok && /nicht laden/.test(w.stand.grund)); await Promise.all([w.pruefe(), w.pruefe()]); assert.ok(w.stand.ok && !w.stand.grund && geladen === 2, 'klappt beim nächsten Versuch, nie doppelt zugleich');
+    }
     assert.equal((await stimmeApi(person('2', false), 'POST', '', ton, '1'))[0], 403, 'nur fürs Team');
     assert.equal((await stimmeApi(tim, 'POST', '', ton, '0'))[0], 400, 'nie ohne Zustimmung');
     assert.ok(!sent.some(([, p]) => p.startsWith('/stimmen/')), 'ohne Zustimmung verlässt die Aufnahme den Bot nicht');

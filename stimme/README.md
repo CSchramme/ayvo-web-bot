@@ -13,9 +13,11 @@ Spricht Texte mit eigenen Stimmen, auf dem eigenen Server und ohne Kosten pro Ze
 Für Stimmen aus dem Team braucht es einmalig ein kostenloses Konto bei Hugging Face:
 
 1. Auf <https://huggingface.co/kyutai/pocket-tts> anmelden und die Bedingungen annehmen.
-2. Unter <https://huggingface.co/settings/tokens> einen Token mit dem Recht „Read“ anlegen.
+2. Mit demselben Konto unter <https://huggingface.co/settings/tokens> einen Token vom Typ „Read“ anlegen (nicht „Fine-grained“).
 3. Auf dem Server in `/opt/ayvo/.env` die Zeile `HF_TOKEN=hf_…` eintragen.
 4. `cd /opt/ayvo && docker compose up -d stimme`
+
+Der Dienst prüft den Token beim Start und danach alle zehn Minuten, bis er passt, und lädt das Modell vor. Klappt etwas nicht, steht die Ursache auf `/stimme` und in der Verwaltung.
 
 Danach nimmt jede Person ihre Stimme selbst auf: `https://team.ayvo-home.eu/stimme`. Das Management wählt sie in der Verwaltung unter KI-Hub, Sprachausgabe.
 

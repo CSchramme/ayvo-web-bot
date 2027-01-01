@@ -36,7 +36,7 @@ export const eigeneStimmen = () => [
   ...Object.values(state.stimmen).map((v) => ({ id: PRE + v.id, name: v.name, info: 'aus dem Team', team: true, preview: true })).sort((a, b) => a.name.localeCompare(b.name, 'de')),
   ...Object.entries(FERTIG).map(([id, [name, info]]) => ({ id: PRE + id, name, info: `Ayvo, ${info}`, preview: true })),
 ];
-export const dienstStatus = () => dienst('GET', '/status', null, 3000).then((s) => ({ laeuft: true, bereit: !!s.bereit, klonen: !!s.klonen }), () => ({ laeuft: false, bereit: false, klonen: false }));
+export const dienstStatus = () => dienst('GET', '/status', null, 3000).then((s) => ({ laeuft: true, bereit: !!s.bereit, klonen: !!s.klonen, grund: s.klonen ? '' : String(s.grund ?? '') }), () => ({ laeuft: false, bereit: false, klonen: false, grund: '' }));
 
 /** Text mit einer eigenen Stimme sprechen. id mit Vorsilbe, wie in eigeneStimmen(). */
 export async function eigenSprechen(id, { text, speed = 1, format = 'mp3' }) {
