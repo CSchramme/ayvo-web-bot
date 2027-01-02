@@ -1,6 +1,9 @@
 // Sicherheit der Websites: kein fremder Code in Seiten (XSS), keine Anfragen im Namen anderer (CSRF), keine Formeln in Exporten.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { connect } from 'node:net';
+import { attachMeet } from '../src/meet.js';
 import { toHtml } from '../src/seitentexte.js';
 import { render } from '../src/mailhtml.js';
 import { transcriptHtml } from '../src/transcript.js';
@@ -42,9 +45,21 @@ for (const [kopf, fremd, was] of [
   [{ 'sec-fetch-site': 'same-site', origin: 'https://demo.ayvo-home.eu' }, true, 'andere Subdomain'], [{ 'sec-fetch-site': 'cross-site' }, true, 'fremde Seite'],
   [{ origin: `https://${H}` }, false, 'älterer Browser, eigene Seite'], [{ origin: 'https://fremd.example' }, true, 'älterer Browser, fremde Seite'], [{ origin: 'null' }, true, 'abgeschotteter Rahmen'], [{ origin: `https://${H}.fremd.example` }, true, 'ähnliche Adresse'],
 ]) assert.equal(fremdeSeite(kopf, H), fremd, was);
-const frag = async (headers) => { let code = 0; await handle({ method: 'POST', url: '/auth/logout', headers: { host: 'localhost:3000', ...headers }, socket: {} }, { setHeader() {}, writeHead(c) { code = c; }, end() {} }, {}, {}); return code; };
+const frag = async (headers, url = '/auth/logout', method = 'POST') => { let code = 0; await handle({ method, url, headers: { host: 'localhost:3000', ...headers }, socket: {} }, { setHeader() {}, writeHead(c) { code = c; }, end() {} }, {}, {}); return code; };
 assert.equal(await frag({ 'sec-fetch-site': 'same-site' }), 403, 'fremde Seite kann nichts auslösen');
 assert.equal(await frag({ 'sec-fetch-site': 'same-origin' }), 200, 'eigene Seite geht weiter');
+assert.equal(await frag({ 'sec-fetch-site': 'same-origin' }, '//auth/logout'), 200, 'doppelter Schrägstrich ist keine fremde Domain');
+assert.equal(await frag({}, 'http://[', 'GET'), 400, 'kaputte Adresse: saubere Antwort statt Fehler');
+
+// Kaputte Verbindungsanfragen dürfen den Bot nie beenden: Jede wird nur geschlossen
+const srv = createServer((q, r) => r.end()); attachMeet(srv, {}, () => null); await new Promise((ok) => { srv.listen(0, '127.0.0.1', ok); });
+for (const weg of ['//', 'http://[', '/ws/meet/aaaaaaaaaaaa', '/%']) {
+  await new Promise((ok, fehler) => {
+    const c = connect(srv.address().port, '127.0.0.1', () => c.write(`GET ${weg} HTTP/1.1\r\nHost: x\r\nOrigin: http://fremd.example\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`));
+    c.on('data', () => fehler(new Error(`Meet nimmt ${weg} an`))); c.on('error', ok); c.on('close', ok);
+  });
+}
+srv.close(); srv.closeAllConnections();
 
 // Exporte: Excel führt nichts aus
 assert.equal(csvZelle('=1+1@a.de'), "'=1+1@a.de"); assert.equal(csvZelle('@x'), "'@x"); assert.equal(csvZelle('a;"b'), '"a;""b"'); assert.equal(csvZelle('max@a.de'), 'max@a.de');

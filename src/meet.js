@@ -193,7 +193,8 @@ const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').replace
 export function attachMeet(server, guild, idOf) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   server.on('upgrade', (req, socket, head) => {
-    const m = /^\/ws\/meet\/([a-z0-9]{12})$/.exec(new URL(req.url, 'http://x').pathname);
+    socket.on('error', () => {}); // abgebrochene Verbindung
+    const m = /^\/ws\/meet\/([a-z0-9]{12})$/.exec(req.url.split('?')[0]); // ohne new URL(): eine kaputte Adresse würde hier den ganzen Bot beenden
     let ok = !!m && meetEnabled();
     try { if (ok) ok = new URL(req.headers.origin ?? '').host === req.headers.host; } catch { ok = false; } // nur von unserer eigenen Seite
     if (!ok) { socket.destroy(); return; }

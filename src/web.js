@@ -623,7 +623,7 @@ export function fremdeSeite(headers, host) {
   try { return new URL(headers.origin).hostname.toLowerCase() !== host; } catch { return true; }
 }
 export async function handle(req, res, client, guild) {
-  const url = new URL(req.url, PUBLIC_URL);
+  let url; try { url = new URL(req.url.replace(/^[/\\]{2,}/, '/'), PUBLIC_URL); } catch { return send(res, 400, { error: 'Diese Adresse ist ungültig.' }); } // „//name“ wäre sonst eine fremde Domain
   const path = url.pathname;
 
   // Adressen aus PUBLIC_URL und WEB_URLS laufen direkt, jede mit eigenem Discord-Redirect (Cookies gelten je Adresse).
