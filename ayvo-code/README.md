@@ -1,6 +1,6 @@
 # Ayvo Code
 
-Ayvo AI fürs Programmieren im Terminal. Liest das Projekt, ändert Dateien und führt Befehle aus. Vor jeder Änderung und jedem Befehl fragt es nach.
+Ayvo AI fürs Programmieren im Terminal. Liest das Projekt, ändert Dateien, führt Befehle aus und sucht im Internet. Vor jeder Änderung, jedem Befehl und jeder Suche fragt es nach.
 
 ## Installieren
 
@@ -20,6 +20,7 @@ Beim ersten Start fragt Ayvo Code nach einem Hub-Zugang. Das Management legt ihn
 
 - Was Ayvo Code liest, geht über den KI-Hub an den KI-Anbieter, der in der Verwaltung für die Stufe „Ayvo Code“ eingestellt ist.
 - Dateien mit Zugangsdaten (`.env`, Schlüssel und Ähnliches) liest es nur nach einem Ja. Die Suche lässt sie aus.
+- Bei einer Internetsuche geht nur der angezeigte Suchbegriff hinaus, über den KI-Hub an den Suchanbieter.
 - Lesen und Ändern geht nur im Projektordner. Ein freigegebener Befehl läuft dagegen mit deinen Rechten und kann mehr, lies ihn vorher.
 - `/zurueck` nimmt die letzte Änderung an einer Datei zurück. Was ein Befehl geändert hat, nicht.
 

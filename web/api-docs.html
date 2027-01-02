@@ -27,6 +27,7 @@
       <a href="#start">Schnellstart</a>
       <a href="#models">Modelle</a>
       <a href="#chat">Chat</a>
+      <a href="#internet">Internetsuche</a>
       <a href="#bilder">Bilder</a>
       <a href="#sprache">Sprachausgabe</a>
       <a href="#discord">Discord-Zahlen</a>
@@ -79,6 +80,35 @@
   -d '{"messages":[{"role":"user","content":"Hallo!"}]}'</code></pre>
         </div>
         <p>Die Antwort steht in <code>choices[0].message.content</code>. Mit <code>stream: true</code> liefert der Hub die fertige Antwort als Server-Sent Events mit einem Textblock und <code>[DONE]</code>.</p>
+      </section>
+
+      <section id="internet">
+        <h2>Im Internet suchen</h2>
+        <div class="docs-endpoint"><span class="docs-method is-post">POST</span><code>/v1/chat/completions</code></div>
+        <p>Mit <code>"web_search": true</code> sucht der Hub zuerst im Internet und gibt dem Modell die Treffer mit. Das geht bei jedem Textmodell, auch zusammen mit <code>response_format</code>, <code>tools</code> und <code>stream</code>. Deine Anwendung braucht dafür keine eigene Suche.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/chat/completions" \
+  -H "Authorization: Bearer $AYVO_HUB_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"web_search":true,"messages":[{"role":"user","content":"Was ist neu in der aktuellen Version von Home Assistant?"}]}'</code></pre>
+        </div>
+        <p>Die gefundenen Seiten stehen neben der Antwort unter <code>sources</code>, bei <code>stream: true</code> im ersten Block:</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>{
+  "choices": [{ "message": { "role": "assistant", "content": "…" } }],
+  "sources": [{ "title": "Release notes", "url": "https://www.home-assistant.io/blog/" }],
+  "usage": { "total_tokens": 1840, "search_tokens": 5200 }
+}</code></pre>
+        </div>
+        <dl class="docs-errors">
+          <dt>Suchbegriff</dt><dd>Gesucht wird mit der letzten Nachricht der Person, bei kurzen Rückfragen auch mit den zwei davor. Ist deine Nachricht lang oder besteht sie aus Anweisungen, gib den Begriff selbst an: <code>"web_search": "Home Assistant Release Notes"</code>, höchstens 300 Zeichen.</dd>
+          <dt>Datenschutz</dt><dd>Ohne das Feld sucht der Hub nie. Mit dem Feld geht der Suchtext an einen Suchanbieter, der Systemprompt nicht. Schalte die Suche nur ein, wenn in der Nachricht nichts Persönliches steht.</dd>
+          <dt>Verbrauch</dt><dd>Die Suche braucht eigene Tokens, oft mehrere Tausend. Sie stehen in <code>usage.search_tokens</code> und zählen zusätzlich zu <code>total_tokens</code> zum Monatslimit.</dd>
+          <dt>Dauer</dt><dd>Plane bis zu 100 Sekunden Wartezeit ein. Antworten mit Suche kommen nie aus dem Speicher.</dd>
+          <dt>Ausfall</dt><dd>Klappt die Suche nicht, bekommst du Status 503 mit <code>search_unavailable</code> statt einer Antwort aus altem Wissen.</dd>
+        </dl>
       </section>
 
       <section id="bilder">
@@ -153,13 +183,14 @@ document.querySelector('#mitglieder').textContent = s.members.toLocaleString('de
 
       <section id="test">
         <h2>API testen</h2>
-        <p>Der Test verwendet deinen Hub-Schlüssel für die Anfrage an diese Domain. Chat, Bilder und Sprachausgabe zählen zum normalen Verbrauch.</p>
+        <p>Der Test verwendet deinen Hub-Schlüssel für die Anfrage an diese Domain. Chat, Internetsuche, Bilder und Sprachausgabe zählen zum normalen Verbrauch.</p>
         <form class="docs-form" id="api-test" method="post">
           <label for="hub-key">Hub-Schlüssel</label>
           <input id="hub-key" type="password" placeholder="ayhub_…" required autocomplete="off" spellcheck="false">
           <label for="test-endpoint">Endpunkt</label>
           <select id="test-endpoint">
             <option value="chat">Chat-Antwort erzeugen</option>
+            <option value="web">Chat-Antwort mit Internetsuche</option>
             <option value="images">Bild erzeugen</option>
             <option value="speech">Text sprechen lassen</option>
             <option value="voices">Stimmen abrufen</option>

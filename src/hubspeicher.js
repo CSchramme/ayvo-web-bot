@@ -9,13 +9,13 @@ export const DIR = new URL('../data/hub-antworten/', import.meta.url);
 const running = new Map(); // dieselbe Anfrage zweimal gleichzeitig: die zweite wartet auf die erste
 
 const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : typeof v === 'string' ? v.replaceAll('\r\n', '\n').trim() : v);
-/** Prüfwert einer Anfrage. stream, cache und user ändern die Antwort nicht. */
-export function cacheId(owner, { stream, cache, user, ...rest }) { // eslint-disable-line no-unused-vars
+/** Prüfwert einer Anfrage. stream, cache, user und ein ausgeschaltetes web_search ändern die Antwort nicht. */
+export function cacheId(owner, { stream, cache, user, web_search, ...rest }) { // eslint-disable-line no-unused-vars
   return createHash('sha256').update(JSON.stringify([owner, sorted({ ...rest, model: rest.model ?? 'ayvo-auto' })])).digest('hex');
 }
 /** Nur vollständige Textantworten. Internetsuche soll frisch sein, Werkzeugaufrufe gehören zum laufenden Gespräch. */
 const usable = (r) => { const c = r?.choices; return c?.length === 1 && c[0].finish_reason === 'stop' && typeof c[0].message?.content === 'string' && !!c[0].message.content.trim() && !c[0].message.tool_calls?.length; };
-const wanted = (body) => !!body && typeof body === 'object' && Array.isArray(body.messages) && body.cache !== false && body.web_search !== true;
+const wanted = (body) => !!body && typeof body === 'object' && Array.isArray(body.messages) && body.cache !== false && !body.web_search;
 
 /** Antwort holen: aus dem Speicher oder mit ask(). Gibt { out, hit } zurück. Fehler beim Speichern stören die Antwort nie. */
 export async function remembered({ owner, body, days, key, ask, dir = DIR, now = Date.now() }) {

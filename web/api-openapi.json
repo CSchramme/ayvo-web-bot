@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Ayvo KI-Hub",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "OpenAI-kompatible Schnittstelle für Text- und Bildanfragen mit automatischer Anbieterwahl."
   },
   "externalDocs": {
@@ -627,6 +627,12 @@
             "minimum": 1,
             "description": "Obergrenze für Antwort-Tokens, sofern der Anbieter sie unterstützt."
           },
+          "web_search": {
+            "type": ["boolean", "string"],
+            "default": false,
+            "maxLength": 300,
+            "description": "true sucht vor der Antwort im Internet, mit der letzten Nachricht der Person als Suchtext. Ein Text ist der Suchbegriff. Die gefundenen Seiten stehen in sources. Fällt die Suche aus: Status 503 mit search_unavailable."
+          },
           "cache": {
             "type": "boolean",
             "default": true,
@@ -714,6 +720,23 @@
               }
             }
           },
+          "sources": {
+            "type": "array",
+            "description": "Nur mit web_search: gefundene Seiten.",
+            "items": {
+              "type": "object",
+              "required": ["title", "url"],
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
           "usage": {
             "type": "object",
             "properties": {
@@ -725,6 +748,10 @@
               },
               "total_tokens": {
                 "type": "integer"
+              },
+              "search_tokens": {
+                "type": "integer",
+                "description": "Nur mit web_search: Tokens der Suche, zählen zusätzlich zu total_tokens."
               }
             }
           }

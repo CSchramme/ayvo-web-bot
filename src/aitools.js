@@ -82,9 +82,12 @@ const strip = (h) => h.replace(/<(script|style|noscript|svg|head)[\s\S]*?<\/\1>/
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 
 // ---------- Werkzeuge ----------
-async function search(q, spent) {
-  const hub = await hubSearch(q); // zuerst der KI-Anbieter (Groq, sonst Candy), danach eine normale Suchmaschine
-  if (hub) { spent?.(hub.tokens); return hub.text; }
+/** Internetsuche für Ayvo AI und für Anwendungen am KI-Hub. Gibt Treffer als Text zurück (Titel, Link, Auszug), wirft, wenn nichts zu holen ist. spent meldet verbrauchte Tokens. */
+export async function webSearch(q, spent, opts) {
+  const hub = await hubSearch(q, opts); // zuerst der KI-Anbieter (Groq, sonst Candy), danach eine normale Suchmaschine
+  if (hub.tokens) spent?.(hub.tokens);
+  if (hub.text) return hub.text;
+  q = q.slice(0, 300); // Suchmaschinen nehmen nur kurze Anfragen
   if (process.env.BRAVE_API_KEY) {
     const r = await fetch(`https://api.search.brave.com/res/v1/web/search?${new URLSearchParams({ q, count: '6', search_lang: 'de' })}`, { headers: { 'X-Subscription-Token': process.env.BRAVE_API_KEY, Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
     if (!r.ok) throw new Error(`Die Suche antwortet mit ${r.status}.`);
@@ -108,7 +111,7 @@ const calc = (s) => {
   return String(Math.round(v * 1e10) / 1e10);
 };
 const TOOLS = {
-  websuche: { label: (a) => `Websuche: ${clip(String(a.query ?? ''), 60)}`, run: (a, ctx) => search(String(a.query ?? '').slice(0, 300), ctx.spent) },
+  websuche: { label: (a) => `Websuche: ${clip(String(a.query ?? ''), 60)}`, run: (a, ctx) => webSearch(String(a.query ?? '').slice(0, 300), ctx.spent) },
   lies_seite: { label: (a) => `Liest ${clip(String(a.url ?? ''), 60)}`, run: async (a) => { const p = await get(String(a.url ?? '')); return clip(/html|text/.test(p.type) || !p.type ? strip(p.text) : 'Das ist keine Textseite.', 6000); } },
   rechne: { label: (a) => `Rechnet ${clip(String(a.ausdruck ?? ''), 40)}`, run: async (a) => calc(a.ausdruck) },
   uhrzeit: { label: () => 'Prüft die Uhrzeit', run: async () => new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'full', timeStyle: 'medium' }) },

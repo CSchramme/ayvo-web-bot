@@ -109,15 +109,16 @@ function diff(zeilen, alles) {
 // ---------- Freigaben ----------
 function freigabe({ darfAendern, stumpf }) {
   const immer = { aendern: darfAendern, befehle: new Set() };
-  const ja = (q) => { if (q.art === 'befehl') denkt('Befehl läuft'); return { ja: true }; };
+  const ja = (q) => { if (q.art === 'befehl') denkt('Befehl läuft'); if (q.art === 'internet') denkt('Sucht im Internet'); return { ja: true }; };
   return async (q) => {
-    const kopf = { aendern: q.neu ? 'Neue Datei' : 'Ändern', befehl: 'Befehl', geheim: 'Zugangsdaten' }[q.art];
+    const kopf = { aendern: q.neu ? 'Neue Datei' : 'Ändern', befehl: 'Befehl', geheim: 'Zugangsdaten', internet: 'Internetsuche' }[q.art];
     zeile(`\n${pille(kopf)} ${fett(sauber(q.titel).split('\n').join('\n  '))}`);
     let rest = 0;
     if (q.art === 'aendern') rest = diff(q.zeilen, false);
     if (q.art === 'geheim') zeile(matt('  Der Inhalt ginge an den KI-Hub und den KI-Anbieter dahinter.'));
+    if (q.art === 'internet') zeile(matt('  Der Suchbegriff geht über den KI-Hub an eine Internetsuche.'));
     if ((q.art === 'aendern' && immer.aendern && !q.geheim) || (q.art === 'befehl' && immer.befehle.has(q.titel))) return ja(q);
-    if (stumpf) { zeile(matt('  Abgelehnt: ohne Rückfrage geht das nicht.')); return { ja: false, hinweis: 'Niemand kann gerade zustimmen. Beschreibe die Änderung stattdessen als Text.' }; }
+    if (stumpf) { zeile(matt('  Abgelehnt: ohne Rückfrage geht das nicht.')); return { ja: false, hinweis: `Niemand kann gerade zustimmen. ${q.art === 'internet' ? 'Antworte ohne Internet.' : 'Beschreibe die Änderung stattdessen als Text.'}` }; }
     if (rest) zeile(matt(`  … ${rest} weitere Zeilen, v zeigt alles`));
     const dritte = q.art === 'aendern' && !q.geheim ? ', i = ja, für alle Änderungen in dieser Sitzung' : q.art === 'befehl' ? ', i = ja, für genau diesen Befehl immer' : '';
     zeile(matt(`  j = ja${dritte}, n = nein\n  Oder schreib, was anders sein soll.`));

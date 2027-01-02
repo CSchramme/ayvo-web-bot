@@ -25,9 +25,9 @@ const status = document.querySelector('#test-status');
 const output = document.querySelector('#test-output');
 const image = document.querySelector('#test-image');
 const submit = form.querySelector('button');
-const paths = { chat: '/v1/chat/completions', images: '/v1/images/generations', speech: '/v1/speech', voices: '/v1/speech', models: '/v1/models', pubstats: '/v1/public/stats', dcstats: '/v1/discord/stats' };
+const paths = { chat: '/v1/chat/completions', web: '/v1/chat/completions', images: '/v1/images/generations', speech: '/v1/speech', voices: '/v1/speech', models: '/v1/models', pubstats: '/v1/public/stats', dcstats: '/v1/discord/stats' };
 const getOnly = new Set(['models', 'voices', 'pubstats', 'dcstats']);
-const samples = { chat: body.value, images: JSON.stringify({ prompt: 'Ein Leuchtturm im Nebel', output_format: 'png' }, null, 2), speech: JSON.stringify({ input: 'Willkommen zu Hause.', voice: 'main' }, null, 2) };
+const samples = { chat: body.value, web: JSON.stringify({ web_search: true, messages: [{ role: 'user', content: 'Was ist neu in der aktuellen Version von Home Assistant?' }] }, null, 2), images: JSON.stringify({ prompt: 'Ein Leuchtturm im Nebel', output_format: 'png' }, null, 2), speech: JSON.stringify({ input: 'Willkommen zu Hause.', voice: 'main' }, null, 2) };
 let sound = null, player = null; // Web Audio: Die Sicherheitsregeln der Seite erlauben keine Ton-Dateien aus dem Speicher
 let selected = endpoint.value;
 const busy = (value) => { submit.disabled = value; endpoint.disabled = value; };

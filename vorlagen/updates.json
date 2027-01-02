@@ -1,5 +1,14 @@
 [
   {
+    "id": "hub-internetsuche-2027-01-02",
+    "title": "Team-Update: Internetsuche für alle Apps",
+    "version": "Team-Update 02.01.2027",
+    "new": "**Internetsuche im KI-Hub**: Jede App, die den Hub nutzt, schickt `\"web_search\": true` mit und bekommt eine Antwort mit aktuellen Treffern und Links. Eine eigene Suche braucht sie nicht. Anleitung: api.ayvo-home.eu/docs\n**Ayvo Code** sucht auf Wunsch im Internet und fragt vor jeder Suche nach. Zum Aktualisieren den Installationsbefehl noch einmal ausführen\n**Eigene Stimme**: Auf team.ayvo-home.eu/stimme könnt ihr euch auch mit E-Mail anmelden",
+    "improved": "",
+    "fixed": "",
+    "removed": ""
+  },
+  {
     "id": "gesetz-wahlen-zuhause-2026-12-31",
     "title": "Update: Gesetzbuch und eigene Sprachkanäle",
     "version": "Update 31.12.2026",

@@ -1,7 +1,7 @@
 {
   "name": "ayvo-code",
-  "version": "1.0.0",
-  "description": "Ayvo AI fürs Programmieren im Terminal: liest das Projekt, ändert Dateien und führt Befehle aus, fragt vorher nach",
+  "version": "1.1.0",
+  "description": "Ayvo AI fürs Programmieren im Terminal: liest das Projekt, ändert Dateien und führt Befehle aus, sucht im Internet, fragt vorher nach",
   "type": "module",
   "bin": { "ayvo-code": "ayvo-code.mjs" },
   "files": ["*.mjs", "README.md"],
