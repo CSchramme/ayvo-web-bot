@@ -26,7 +26,7 @@ import { catalog, ibanOk, placeOrder, publicCatalog } from '../src/shop.js';
 import * as wl from '../src/warteliste.js';
 import { closeMix, flushMix, mixIn, toWav } from '../src/protokoll.js';
 import { codeFor } from '../src/demoapp.js';
-import { publicStats } from '../src/discordstats.js';
+import { coFounderStatus, publicStats } from '../src/discordstats.js';
 import { asStream, chatTier, fromAnthropic, fromGemini, hubKey, modelList, pureJson, toAnthropic, toCandy, toCandyImage, toGemini } from '../src/aihub.js';
 import { _test as aiTools } from '../src/aitools.js';
 import { Mixer, down as meetDown, up as meetUp } from '../src/meet.js';
@@ -978,6 +978,13 @@ assert.ok(!JSON.stringify(publicCatalog()).includes('token') && !JSON.stringify(
 {
   const pub = publicStats({ server: 'x', members: 5, online: 2, voice: { users: 1, channels: 1 }, tickets: { open: 9 }, betaTesters: 3, updatedAt: 't' });
   assert.deepEqual(Object.keys(pub).sort(), ['members', 'online', 'updatedAt', 'voice'], 'öffentlich nur Mitglieder, Online, Sprachkanal');
+  // Status des Co-Founders: ohne Presence Intent keiner, sonst nur seiner, unbekannt oder unsichtbar gilt als offline
+  const { MANAGER_ID } = await import('../src/config.js');
+  const status = (an, ...eintraege) => coFounderStatus({ options: { intents: { has: () => an } } }, { presences: { cache: new Map(eintraege) } });
+  assert.equal(status(false, [MANAGER_ID, { status: 'online' }]), null, 'ohne Presence Intent kein Status');
+  for (const s of ['online', 'idle', 'dnd']) assert.equal(status(true, [MANAGER_ID, { status: s }]), s);
+  assert.equal(status(true, [MANAGER_ID, { status: 'invisible' }]), 'offline');
+  assert.equal(status(true, ['1', { status: 'online' }]), 'offline', 'andere Personen zählen nicht');
 }
 
 // Öffentliche Seiten (web/site/): alle Platzhalter gefüllt, Formularfelder passen zu dem, was der Server annimmt

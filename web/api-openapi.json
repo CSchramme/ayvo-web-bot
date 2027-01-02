@@ -375,6 +375,54 @@
         }
       }
     },
+    "/v1/public/status": {
+      "get": {
+        "operationId": "publicStatus",
+        "summary": "Online-Status des Co-Founders für seine Website, ohne Schlüssel (CORS offen, 60 Abrufe pro Minute)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "online",
+                        "idle",
+                        "dnd",
+                        "offline",
+                        null
+                      ],
+                      "description": "null, wenn der Bot keinen Presence Intent hat"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Zu viele Anfragen oder Fehler.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/public/stats": {
       "get": {
         "operationId": "publicStats",

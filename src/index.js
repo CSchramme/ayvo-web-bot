@@ -58,14 +58,16 @@ const app = await fetch('https://discord.com/api/v10/applications/@me', { header
 const flag = (bits) => ((app?.flags ?? 0) & bits) !== 0;
 const MEMBERS = flag((1 << 14) | (1 << 15)); // GATEWAY_GUILD_MEMBERS(_LIMITED)
 const CONTENT = flag((1 << 18) | (1 << 19)); // GATEWAY_MESSAGE_CONTENT(_LIMITED)
-if (app) console.log(`Intents: Server Members ${MEMBERS ? 'an' : 'AUS (keine Begrüßung)'}, Message Content ${CONTENT ? 'an' : 'AUS (keine Vorschlags-Karten)'}`);
+const PRESENCE = flag((1 << 12) | (1 << 13)); // GATEWAY_PRESENCE(_LIMITED)
+if (app) console.log(`Intents: Server Members ${MEMBERS ? 'an' : 'AUS (keine Begrüßung)'}, Message Content ${CONTENT ? 'an' : 'AUS (keine Vorschlags-Karten)'}, Presence ${PRESENCE ? 'an' : 'AUS (kein Live-Status)'}`);
 
 // Von Hand angelegte Rollen (id in config.js) gelten sofort, nicht erst nach /server update
 for (const r of ROLES) if (r.id) state.roles[r.key] ??= r.id;
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.AutoModerationExecution, ...(MEMBERS ? [GatewayIntentBits.GuildMembers] : []), ...(CONTENT ? [GatewayIntentBits.MessageContent] : [])],
+    GatewayIntentBits.AutoModerationExecution, ...(MEMBERS ? [GatewayIntentBits.GuildMembers] : []), ...(CONTENT ? [GatewayIntentBits.MessageContent] : []),
+    ...(PRESENCE ? [GatewayIntentBits.GuildPresences] : [])],
   partials: [Partials.GuildMember], // Abschied auch für Mitglieder, die der Bot seit dem Start nicht gesehen hat
   // Emoji-Uploads hat Discord stark limitiert (teils eine Stunde Sperre): lieber abbrechen als still warten.
   rest: { rejectOnRateLimit: (d) => d.route.includes('/emojis') && Math.max(d.retryAfter, d.sublimitTimeout ?? 0) > 30_000 },

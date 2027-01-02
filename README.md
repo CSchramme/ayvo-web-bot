@@ -435,6 +435,7 @@ Den Bot nie gleichzeitig lokal und auf dem Server laufen lassen. Lief `/setup` s
 - `data/state.json` speichert IDs, Ticket-Zähler und offene Tickets. Beim Umzug auf einen Server mitnehmen, nicht löschen.
 - Intents: Der Bot fragt beim Start ab, welche privilegierten Intents im Developer Portal (unter *Bot*) eingeschaltet sind, und nutzt nur diese. Im Log steht dazu eine Zeile `Intents: …`.
   - *Server Members Intent*: Begrüßung und Abschied, sofortiger Abgleich der Rolle Ayvo Team, vollständige Mitgliederlisten.
+  - *Presence Intent*: Online-Status des Co-Founders für seine Website (`GET /v1/public/status`, liefert nur `online`, `idle`, `dnd` oder `offline`). Ohne ihn ist der Status `null`.
   - *Message Content Intent*: Vorschlags-Abstimmungen und Ticket-Verlauf im Panel. ffmpeg braucht er im Betrieb nicht. Im Dauerbetrieb läuft er z.B. mit `pm2` oder als Dienst.
 
 Die Icons basieren auf [Lucide](https://lucide.dev) (ISC-Lizenz).

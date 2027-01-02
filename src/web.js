@@ -29,7 +29,7 @@ import { ticketId, activeTeam, assign, claim, close, closeRequest, isStaff, mayW
 import { submit as submitSupport } from './websupport.js';
 import { aiReady, ayvoChat, ayvoImage } from './aihub.js';
 import { aiApi } from './ayvoai.js';
-import { discordStats, publicStats } from './discordstats.js';
+import { coFounderStatus, discordStats, publicStats } from './discordstats.js';
 import { askSetup, forgot, kontoApi, login, loginCode, mustChangeFor, provisionApi, reset, revOf, revOk, tidyLogins } from './konten.js';
 import { webSearch } from './aitools.js';
 import { asStream, authorize, completeFor, generateImage, hubAdmin, modelList, record, touch } from './aihub.js';
@@ -699,11 +699,12 @@ export async function handle(req, res, client, guild) {
         return res.end(req.method === 'HEAD' ? undefined : paket);
       }
       if (req.method === 'OPTIONS' && path.startsWith('/v1/public/')) { res.writeHead(204, { ...HEADERS, 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Max-Age': '86400' }); return res.end(); }
-      if (req.method === 'GET' && path === '/v1/public/stats') { // ohne Schlüssel, für Websites (Zahlen sind gewollt öffentlich), höchstens 60 Abrufe pro Minute und Adresse
+      if (req.method === 'GET' && (path === '/v1/public/stats' || path === '/v1/public/status')) { // ohne Schlüssel, für Websites (gewollt öffentlich: Zahlen und der Status des Co-Founders), höchstens 60 Abrufe pro Minute und Adresse
         const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').pop().trim();
         if (limited(`pub:${ip}`, 60, 60_000)) return err(429, 'Zu viele Anfragen, bitte langsamer.', 'rate_limit');
-        res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=30', 'Access-Control-Allow-Origin': '*' });
-        return res.end(JSON.stringify(publicStats(await discordStats(client, guild))));
+        const data = path === '/v1/public/status' ? { status: coFounderStatus(client, guild) } : publicStats(await discordStats(client, guild));
+        res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${path === '/v1/public/status' ? 10 : 30}`, 'Access-Control-Allow-Origin': '*' });
+        return res.end(JSON.stringify(data));
       }
       if (req.method === 'GET' && path === '/v1/discord/stats') { authorize(req.headers.authorization, 'discord'); return send(res, 200, await discordStats(client, guild)); }
       if (SPEECH_PATHS.has(path) && ['GET', 'POST'].includes(req.method)) { // Text sprechen lassen, Haupt- oder Zweitstimme (src/speech.js)

@@ -1,6 +1,7 @@
 // Zahlen vom Discord-Server für die Schnittstelle (api.<domain>/v1/public/stats und /v1/discord/stats): Website, Shop und andere Anwendungen fragen den Bot damit ab.
-// Nur Zahlen, nie Namen oder Nachrichten. Ein Abruf bei Discord höchstens alle 30 Sekunden, egal wie viele Anfragen kommen.
-import { Routes } from 'discord.js';
+// Nur Zahlen, nie Namen oder Nachrichten. Einzige Ausnahme: der Online-Status des Co-Founders für seine eigene Website (coFounderStatus). Ein Abruf bei Discord höchstens alle 30 Sekunden, egal wie viele Anfragen kommen.
+import { GatewayIntentBits, Routes } from 'discord.js';
+import { MANAGER_ID } from './config.js';
 import { state } from './ui.js';
 
 let cache = { at: 0, data: null };
@@ -30,6 +31,16 @@ export async function discordStats(client, guild) {
     },
   };
   return cache.data;
+}
+
+/**
+ * Online-Status des Co-Founders für seine Website: online, idle, dnd oder offline. Feste ID, andere Personen lassen sich nicht abfragen.
+ * null ohne Presence Intent: lieber kein Status als ein falscher. Unsichtbar meldet Discord als offline. Aktivitäten gibt der Bot nicht weiter.
+ */
+export function coFounderStatus(client, guild) {
+  if (!client.options.intents.has(GatewayIntentBits.GuildPresences)) return null;
+  const status = guild.presences.cache.get(MANAGER_ID)?.status;
+  return ['online', 'idle', 'dnd'].includes(status) ? status : 'offline';
 }
 
 /** Der öffentliche Ausschnitt: ohne Anmeldung abrufbar, nur das, was auf einer Website stehen darf. */
