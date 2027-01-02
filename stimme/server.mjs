@@ -1,56 +1,66 @@
-// Ayvo Stimme: kleiner Dienst vor Pocket TTS. Nur der Bot erreicht ihn (eigenes Docker-Netz "stimme"), deshalb ohne Anmeldung.
+// Ayvo Stimme: kleiner Dienst vor Pocket TTS, spricht Deutsch und Englisch. Nur der Bot erreicht ihn (eigenes Docker-Netz "stimme"), deshalb ohne Anmeldung.
 //   GET    /status          { bereit, klonen, grund, wartend }   grund: warum gerade keine neue Stimme geht
 //   POST   /sprechen        { text, voice, speed, format }  ->  Ton (mp3, opus oder pcm)
-//   POST   /stimmen/<id>    Aufnahme als Rohdaten           ->  { sekunden }   Die Aufnahme wird danach gelöscht, es bleibt nur die Stimme.
+//   POST   /stimmen/<id>    Aufnahme als Rohdaten           ->  { sekunden, englisch, abstand }   Die Aufnahme wird danach gelöscht, es bleibt nur die Stimme.
 //   DELETE /stimmen/<id>
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { join } from 'node:path';
+import { alsWav, aufbereiten, kuerzen, sprache } from './ton.mjs';
 import { sauber, zugangWaechter } from './zugang.mjs';
 
 const TOKEN = sauber(process.env.HF_TOKEN), TOKEN_ROH = process.env.HF_TOKEN;
 if (TOKEN) process.env.HF_TOKEN = TOKEN; else delete process.env.HF_TOKEN; // Pocket TTS liest ihn von hier
 
 const DATA = process.env.DATA ?? './data', DIR = join(DATA, 'stimmen'), PORT = Number(process.env.PORT ?? 3200), TTS = Number(process.env.TTS_PORT ?? 3201);
-const FFMPEG = process.env.FFMPEG ?? 'ffmpeg', LANG = 'german';
+const FFMPEG = process.env.FFMPEG ?? 'ffmpeg', SR = 24_000;
 const avx2 = () => { try { return process.arch !== 'x64' || /\bavx2\b/.test(readFileSync('/proc/cpuinfo', 'utf8')); } catch { return true; } };
 const BIN = process.env.POCKET ?? `/opt/pocket/${avx2() ? 'neu' : 'alt'}/pocket-tts`;
 export const FERTIG = ['juergen', 'anna', 'vera', 'marius']; // Stimmen, die das Modell mitbringt
 const ID = /^[a-z0-9]{8,32}$/;
-const MAX_TEXT = 1000, MAX_AUFNAHME = 12_000_000, MAX_WARTEND = 6, MIN_SEKUNDEN = 8;
+const MAX_TEXT = 1000, MAX_AUFNAHME = 12_000_000, MAX_WARTEND = 6, MIN_SEKUNDEN = 12, MAX_SEKUNDEN = 30; // mehr als 30 Sekunden nutzt Pocket TTS nicht
 const FORMATE = { mp3: [['-c:a', 'libmp3lame', '-b:a', '128k', '-ar', '44100', '-f', 'mp3'], 'audio/mpeg'], opus: [['-c:a', 'libopus', '-b:a', '64k', '-ar', '48000', '-f', 'ogg'], 'audio/ogg'], pcm: [['-c:a', 'pcm_s16le', '-ar', '24000', '-f', 's16le'], 'audio/pcm'] };
 mkdirSync(DIR, { recursive: true });
 for (const n of readdirSync(DATA)) if (n.startsWith('tmp-')) rmSync(join(DATA, n), { recursive: true, force: true }); // Aufnahmen, die ein Absturz liegen ließ
 const fail = (status, message, detail) => Object.assign(new Error(message), { status, detail });
-const datei = (id) => join(DIR, `${id}.safetensors`);
+const datei = (id, l = 'de') => join(DIR, `${id}${l === 'de' ? '' : `.${l}`}.safetensors`);
 
-// ---------- Sprachmodell: läuft dauerhaft, damit es nicht bei jedem Satz neu lädt ----------
-let kind = null, ende = false, pausiert = false, uhrStart = null, seit = 0;
-function start() {
-  clearTimeout(uhrStart); if (kind || ende || pausiert) return;
-  seit = Date.now();
-  kind = spawn(BIN, ['serve', '--host', '127.0.0.1', '--port', String(TTS), '--language', LANG, '--quantize'], { stdio: ['ignore', 'inherit', 'inherit'] });
-  kind.on('error', (e) => console.error('[stimme] Sprachmodell startet nicht:', e.message));
-  kind.on('close', (code) => { kind = null; if (!ende && !pausiert) { console.warn(`[stimme] Sprachmodell beendet (${code}), neuer Versuch in 10 Sekunden`); uhrStart = setTimeout(start, 10_000); } });
+// ---------- Sprachmodelle: eins je Sprache. Deutsch läuft dauerhaft, damit es nicht bei jedem Satz neu lädt. Englisch startet bei Bedarf und geht nach zehn ruhigen Minuten wieder aus ----------
+const RUHE = 600_000;
+/** Wird der Speicher knapp, beendet Linux zuerst diese Programme und nicht den Bot oder eine Datenbank. 1000 zuerst. */
+const opfern = (p, rang) => { if (p.pid) try { writeFileSync(`/proc/${p.pid}/oom_score_adj`, String(rang)); } catch { /* nur unter Linux */ } };
+const modelle = { de: { name: 'german', port: TTS, immer: true }, en: { name: 'english', port: TTS + 10 } };
+let ende = false, pausiert = false;
+function start(l) {
+  const m = modelle[l]; clearTimeout(m.neustart); if (m.kind || ende || pausiert) return;
+  m.seit = Date.now();
+  const k = m.kind = spawn(BIN, ['serve', '--host', '127.0.0.1', '--port', String(m.port), '--language', m.name, '--quantize'], { stdio: ['ignore', 'inherit', 'inherit'] });
+  opfern(k, 500);
+  k.on('error', (e) => console.error(`[stimme] Sprachmodell ${l} startet nicht:`, e.message));
+  k.on('close', (code) => { m.kind = null; if (!ende && !pausiert && !m.aus) { console.warn(`[stimme] Sprachmodell ${l} beendet (${code}), neuer Versuch in 10 Sekunden`); if (m.immer) m.neustart = setTimeout(start, 10_000, l); } m.aus = false; });
 }
-/** Beendet das Sprachmodell, solange fn läuft. Eine Stimme zu lernen lädt das Modell ein zweites Mal und in voller Größe, für beides reicht der Speicher eines kleinen Servers nicht. */
+async function stopp(l) {
+  const m = modelle[l], k = m.kind; clearTimeout(m.neustart); clearTimeout(m.ruhe); if (!k) return;
+  m.aus = true; const zu = new Promise((r) => { k.once('close', r); }), hart = setTimeout(() => k.kill('SIGKILL'), 5000);
+  k.kill(); await zu; clearTimeout(hart);
+}
+/** Beendet die Sprachmodelle, solange fn läuft. Eine Stimme zu lernen lädt das Modell noch einmal und in voller Größe, für beides reicht der Speicher eines kleinen Servers nicht. */
 async function mitPause(fn) {
-  pausiert = true; clearTimeout(uhrStart);
-  const k = kind;
-  if (k) { const zu = new Promise((r) => { k.once('close', r); }), hart = setTimeout(() => k.kill('SIGKILL'), 5000); k.kill(); await zu; clearTimeout(hart); }
-  try { return await fn(); } finally { pausiert = false; start(); }
+  pausiert = true;
+  try { await Promise.all([stopp('de'), stopp('en')]); return await fn(); } finally { pausiert = false; start('de'); }
 }
-const bereit = () => fetch(`http://127.0.0.1:${TTS}/health`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false);
-const warteBereit = async (ms) => { for (const bis = Date.now() + ms; Date.now() < bis;) { if (await bereit()) return true; await new Promise((r) => { setTimeout(r, 500); }); } return false; };
+const bereit = (l = 'de') => fetch(`http://127.0.0.1:${modelle[l].port}/health`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false);
+const warteBereit = async (l, ms) => { for (const bis = Date.now() + ms; Date.now() < bis;) { if (await bereit(l)) return true; await new Promise((r) => { setTimeout(r, 300); }); } return false; };
 /** Freier und ganzer Arbeitsspeicher des Servers, fürs Protokoll */
 const speicher = () => { try { const t = readFileSync('/proc/meminfo', 'utf8'), mb = (k) => Math.round(new RegExp(`^${k}:\\s+(\\d+)`, 'm').exec(t)[1] / 1024); return `${mb('MemAvailable')} von ${mb('MemTotal')} MB Speicher frei, Auslagerung ${mb('SwapFree')} MB`; } catch { return 'Speicher unbekannt'; } };
 
-/** Programm ausführen, Eingabe hineingeben, Ausgabe zurück. opfer: Wird der Speicher knapp, beendet Linux zuerst dieses Programm und nicht den Bot oder eine Datenbank. */
+/** Programm ausführen, Eingabe hineingeben, Ausgabe zurück. opfer: siehe opfern() */
+const SPARSAM = { MALLOC_ARENA_MAX: '1', MALLOC_MMAP_THRESHOLD_: '262144', MALLOC_TRIM_THRESHOLD_: '262144' }; // gibt freien Speicher sofort zurück
 const lauf = (cmd, args, input, ms, opfer = false) => new Promise((ok, no) => {
-  const p = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] }), out = []; let err = '', zuLange = false;
-  if (opfer && p.pid) try { writeFileSync(`/proc/${p.pid}/oom_score_adj`, '1000'); } catch { /* nur unter Linux */ }
+  const p = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'], ...(opfer && { env: { ...process.env, ...SPARSAM } }) }), out = []; let err = '', zuLange = false;
+  if (opfer) opfern(p, 1000);
   const uhr = setTimeout(() => { zuLange = true; p.kill('SIGKILL'); }, ms);
   p.stdout.on('data', (b) => out.push(b)); p.stderr.on('data', (b) => { err = (err + b).slice(-2000); });
   p.on('error', (e) => { clearTimeout(uhr); no(e); });
@@ -74,13 +84,19 @@ async function sprechen({ text, voice, speed = 1, format = 'mp3' }) {
   if (typeof speed !== 'number' || !(speed >= 0.7 && speed <= 1.2)) throw fail(400, 'Das Tempo muss zwischen 0.7 und 1.2 liegen.');
   const form = new FormData();
   form.set('text', text.trim());
+  let l = sprache(text);
   if (FERTIG.includes(voice)) form.set('voice_url', voice);
-  else if (ID.test(voice ?? '') && existsSync(datei(voice))) form.set('voice_wav', new Blob([await readFile(datei(voice))]), 'stimme.safetensors');
-  else throw fail(404, 'Diese Stimme gibt es nicht.');
-  if (!pausiert && Date.now() - seit > 60_000 && !(await bereit())) throw fail(503, 'Die Sprachausgabe startet gerade, bitte in ein paar Minuten noch einmal.');
+  else if (ID.test(voice ?? '') && existsSync(datei(voice))) {
+    if (!existsSync(datei(voice, l))) l = 'de'; // Stimme aus der Zeit vor Englisch
+    form.set('voice_wav', new Blob([await readFile(datei(voice, l))]), 'stimme.safetensors');
+  } else throw fail(404, 'Diese Stimme gibt es nicht.');
+  const m = modelle[l];
+  if (l === 'de' && !pausiert && Date.now() - m.seit > 60_000 && !(await bereit())) throw fail(503, 'Die Sprachausgabe startet gerade, bitte in ein paar Minuten noch einmal.');
   return anstellen(async () => {
-    if (!(await warteBereit(45_000))) throw fail(503, 'Die Sprachausgabe startet gerade, bitte in ein paar Minuten noch einmal.'); // z.B. gerade erst wieder gestartet
-    const r = await fetch(`http://127.0.0.1:${TTS}/tts`, { method: 'POST', body: form, signal: AbortSignal.timeout(90_000) }).catch(() => null);
+    clearTimeout(m.ruhe); start(l);
+    if (!(await warteBereit(l, 45_000))) throw fail(503, 'Die Sprachausgabe startet gerade, bitte in ein paar Minuten noch einmal.'); // z.B. gerade erst wieder gestartet
+    if (!m.immer) m.ruhe = setTimeout(() => anstellen(() => stopp(l)).catch(() => {}), RUHE);
+    const r = await fetch(`http://127.0.0.1:${m.port}/tts`, { method: 'POST', body: form, signal: AbortSignal.timeout(90_000) }).catch(() => null);
     if (!r?.ok) throw fail(502, 'Das Sprachmodell hat nicht geantwortet.');
     const wav = Buffer.from(await r.arrayBuffer().catch(() => { throw fail(504, 'Das Sprechen hat zu lange gedauert. Bitte den Text kürzen.'); }));
     if (wav.length < 5000) throw fail(502, 'Das Sprachmodell hat keinen Ton geliefert.');
@@ -90,15 +106,20 @@ async function sprechen({ text, voice, speed = 1, format = 'mp3' }) {
 }
 
 const ohneToken = (s) => (TOKEN ? String(s).replaceAll(TOKEN, '***') : String(s));
-const lerne = (wav, ziel, ms) => lauf(BIN, ['export-voice', '--language', LANG, wav, ziel], null, ms, true);
-/** Lädt das Modell zum Lernen von Stimmen einmal vor, mit einem Testton statt einer Aufnahme */
+const lerne = (l, wav, ziel, ms) => lauf(BIN, ['export-voice', '--language', modelle[l].name, wav, ziel], null, ms, true);
+/** Lädt die Modelle zum Lernen von Stimmen einmal vor, mit einem Testton statt einer Aufnahme */
 async function vorladen() {
   const tmp = await mkdtemp(join(DATA, 'tmp-'));
   try {
     const wav = join(tmp, 'ton.wav');
-    await lauf(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=180:duration=6', '-ar', '24000', '-ac', '1', '-c:a', 'pcm_s16le', '-f', 'wav', wav], null, 30_000);
-    const los = () => lerne(wav, join(tmp, 'ton.safetensors'), 1_800_000);
-    await los().catch((e) => { if (e.signal) return anstellen(() => mitPause(los)); throw e; }).catch((e) => { throw new Error(ohneToken(e.message).slice(-600)); });
+    await writeFile(wav, alsWav(Float32Array.from({ length: SR * 6 }, (_, i) => Math.sin(i / 20) * 0.2), SR));
+    for (const l of Object.keys(modelle)) {
+      const los = () => lerne(l, wav, join(tmp, 'ton.safetensors'), 1_800_000);
+      await los().catch((e) => { if (e.signal) return anstellen(() => mitPause(los)); throw e; }).catch((e) => {
+        const text = ohneToken(e.message).slice(-600); if (l === 'de') throw new Error(text);
+        console.error('[stimme] Englisches Modell nicht geladen:', text); // Deutsch geht trotzdem
+      });
+    }
   } finally { await rm(tmp, { recursive: true, force: true }); }
 }
 const zugang = zugangWaechter({ token: TOKEN_ROH, laden: vorladen });
@@ -108,32 +129,33 @@ async function aufnehmen(id, body) {
   const p = anstellen(async () => {
     const tmp = await mkdtemp(join(DATA, 'tmp-'));
     try {
-      const roh = join(tmp, 'aufnahme'), wav = join(tmp, 'stimme.wav'), neu = join(tmp, 'neu.safetensors');
-      await writeFile(roh, body);
-      // Nur echte Tonformate öffnen, Stille am Anfang und lange Pausen entfernen, höchstens 30 Sekunden
-      await lauf(FFMPEG, ['-v', 'error', '-protocol_whitelist', 'file', '-format_whitelist', 'matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,ogg,wav,mp3', '-i', roh, '-map', '0:a:0', '-ac', '1',
-        '-af', 'highpass=f=70,silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=-1:stop_duration=1:stop_threshold=-45dB,loudnorm=I=-20:TP=-2', '-ar', '24000', '-t', '30', '-c:a', 'pcm_s16le', '-f', 'wav', wav], null, 60_000)
+      const quelle = join(tmp, 'aufnahme'), neu = { de: join(tmp, 'de.safetensors'), en: join(tmp, 'en.safetensors') };
+      await writeFile(quelle, body);
+      // Nur echte Tonformate öffnen, höchstens zwei Minuten
+      const pcm = await lauf(FFMPEG, ['-v', 'error', '-protocol_whitelist', 'file', '-format_whitelist', 'matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,ogg,wav,mp3', '-i', quelle, '-map', '0:a:0', '-ac', '1', '-af', 'highpass=f=70', '-ar', String(SR), '-t', '120', '-f', 'f32le', 'pipe:1'], null, 60_000)
         .catch((e) => { throw e.lauf ? fail(400, 'Die Aufnahme lässt sich nicht lesen. Bitte nimm sie noch einmal auf.') : e; });
-      let sekunden = Math.round(((await stat(wav)).size - 44) / 48_000);
-      if (sekunden < MIN_SEKUNDEN) throw fail(400, 'Auf der Aufnahme ist zu wenig zu hören. Bitte sprich näher am Mikrofon und lies den ganzen Text.');
-      // Je länger der Ton, desto mehr Speicher. Beendet das System das Programm, reicht auch ein kürzerer Ausschnitt.
-      const info = [];
+      const { ton, sekunden: ganz, abstand } = aufbereiten(new Float32Array(new Uint8Array(pcm).buffer, 0, Math.floor(pcm.length / 4)), SR);
+      if (ganz < MIN_SEKUNDEN) throw fail(400, 'Auf der Aufnahme ist zu wenig zu hören. Bitte sprich näher am Mikrofon und lies den ganzen Text.');
+      // Je länger der Ton, desto besser die Stimme, aber auch desto mehr Speicher. Beendet das System das Programm, reicht auch ein kürzerer Ausschnitt.
+      const info = [`Hintergrund ${Math.round(abstand)} dB leiser`], laengen = [Math.min(ganz, MAX_SEKUNDEN), ...[24, 18, 12].filter((x) => x < ganz - 1)], anfang = Date.now();
+      let sekunden = 0, englisch = false;
       await mitPause(async () => {
-        const laengen = [sekunden, ...[18, 10].filter((l) => l < sekunden)];
-        for (const [i, l] of laengen.entries()) {
-          let ton = wav;
-          if (i) { ton = join(tmp, `kurz${l}.wav`); await lauf(FFMPEG, ['-v', 'error', '-i', wav, '-t', String(l), '-c:a', 'pcm_s16le', '-f', 'wav', ton], null, 30_000); }
-          info.push(`${l} s: ${speicher()}`);
-          try { await lerne(ton, neu, 120_000); sekunden = l; return; } catch (e) {
+        for (const l of Object.keys(modelle)) for (const [i, x] of laengen.entries()) {
+          if (l !== 'de' && (x > sekunden + 1 || Date.now() - anfang > 150_000)) continue;
+          const stueck = kuerzen(ton, SR, x), dauer = stueck.length / SR, wav = join(tmp, 'vorlage.wav');
+          await writeFile(wav, alsWav(stueck, SR));
+          info.push(`${l} ${dauer.toFixed(1)} s: ${speicher()}`);
+          try { await lerne(l, wav, neu[l], 100_000); if (l === 'de') sekunden = dauer; else englisch = true; break; } catch (e) {
             const text = `${ohneToken(e.message).slice(-200)} | ${info.join('; ')}`; console.error('[stimme] Übernahme fehlgeschlagen:', text);
             if (e.signal && i < laengen.length - 1) continue;
+            if (l !== 'de') { info.push('Englisch fehlgeschlagen'); break; } // Deutsch ist schon da
             throw e.signal === 'SIGKILL' ? fail(503, 'Der Arbeitsspeicher des Servers reicht gerade nicht, um deine Stimme zu übernehmen.', text) : fail(502, 'Die Stimme ließ sich nicht übernehmen. Bitte nimm sie noch einmal auf.', text); // detail: nur fürs Protokoll des Bots
           }
         }
       });
       if (geloescht.delete(id)) throw fail(400, 'Die Aufnahme wurde abgebrochen.'); // kam das Löschen schon vorher, bleibt nichts liegen
-      await rename(neu, datei(id));
-      return { sekunden, detail: info.join('; ') };
+      await rename(neu.de, datei(id)); if (englisch) await rename(neu.en, datei(id, 'en'));
+      return { sekunden: Math.round(sekunden), englisch, abstand: Math.round(abstand), detail: info.join('; ') };
     } finally { aktiv.delete(id); geloescht.delete(id); await rm(tmp, { recursive: true, force: true }); }
   });
   aktiv.add(id);
@@ -156,7 +178,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': typ, 'Content-Length': ton.length }); return res.end(ton);
     }
     if (id && !FERTIG.includes(id) && req.method === 'POST') return json(res, 200, await aufnehmen(id, await lesen(req, MAX_AUFNAHME)));
-    if (id && req.method === 'DELETE') { if (aktiv.has(id)) geloescht.add(id); await rm(datei(id), { force: true }); return json(res, 200, { ok: true }); }
+    if (id && req.method === 'DELETE') { if (aktiv.has(id)) geloescht.add(id); await Promise.all(['de', 'en'].map((l) => rm(datei(id, l), { force: true }))); return json(res, 200, { ok: true }); }
     json(res, 404, { error: 'Nicht gefunden.' });
   } catch (e) {
     if (!e.status) console.error('[stimme]', e);
@@ -165,6 +187,6 @@ const server = http.createServer(async (req, res) => {
 });
 server.requestTimeout = 60_000;
 server.listen(PORT, () => console.log(`Ayvo Stimme läuft auf Port ${PORT}`));
-start();
+start('de');
 zugang.pruefe(); setInterval(() => { if (!zugang.stand.ok) zugang.pruefe(); }, 600_000).unref(); // z.B. Bedingungen gerade erst angenommen
-for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { ende = true; kind?.kill(); server.close(); setTimeout(() => process.exit(0), 1000).unref(); });
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { ende = true; for (const m of Object.values(modelle)) m.kind?.kill(); server.close(); setTimeout(() => process.exit(0), 1000).unref(); });

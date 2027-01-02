@@ -10,7 +10,7 @@ RUN set -eu; url=https://github.com/kyutai-labs/pocket-tts/releases/download/v4.
     aarch64) hol aarch64-unknown-linux-gnu ca370c546733156a4eefddab9755f0e10579f899cd43eafd966335b786f5445a neu ;; \
     *) echo "Prozessor $(uname -m) wird nicht unterstützt"; exit 1 ;; esac
 WORKDIR /app
-COPY server.mjs zugang.mjs ./
+COPY server.mjs ton.mjs zugang.mjs ./
 RUN mkdir -p /data && chown node:node /data
 USER node
 ENV NODE_ENV=production DATA=/data HF_HOME=/data/modell

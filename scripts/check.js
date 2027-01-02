@@ -1694,13 +1694,23 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
       if (u.pathname === '/status') return json(200, zu ? { bereit: true, klonen: false, grund: 'Der Token ist falsch.' } : { bereit: true, klonen: true });
       if (u.pathname === '/sprechen') return new Response('eigen', { headers: { 'content-type': 'audio/mpeg' } });
       if (langsam) await langsam;
-      return kaputt === 502 ? json(502, { error: 'ging nicht', detail: 'kein Speicher' }) : kaputt ? json(400, { error: 'zu leise' }) : json(200, { sekunden: 20 });
+      return kaputt === 502 ? json(502, { error: 'ging nicht', detail: 'kein Speicher' }) : kaputt ? json(400, { error: 'zu leise' }) : json(200, { sekunden: 20, englisch: true, abstand: 40 });
     };
     const person = (id, team) => ({ id, displayName: 'Tim', user: { username: 'tim' }, displayAvatarURL: () => 'x', roles: { cache: new Map(team ? [[state.roles.support ?? 'r-support', 1]] : []) } });
     const rolle = state.roles.support; state.roles.support ??= 'r-support';
     const tim = person('1', true), ton = Buffer.alloc(6000), ruhe = () => new Promise((r) => { setTimeout(r, 20); });
     // Warum eine Aufnahme nicht geht, steht auf der Seite. Der Token selbst taucht nie auf
     zu = true; assert.equal((await stimmeApi(tim, 'GET', ''))[1].grund, 'Der Token ist falsch.'); zu = false; assert.equal((await stimmeApi(tim, 'GET', ''))[1].grund, '');
+    {
+      const { alsWav, aufbereiten, kuerzen, sprache } = await import('../stimme/ton.mjs'), SR = 24_000, roh = [];
+      const dazu = (sek, a) => { for (let i = 0; i < sek * SR; i++) roh.push(a * Math.sin(i * 0.05) * Math.min(1, i / 200, (sek * SR - i) / 200) + (i % 7 - 3) * 2e-5); };
+      dazu(2, 0); for (let w = 1; w <= 60; w++) { dazu(0.3, 0.02); dazu(w % 5 ? 0.12 : 1.5, 0); } dazu(3, 0);
+      const r = aufbereiten(Float32Array.from(roh), SR), spitze = r.ton.reduce((a, x) => Math.max(a, Math.abs(x)), 0);
+      assert.ok(r.sekunden > 26 && r.sekunden < 31 && r.abstand > 30, 'Stille weg, Pausen kurz'); assert.ok(spitze > 0.12 && spitze < 0.9, 'leise Aufnahmen werden lauter, nie übersteuert');
+      const k = kuerzen(r.ton, SR, 18); assert.ok(k.length <= 18 * SR && k.length > 13 * SR && k.subarray(-900).every((x) => Math.abs(x) < 0.01), 'endet in einer Pause');
+      assert.equal(aufbereiten(new Float32Array(SR), SR).sekunden, 0); assert.equal(alsWav(new Float32Array(10), SR).length, 64);
+      for (const [t, l] of [['Willkommen zu Hause. Die Heizung läuft schon.', 'de'], ['Welcome home. The heating is already on.', 'en'], ['Hello, how are you?', 'en'], ['Alarm!', 'de'], ['Good morning Tim', 'en'], ['Das Smart Home Update for you ist da', 'de'], ['Was will Tim? Der war da.', 'de']]) assert.equal(sprache(t), l, t);
+    }
     {
       const { pruefeZugang, sauber, zugangWaechter } = await import('../stimme/zugang.mjs'), T = `hf_${'aB3'.repeat(11)}`;
       assert.equal(sauber(`\u001b[200~"${T}" \r\n`), T, 'Reste vom Einfügen fallen weg'); assert.equal(sauber('abc'), '');
@@ -1718,7 +1728,7 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
     assert.equal((await stimmeApi(tim, 'POST', '', ton, '0'))[0], 400, 'nie ohne Zustimmung');
     assert.ok(!sent.some(([, p]) => p.startsWith('/stimmen/')), 'ohne Zustimmung verlässt die Aufnahme den Bot nicht');
     const [c1, v1] = await stimmeApi(tim, 'POST', '', ton, '1');
-    assert.ok(c1 === 200 && v1.stimme.sekunden === 20 && state.stimmen['1'].zustimmung === 1);
+    assert.ok(c1 === 200 && v1.stimme.sekunden === 20 && v1.stimme.englisch && !v1.stimme.laut && state.stimmen['1'].zustimmung === 1);
     const erste = PRE + state.stimmen['1'].id;
     const [c2, v2] = await speechAdmin('POST', '', { main: erste, second: `${PRE}juergen`, model: 'eleven_multilingual_v2', limit: 5 });
     assert.ok(c2 === 200 && v2.main.name === 'Tim' && speechInfo().available && speechInfo().max_characters === 1000);

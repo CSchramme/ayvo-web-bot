@@ -4,11 +4,11 @@ Spricht Texte mit eigenen Stimmen, auf dem eigenen Server und ohne Kosten pro Ze
 
 - `server.mjs` ist ein kleiner Dienst davor, ohne Pakete. Nur der Bot erreicht ihn (Docker-Netz `stimme`), nach außen ist nichts offen.
 - Wer sprechen darf, wer zugestimmt hat und welche Stimme wo spricht, verwaltet der Bot (`src/stimmen.js`, `src/speech.js`).
-- Daten liegen im Docker-Volume `stimme_data`: das Modell (rund 450 MB, lädt beim ersten Start) und je Stimme eine Datei von etwa 7 MB. Aufnahmen werden nach der Übernahme gelöscht.
+- Daten liegen im Docker-Volume `stimme_data`: die Modelle (je Sprache rund 450 MB, laden beim ersten Start) und je Stimme eine Datei pro Sprache von etwa 7 MB. Aufnahmen werden nach der Übernahme gelöscht.
 
 ## Einrichten
 
-`bash /opt/ayvo/aktualisieren.sh` baut und startet den Container mit. Die vier fertigen Stimmen Jürgen, Anna, Vera und Marius gehen sofort.
+`bash /opt/ayvo/stimme/einrichten.sh` holt den neuesten Stand, legt bei Bedarf 2 GB Auslagerungsspeicher an, baut den Dienst und wartet, bis er bereit ist. Später genügt `bash /opt/ayvo/aktualisieren.sh`. Die vier fertigen Stimmen Jürgen, Anna, Vera und Marius gehen sofort.
 
 Für Stimmen aus dem Team braucht es einmalig ein kostenloses Konto bei Hugging Face:
 
@@ -24,6 +24,7 @@ Danach nimmt jede Person ihre Stimme selbst auf: `https://team.ayvo-home.eu/stim
 ## Grenzen
 
 - Höchstens 1.000 Zeichen auf einmal, es wird immer nur ein Text gleichzeitig gesprochen, höchstens sechs warten.
-- Nur Deutsch. Eine andere Sprache braucht ein anderes Modell (`LANG` in `server.mjs`), vorhandene Stimmen müssten dann neu aufgenommen werden.
+- Deutsch und Englisch, jede Sprache mit eigenem Modell. Der Dienst erkennt die Sprache am Text. Englisch startet erst bei Bedarf, der erste Satz dauert dann ein paar Sekunden länger.
+- Genutzt werden höchstens 30 Sekunden Sprache. Für die volle Länge braucht der Server zusammen mindestens rund 3 GB freien Speicher (Arbeitsspeicher und Auslagerung). Reicht es nicht, nimmt der Dienst einen kürzeren Ausschnitt, die Stimme klingt dann weniger ähnlich.
 
 Protokoll: `docker logs --tail 50 ayvo-stimme`

@@ -30,7 +30,7 @@ export function zugangWaechter({ token, laden, hole, melde = console.log }) {
   const pruefe = () => (laeuft ??= (async () => {
     const problem = await pruefeZugang(token, hole);
     if (problem) return setze(false, problem.grund);
-    if (!stand.ok) setze(false, 'Das Modell zum Aufnehmen wird gerade geladen (rund 450 MB). Bitte in ein paar Minuten noch einmal laden.');
+    if (!stand.ok) setze(false, 'Das Modell zum Aufnehmen wird gerade geladen (einmalig rund 450 MB). Bitte in ein paar Minuten noch einmal laden.');
     try { await laden(); setze(true, ''); } catch (e) { melde('[stimme] Vorladen fehlgeschlagen:', e.message); setze(false, 'Der Token passt, aber das Modell ließ sich nicht laden. Der Server versucht es von selbst weiter.'); }
   })().finally(() => { laeuft = null; }));
   return { stand, pruefe };

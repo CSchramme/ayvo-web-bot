@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { isTeam } from './teamdata.js';
 import { save, state } from './ui.js';
 
-state.stimmen ??= {}; // userId -> { id, name, at, sekunden, zustimmung }
+state.stimmen ??= {}; // userId -> { id, name, at, sekunden, englisch, abstand, zustimmung }
 state.stimmenWeg ??= []; // Stimmen, die im Sprachdienst noch zu löschen sind (er war gerade nicht erreichbar)
 
 export const PRE = 'ayvo-', MAX_EIGEN = 1000, MAX_AUFNAHME = 12_000_000;
@@ -17,7 +17,8 @@ export const ZUSTIMMUNG = { fassung: 1, text: [
   'Ayvo darf mit einem Computermodell meiner Stimme beliebige Texte sprechen lassen, zum Beispiel Ansagen in der App, im Discord und in Videos. Ausgewählt wird sie vom Management.',
   'Ich kann das hier jederzeit zurücknehmen. Dann wird das Modell gelöscht. Schon veröffentlichte Aufnahmen bleiben davon unberührt. Verlasse ich das Team, wird es ebenfalls gelöscht.',
 ] };
-export const VORLESEN = 'Hallo, ich bin Teil vom Ayvo Team. Heute zeige ich dir, wie ein Zuhause mitdenken kann. Am Morgen geht das Licht langsam an, die Heizung läuft schon, und der Kaffee ist in fünf Minuten fertig. Hast du das Fenster im Bad geschlossen? Falls nicht, sage ich dir rechtzeitig Bescheid. Und wenn abends alle schlafen, wird es ganz von selbst ruhig im Haus.';
+/** Lang genug für 30 Sekunden reine Sprache, mehr nutzt das Modell nicht. Mit Frage, Ausruf und ruhigen Sätzen, damit es die ganze Stimme hört. */
+export const VORLESEN = 'Hallo, schön, dass du da bist! Ich bin Teil vom Ayvo Team, und heute zeige ich dir, wie ein Zuhause mitdenken kann.\n\nStell dir vor, es ist kurz nach sechs. Draußen ist es noch dunkel, im Flur geht langsam das Licht an, und die Heizung läuft schon seit zwanzig Minuten. In der Küche riecht es nach frischem Kaffee. Klingt gut, oder?\n\nHast du eigentlich das Fenster im Bad geschlossen? Keine Sorge: Falls nicht, sage ich dir rechtzeitig Bescheid. Achtung, gleich fängt es an zu regnen!\n\nAm Nachmittag kommen die Kinder nach Hause, jemand hört Musik, und die Waschmaschine ist endlich fertig. Ich erinnere dich daran, ganz ruhig und ohne Stress.\n\nUnd wenn abends alle schlafen, prüfe ich noch einmal die Türen, mache überall das Licht aus und passe auf, bis der nächste Tag beginnt. Gute Nacht, und bis morgen früh.';
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 async function dienst(method, path, body, ms) {
@@ -79,13 +80,13 @@ const laufend = new Map(); // Person -> { seit, fertig, fehler, abgebrochen }, n
 async function uebernehmen(member, body, l) {
   const id = randomBytes(8).toString('hex'), dauer = () => `${Math.round((Date.now() - l.seit) / 1000)} s`;
   try {
-    const { sekunden, detail } = await dienst('POST', `/stimmen/${id}`, body, 290_000);
+    const { sekunden, englisch, abstand, detail } = await dienst('POST', `/stimmen/${id}`, body, 290_000);
     if (l.abgebrochen || !isTeam(member)) throw fail(400, 'Die Aufnahme wurde abgebrochen.');
     const alt = state.stimmen[member.id];
-    state.stimmen[member.id] = { id, name: member.displayName.slice(0, 60), at: l.seit, sekunden, zustimmung: ZUSTIMMUNG.fassung };
+    state.stimmen[member.id] = { id, name: member.displayName.slice(0, 60), at: l.seit, sekunden, englisch: !!englisch, abstand, zustimmung: ZUSTIMMUNG.fassung };
     if (alt) { for (const s of plaetze(alt.id)) state.speech[s] = { id: PRE + id, name: state.stimmen[member.id].name }; weg(alt.id); } // neue Aufnahme ersetzt die alte, auch wo sie gerade spricht
     save(); laufend.delete(member.id);
-    console.log(`[stimme] Aufnahme übernommen, ${sekunden} s Ton in ${dauer()}${detail ? ` | ${detail}` : ''}`);
+    console.log(`[stimme] Aufnahme übernommen, ${sekunden} s Ton${englisch ? ', auch Englisch,' : ''} in ${dauer()}${detail ? ` | ${detail}` : ''}`);
   } catch (e) { // auch bei Zeitüberschreitung bleibt nichts liegen
     weg(id); l.fehler = { status: e.status ?? 500, error: e.status ? e.message : 'Interner Fehler' };
     console.error(`[stimme] Aufnahme nicht übernommen nach ${dauer()}, ${Math.round(body.length / 1024)} KB, Status ${e.status ?? '-'}: ${e.message}${e.detail ? ` | ${e.detail}` : ''}`);
@@ -94,7 +95,7 @@ async function uebernehmen(member, body, l) {
 async function ansicht(member) {
   const v = state.stimmen[member.id], s = await dienstStatus();
   return { name: member.displayName, tag: member.user.username, avatar: member.displayAvatarURL({ size: 64 }), team: isTeam(member), ...s, vorlesen: VORLESEN, zustimmung: ZUSTIMMUNG.text, fassung: ZUSTIMMUNG.fassung, arbeitet: laufend.get(member.id)?.fertig === false,
-    stimme: v ? { at: v.at, sekunden: v.sekunden, spricht: plaetze(v.id).map((p) => (p === 'main' ? 'Hauptstimme' : 'Zweitstimme')) } : null };
+    stimme: v ? { at: v.at, sekunden: v.sekunden, englisch: !!v.englisch, laut: v.abstand < 25, spricht: plaetze(v.id).map((p) => (p === 'main' ? 'Hauptstimme' : 'Zweitstimme')) } : null };
 }
 /** Gibt [Status, Antwort] zurück, bei Ton ist die Antwort ein Buffer (MP3). body: Aufnahme als Buffer oder JSON. */
 export async function stimmeApi(member, method, path, body, zugestimmt, warten = 20_000) {
