@@ -1303,6 +1303,18 @@ if (hubKey) {
     const before = rec.tokens, aus = async () => { throw new Error('blockiert'); }; await assert.rejects(ask({ web_search: true }, aus), { status: 503, code: 'search_unavailable' }); assert.equal(sent.length, 0, 'keine Antwort aus altem Wissen'); assert.equal(rec.tokens, before);
     const { hubSearch } = await import('../src/aihub.js'); found = 'Ich weiß nur, dass es Version 8 gibt.'; assert.deepEqual(await hubSearch('x'), { text: '', tokens: 500 }, 'ohne Link kein Treffer, gezählt wird trotzdem'); found = null; assert.equal((await hubSearch('x')).text, '');
     assert.ok(Object.entries(H.usage).some(([k, n]) => k.endsWith(':websuche') && n >= 500), 'Verbrauch der Suche steht einzeln in der Verwaltung');
+    // Ayvo AI mit Werkzeugen: sucht wirklich, statt Version und Quelle zu erfinden
+    const { chatWithTools } = await import('../src/aitools.js'), frag = (content) => { sent.length = 0; return chatWithTools({ messages: [user(content)] }, {}, null); }, web = 'Suche im Web: Welche Version ist neu?';
+    const tc = (name, a) => [{ id: 't1', type: 'function', function: { name, arguments: JSON.stringify(a) } }], inner = globalThis.fetch;
+    found = 'Neu in Version 9\nhttps://news.example/9\nVersion 9 ist da.'; answer = 'Version 9, https://news.example/9'; H.routes = {}; H.providers = { groq: on('openai', 'https://api.groq.com/openai/v1', 'openai/gpt-oss-120b') };
+    globalThis.fetch = (url, o) => { const b = JSON.parse(o.body); calls = b.tools?.[0]?.function && b.messages.at(-1).role === 'user' ? tc('websuche', { query: 'neue Version' }) : null; return inner(url, o); };
+    let r = await frag(web); assert.equal(sent.length, 3, 'Aufruf, Suche, Antwort'); assert.equal(sent[0].b.tool_choice.function.name, 'websuche', 'ausdrücklicher Wunsch erzwingt die Suche'); assert.match(sent[1].b.messages[0].content, /neue Version/);
+    assert.deepEqual(sent[2].b.messages.slice(-2).map((x) => [x.role, x.tool_calls?.[0].id ?? x.tool_call_id]), [['assistant', 't1'], ['tool', 't1']]); assert.match(sent[2].b.messages.at(-1).content, /Version 9 ist da/); assert.ok(!sent[2].b.tool_choice);
+    assert.deepEqual([r.text, r.steps, r.tokens], ['Version 9, https://news.example/9', [{ label: 'Websuche: neue Version', ok: true }], 580]);
+    await frag('Was ist neu?'); assert.ok(!sent[0].b.tool_choice, 'sonst entscheidet das Modell');
+    globalThis.fetch = (url, o) => { calls = null; return inner(url, o); }; r = await frag(web); assert.ok(sent.length === 3 && r.steps.length === 1, 'ruft das Modell nichts auf, sucht der Server trotzdem'); r = await frag('Hallo'); assert.ok(sent.length === 1 && !r.steps.length);
+    H.providers = { candy: on('openai', 'https://candy-hosting.com/api/ai/v1', 'candy-ai') }; globalThis.fetch = (url, o) => { const b = JSON.parse(o.body); answer = b.web_search ? found : /Ergebnis von/.test(b.messages.at(-1).content) ? 'Fertig' : '<tool>{"name":"websuche","args":{"query":"v"}}</tool>'; return inner(url, o); };
+    r = await frag('Was ist neu?'); assert.deepEqual([r.text, r.steps.length, sent.some((x) => x.b.tools)], ['Fertig', 1, false], 'Anbieter ohne Werkzeuge: Aufruf als Text');
   } finally { globalThis.fetch = fetch0; console.warn = warn0; Object.assign(H, alt); }
 }
 

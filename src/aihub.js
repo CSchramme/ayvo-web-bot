@@ -425,8 +425,9 @@ const EFFORT = {
   high: { model: 'ayvo-atlas', hint: ' Gehe die Aufgabe sorgfältig Schritt für Schritt durch, prüfe dein Ergebnis noch einmal und antworte ausführlich und genau.' },
   max: { model: 'ayvo-atlas', hint: ' Nimm dir maximal Zeit: zerlege die Aufgabe, wäge mehrere Lösungswege gegeneinander ab, prüfe Annahmen und das Ergebnis kritisch und antworte sehr gründlich und ausführlich.' },
 };
-/** Chat für eingeloggte Teammitglieder. Gibt { text, model } zurück. Rolle und Länge werden geprüft, den Systemtext setzt immer der Server. */
-export async function ayvoChat(body, extraSystem = '', maxTokens = 0) {
+/** Chat für eingeloggte Teammitglieder. Gibt { text, model } zurück. Rolle und Länge werden geprüft, den Systemtext setzt immer der Server.
+ *  native = { tools, tool_choice, rounds }: Werkzeuge im Format der Anbieter, rounds sind die Aufrufe und Ergebnisse bisher. Dann steht in calls, was das Modell aufrufen will. */
+export async function ayvoChat(body, extraSystem = '', maxTokens = 0, native = null) {
   const msgs = (Array.isArray(body?.messages) ? body.messages : []).slice(-30)
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
     .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
@@ -435,9 +436,10 @@ export async function ayvoChat(body, extraSystem = '', maxTokens = 0) {
   const effort = EFFORT[body.effort] ? body.effort : 'mid';
   const picked = CHAT_PROFILES.some((p) => p.id === body.model) ? body.model : 'ayvo-auto';
   const model = picked === 'ayvo-auto' && EFFORT[effort].model ? EFFORT[effort].model : picked;
-  const r = await complete({ model, ...(maxTokens ? { max_tokens: maxTokens } : {}), messages: [{ role: 'system', content: AYVO_AI + EFFORT[effort].hint + extraSystem + trainSystem() }, ...msgs] });
+  const r = await complete({ model, ...(maxTokens ? { max_tokens: maxTokens } : {}), ...(native ? { tools: native.tools, ...(native.tool_choice ? { tool_choice: native.tool_choice } : {}) } : {}),
+    messages: [{ role: 'system', content: AYVO_AI + EFFORT[effort].hint + extraSystem + trainSystem() }, ...msgs, ...(native?.rounds ?? [])] });
   const out = text(r.choices[0].message.content);
-  return { text: out, model: r.model, tokens: r.usage?.total_tokens ?? Math.ceil((msgs.reduce((n, m) => n + m.content.length, 0) + out.length) / 4) };
+  return { text: out, calls: r.choices[0].message.tool_calls ?? [], model: r.model, tokens: r.usage?.total_tokens ?? Math.ceil((msgs.reduce((n, m) => n + m.content.length, 0) + out.length) / 4) };
 }
 /** Bild für das Team: gibt eine data:-Adresse oder https-Adresse zurück. */
 export async function ayvoImage(body) {
