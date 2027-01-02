@@ -1686,14 +1686,15 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
     delete process.env.ELEVENLABS_API_KEY; for (const k of Object.keys(state.speech)) delete state.speech[k];
     Object.assign(state.speech, { model: 'eleven_multilingual_v2', limit: 5 });
     const alt = [state.stimmen, state.stimmenWeg], sent = []; state.stimmen = {}; state.stimmenWeg = [];
-    let an = true, kaputt = false, zu = false;
+    let an = true, kaputt = false, zu = false, langsam = null;
     globalThis.fetch = async (url, o = {}) => {
       const u = new URL(url); assert.equal(u.host, 'stimme:3200', 'eigene Stimmen fragen nie bei ElevenLabs an');
       if (!an) throw new TypeError('fetch failed');
       sent.push([o.method, u.pathname, typeof o.body === 'string' ? JSON.parse(o.body) : o.body]);
       if (u.pathname === '/status') return json(200, zu ? { bereit: true, klonen: false, grund: 'Der Token ist falsch.' } : { bereit: true, klonen: true });
       if (u.pathname === '/sprechen') return new Response('eigen', { headers: { 'content-type': 'audio/mpeg' } });
-      return kaputt ? json(400, { error: 'zu leise' }) : json(200, { sekunden: 20 });
+      if (langsam) await langsam;
+      return kaputt === 502 ? json(502, { error: 'ging nicht', detail: 'kein Speicher' }) : kaputt ? json(400, { error: 'zu leise' }) : json(200, { sekunden: 20 });
     };
     const person = (id, team) => ({ id, displayName: 'Tim', user: { username: 'tim' }, displayAvatarURL: () => 'x', roles: { cache: new Map(team ? [[state.roles.support ?? 'r-support', 1]] : []) } });
     const rolle = state.roles.support; state.roles.support ??= 'r-support';
@@ -1731,9 +1732,20 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
     kaputt = true; const jetzt = state.stimmen['1'].id;
     assert.deepEqual(await stimmeApi(tim, 'POST', '', ton, '1'), [400, { error: 'zu leise' }]);
     assert.equal(state.stimmen['1'].id, jetzt, 'eine misslungene Aufnahme lässt die alte Stimme in Ruhe');
-    kaputt = false; await ruhe(); an = false;
+    { // Dauert es länger, läuft es im Hintergrund weiter und die Seite fragt nach. Der Grund eines Fehlers steht im Protokoll und einmal auf der Seite
+      const zeilen = [], alt2 = [console.log, console.error]; console.log = console.error = (...a) => zeilen.push(a.join(' '));
+      const lang = async (danach) => { let los; langsam = new Promise((r) => { los = r; }); const [c, v] = await stimmeApi(tim, 'POST', '', ton, '1', 5); assert.ok(c === 202 && v.arbeitet); assert.equal((await stimmeApi(tim, 'POST', '', ton, '1', 5))[0], 409); await danach?.(); langsam = null; los(); await ruhe(); return (await stimmeApi(tim, 'GET', ''))[1]; };
+      try {
+        kaputt = 502; const f = await lang(); assert.ok(f.fehler === 'ging nicht' && !f.arbeitet && state.stimmen['1'].id === jetzt);
+        assert.ok(!(await stimmeApi(tim, 'GET', ''))[1].fehler, 'nur einmal'); assert.ok(zeilen.some((z) => /nicht übernommen.*Status 502: ging nicht \| kein Speicher/.test(z)) && !zeilen.join().includes('Tim'));
+        kaputt = false; const g = await lang(); assert.ok(!g.arbeitet && !g.fehler && state.stimmen['1'].id !== jetzt);
+        const weg = await lang(() => stimmeApi(tim, 'DELETE', '')); assert.ok(!weg.stimme && !state.stimmen['1'], 'wer währenddessen löscht, bekommt keine Stimme mehr');
+        await stimmeApi(tim, 'POST', '', ton, '1'); await speechAdmin('POST', '', { main: PRE + state.stimmen['1'].id, second: `${PRE}juergen`, model: 'eleven_multilingual_v2', limit: 5 });
+      } finally { [console.log, console.error] = alt2; }
+    }
+    const letzte = state.stimmen['1'].id; kaputt = false; await ruhe(); an = false;
     dropTeamData('1'); await ruhe();
-    assert.ok(!state.stimmen['1'] && !state.speech.main && state.speech.second && state.stimmenWeg.includes(jetzt), 'wer das Team verlässt, dessen Stimme ist weg, auch wenn der Dienst gerade fehlt');
+    assert.ok(!state.stimmen['1'] && !state.speech.main && state.speech.second && state.stimmenWeg.includes(letzte), 'wer das Team verlässt, dessen Stimme ist weg, auch wenn der Dienst gerade fehlt');
     await bad({ input: 'x', voice: 'second' }, 'voice_service_down');
     an = true; await aufraeumen(); assert.deepEqual(state.stimmenWeg, []);
     [state.stimmen, state.stimmenWeg] = alt; if (rolle === undefined) delete state.roles.support;

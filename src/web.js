@@ -124,6 +124,7 @@ const HEADERS = {
   'Referrer-Policy': 'no-referrer',
 };
 function send(res, status, body) {
+  if (status === 502 || status === 504) status = 503; // Cloudflare ersetzt 502 und 504 durch eine eigene Seite, die Begründung käme nie an
   res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
 }

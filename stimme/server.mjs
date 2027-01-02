@@ -23,7 +23,7 @@ const MAX_TEXT = 1000, MAX_AUFNAHME = 12_000_000, MAX_WARTEND = 6, MIN_SEKUNDEN 
 const FORMATE = { mp3: [['-c:a', 'libmp3lame', '-b:a', '128k', '-ar', '44100', '-f', 'mp3'], 'audio/mpeg'], opus: [['-c:a', 'libopus', '-b:a', '64k', '-ar', '48000', '-f', 'ogg'], 'audio/ogg'], pcm: [['-c:a', 'pcm_s16le', '-ar', '24000', '-f', 's16le'], 'audio/pcm'] };
 mkdirSync(DIR, { recursive: true });
 for (const n of readdirSync(DATA)) if (n.startsWith('tmp-')) rmSync(join(DATA, n), { recursive: true, force: true }); // Aufnahmen, die ein Absturz liegen ließ
-const fail = (status, message) => Object.assign(new Error(message), { status });
+const fail = (status, message, detail) => Object.assign(new Error(message), { status, detail });
 const datei = (id) => join(DIR, `${id}.safetensors`);
 
 // ---------- Sprachmodell: läuft dauerhaft, damit es nicht bei jedem Satz neu lädt ----------
@@ -86,9 +86,10 @@ async function vorladen() {
   } finally { await rm(tmp, { recursive: true, force: true }); }
 }
 const zugang = zugangWaechter({ token: TOKEN_ROH, laden: vorladen });
+const aktiv = new Set(), geloescht = new Set();
 async function aufnehmen(id, body) {
   if (!zugang.stand.ok) { zugang.pruefe(); throw fail(503, zugang.stand.grund); }
-  return anstellen(async () => {
+  const p = anstellen(async () => {
     const tmp = await mkdtemp(join(DATA, 'tmp-'));
     try {
       const roh = join(tmp, 'aufnahme'), wav = join(tmp, 'stimme.wav'), neu = join(tmp, 'neu.safetensors');
@@ -101,12 +102,15 @@ async function aufnehmen(id, body) {
       if (sekunden < MIN_SEKUNDEN) throw fail(400, 'Auf der Aufnahme ist zu wenig zu hören. Bitte sprich näher am Mikrofon und lies den ganzen Text.');
       await lauf(BIN, ['export-voice', '--language', LANG, wav, neu], null, 240_000).catch((e) => {
         console.error('[stimme] Übernahme fehlgeschlagen:', ohneToken(e.message));
-        throw fail(502, 'Die Stimme ließ sich nicht übernehmen. Bitte nimm sie noch einmal auf.');
+        throw fail(502, 'Die Stimme ließ sich nicht übernehmen. Bitte nimm sie noch einmal auf.', ohneToken(e.message).slice(-300)); // detail: nur fürs Protokoll des Bots
       });
+      if (geloescht.delete(id)) throw fail(400, 'Die Aufnahme wurde abgebrochen.'); // kam das Löschen schon vorher, bleibt nichts liegen
       await rename(neu, datei(id));
       return { sekunden };
-    } finally { await rm(tmp, { recursive: true, force: true }); }
+    } finally { aktiv.delete(id); geloescht.delete(id); await rm(tmp, { recursive: true, force: true }); }
   });
+  aktiv.add(id);
+  return p;
 }
 
 async function lesen(req, max) {
@@ -125,11 +129,11 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': typ, 'Content-Length': ton.length }); return res.end(ton);
     }
     if (id && !FERTIG.includes(id) && req.method === 'POST') return json(res, 200, await aufnehmen(id, await lesen(req, MAX_AUFNAHME)));
-    if (id && req.method === 'DELETE') { await rm(datei(id), { force: true }); return json(res, 200, { ok: true }); }
+    if (id && req.method === 'DELETE') { if (aktiv.has(id)) geloescht.add(id); await rm(datei(id), { force: true }); return json(res, 200, { ok: true }); }
     json(res, 404, { error: 'Nicht gefunden.' });
   } catch (e) {
     if (!e.status) console.error('[stimme]', e);
-    if (!res.headersSent) json(res, e.status ?? 500, { error: e.status ? e.message : 'Interner Fehler' });
+    if (!res.headersSent) json(res, e.status ?? 500, { error: e.status ? e.message : 'Interner Fehler', detail: e.status ? e.detail : ohneToken(e.message).slice(-300) });
   }
 });
 server.requestTimeout = 60_000;

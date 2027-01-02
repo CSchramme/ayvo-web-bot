@@ -26,8 +26,8 @@ async function dienst(method, path, body, ms) {
     r = await fetch(`${process.env.STIMME_URL || 'http://stimme:3200'}${path}`, { method, body: body && !Buffer.isBuffer(body) ? JSON.stringify(body) : body, signal: AbortSignal.timeout(ms) });
     if (r.ok) return r.headers.get('content-type')?.startsWith('application/json') ? await r.json() : Buffer.from(await r.arrayBuffer());
   } catch (e) { throw e.name === 'TimeoutError' ? fail(504, 'Das hat zu lange gedauert. Bitte versuch es gleich noch einmal.', 'voice_timeout') : fail(503, 'Der Sprachdienst auf dem Server läuft gerade nicht.', 'voice_service_down'); }
-  const msg = (await r.json().catch(() => null))?.error;
-  throw fail(r.status >= 500 && r.status !== 503 ? 502 : r.status, msg || 'Der Sprachdienst meldet einen Fehler.', r.status === 429 ? 'rate_limit' : r.status === 503 ? 'voice_unavailable' : 'voice_error');
+  const { error: msg, detail } = (await r.json().catch(() => null)) ?? {};
+  throw Object.assign(fail(r.status >= 500 && r.status !== 503 ? 502 : r.status, msg || 'Der Sprachdienst meldet einen Fehler.', r.status === 429 ? 'rate_limit' : r.status === 503 ? 'voice_unavailable' : 'voice_error'), { detail });
 }
 
 export const istEigen = (id) => String(id ?? '').startsWith(PRE);
@@ -59,6 +59,7 @@ export function aufraeumen() {
 const weg = (id) => { state.stimmenWeg.push(id); save(); aufraeumen(); };
 const plaetze = (id) => ['main', 'second'].filter((s) => state.speech?.[s]?.id === PRE + id);
 export function stimmeLoeschen(userId) {
+  const l = laufend.get(userId); if (l) l.abgebrochen = true; // eine Aufnahme, die noch verarbeitet wird, zählt dann auch nicht mehr
   const v = state.stimmen[userId];
   if (!v) return false;
   delete state.stimmen[userId];
@@ -73,32 +74,46 @@ export function stimmeEntfernen(id) {
 }
 
 // ---------- Seite /stimme ----------
-const beschaeftigt = new Set();
+const laufend = new Map(); // Person -> { seit, fertig, fehler, abgebrochen }, nur im Speicher
+/** Nimmt eine Stimme auf. Läuft im Hintergrund weiter, denn das dauert auf dem Server manchmal länger, als eine Anfrage offen bleiben darf. */
+async function uebernehmen(member, body, l) {
+  const id = randomBytes(8).toString('hex'), dauer = () => `${Math.round((Date.now() - l.seit) / 1000)} s`;
+  try {
+    const { sekunden } = await dienst('POST', `/stimmen/${id}`, body, 290_000);
+    if (l.abgebrochen || !isTeam(member)) throw fail(400, 'Die Aufnahme wurde abgebrochen.');
+    const alt = state.stimmen[member.id];
+    state.stimmen[member.id] = { id, name: member.displayName.slice(0, 60), at: l.seit, sekunden, zustimmung: ZUSTIMMUNG.fassung };
+    if (alt) { for (const s of plaetze(alt.id)) state.speech[s] = { id: PRE + id, name: state.stimmen[member.id].name }; weg(alt.id); } // neue Aufnahme ersetzt die alte, auch wo sie gerade spricht
+    save(); laufend.delete(member.id);
+    console.log(`[stimme] Aufnahme übernommen, ${sekunden} s Ton in ${dauer()}`);
+  } catch (e) { // auch bei Zeitüberschreitung bleibt nichts liegen
+    weg(id); l.fehler = { status: e.status ?? 500, error: e.status ? e.message : 'Interner Fehler' };
+    console.error(`[stimme] Aufnahme nicht übernommen nach ${dauer()}, ${Math.round(body.length / 1024)} KB, Status ${e.status ?? '-'}: ${e.message}${e.detail ? ` | ${e.detail}` : ''}`);
+  } finally { l.fertig = true; }
+}
 async function ansicht(member) {
   const v = state.stimmen[member.id], s = await dienstStatus();
-  return { name: member.displayName, tag: member.user.username, avatar: member.displayAvatarURL({ size: 64 }), team: isTeam(member), ...s, vorlesen: VORLESEN, zustimmung: ZUSTIMMUNG.text, fassung: ZUSTIMMUNG.fassung,
+  return { name: member.displayName, tag: member.user.username, avatar: member.displayAvatarURL({ size: 64 }), team: isTeam(member), ...s, vorlesen: VORLESEN, zustimmung: ZUSTIMMUNG.text, fassung: ZUSTIMMUNG.fassung, arbeitet: laufend.get(member.id)?.fertig === false,
     stimme: v ? { at: v.at, sekunden: v.sekunden, spricht: plaetze(v.id).map((p) => (p === 'main' ? 'Hauptstimme' : 'Zweitstimme')) } : null };
 }
 /** Gibt [Status, Antwort] zurück, bei Ton ist die Antwort ein Buffer (MP3). body: Aufnahme als Buffer oder JSON. */
-export async function stimmeApi(member, method, path, body, zugestimmt) {
+export async function stimmeApi(member, method, path, body, zugestimmt, warten = 20_000) {
   try {
-    if (method === 'GET' && path === '') return [200, await ansicht(member)];
+    if (method === 'GET' && path === '') {
+      const v = await ansicht(member), { fehler } = laufend.get(member.id) ?? {};
+      if (!fehler) return [200, v];
+      laufend.delete(member.id); return [200, { ...v, arbeitet: false, fehler: fehler.error }]; // einmal anzeigen
+    }
     if (method === 'DELETE' && path === '') { stimmeLoeschen(member.id); return [200, await ansicht(member)]; }
     if (!isTeam(member)) return [403, { error: 'Diese Seite ist nur für Mitglieder des Ayvo Teams.' }];
     if (method === 'POST' && path === '') {
       if (Number(zugestimmt) !== ZUSTIMMUNG.fassung) return [400, { error: 'Bitte stimme zuerst zu.' }];
       if (!Buffer.isBuffer(body) || body.length < 5000) return [400, { error: 'Die Aufnahme ist leer. Bitte nimm sie noch einmal auf.' }];
-      if (beschaeftigt.has(member.id)) return [409, { error: 'Deine letzte Aufnahme wird noch verarbeitet.' }];
-      beschaeftigt.add(member.id);
-      const id = randomBytes(8).toString('hex');
-      try {
-        const at = Date.now(), { sekunden } = await dienst('POST', `/stimmen/${id}`, body, 95_000);
-        const alt = state.stimmen[member.id];
-        state.stimmen[member.id] = { id, name: member.displayName.slice(0, 60), at, sekunden, zustimmung: ZUSTIMMUNG.fassung };
-        if (alt) { for (const s of plaetze(alt.id)) state.speech[s] = { id: PRE + id, name: state.stimmen[member.id].name }; weg(alt.id); } // neue Aufnahme ersetzt die alte, auch wo sie gerade spricht
-        save();
-      } catch (e) { weg(id); throw e; } finally { beschaeftigt.delete(member.id); } // auch bei Zeitüberschreitung bleibt nichts liegen
-      return [200, await ansicht(member)];
+      if (laufend.get(member.id)?.fertig === false) return [409, { error: 'Deine letzte Aufnahme wird noch verarbeitet.' }];
+      const l = { seit: Date.now(), fertig: false }; laufend.set(member.id, l);
+      let uhr; await Promise.race([uebernehmen(member, body, l), new Promise((r) => { uhr = setTimeout(r, warten); })]); clearTimeout(uhr);
+      if (l.fehler) { laufend.delete(member.id); return [l.fehler.status, { error: l.fehler.error }]; }
+      return [l.fertig ? 200 : 202, await ansicht(member)]; // 202: Die Seite fragt nach, bis es fertig ist
     }
     if (method === 'POST' && path === '/probe') {
       const v = state.stimmen[member.id], text = String(body?.text ?? '').trim();
