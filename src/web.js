@@ -364,7 +364,7 @@ async function teamDataApi(req, res, guild) {
 /** Eigene Stimme aufnehmen (Seite /stimme). Die Aufnahme kommt als Rohdaten, die Kopfzeile mit der Zustimmung verhindert auch Anfragen von fremden Seiten. */
 async function stimmeAnfrage(req, res, path, guild) {
   const member = await memberOf(req, guild);
-  if (!member) return send(res, 401, { error: 'Bitte melde dich mit Discord an.' });
+  if (!member) return send(res, 401, { error: 'Bitte melde dich an.' });
   let body = null;
   if (req.method === 'POST') {
     if (limited(`stimme:${member.id}`, 20, 600_000)) return send(res, 429, { error: 'Das waren viele Versuche. Bitte warte ein paar Minuten.' });

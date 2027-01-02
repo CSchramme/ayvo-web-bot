@@ -1175,7 +1175,7 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   const { createServer } = await import('node:http'), { handle } = await import('../src/web.js'), K = await import('../src/konten.js'), { state: st } = await import('../src/ui.js');
   const kept = st.logins['777'], mails = []; delete st.logins['777']; K._setDeliver(async (m) => { mails.push(m); });
   let team = true;
-  const person = { id: '777', displayName: 'Test', displayAvatarURL: () => '', roles: { cache: new Map() }, permissions: { has: () => team }, guild: { channels: { cache: new Map() } } };
+  const person = { id: '777', displayName: 'Test', user: { username: 'test' }, displayAvatarURL: () => '', roles: { cache: new Map() }, permissions: { has: () => team }, guild: { channels: { cache: new Map() } } };
   const srv = createServer((q, r) => handle(q, r, { user: { id: '1' } }, { members: { fetch: async (id) => (id === '777' ? person : null), cache: new Map() } }).catch((e) => { r.writeHead(500); r.end(e.stack); }));
   await new Promise((r) => { srv.listen(0, '127.0.0.1', r); });
   let ip = 1;
@@ -1219,6 +1219,9 @@ for (const n of [0, 1, 3, 8, 40, 500]) {
   // Eigene Seiten bekommen keine Panel-Sitzung
   const w = client(); await w.go('/auth/email/login', { email: 'max@example.org', password: PW }); assert.equal((await w.go('/auth/email/code', { code: codeOf(), ziel: 'websites' }))[0], 200);
   assert.ok(Object.keys(w.jar).some((k) => k.endsWith('ayvo_apply'))); assert.ok(!Object.keys(w.jar).some((k) => k.endsWith('ayvo_session'))); assert.equal((await w.go('/api/konto'))[0], 200);
+  const u = client(); assert.equal((await u.go('/api/stimme'))[0], 401);
+  await u.go('/auth/email/login', { email: 'max@example.org', password: PW }); assert.deepEqual(await u.go('/auth/email/code', { code: codeOf(), ziel: 'stimme' }), [200, { ok: true, to: '/stimme' }]);
+  assert.equal((await u.go('/api/stimme'))[0], 200, 'Stimme aufnehmen geht auch nach der Anmeldung mit E-Mail'); assert.ok(!Object.keys(u.jar).some((k) => k.endsWith('ayvo_session')));
   // Ändern nur mit bisherigem Passwort
   assert.equal((await a.go('/api/konto/start', { email: 'neu@example.org', password: `${PW} neu` }))[0], 403);
   // Passwort vergessen: gleiche Antwort für fremde Adressen, danach sind alte Sitzungen weg
