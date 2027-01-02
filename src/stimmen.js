@@ -79,13 +79,13 @@ const laufend = new Map(); // Person -> { seit, fertig, fehler, abgebrochen }, n
 async function uebernehmen(member, body, l) {
   const id = randomBytes(8).toString('hex'), dauer = () => `${Math.round((Date.now() - l.seit) / 1000)} s`;
   try {
-    const { sekunden } = await dienst('POST', `/stimmen/${id}`, body, 290_000);
+    const { sekunden, detail } = await dienst('POST', `/stimmen/${id}`, body, 290_000);
     if (l.abgebrochen || !isTeam(member)) throw fail(400, 'Die Aufnahme wurde abgebrochen.');
     const alt = state.stimmen[member.id];
     state.stimmen[member.id] = { id, name: member.displayName.slice(0, 60), at: l.seit, sekunden, zustimmung: ZUSTIMMUNG.fassung };
     if (alt) { for (const s of plaetze(alt.id)) state.speech[s] = { id: PRE + id, name: state.stimmen[member.id].name }; weg(alt.id); } // neue Aufnahme ersetzt die alte, auch wo sie gerade spricht
     save(); laufend.delete(member.id);
-    console.log(`[stimme] Aufnahme übernommen, ${sekunden} s Ton in ${dauer()}`);
+    console.log(`[stimme] Aufnahme übernommen, ${sekunden} s Ton in ${dauer()}${detail ? ` | ${detail}` : ''}`);
   } catch (e) { // auch bei Zeitüberschreitung bleibt nichts liegen
     weg(id); l.fehler = { status: e.status ?? 500, error: e.status ? e.message : 'Interner Fehler' };
     console.error(`[stimme] Aufnahme nicht übernommen nach ${dauer()}, ${Math.round(body.length / 1024)} KB, Status ${e.status ?? '-'}: ${e.message}${e.detail ? ` | ${e.detail}` : ''}`);
