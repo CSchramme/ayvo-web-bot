@@ -295,25 +295,25 @@ async function order(el, id, go) {
     <div><h2>Verlauf</h2><ul class="hist">${(o.history ?? []).slice().reverse().map((h) => `<li>${when(h.at)}, ${esc(h.by)}: ${esc(h.change)}</li>`).join('') || '<li>Noch nichts.</li>'}</ul></div></article>`;
   const again = () => open('orders', id), [f] = $$('form', el);
   if (!rw) return;
-  onSave(f, (v) => call(`orders/${id}`, { number: o.number, status: v.status.value, paymentStatus: v.paymentStatus.value }), again);
-  onSave($('#o-track'), (v) => call(`orders/${id}/tracking`, { carrier: v.carrier.value, number: v.number.value }), again);
-  onSave($('#o-note'), (v) => call(`orders/${id}/note`, { number: o.number, text: v.text.value }), again);
+  onSave(f, (v) => call(`orders/${encodeURIComponent(id)}`, { number: o.number, status: v.status.value, paymentStatus: v.paymentStatus.value }), again);
+  onSave($('#o-track'), (v) => call(`orders/${encodeURIComponent(id)}/tracking`, { carrier: v.carrier.value, number: v.number.value }), again);
+  onSave($('#o-note'), (v) => call(`orders/${encodeURIComponent(id)}/note`, { number: o.number, text: v.text.value }), again);
 }
 async function ticket(el, id, go) {
-  const t = await go(`support/${id}`);
+  const t = await go(`support/${encodeURIComponent(id)}`);
   el.innerHTML = `<p><button class="btn" type="button" data-go="support">${ico('back')}Alle Anfragen</button></p><article class="card o-detail"><div class="o-head"><div><h2>${esc(t.subject)}</h2><p class="muted small">#${esc(t.num)} von ${esc(t.name)}, ${when(t.at)}</p></div><span class="st ${t.closedAt ? '' : 'st-warn'}">${t.closedAt ? 'Geschlossen' : 'Offen'}</span></div>
     <div class="ws-talk"><div class="ws-msg"><small>${esc(t.name)}</small>${esc(t.details)}</div>${t.messages.map((m) => `<div class="ws-msg"><small>${esc(m.name)}, ${when(m.at)}</small>${esc(m.text)}</div>`).join('')}</div>
     ${mayWrite() && !t.closedAt ? `<form class="ws-form" novalidate>${area('Antwort, geht per E-Mail an den Kunden', 'text', '', 'rows="5" maxlength="3000"')}<div class="vw-save"><button class="btn btn-primary" type="submit">Antwort senden</button><button class="btn" type="button" id="t-close">Anfrage schließen</button><span class="vw-err" role="alert"></span></div></form>` : ''}</article>`;
   const f = $('form', el);
   if (!f) return;
-  f.addEventListener('submit', (e) => { e.preventDefault(); busy($('[type=submit]', f), async () => { await call(`support/${id}/reply`, { text: f.elements.text.value }); toast('Antwort gesendet.'); await open('support', id); }, $('.vw-err', f)); });
-  $('#t-close').addEventListener('click', async () => { if (await ask('Anfrage schließen?', `${esc(t.name)} bekommt eine Mail, dass das Anliegen abgeschlossen ist.`, 'Schließen', false)) { try { await call(`support/${id}/close`, {}); toast('Anfrage geschlossen.'); open('support', id); } catch (e) { toast(e.message); } } });
+  f.addEventListener('submit', (e) => { e.preventDefault(); busy($('[type=submit]', f), async () => { await call(`support/${encodeURIComponent(id)}/reply`, { text: f.elements.text.value }); toast('Antwort gesendet.'); await open('support', id); }, $('.vw-err', f)); });
+  $('#t-close').addEventListener('click', async () => { if (await ask('Anfrage schließen?', `${esc(t.name)} bekommt eine Mail, dass das Anliegen abgeschlossen ist.`, 'Schließen', false)) { try { await call(`support/${encodeURIComponent(id)}/close`, {}); toast('Anfrage geschlossen.'); open('support', id); } catch (e) { toast(e.message); } } });
 }
 async function pages(kind, el, arg, go) {
   const d = await go(arg ? `${kind}/${arg}` : kind), rw = mayWrite(), url = d.pages.find((p) => p.id === d.page).url;
-  el.innerHTML = `<div class="ws-tools">${d.pages.length < 2 ? '' : `<div class="vw-filter" role="group" aria-label="Seite wählen">${d.pages.map((p) => `<button type="button" data-go="${kind}" data-id="${p.id}" aria-pressed="${p.id === d.page}">${p.name}</button>`).join('')}</div>`}${/^https?:/.test(url) ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Seite ansehen${ico('open')}</a>` : ''}</div>
+  el.innerHTML = `<div class="ws-tools">${d.pages.length < 2 ? '' : `<div class="vw-filter" role="group" aria-label="Seite wählen">${d.pages.map((p) => `<button type="button" data-go="${kind}" data-id="${p.id}" aria-pressed="${p.id === d.page}">${esc(p.name)}</button>`).join('')}</div>`}${/^https?:/.test(url) ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Seite ansehen${ico('open')}</a>` : ''}</div>
     <p class="muted small">${kind === 'legal' ? 'Rechtstexte vor größeren Änderungen prüfen lassen. ' : ''}<code>**fett**</code> und <code>[Text](https://…)</code> gehen in jedem Feld. Änderungen stehen nach höchstens einer Minute auf der Website.</p>
-    <div class="ws-list">${d.blocks.map((b, i) => `<div class="ws-text ${/Über|titel/.test(b.kind) ? 'head' : ''}" data-i="${i}"><label for="b-${i}">${b.kind}</label><textarea id="b-${i}" rows="1" ${rw ? '' : 'readonly'}>${esc(b.text)}</textarea>${b.changed ? '<span class="st st-info">Geändert</span>' : '<span></span>'}<div class="ws-save" ${b.changed && rw ? '' : 'hidden'}><button class="btn btn-primary" type="button" data-b="save" hidden>Speichern</button><button class="btn" type="button" data-b="undo" hidden>Verwerfen</button>${b.changed ? '<button class="btn" type="button" data-b="reset">Original wiederherstellen</button>' : ''}<span class="vw-err" role="alert"></span></div></div>`).join('')}</div>`;
+    <div class="ws-list">${d.blocks.map((b, i) => `<div class="ws-text ${/Über|titel/.test(b.kind) ? 'head' : ''}" data-i="${i}"><label for="b-${i}">${esc(b.kind)}</label><textarea id="b-${i}" rows="1" ${rw ? '' : 'readonly'}>${esc(b.text)}</textarea>${b.changed ? '<span class="st st-info">Geändert</span>' : '<span></span>'}<div class="ws-save" ${b.changed && rw ? '' : 'hidden'}><button class="btn btn-primary" type="button" data-b="save" hidden>Speichern</button><button class="btn" type="button" data-b="undo" hidden>Verwerfen</button>${b.changed ? '<button class="btn" type="button" data-b="reset">Original wiederherstellen</button>' : ''}<span class="vw-err" role="alert"></span></div></div>`).join('')}</div>`;
   const grow = (t) => { if (CSS.supports('field-sizing', 'content')) return; t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
   for (const row of $$('.ws-text', el)) {
     const b = d.blocks[row.dataset.i], t = $('textarea', row), box = $('.ws-save', row);

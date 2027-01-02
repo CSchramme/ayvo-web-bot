@@ -1843,5 +1843,6 @@ if (hubKey) {
 await import('./check-recht.js'); // Wahlen, Fälle, Strafen, Dateien der Entwicklung: läuft auch einzeln
 await import('./check-feiertage.js'); // Grüße zu Neujahr, Ostern, Weihnachten und mehr
 await import('./check-serverbild.js'); // Logo und Banner des Servers zu den Festen
+await import('./check-sicherheit.js'); // XSS, gefälschte Anfragen, Exporte: läuft auch einzeln
 
 console.log('OK: Konfiguration, Panels und Sitzungen sind gültig.');

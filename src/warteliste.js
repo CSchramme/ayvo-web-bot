@@ -102,9 +102,11 @@ export function adminStats(now = Date.now()) {
   return { count: list.length, pending: Object.keys(W.entries).length - list.length, resend: due(now).length, goal: goal(), days, mail: mailEnabled(), sent: (W.sent ?? []).slice(-10).reverse() };
 }
 
+// Die Adressen kommen von außen: = + - @ am Anfang entschärfen, damit Excel daraus nie eine Formel macht
+export const csvZelle = (v) => { const s = String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&"); return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 /** Export für die Verwaltung: nur bestätigte Adressen, neueste zuletzt. */
 export function csv() {
-  const rows = confirmed().sort((a, b) => a.ok - b.ok).map((e) => `${open(e)};${nameOf(e)};${new Date(e.ok).toISOString()}`);
+  const rows = confirmed().sort((a, b) => a.ok - b.ok).map((e) => `${csvZelle(open(e))};${csvZelle(nameOf(e))};${new Date(e.ok).toISOString()}`);
   return `E-Mail;Vorname;Bestätigt am\n${rows.join('\n')}\n`;
 }
 

@@ -112,6 +112,7 @@ const cookie = (name, value, maxAgeSec) =>
 
 // Ziele der Anmeldung: erstes Zeichen im state, gilt für Discord und E-Mail
 const GOALS = { bewerben: 'a', teamdaten: 'd', beta: 'e', mail: 'm', demo: 'v', nda: 'n', meet: 'q', ai: 'i', watch: 'w', websites: 's', konto: 'c', stimme: 'u', gesetz: 'g', dateien: 'f' };
+const zielVon = (z) => (typeof z === 'string' && Object.hasOwn(GOALS, z) ? GOALS[z] : 'p'); // nur eigene Einträge, nie „constructor“
 /** Cookies nach der Anmeldung. Formulare und eigene Seiten bekommen eine Sitzung, die das Panel nicht öffnet. */
 const grant = (goal, id, k) => goal === 'e' ? cookie(C.beta, newSession(`beta:${id}`, Date.now(), 7, k), 30 * 86_400)
   : 'advnqiwsugf'.includes(goal) ? cookie(C.apply, newSession(`apply:${id}`, Date.now(), 7, k), 86_400)
@@ -613,6 +614,14 @@ ${groups}
 }
 
 // ---------- Routen ----------
+/** Schreibende Anfrage von einer anderen Seite? SameSite-Cookies gelten auch zwischen Subdomains, darum zählt nur genau dieselbe Adresse.
+ *  Der Browser setzt beide Kopfzeilen selbst, eine Seite kann sie nicht fälschen. Programme (Desktop-App, Mollie, Drive-Laufwerk) schicken keine. */
+export function fremdeSeite(headers, host) {
+  const von = headers['sec-fetch-site'];
+  if (von) return von !== 'same-origin' && von !== 'none';
+  if (!headers.origin) return false;
+  try { return new URL(headers.origin).hostname.toLowerCase() !== host; } catch { return true; }
+}
 export async function handle(req, res, client, guild) {
   const url = new URL(req.url, PUBLIC_URL);
   const path = url.pathname;
@@ -721,6 +730,8 @@ export async function handle(req, res, client, guild) {
       return err(404, 'Nicht gefunden.', 'not_found');
     } catch (e) { return err(e.status ?? 500, e.status ? e.message : 'Interner Fehler', e.code ?? (e.status ? 'invalid_request' : 'server_error')); }
   }
+  // Ab hier zählt die Anmeldung im Cookie: Was eine andere Seite im Namen des Nutzers abschickt, wird abgelehnt (die API oben arbeitet mit Schlüsseln)
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && fremdeSeite(req.headers, host)) return send(res, 403, { error: 'Diese Anfrage kam von einer anderen Seite und wurde abgelehnt.' });
   // Meet auf eigener Subdomain: Startseite und Räume sind eine Seite (web/meet.html), Gäste brauchen kein Konto
   const meetHost = SUB.meet && host === new URL(SUB.meet).hostname;
   if (meetHost && req.method === 'GET' && (path === '/' || path === '/anmeldung' || /^\/r\/[a-z0-9]{12}$/.test(path))) {
@@ -777,7 +788,7 @@ export async function handle(req, res, client, guild) {
     const member = await guild.members.fetch(uid).catch(() => null);
     if (!member || !canPanel(member)) return send(res, 403, { error: 'Dieses Konto gehört nicht mehr zum Ayvo-Team.' });
     if (b.ziel === 'server') { res.setHeader('Set-Cookie', cookie(C.code, '', 0)); return send(res, 200, { ok: true, uid: member.id, rev }); } // Server-Verwaltung (serverpanel/mail.js): eigene Sitzung und eigene Rechte
-    const goal = GOALS[b.ziel] ?? 'p';
+    const goal = zielVon(b.ziel);
     res.setHeader('Set-Cookie', [grant(goal, member.id, rev), cookie(C.code, '', 0)]);
     return send(res, 200, { ok: true, to: homes[goal] ?? '/' });
   }
@@ -810,7 +821,7 @@ export async function handle(req, res, client, guild) {
     const goal = url.searchParams.get('ziel') === 'desktop' && /^\d{4,5}$/.test(port ?? '') && port < 65536 ? `k${port}x`
       : url.searchParams.get('ziel') === 'transkript' && /^\d{17,20}$/.test(ticket ?? '') ? `t${ticket}x`
       : url.searchParams.get('ziel') === 'bewerbungen' ? `b${/^\d{1,6}$/.test(nr ?? '') ? nr : ''}x`
-      : GOALS[url.searchParams.get('ziel')] ?? 'p';
+      : zielVon(url.searchParams.get('ziel'));
     const nonce = goal + randomBytes(16).toString('hex');
     res.setHeader('Set-Cookie', cookie(C.oauth, nonce, 600));
     return redirect(res, `https://discord.com/oauth2/authorize?${new URLSearchParams({
